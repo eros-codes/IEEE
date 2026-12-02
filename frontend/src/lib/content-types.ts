@@ -1,0 +1,547 @@
+/** Public content shapes (events, home page). Money is in Rials, as a string. */
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+}
+
+export type EventType = 'workshop' | 'class' | 'conference' | 'competition' | 'webinar' | 'visit' | 'other';
+export type RegState = 'cancelled' | 'ended' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open';
+
+export interface EventCard {
+  id: string;
+  slug: string;
+  eventType: EventType;
+  titleFa: string;
+  titleEn: string | null;
+  summaryFa: string | null;
+  summaryEn?: string | null;
+  level: 'beginner' | 'intermediate' | 'advanced' | null;
+  coverUrl: string | null;
+  venueFa: string | null;
+  venueEn?: string | null;
+  isOnline: boolean;
+  startsAt: string;
+  endsAt: string;
+  registrationOpensAt: string | null;
+  registrationClosesAt: string | null;
+  capacity: number | null;
+  hasWaitlist: boolean;
+  price: string;
+  memberPrice: string | null;
+  isTeamBased: boolean;
+  hasCertificate: boolean;
+  isFeatured: boolean;
+  status: 'published' | 'cancelled';
+  registration: { state: RegState; seatsLeft: number | null; closesAt: string };
+}
+
+export type SessionType = 'session' | 'talk' | 'panel' | 'workshop' | 'break' | 'ceremony';
+export type SpeakerRole = 'speaker' | 'instructor' | 'judge' | 'mentor' | 'host';
+
+export interface EventSessionRow {
+  id: string;
+  titleFa: string | null;
+  sessionType: SessionType;
+  startsAt: string;
+  endsAt: string;
+  venueFa: string | null;
+  onlineLink: string | null;
+}
+
+export interface EventSpeakerRow {
+  id: string;
+  fullNameFa: string;
+  fullNameEn: string | null;
+  headlineFa: string | null;
+  photoUrl: string | null;
+  role: SpeakerRole;
+  sessionId: string | null;
+}
+
+export interface SponsorRow {
+  id: string;
+  nameFa: string;
+  nameEn: string | null;
+  logoUrl: string | null;
+  website: string | null;
+  tier: 'gold' | 'silver' | 'bronze' | 'partner' | 'media' | null;
+}
+
+export type FieldType = 'text' | 'textarea' | 'number' | 'select' | 'multiselect' | 'checkbox' | 'file';
+export interface FormFieldRow {
+  id: string;
+  labelFa: string;
+  fieldType: FieldType;
+  options: string[] | null;
+  isRequired: boolean;
+}
+
+export type RegStatus = 'pending_payment' | 'confirmed' | 'waitlisted' | 'cancelled';
+
+export interface EventDetail extends EventCard {
+  outcomesFa: string | null;
+  descriptionFa: string | null;
+  onlineLink: string | null;
+  submissionsCloseAt: string | null;
+  minTeamSize: number | null;
+  maxTeamSize: number | null;
+  certificateMinAttendance: number | null;
+  sessions: EventSessionRow[];
+  speakers: EventSpeakerRow[];
+  sponsors: SponsorRow[];
+  formFields: FormFieldRow[];
+  myRegistration: { id: string; status: RegStatus; holdExpiresAt: string | null; amount: string; teamId: string | null } | null;
+}
+
+export interface Leaderboard {
+  rounds: { roundNo: number; roundLabelFa: string | null }[];
+  rows: { rank: number | null; key: string; teamId: string | null; name: string; total: number; bestTimeMs: number | null; rounds: Record<string, number>; disqualified: boolean }[];
+}
+
+/** GET /me/registrations */
+export interface MyRegistration {
+  id: string;
+  status: RegStatus;
+  amount: string;
+  holdExpiresAt: string | null;
+  checkinCode: string | null;
+  createdAt: string;
+  event: { id: string; slug: string; titleFa: string; coverUrl: string | null; startsAt: string; endsAt: string; venueFa: string | null; isOnline: boolean; onlineLink: string | null; status: string; hasCertificate: boolean };
+  team: { id: string; name: string; isLeader: boolean; inviteCode: string | null } | null;
+  payment: { id: string; status: 'pending' | 'paid' | 'failed' | 'refunded'; refId: string | null; paidAt: string | null } | null;
+  discountCode: { code: string } | null;
+}
+
+export interface Quote {
+  price: string;
+  memberPrice: string | null;
+  isMember: boolean;
+  base: string;
+  discount: { code: string; off: string } | null;
+  amount: string;
+}
+
+/* ------------------------------------------------------------------ home page */
+
+export type Settings = Record<string, { fa: string | null; en: string | null }>;
+
+export interface Achievement {
+  id: string;
+  titleFa: string;
+  titleEn?: string | null;
+  competitionName: string | null;
+  rankLabelFa: string | null;
+  rankLabelEn?: string | null;
+  descriptionFa?: string | null;
+  people?: string | null;
+  isFeatured?: boolean;
+  achievedAt: string | null;
+  imageUrl: string | null;
+}
+
+export interface Banner {
+  id: string;
+  kind: 'deadline' | 'live' | 'release';
+  tagFa: string | null;
+  tagEn?: string | null;
+  titleFa: string;
+  titleEn?: string | null;
+  bodyFa: string | null;
+  bodyEn?: string | null;
+  imageUrl: string | null;
+  buttonLabelFa: string | null;
+  buttonLabelEn?: string | null;
+  linkUrl: string | null;
+  secondaryLabelFa: string | null;
+  secondaryLabelEn?: string | null;
+  secondaryUrl: string | null;
+  showUntil: string | null;
+  countdownTo: string | null;
+  countdownLabelFa: string | null;
+  countdownLabelEn?: string | null;
+  updatedAt?: string;
+}
+
+export interface CourseCard {
+  id: string;
+  slug: string;
+  titleFa: string;
+  titleEn?: string | null;
+  summaryFa: string | null;
+  summaryEn?: string | null;
+  coverUrl: string | null;
+  level: 'beginner' | 'intermediate' | 'advanced' | null;
+  price: string;
+  listPrice: string | null;
+  memberPrice: string | null;
+  hasCertificate: boolean;
+  instructors: { id: string; fullNameFa: string; fullNameEn?: string | null }[];
+  lessons?: number;
+  seconds?: number;
+}
+
+export interface ElectionCard {
+  id: string;
+  slug: string;
+  titleFa: string;
+  titleEn?: string | null;
+  seats: number;
+  maxChoices: number;
+  membersOnly: boolean;
+  candidacyOpensAt: string | null;
+  candidacyClosesAt: string | null;
+  votingStartsAt: string;
+  votingEndsAt: string;
+  resultsPublishedAt: string | null;
+  phase: 'draft' | 'upcoming' | 'candidacy' | 'voting' | 'closed' | 'published';
+}
+
+export interface PostCard {
+  id: string;
+  slug: string;
+  titleFa: string;
+  titleEn?: string | null;
+  summaryFa: string | null;
+  summaryEn?: string | null;
+  coverUrl: string | null;
+  publishedAt: string | null;
+  isFeatured: boolean;
+  readingMinutes: number | null;
+  category: { slug: string; nameFa: string; nameEn?: string | null } | null;
+}
+
+export interface Publication {
+  id: string;
+  slug: string;
+  pubType: 'magazine' | 'podcast';
+  nameFa: string;
+  nameEn?: string | null;
+  descriptionFa: string | null;
+  coverUrl: string | null;
+  itemCount?: number;
+}
+export interface Issue {
+  id: string;
+  slug: string;
+  issueNumber: number;
+  titleFa: string;
+  titleEn?: string | null;
+  descriptionFa: string | null;
+  descriptionEn?: string | null;
+  coverUrl: string | null;
+  pageCount: number | null;
+  pdfUrl: string | null;
+  publishedAt: string | null;
+}
+export interface Episode {
+  id: string;
+  slug: string;
+  episodeNumber: number;
+  titleFa: string;
+  titleEn?: string | null;
+  descriptionFa: string | null;
+  descriptionEn?: string | null;
+  coverUrl: string | null;
+  audioUrl: string;
+  durationSeconds: number | null;
+  guests: string | null;
+  publishedAt: string | null;
+}
+
+export interface TeamMember {
+  id: string;
+  fullNameFa: string;
+  fullNameEn?: string | null;
+  teamGroup?: 'council' | 'secretary';
+  positionFa: string;
+  positionEn?: string | null;
+  committeeFa: string | null;
+  bioFa?: string | null;
+  photoUrl: string | null;
+  linkedinUrl?: string | null;
+  githubUrl?: string | null;
+}
+
+export interface UsefulLink {
+  id: string;
+  titleFa: string;
+  titleEn?: string | null;
+  url: string;
+  linkGroup: string | null;
+}
+
+export interface Certificate {
+  code: string;
+  valid: boolean;
+  certType: string;
+  recipientNameFa: string;
+  recipientNameEn: string | null;
+  titleFa: string;
+  titleEn: string | null;
+  scorePercent: number | null;
+  issuedAt: string;
+  revokedAt: string | null;
+  pdfUrl: string | null;
+}
+
+/* ------------------------------------------------------------------ courses */
+
+export interface CourseInstructor {
+  id: string;
+  fullNameFa: string;
+  fullNameEn: string | null;
+  photoUrl: string | null;
+  headlineFa: string | null;
+}
+
+/** GET /courses item */
+export interface CourseListItem {
+  id: string;
+  slug: string;
+  titleFa: string;
+  titleEn: string | null;
+  summaryFa: string | null;
+  coverUrl: string | null;
+  level: 'beginner' | 'intermediate' | 'advanced' | null;
+  contentLang: 'fa' | 'en';
+  price: string;
+  listPrice: string | null;
+  memberPrice: string | null;
+  hasCertificate: boolean;
+  isFeatured: boolean;
+  publishedAt: string | null;
+  instructors: CourseInstructor[];
+  lessons: number;
+  seconds: number;
+  students: number;
+}
+
+export interface CourseDetail extends CourseListItem {
+  descriptionFa: string | null;
+  prerequisitesFa: string | null;
+  outcomesFa: string | null;
+  sections: { id: string; titleFa: string; lessons: { id: string; titleFa: string; durationSeconds: number | null; isFreePreview: boolean }[] }[];
+  exam: { passingScore: number; timeLimitMinutes: number | null; maxAttempts: number; questions: number } | null;
+  myEnrollment: { id: string; status: 'active' | 'pending_payment' | 'refunded' | 'cancelled'; completedAt: string | null } | null;
+}
+
+/** GET /me/courses item */
+export interface MyCourse {
+  id: string;
+  status: 'active' | 'pending_payment';
+  amount: string;
+  enrolledAt: string;
+  completedAt: string | null;
+  videosCompletedAt: string | null;
+  course: { id: string; slug: string; titleFa: string; coverUrl: string | null; status: string; hasCertificate: boolean };
+  payment: { id: string; status: string; refId: string | null; paidAt: string | null } | null;
+  lessonsDone: number;
+  lessonsTotal: number;
+  progressPercent: number;
+  nextLesson: { id: string; titleFa: string } | null;
+  exam: { passed: boolean; open: boolean; attemptsLeft: number; maxAttempts: number } | null;
+  certificate: { code: string } | null;
+}
+
+export interface LessonProgress {
+  lessonId: string;
+  lastPositionSeconds: number;
+  watchedSeconds: number;
+  completedAt: string | null;
+}
+
+export interface ExamAttemptRow {
+  id: string;
+  attemptNumber: number;
+  startedAt: string;
+  deadlineAt: string | null;
+  submittedAt: string | null;
+  scorePercent: number | null;
+  passed: boolean | null;
+}
+
+/** GET /me/courses/:slug (the player page) */
+export interface LearnData {
+  enrollment: { id: string; enrolledAt: string; videosCompletedAt: string | null; completedAt: string | null };
+  course: { id: string; slug: string; titleFa: string; coverUrl: string | null; hasCertificate: boolean };
+  sections: {
+    id: string;
+    titleFa: string;
+    lessons: { id: string; titleFa: string; descriptionFa: string | null; durationSeconds: number | null; lessonAttachments: { id: string; title: string; fileUrl: string }[]; progress: LessonProgress | null }[];
+  }[];
+  exam: {
+    id: string;
+    titleFa: string;
+    instructionsFa: string | null;
+    passingScore: number;
+    timeLimitMinutes: number | null;
+    maxAttempts: number;
+    attempts: ExamAttemptRow[];
+    attemptsLeft: number;
+    canStart: boolean;
+  } | null;
+  certificate: { code: string; pdfUrl: string | null; scorePercent: number | null } | null;
+}
+
+export interface Playback {
+  kind: 'mp4' | 'hls' | 'player';
+  url: string;
+  expiresAt: string;
+  durationSeconds: number | null;
+  resumeAt: number;
+}
+
+export interface ExamAttempt {
+  id: string;
+  attemptNumber: number;
+  startedAt: string;
+  deadlineAt: string | null;
+  submittedAt: string | null;
+  scorePercent: number | null;
+  passed: boolean | null;
+  passingScore: number;
+  questions: {
+    id: string;
+    bodyFa: string;
+    imageUrl: string | null;
+    points: number;
+    selected: string | null;
+    options: { id: string; bodyFa: string; isCorrect?: boolean }[];
+    explanationFa?: string | null;
+  }[];
+}
+
+/* ------------------------------------------------------------------ posts */
+
+export interface PostCategory {
+  id: string;
+  postType: 'news' | 'blog';
+  slug: string;
+  nameFa: string;
+  postCount: number;
+}
+
+export interface PostListItem extends PostCard {
+  postType: 'news' | 'blog';
+  author: { id: string; firstNameFa: string; lastNameFa: string; avatarUrl: string | null } | null;
+  tags: { slug: string; nameFa: string }[];
+  viewCount: number;
+}
+
+export interface PostDetail extends PostListItem {
+  bodyFa: string;
+  updatedAt: string;
+  related: PostListItem[];
+}
+
+/* ------------------------------------------------------------------ gallery */
+
+export interface AlbumCard {
+  id: string;
+  slug: string;
+  titleFa: string;
+  coverUrl: string | null;
+  takenAt: string | null;
+  photoCount: number;
+  event: { slug: string; titleFa: string } | null;
+}
+
+export interface Photo {
+  id: string;
+  urlOriginal: string;
+  urlMedium: string | null;
+  urlThumb: string | null;
+  width: number | null;
+  height: number | null;
+  captionFa: string | null;
+}
+
+export interface AlbumDetail {
+  id: string;
+  slug: string;
+  titleFa: string;
+  coverUrl: string | null;
+  takenAt: string | null;
+  event: { slug: string; titleFa: string } | null;
+  photos: Photo[];
+}
+
+/* ------------------------------------------------------------------ publications */
+
+export type PublicationLinks = Partial<Record<'castbox' | 'spotify' | 'apple' | 'telegram' | 'instagram' | 'youtube' | 'aparat' | 'website', string>>;
+
+export interface PublicationFull extends Publication {
+  externalLinks: PublicationLinks;
+}
+
+export interface IssueFull extends Issue {
+  downloadCount: number;
+}
+
+export interface EpisodeFull extends Episode {
+  isSpecial: boolean;
+  playCount: number;
+}
+
+export interface PublicationDetail extends PublicationFull {
+  items: (IssueFull | EpisodeFull)[];
+}
+
+export interface IssueDetail extends IssueFull {
+  publication: { slug: string; nameFa: string };
+  prev: { slug: string; issueNumber: number; titleFa: string } | null;
+  next: { slug: string; issueNumber: number; titleFa: string } | null;
+}
+
+export interface EpisodeDetail extends EpisodeFull {
+  publication: { slug: string; nameFa: string; externalLinks: PublicationLinks };
+}
+
+/* ------------------------------------------------------------------ elections */
+
+export interface Candidate {
+  id: string;
+  fullNameFa: string;
+  photoUrl: string | null;
+  major: string | null;
+  entryYear: number | null;
+  statementFa: string | null;
+  isElected: boolean;
+}
+
+export interface ElectionDetail extends ElectionCard {
+  descriptionFa: string | null;
+  termNumber: number | null;
+  candidates?: Candidate[];
+  results: { voters: number; rows: { id: string; fullNameFa: string; photoUrl: string | null; isElected: boolean; votes: number }[] } | null;
+  me: { eligible: boolean; hasVoted: boolean; canVote: boolean; candidacy: { id: string; status: string } | null; canApply: boolean } | null;
+}
+
+/* ------------------------------------------------------------------ membership */
+
+export interface MyMembership {
+  id: string;
+  status: 'pending' | 'approved' | 'rejected';
+  ieeeMemberNumber: string | null;
+  applicantNote: string | null;
+  interests: string[];
+  adminNote: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+/* ------------------------------------------------------------------ search */
+
+export interface SearchResult {
+  q: string;
+  courses: { slug: string; titleFa: string; coverUrl: string | null; level: string | null }[];
+  events: { slug: string; eventType: string; titleFa: string; coverUrl: string | null; startsAt: string }[];
+  posts: { slug: string; postType: 'news' | 'blog'; titleFa: string; coverUrl: string | null; publishedAt: string | null }[];
+  issues: { slug: string; issueNumber: number; titleFa: string; coverUrl: string | null; publication: { slug: string; nameFa: string } }[];
+  episodes: { slug: string; episodeNumber: number; titleFa: string; coverUrl: string | null; publication: { slug: string; nameFa: string } }[];
+  albums: { slug: string; titleFa: string; coverUrl: string | null; takenAt: string | null }[];
+}

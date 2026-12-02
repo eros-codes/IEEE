@@ -1,0 +1,170 @@
+import 'server-only';
+import { cache } from 'react';
+import type {
+  Achievement, Banner, CourseCard, ElectionCard, Episode, EventCard, EventDetail, Issue, Leaderboard, Paged, PostCard, Publication, Settings, SponsorRow, TeamMember, UsefulLink, Certificate, CourseDetail, CourseListItem, PostCategory, PostDetail, PostListItem,
+  AlbumCard, AlbumDetail, SearchResult, ElectionDetail, EpisodeDetail, IssueDetail, PublicationDetail, PublicationFull,
+} from './content-types';
+import { findContent, getContent } from './server-api';
+
+/** Reads used by the public pages. A failing section returns its empty value so one broken list doesn't take the page down. */
+async function soft<T>(p: Promise<T>, empty: T): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    console.error('[content]', (e as Error).message);
+    return empty;
+  }
+}
+const emptyPage = <T>(): Paged<T> => ({ items: [], total: 0, page: 1, pageSize: 0, pages: 0 });
+
+export interface EventQuery {
+  type?: string;
+  when?: 'upcoming' | 'ongoing' | 'past' | 'all';
+  q?: string;
+  page?: number;
+  pageSize?: number;
+  featured?: boolean;
+}
+
+export function listEvents(q: EventQuery = {}) {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') sp.set(k, String(v));
+  return getContent<Paged<EventCard>>(`/events?${sp}`, { tags: ['events'], revalidate: 600 });
+}
+
+/** One event; cached per request too (generateMetadata and the page read it once). */
+export const getEvent = cache((slug: string) => findContent<EventDetail>(`/events/${encodeURIComponent(slug)}`, { tags: ['events', 'speakers', 'sponsors'], revalidate: 600 }));
+
+export const getSettings = cache(() => soft(getContent<Settings>('/settings', { tags: ['site'] }), {} as Settings));
+export const setting = (s: Settings, key: string, fallback = '') => s[key]?.fa?.trim() || fallback;
+/** The English value of a setting (for /en); empty when the admin hasn't filled it in. */
+export const settingEn = (s: Settings, key: string, fallback = '') => s[key]?.en?.trim() || fallback;
+
+export const getUsefulLinks = cache(() => soft(getContent<UsefulLink[]>('/useful-links', { tags: ['site'] }), []));
+
+/** Everything the home page shows, read in parallel. Each part falls back to empty on its own. */
+export async function homeData() {
+  const [settings, achievements, banner, upcoming, past, courses, elections, news, publications, team, sponsors] = await Promise.all([
+    getSettings(),
+    soft(getContent<Achievement[]>('/achievements?featured=true', { tags: ['achievements'] }), []),
+    soft(getContent<Banner | null>('/banners/current', { tags: ['site'], revalidate: 300 }), null),
+    soft(listEvents({ when: 'upcoming', pageSize: 6 }), emptyPage<EventCard>()),
+    soft(listEvents({ when: 'past', pageSize: 1 }), emptyPage<EventCard>()),
+    soft(getContent<Paged<CourseCard>>('/courses?pageSize=3', { tags: ['courses'] }), emptyPage<CourseCard>()),
+    soft(getContent<ElectionCard[]>('/elections', { tags: ['elections'], revalidate: 300 }), []),
+    soft(getContent<Paged<PostCard>>('/posts?type=news&pageSize=4', { tags: ['posts'] }), emptyPage<PostCard>()),
+    soft(getContent<Publication[]>('/publications', { tags: ['publications', 'podcasts'] }), []),
+    soft(getContent<{ council: TeamMember[] }>('/team', { tags: ['team'] }), { council: [] }),
+    soft(getContent<SponsorRow[]>('/sponsors', { tags: ['sponsors'] }), []),
+  ]);
+  const magazine = publications.find((p) => p.pubType === 'magazine');
+  const podcast = publications.find((p) => p.pubType === 'podcast');
+  const [issue, episode] = await Promise.all([magazine ? latestOf<Issue>(magazine.slug) : null, podcast ? latestOf<Episode>(podcast.slug) : null]);
+  return {
+    settings, achievements, banner, upcoming: upcoming.items, pastTotal: past.total, courses: courses.items, elections, news: news.items,
+    magazine: magazine && issue ? { pub: magazine, issue } : null,
+    podcast: podcast && episode ? { pub: podcast, episode } : null,
+    team: team.council, sponsors,
+  };
+}
+
+/** The newest issue of a magazine or episode of a podcast. */
+export async function latestOf<T extends Issue | Episode>(slug: string): Promise<T | null> {
+  const p = await soft(findContent<Publication & { items: T[] }>(`/publications/${encodeURIComponent(slug)}`, { tags: ['publications', 'podcasts'] }), null);
+  return p?.items[0] ?? null;
+}
+
+export function getCertificate(code: string) {
+  // always fresh: a revoked certificate must show as revoked right away
+  return findContent<Certificate>(`/certificates/${encodeURIComponent(code)}`, { tags: ['site'], revalidate: 0 });
+}
+
+export function getLeaderboard(slug: string) {
+  return soft(getContent<Leaderboard>(`/events/${encodeURIComponent(slug)}/leaderboard`, { tags: ['events'], revalidate: 60 }), { rounds: [], rows: [] });
+}
+
+/* ------------------------------------------------------------------ courses */
+
+export interface CourseQuery {
+  level?: string;
+  free?: boolean;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+const qs = (o: object) => {
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(o)) if (v !== undefined && v !== '' && v !== false) sp.set(k, String(v));
+  return sp.toString();
+};
+
+export function listCourses(q: CourseQuery = {}) {
+  return getContent<Paged<CourseListItem>>(`/courses?${qs(q)}`, { tags: ['courses', 'speakers'], revalidate: 600 });
+}
+
+export const getCourse = cache((slug: string) => findContent<CourseDetail>(`/courses/${encodeURIComponent(slug)}`, { tags: ['courses', 'speakers'], revalidate: 600 }));
+
+/* ------------------------------------------------------------------ posts */
+
+export interface PostQuery {
+  type?: 'news' | 'blog';
+  category?: string;
+  tag?: string;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export function listPosts(q: PostQuery = {}) {
+  return getContent<Paged<PostListItem>>(`/posts?${qs(q)}`, { tags: ['posts'], revalidate: 600 });
+}
+
+export const getPost = cache((slug: string) => findContent<PostDetail>(`/posts/${encodeURIComponent(slug)}`, { tags: ['posts'], revalidate: 600 }));
+
+export function getPostCategories(type: 'news' | 'blog') {
+  return soft(getContent<PostCategory[]>(`/post-categories?type=${type}`, { tags: ['posts'] }), []);
+}
+
+/* ------------------------------------------------------------------ about / team / achievements */
+
+export const getTeam = cache(() => soft(getContent<{ council: TeamMember[]; secretary: TeamMember[] }>('/team', { tags: ['team'] }), { council: [], secretary: [] }));
+export const getAchievements = cache(() => soft(getContent<Achievement[]>('/achievements', { tags: ['achievements'] }), []));
+export const getSponsors = cache(() => soft(getContent<SponsorRow[]>('/sponsors', { tags: ['sponsors'] }), []));
+
+/** The numbers shown on the home page, about and partnership: a setting wins, otherwise what the site itself counts. */
+export async function siteStats() {
+  const [s, past, achievements] = await Promise.all([getSettings(), soft(listEvents({ when: 'past', pageSize: 1 }), emptyPage<EventCard>()), getAchievements()]);
+  return {
+    founded: Number(setting(s, 'site.founded_year')) || null,
+    members: Number(setting(s, 'home.stat_members')) || null,
+    events: Number(setting(s, 'home.stat_events')) || past.total,
+    awards: Number(setting(s, 'home.stat_awards')) || achievements.length,
+  };
+}
+
+/* ------------------------------------------------------------------ gallery */
+
+export function listAlbums(page = 1, pageSize = 12) {
+  return getContent<Paged<AlbumCard>>(`/gallery/albums?page=${page}&pageSize=${pageSize}`, { tags: ['gallery', 'events'], revalidate: 600 });
+}
+export const getAlbum = cache((slug: string) => findContent<AlbumDetail>(`/gallery/albums/${encodeURIComponent(slug)}`, { tags: ['gallery', 'events'], revalidate: 600 }));
+
+/* ------------------------------------------------------------------ publications */
+
+export const listPublications = cache(() => soft(getContent<PublicationFull[]>('/publications', { tags: ['publications', 'podcasts'], revalidate: 600 }), []));
+export const getPublication = cache((slug: string) => findContent<PublicationDetail>(`/publications/${encodeURIComponent(slug)}`, { tags: ['publications', 'podcasts'], revalidate: 600 }));
+export const getIssue = cache((slug: string) => findContent<IssueDetail>(`/issues/${encodeURIComponent(slug)}`, { tags: ['publications'], revalidate: 600 }));
+export const getEpisode = cache((slug: string) => findContent<EpisodeDetail>(`/episodes/${encodeURIComponent(slug)}`, { tags: ['podcasts', 'publications'], revalidate: 600 }));
+
+/* ------------------------------------------------------------------ elections */
+
+export const listElections = cache(() => soft(getContent<ElectionCard[]>('/elections', { tags: ['elections'], revalidate: 300 }), []));
+/** The public part only; who may vote and whether this person already did is read in the browser. */
+export const getElection = cache((slug: string) => findContent<ElectionDetail>(`/elections/${encodeURIComponent(slug)}`, { tags: ['elections'], revalidate: 300 }));
+
+/* ------------------------------------------------------------------ search */
+
+export function search(q: string) {
+  return getContent<SearchResult>(`/search?q=${encodeURIComponent(q)}`, { tags: ['posts', 'events', 'courses', 'publications', 'podcasts', 'gallery'], revalidate: 300 });
+}

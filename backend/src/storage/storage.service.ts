@@ -1,0 +1,206 @@
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { Injectable } from '@nestjs/common';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { dirname, join, normalize, resolve } from 'node:path';
+import { AppConfig } from '../config/app-config';
+import { randomToken } from '../common/utils/crypto';
+import { badRequest } from '../common/errors';
+
+export interface StoredFile {
+  key: string; // e.g. avatars/2026/11/abc.jpg — what goes in the DB
+  url: string; // public URL
+}
+
+/**
+ * Allowed upload kinds. `image` is resized right away (see ImagesService); `gallery` is stored raw under tmp/ and
+ * resized by the image queue; pdf/audio are stored as they are.
+ */
+export const UPLOAD_KINDS = {
+  avatar: { folder: 'avatars', maxBytes: 2 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+  image: { folder: 'images', maxBytes: 10 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+  gallery: { folder: 'tmp/gallery', maxBytes: 25 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
+  pdf: { folder: 'pdf', maxBytes: 80 * 1024 * 1024, mimes: ['application/pdf'] },
+  audio: { folder: 'audio', maxBytes: 300 * 1024 * 1024, mimes: ['audio/mpeg', 'audio/mp4'] },
+  // uploads by ordinary users
+  form: { folder: 'forms', maxBytes: 10 * 1024 * 1024, mimes: ['application/pdf', 'image/jpeg', 'image/png'] }, // file fields of registration forms
+  submission: { folder: 'submissions', maxBytes: 20 * 1024 * 1024, mimes: ['application/pdf'] }, // posters / abstracts
+  attachment: { folder: 'attachments', maxBytes: 100 * 1024 * 1024, mimes: ['application/pdf', 'application/zip'] }, // lesson slides / code
+  video: { folder: 'videos', maxBytes: 4 * 1024 * 1024 * 1024, mimes: ['video/mp4'] }, // private storage only
+} as const;
+export type UploadKind = keyof typeof UPLOAD_KINDS;
+/** Biggest allowed upload, for multer's limit. */
+export const MAX_UPLOAD_BYTES = Math.max(...Object.entries(UPLOAD_KINDS).filter(([k]) => k !== 'video').map(([, v]) => v.maxBytes));
+
+/** multer limits for one upload route: file size, number of files and of the other form parts. */
+export const uploadLimits = (maxBytes: number, files = 1) => ({ fileSize: maxBytes + 1, files, fields: 20, fieldSize: 64 * 1024, parts: files + 20, headerPairs: 200 });
+
+export const randomKey = () => randomToken(12);
+
+const EXT: Record<string, string> = { 'application/zip': 'zip', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
+
+/** Real type from magic bytes — the client's Content-Type is not trusted. */
+export function sniffMime(b: Buffer): string | null {
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  if (b.length >= 5 && b.toString('ascii', 0, 5) === '%PDF-') return 'application/pdf';
+  if (b.length >= 12 && b.toString('ascii', 4, 8) === 'ftyp') return ['M4A ', 'M4B '].includes(b.toString('ascii', 8, 12)) ? 'audio/mp4' : 'video/mp4';
+  if (b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04) return 'application/zip';
+  if (b.length >= 3 && b.toString('ascii', 0, 3) === 'ID3') return 'audio/mpeg';
+  if (b.length >= 2 && b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return 'audio/mpeg'; // MPEG frame sync
+  return null;
+}
+
+@Injectable()
+export class StorageService {
+  private readonly s3?: S3Client;
+  constructor(private cfg: AppConfig) {
+    if (cfg.get('STORAGE_DRIVER') === 's3') {
+      this.s3 = new S3Client({
+        endpoint: cfg.get('S3_ENDPOINT'),
+        region: cfg.get('S3_REGION'),
+        forcePathStyle: cfg.get('S3_FORCE_PATH_STYLE'),
+        credentials: { accessKeyId: cfg.get('S3_ACCESS_KEY')!, secretAccessKey: cfg.get('S3_SECRET_KEY')! },
+      });
+    }
+  }
+
+  url(key: string) {
+    return `${this.cfg.get('PUBLIC_FILES_URL').replace(/\/$/, '')}/${key}`;
+  }
+
+  newKey(folder: string, ext: string) {
+    const d = new Date();
+    return `${folder}/${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${randomToken(12)}.${ext}`;
+  }
+
+  /**
+   * Validates size and real file type, then stores under <folder>/<yyyy>/<mm>/<random>.<ext>.
+   * Accepts multer memory files (buffer) and disk files (path); disk files are streamed and removed afterwards.
+   */
+  async upload(kind: UploadKind, file: { buffer?: Buffer; path?: string; size: number } | undefined): Promise<StoredFile & { mime: string; size: number }> {
+    const rule = UPLOAD_KINDS[kind];
+    try {
+      if (!file || (!file.buffer?.length && !file.path) || !file.size) throw badRequest('file_required', 'فایلی ارسال نشده');
+      if (file.size > rule.maxBytes) throw badRequest('file_too_large', `حجم فایل حداکثر ${Math.round(rule.maxBytes / 1024 / 1024)} مگابایت است`);
+      const head = file.buffer ?? (await readHead(file.path!));
+      const mime = sniffMime(head);
+      if (!mime || !(rule.mimes as readonly string[]).includes(mime)) throw badRequest('file_type', 'نوع فایل مجاز نیست');
+      const key = this.newKey(rule.folder, EXT[mime]);
+      if (file.buffer) await this.put(key, file.buffer, mime);
+      else await this.putFile(key, file.path!, mime);
+      return { key, url: this.url(key), mime, size: file.size };
+    } finally {
+      if (file?.path) await unlink(file.path).catch(() => undefined);
+    }
+  }
+
+  /** Streams a file from disk (big PDFs / audio) without loading it into memory. */
+  async putFile(key: string, path: string, contentType: string) {
+    if (this.s3) {
+      const { size } = await stat(path);
+      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key, Body: createReadStream(path), ContentLength: size, ContentType: contentType, CacheControl: 'public, max-age=31536000, immutable' }));
+      return;
+    }
+    const dest = this.localPath(key);
+    await mkdir(dirname(dest), { recursive: true });
+    await writeFile(dest, createReadStream(path));
+  }
+
+  async get(key: string): Promise<Buffer> {
+    if (this.s3) {
+      const r = await this.s3.send(new GetObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key }));
+      return Buffer.from(await r.Body!.transformToByteArray());
+    }
+    return readFile(this.localPath(key));
+  }
+
+  async put(key: string, body: Buffer, contentType: string) {
+    if (this.s3) {
+      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key, Body: body, ContentType: contentType, CacheControl: 'public, max-age=31536000, immutable' }));
+      return;
+    }
+    const path = this.localPath(key);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, body);
+  }
+
+  async remove(key: string) {
+    if (this.s3) {
+      await this.s3.send(new DeleteObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key }));
+      return;
+    }
+    await unlink(this.localPath(key)).catch(() => undefined);
+  }
+
+  /** Turns a stored public URL back into its key (for deleting old files). */
+  keyFromUrl(url: string | null | undefined): string | null {
+    const base = this.cfg.get('PUBLIC_FILES_URL').replace(/\/$/, '') + '/';
+    return url && url.startsWith(base) ? url.slice(base.length) : null;
+  }
+
+  private localPath(key: string) {
+    const root = resolve(this.cfg.get('LOCAL_STORAGE_DIR'));
+    const p = resolve(join(root, normalize(key)));
+    if (!p.startsWith(root + '/') && !p.startsWith(root + '\\')) throw badRequest('bad_key', 'bad key');
+    return p;
+  }
+}
+
+async function readHead(path: string, n = 64): Promise<Buffer> {
+  const fh = await open(path, 'r');
+  try {
+    const buf = Buffer.alloc(n);
+    const { bytesRead } = await fh.read(buf, 0, n, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    await fh.close();
+  }
+}
+
+/**
+ * Files that must never be public (course videos). Local: PRIVATE_STORAGE_DIR, streamed by MediaController with a
+ * signed link. S3: the same bucket under private/ — keep that prefix out of the bucket's public-read policy.
+ */
+@Injectable()
+export class PrivateStorage {
+  private readonly s3?: S3Client;
+  constructor(private cfg: AppConfig) {
+    if (cfg.get('STORAGE_DRIVER') === 's3') {
+      this.s3 = new S3Client({ endpoint: cfg.get('S3_ENDPOINT'), region: cfg.get('S3_REGION'), forcePathStyle: cfg.get('S3_FORCE_PATH_STYLE'), credentials: { accessKeyId: cfg.get('S3_ACCESS_KEY')!, secretAccessKey: cfg.get('S3_SECRET_KEY')! } });
+    }
+  }
+  get isS3() {
+    return !!this.s3;
+  }
+
+  async putFile(key: string, path: string, contentType: string) {
+    if (this.s3) {
+      const { size } = await stat(path);
+      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}`, Body: createReadStream(path), ContentLength: size, ContentType: contentType }));
+      return;
+    }
+    const dest = this.localPath(key);
+    await mkdir(dirname(dest), { recursive: true });
+    await writeFile(dest, createReadStream(path));
+  }
+
+  async remove(key: string) {
+    if (this.s3) await this.s3.send(new DeleteObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}` }));
+    else await unlink(this.localPath(key)).catch(() => undefined);
+  }
+
+  /** S3 only: a time-limited direct link. */
+  async presign(key: string, seconds: number) {
+    const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
+    return getSignedUrl(this.s3!, new GetObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}` }), { expiresIn: seconds });
+  }
+
+  localPath(key: string) {
+    const root = resolve(this.cfg.get('PRIVATE_STORAGE_DIR'));
+    const p = resolve(join(root, normalize(key)));
+    if (!p.startsWith(root + '/') && !p.startsWith(root + '\\')) throw badRequest('bad_key', 'bad key');
+    return p;
+  }
+}

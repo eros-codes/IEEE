@@ -1,0 +1,263 @@
+import { Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/auth.types';
+import { pageArgs, paged } from '../common/dto/common.dto';
+import { badRequest, forbidden, notFound } from '../common/errors';
+import { sanitizeBody } from '../common/utils/html';
+import { uniqueSlug } from '../common/utils/slug';
+import { Prisma } from '../generated/prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import { CourseAccess } from './course-access';
+import { AdminCoursesQuery, AttachmentDto, CourseDto, CoursesQuery, CurriculumDto, InstructorsDto, ReviewDto } from './courses.dto';
+import { VodService } from './vod.service';
+
+const CARD = {
+  id: true, slug: true, titleFa: true, titleEn: true, summaryFa: true, summaryEn: true, coverUrl: true, level: true, contentLang: true,
+  price: true, listPrice: true, memberPrice: true, hasCertificate: true, isFeatured: true, publishedAt: true,
+  courseInstructors: { orderBy: { sortOrder: 'asc' }, select: { speaker: { select: { id: true, fullNameFa: true, fullNameEn: true, photoUrl: true, headlineFa: true } } } },
+} satisfies Prisma.CourseSelect;
+
+/** Lessons & total minutes per course, counting only lessons whose video is ready. */
+async function stats(prisma: PrismaService, ids: bigint[]) {
+  if (!ids.length) return new Map<bigint, { lessons: number; seconds: number; students: number }>();
+  const rows = await prisma.$queryRaw<{ course_id: bigint; lessons: bigint; seconds: bigint | null }[]>`
+    SELECT s.course_id, COUNT(l.id) AS lessons, SUM(l.duration_seconds) AS seconds
+    FROM course_sections s JOIN course_lessons l ON l.section_id = s.id
+    WHERE s.course_id = ANY(${ids}) AND l.video_status = 'ready' GROUP BY s.course_id`;
+  const students = await prisma.enrollment.groupBy({ by: ['courseId'], where: { courseId: { in: ids }, status: 'active' }, _count: { _all: true } });
+  return new Map(ids.map((id) => {
+    const r = rows.find((x) => x.course_id === id);
+    return [id, { lessons: Number(r?.lessons ?? 0), seconds: Number(r?.seconds ?? 0), students: students.find((s) => s.courseId === id)?._count._all ?? 0 }];
+  }));
+}
+const shapeCard = <T extends { courseInstructors: { speaker: unknown }[] }>({ courseInstructors, ...c }: T) => ({ ...c, instructors: courseInstructors.map((i) => i.speaker) });
+
+@Injectable()
+export class CoursesService {
+  constructor(private prisma: PrismaService, private access: CourseAccess, private audit: AuditService, private vod: VodService, private storage: StorageService) {}
+
+  // ───────── public ─────────
+  async listPublic(q: CoursesQuery) {
+    const where: Prisma.CourseWhereInput = {
+      status: 'published', level: q.level, isFeatured: q.featured, ...(q.free ? { price: 0n } : {}),
+      ...(q.q ? { OR: [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }, { summaryFa: { contains: q.q, mode: 'insensitive' } }] } : {}),
+    };
+    const [rows, total] = await Promise.all([this.prisma.course.findMany({ where, select: CARD, orderBy: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }], ...pageArgs(q) }), this.prisma.course.count({ where })]);
+    const st = await stats(this.prisma, rows.map((r) => r.id));
+    return paged(rows.map((r) => ({ ...shapeCard(r), ...st.get(r.id) })), total, q);
+  }
+
+  /** Course page: curriculum titles only (no video ids); free-preview lessons are marked. */
+  async getPublic(slug: string, viewer?: AuthUser) {
+    const c = await this.prisma.course.findFirst({
+      where: { slug, status: 'published' },
+      select: {
+        ...CARD, descriptionFa: true, descriptionEn: true, prerequisitesFa: true, prerequisitesEn: true, outcomesFa: true, outcomesEn: true,
+        courseSections: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, titleFa: true, titleEn: true, courseLessons: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, titleFa: true, titleEn: true, durationSeconds: true, isFreePreview: true, videoStatus: true } } } },
+      },
+    });
+    if (!c) throw notFound('course_not_found', 'دوره پیدا نشد');
+    const [st, exam, mine] = await Promise.all([
+      stats(this.prisma, [c.id]),
+      this.prisma.exam.findFirst({ where: { courseId: c.id, isActive: true }, select: { passingScore: true, timeLimitMinutes: true, maxAttempts: true, questionsPerAttempt: true, _count: { select: { examQuestions: true } } } }),
+      viewer ? this.prisma.enrollment.findUnique({ where: { courseId_userId: { courseId: c.id, userId: viewer.id } }, select: { id: true, status: true, completedAt: true } }) : null,
+    ]);
+    const { courseSections, ...rest } = shapeCard(c);
+    return {
+      ...rest, ...st.get(c.id),
+      sections: courseSections.map((s) => ({ ...s, lessons: s.courseLessons.filter((l) => l.videoStatus === 'ready').map(({ videoStatus, ...l }) => l), courseLessons: undefined })),
+      exam: exam ? { passingScore: exam.passingScore, timeLimitMinutes: exam.timeLimitMinutes, maxAttempts: exam.maxAttempts, questions: exam.questionsPerAttempt ?? exam._count.examQuestions } : null,
+      myEnrollment: mine && mine.status !== 'refunded' ? mine : null,
+    };
+  }
+
+  // ───────── admin ─────────
+  async listAdmin(u: AuthUser, q: AdminCoursesQuery) {
+    const where: Prisma.CourseWhereInput = { AND: [await this.access.manageableWhere(u), { status: q.status }, q.q ? { titleFa: { contains: q.q, mode: 'insensitive' } } : {}] };
+    const [rows, total] = await Promise.all([
+      this.prisma.course.findMany({ where, select: { ...CARD, status: true, submittedAt: true, reviewNote: true, updatedAt: true }, orderBy: { updatedAt: 'desc' }, ...pageArgs(q) }),
+      this.prisma.course.count({ where }),
+    ]);
+    const ids = rows.map((r) => r.id);
+    const [st, revenue, counts] = await Promise.all([
+      stats(this.prisma, ids),
+      this.prisma.enrollment.groupBy({ by: ['courseId'], where: { courseId: { in: ids }, status: 'active' }, _sum: { amount: true } }),
+      // the tabs' counters, within what this person may see
+      this.prisma.course.groupBy({ by: ['status'], where: await this.access.manageableWhere(u), _count: { _all: true } }),
+    ]);
+    return {
+      ...paged(rows.map((r) => ({ ...shapeCard(r), ...st.get(r.id), revenue: (revenue.find((x) => x.courseId === r.id)?._sum.amount ?? 0n).toString() })), total, q),
+      counts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])),
+    };
+  }
+
+  /** For the admin course page: buyers, completions and money (refunded sales left out). */
+  async adminStats(u: AuthUser, id: bigint) {
+    if (!this.access.isAdmin(u)) throw forbidden();
+    const [active, refunded, completed, money, passed] = await Promise.all([
+      this.prisma.enrollment.count({ where: { courseId: id, status: 'active' } }),
+      this.prisma.enrollment.count({ where: { courseId: id, status: 'refunded' } }),
+      this.prisma.enrollment.count({ where: { courseId: id, status: 'active', completedAt: { not: null } } }),
+      this.prisma.enrollment.aggregate({ where: { courseId: id, status: 'active' }, _sum: { amount: true } }),
+      this.prisma.examAttempt.groupBy({ by: ['enrollmentId'], where: { enrollment: { courseId: id }, passed: true } }).then((r) => r.length),
+    ]);
+    return { students: active, refunded, completed, passed, revenue: (money._sum.amount ?? 0n).toString() };
+  }
+
+  async getAdmin(u: AuthUser, id: bigint) {
+    if (!(await this.access.canEdit(u, id)) && !(await this.access.isInstructor(u, id))) throw (await this.prisma.course.findUnique({ where: { id } })) ? forbidden() : notFound();
+    return this.prisma.course.findUniqueOrThrow({
+      where: { id },
+      include: {
+        courseInstructors: { orderBy: { sortOrder: 'asc' }, include: { speaker: { select: { id: true, fullNameFa: true, photoUrl: true, userId: true } } } },
+        courseSections: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { courseLessons: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { lessonAttachments: true, _count: { select: { lessonProgresses: true } } }, omit: { videoAssetId: true } } } },
+        reviewedBy2: { select: { firstNameFa: true, lastNameFa: true } },
+      },
+    });
+  }
+
+  private data(d: CourseDto, admin: boolean, cur?: { price: bigint; listPrice: bigint | null; memberPrice: bigint | null; isFeatured: boolean; sortOrder: number }) {
+    const price = admin ? d.price ?? cur?.price ?? 0n : cur?.price ?? 0n;
+    const memberPrice = admin ? (d.memberPrice === undefined ? cur?.memberPrice ?? null : d.memberPrice) : cur?.memberPrice ?? null;
+    const listPrice = admin ? (d.listPrice === undefined ? cur?.listPrice ?? null : d.listPrice) : cur?.listPrice ?? null;
+    if (memberPrice !== null && memberPrice > price) throw badRequest('member_price', 'قیمت اعضا نباید از قیمت عادی بیشتر باشد');
+    if (listPrice !== null && listPrice <= price) throw badRequest('list_price', 'قیمت قبلی باید از قیمت فعلی بیشتر باشد');
+    return {
+      titleFa: d.titleFa, titleEn: d.titleEn ?? null, summaryFa: d.summaryFa ?? null, summaryEn: d.summaryEn ?? null,
+      descriptionFa: d.descriptionFa ? sanitizeBody(d.descriptionFa) : null, descriptionEn: d.descriptionEn ? sanitizeBody(d.descriptionEn) : null,
+      prerequisitesFa: d.prerequisitesFa ?? null, prerequisitesEn: d.prerequisitesEn ?? null, outcomesFa: d.outcomesFa ?? null, outcomesEn: d.outcomesEn ?? null,
+      coverUrl: d.coverUrl ?? null, level: d.level ?? null, contentLang: d.contentLang ?? 'fa', hasCertificate: d.hasCertificate ?? true,
+      price, memberPrice, listPrice,
+      isFeatured: admin ? d.isFeatured ?? cur?.isFeatured ?? false : cur?.isFeatured ?? false,
+      sortOrder: admin ? d.sortOrder ?? cur?.sortOrder ?? 0 : cur?.sortOrder ?? 0,
+    };
+  }
+
+  /** Admins create any course; an instructor (courses.manage_own) creates one with themselves as instructor. */
+  async create(u: AuthUser, d: CourseDto) {
+    const admin = this.access.isAdmin(u);
+    const sp = admin ? null : await this.access.mySpeakerId(u);
+    if (!admin && !sp) throw badRequest('no_speaker_profile', 'پروفایل مدرس شما ساخته نشده؛ با ادمین تماس بگیرید');
+    if (d.slug && (await this.prisma.course.findUnique({ where: { slug: d.slug } }))) throw badRequest('slug_taken', 'این نامک قبلاً استفاده شده است');
+    const slug = d.slug ?? (await uniqueSlug(d.titleEn || d.titleFa, async (s) => !!(await this.prisma.course.findUnique({ where: { slug: s } })), 'course'));
+    const c = await this.prisma.course.create({ data: { ...this.data(d, admin), slug, createdBy: u.id, ...(sp ? { courseInstructors: { create: [{ speakerId: sp, canEdit: true }] } } : {}) } });
+    await this.audit.log({ actorId: u.id, action: 'course.create', entityType: 'courses', entityId: c.id });
+    return this.getAdmin(u, c.id);
+  }
+
+  async update(u: AuthUser, id: bigint, d: CourseDto) {
+    await this.access.assertEdit(u, id);
+    const cur = await this.prisma.course.findUniqueOrThrow({ where: { id } });
+    if (d.slug && d.slug !== cur.slug && (await this.prisma.course.findUnique({ where: { slug: d.slug } }))) throw badRequest('slug_taken', 'این نامک قبلاً استفاده شده است');
+    await this.prisma.course.update({ where: { id }, data: { ...this.data(d, this.access.isAdmin(u), cur), slug: d.slug ?? cur.slug, updatedAt: new Date() } });
+    await this.audit.log({ actorId: u.id, action: 'course.update', entityType: 'courses', entityId: id });
+    return this.getAdmin(u, id);
+  }
+
+  /** Sections/lessons with an id are kept & reordered; missing ones are deleted unless a student already has progress on them. */
+  async setCurriculum(u: AuthUser, id: bigint, d: CurriculumDto) {
+    await this.access.assertEdit(u, id);
+    const cur = await this.prisma.courseSection.findMany({ where: { courseId: id }, include: { courseLessons: { include: { _count: { select: { lessonProgresses: true } } } } } });
+    const curLessons = cur.flatMap((s) => s.courseLessons);
+    const keepS = new Set(d.sections.filter((s) => s.id).map((s) => s.id!.toString()));
+    const keepL = new Set(d.sections.flatMap((s) => s.lessons).filter((l) => l.id).map((l) => l.id!.toString()));
+    for (const s of d.sections) {
+      if (s.id && !cur.some((c) => c.id === s.id)) throw badRequest('bad_section', 'فصل متعلق به این دوره نیست');
+      for (const l of s.lessons) if (l.id && !curLessons.some((c) => c.id === l.id)) throw badRequest('bad_lesson', 'درس متعلق به این دوره نیست');
+    }
+    const dropL = curLessons.filter((l) => !keepL.has(l.id.toString()));
+    if (dropL.some((l) => l._count.lessonProgresses > 0)) throw badRequest('lesson_has_progress', 'درسی که دانشجو دیده حذف نمی‌شود');
+    const dropS = cur.filter((s) => !keepS.has(s.id.toString()));
+    await this.prisma.$transaction(async (tx) => {
+      // lessons may move between sections: place every kept lesson first, then delete what's gone
+      for (const [si, s] of d.sections.entries()) {
+        const sec = s.id
+          ? await tx.courseSection.update({ where: { id: s.id }, data: { titleFa: s.titleFa, titleEn: s.titleEn ?? null, sortOrder: si } })
+          : await tx.courseSection.create({ data: { courseId: id, titleFa: s.titleFa, titleEn: s.titleEn ?? null, sortOrder: si } });
+        for (const [li, l] of s.lessons.entries()) {
+          const data = { sectionId: sec.id, titleFa: l.titleFa, titleEn: l.titleEn ?? null, descriptionFa: l.descriptionFa ?? null, descriptionEn: l.descriptionEn ?? null, isFreePreview: l.isFreePreview ?? false, sortOrder: li };
+          if (l.id) await tx.courseLesson.update({ where: { id: l.id }, data });
+          else await tx.courseLesson.create({ data });
+        }
+      }
+      await tx.lessonAttachment.deleteMany({ where: { lessonId: { in: dropL.map((l) => l.id) } } });
+      await tx.courseLesson.deleteMany({ where: { id: { in: dropL.map((l) => l.id) } } });
+      await tx.courseSection.deleteMany({ where: { id: { in: dropS.map((s) => s.id) } } });
+      await tx.course.update({ where: { id }, data: { updatedAt: new Date() } });
+    });
+    for (const l of dropL) if (l.videoAssetId) await this.vod.removeAsset(l.videoAssetId);
+    return this.getAdmin(u, id);
+  }
+
+  async setInstructors(u: AuthUser, id: bigint, d: InstructorsDto) {
+    if (!this.access.isAdmin(u)) throw forbidden();
+    if (new Set(d.items.map((i) => i.speakerId.toString())).size !== d.items.length) throw badRequest('duplicate_instructor', 'یک مدرس دو بار آمده');
+    if ((await this.prisma.speaker.count({ where: { id: { in: d.items.map((i) => i.speakerId) } } })) !== d.items.length) throw badRequest('unknown_speaker', 'مدرس پیدا نشد');
+    const total = d.items.reduce((s, i) => s + (i.revenueSharePercent ?? 0), 0);
+    if (total > 100) throw badRequest('share_over_100', 'جمع سهم مدرس‌ها بیشتر از ۱۰۰٪ است');
+    await this.prisma.$transaction([
+      this.prisma.courseInstructor.deleteMany({ where: { courseId: id } }),
+      this.prisma.courseInstructor.createMany({ data: d.items.map((i, k) => ({ courseId: id, speakerId: i.speakerId, canEdit: i.canEdit ?? true, revenueSharePercent: i.revenueSharePercent ?? null, sortOrder: k })) }),
+    ]);
+    await this.audit.log({ actorId: u.id, action: 'course.instructors', entityType: 'course_instructors', entityId: id, details: { items: d.items.map((i) => `${i.speakerId}:${i.revenueSharePercent ?? 0}%`) } });
+    return this.getAdmin(u, id);
+  }
+
+  async addAttachment(u: AuthUser, lessonId: bigint, d: AttachmentDto) {
+    await this.access.assertEdit(u, await this.access.courseOfLesson(lessonId));
+    if (!d.fileUrl.startsWith(this.storage.url('attachments/'))) throw badRequest('bad_file', 'فایل را از طریق آپلود پیوست بفرستید');
+    return this.prisma.lessonAttachment.create({ data: { lessonId, title: d.title, fileUrl: d.fileUrl } });
+  }
+  async removeAttachment(u: AuthUser, id: bigint) {
+    const a = await this.prisma.lessonAttachment.findUnique({ where: { id } });
+    if (!a) throw notFound();
+    await this.access.assertEdit(u, await this.access.courseOfLesson(a.lessonId));
+    await this.prisma.lessonAttachment.delete({ where: { id } });
+    const k = this.storage.keyFromUrl(a.fileUrl);
+    if (k) await this.storage.remove(k).catch(() => undefined);
+    return { ok: true };
+  }
+
+  // ───────── review workflow ─────────
+  /** Instructor: draft / changes_requested → in_review. Needs at least one lesson with a ready video. */
+  async submit(u: AuthUser, id: bigint) {
+    await this.access.assertEdit(u, id);
+    const c = await this.prisma.course.findUniqueOrThrow({ where: { id } });
+    if (!['draft', 'changes_requested'].includes(c.status)) throw badRequest('bad_status', 'این دوره در حال بررسی یا منتشرشده است');
+    const ready = await this.prisma.courseLesson.count({ where: { section: { courseId: id }, videoStatus: 'ready' } });
+    if (!ready) throw badRequest('no_lessons', 'حداقل یک درس با ویدیوی آماده لازم است');
+    await this.prisma.course.update({ where: { id }, data: { status: 'in_review', submittedAt: new Date() } });
+    await this.audit.log({ actorId: u.id, action: 'course.submit', entityType: 'courses', entityId: id });
+    return { ok: true };
+  }
+
+  /** courses.publish: approve (→ published) or ask for changes with a note. Admins may publish a draft directly. */
+  async review(u: AuthUser, id: bigint, d: ReviewDto) {
+    if (!this.access.has(u, 'courses.publish')) throw forbidden();
+    const c = await this.prisma.course.findUnique({ where: { id } });
+    if (!c) throw notFound();
+    const allowed = d.decision === 'approve' ? ['in_review', 'changes_requested', 'draft', 'archived'] : ['in_review'];
+    if (!allowed.includes(c.status)) throw badRequest('bad_status', 'این دوره در وضعیت مناسب برای این کار نیست');
+    if (d.decision === 'request_changes' && !d.note) throw badRequest('note_required', 'توضیح تغییرات لازم را بنویسید');
+    if (d.decision === 'approve' && !(await this.prisma.courseLesson.count({ where: { section: { courseId: id }, videoStatus: 'ready' } }))) throw badRequest('no_lessons', 'حداقل یک درس با ویدیوی آماده لازم است');
+    await this.prisma.course.update({
+      where: { id },
+      data: d.decision === 'approve' ? { status: 'published', publishedAt: c.publishedAt ?? new Date(), reviewedBy: u.id, reviewNote: d.note ?? null } : { status: 'changes_requested', reviewedBy: u.id, reviewNote: d.note },
+    });
+    await this.audit.log({ actorId: u.id, action: `course.${d.decision}`, entityType: 'courses', entityId: id, details: d.note ? { note: d.note } : undefined });
+    return { ok: true };
+  }
+
+  async archive(u: AuthUser, id: bigint, archived: boolean) {
+    if (!this.access.isAdmin(u)) throw forbidden();
+    const c = await this.prisma.course.findUnique({ where: { id } });
+    if (!c) throw notFound();
+    if (archived && c.status !== 'published') throw badRequest('bad_status', 'فقط دورهٔ منتشرشده بایگانی می‌شود');
+    if (!archived && c.status !== 'archived') throw badRequest('bad_status', 'دوره بایگانی نیست');
+    // archived: hidden from the catalogue, enrolled students keep access
+    await this.prisma.course.update({ where: { id }, data: { status: archived ? 'archived' : 'published' } });
+    await this.audit.log({ actorId: u.id, action: archived ? 'course.archive' : 'course.unarchive', entityType: 'courses', entityId: id });
+    return { ok: true };
+  }
+}

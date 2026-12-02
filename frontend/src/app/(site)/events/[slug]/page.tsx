@@ -1,0 +1,372 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getEvent, getLeaderboard, listEvents } from '@/lib/content';
+import type { EventDetail, EventSessionRow, EventSpeakerRow } from '@/lib/content-types';
+import { LEVEL_LABEL, PHASE_LABEL, SESSION_LABEL, TYPE_LABEL, eventHref, ongoingDay, phaseOf, typeLine } from '@/lib/events';
+import { dateShort, faDigits, time, weekday } from '@/lib/fa';
+import { SITE_URL } from '@/lib/site';
+import { EventCard } from '@/components/events/EventCard';
+import { CompetitionTabs } from '@/components/events/CompetitionTabs';
+import { Leaderboard } from '@/components/events/Leaderboard';
+import { RegisterBox } from '@/components/events/RegisterBox';
+import { SpeakerCard } from '@/components/events/SpeakerCard';
+import { SubmissionCall } from '@/components/events/SubmissionCall';
+import { Breadcrumb } from '@/components/site/PageIntro';
+import { Cover } from '@/components/ui/Cover';
+import { Icon } from '@/components/ui/Icon';
+import { Pill } from '@/components/ui/Pill';
+import styles from './detail.module.css';
+
+export const revalidate = 600;
+/** Events are rendered on first visit and cached (ISR); new slugs need no rebuild. */
+export function generateStaticParams() {
+  return [];
+}
+
+type Params = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const e = await getEvent(decodeURIComponent((await params).slug));
+  if (!e) return { title: 'رویداد پیدا نشد' };
+  const url = eventHref(e.slug);
+  return {
+    title: e.titleFa,
+    description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', url, title: e.titleFa, description: e.summaryFa ?? undefined, images: e.coverUrl ? [{ url: e.coverUrl }] : undefined },
+  };
+}
+
+export default async function EventPage({ params }: Params) {
+  const e = await getEvent(decodeURIComponent((await params).slug));
+  if (!e) notFound();
+  const now = Date.now();
+  const phase = phaseOf(e, now);
+  const isConf = e.eventType === 'conference';
+  const isComp = e.eventType === 'competition';
+  const [related, board] = await Promise.all([
+    listEvents({ when: 'upcoming', pageSize: 4 }).then((r) => r.items.filter((x) => x.id !== e.id).slice(0, 3)).catch(() => []),
+    isComp ? getLeaderboard(e.slug) : Promise.resolve(null),
+  ]);
+  const instructors = e.speakers.filter((s) => s.role === 'instructor' || s.role === 'mentor');
+  const speakers = e.speakers.filter((s) => s.role === 'speaker' || s.role === 'host');
+  const judges = e.speakers.filter((s) => s.role === 'judge');
+  const outcomes = (e.outcomesFa ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const day = phase === 'ongoing' ? ongoingDay(e, now) : null;
+
+  const about = (e.descriptionFa || outcomes.length > 0) && (
+    <section className={styles.panel} aria-labelledby="about">
+      <h2 id="about">دربارهٔ {TYPE_LABEL[e.eventType]}</h2>
+      {e.descriptionFa && <div className="prose" dangerouslySetInnerHTML={{ __html: e.descriptionFa }} />}
+      {outcomes.length > 0 && (
+        <ul className={styles.outcomes}>
+          {outcomes.map((o) => (
+            <li key={o}>
+              <Icon name="check" size={16} />
+              {o}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  return (
+    <article className={styles.page}>
+      <JsonLd e={e} />
+      <div className="wrap">
+        <div className={styles.coverWrap}>
+          <Cover src={e.coverUrl} alt="" className={styles.cover} eager label="عکس رویداد" />
+          {(phase !== 'upcoming' || day) && (
+            <Pill tone={phase === 'ongoing' ? 'ok' : phase === 'cancelled' ? 'danger' : 'muted'} className={styles.coverPill}>
+              {PHASE_LABEL[phase]}
+              {day && ` · ${day}`}
+            </Pill>
+          )}
+        </div>
+
+        <div className={styles.grid}>
+          <div className={styles.main}>
+            <header className={styles.head}>
+              <Breadcrumb items={[{ href: '/events', label: 'رویدادها' }, { href: `/events?type=${e.eventType}`, label: `${TYPE_LABEL[e.eventType]}‌ها` }, { label: e.titleFa }]} />
+              <div className={styles.tags}>
+                <span className={styles.tagMain}>{typeLine(e, e.sessions.length)}</span>
+                {isComp && e.minTeamSize && e.maxTeamSize && (
+                  <span className={styles.tag}>
+                    {faDigits(e.minTeamSize)} تا {faDigits(e.maxTeamSize)} نفر
+                  </span>
+                )}
+                {isComp && board && board.rows.length > 0 && <span className={styles.tag}>{faDigits(board.rows.length)} تیم</span>}
+                {e.level && <span className={styles.tag}>{LEVEL_LABEL[e.level]}</span>}
+                {isConf && e.sessions.length > 0 && sameDayAll(e.sessions) && <span className={styles.tag}>یک‌روزه</span>}
+                {!e.isOnline && !isComp && <span className={styles.tag}>حضوری</span>}
+                {e.hasCertificate && <span className={styles.tag}>گواهی حضور</span>}
+              </div>
+              <h1 className={styles.title}>{e.titleFa}</h1>
+              {e.summaryFa && <p className={styles.lead}>{e.summaryFa}</p>}
+              {phase === 'cancelled' && (
+                <p className={styles.cancelled} role="status">
+                  <Icon name="alert" size={18} />
+                  این رویداد لغو شده. اگه هزینه پرداخت کرده بودی، شاخه برای بازگشت پول باهات تماس می‌گیره.
+                </p>
+              )}
+            </header>
+
+            {isComp ? (
+              <CompetitionTabs
+                tabs={[
+                  ...(board && (board.rows.length > 0 || phase !== 'upcoming')
+                    ? [{ id: 'live', label: phase === 'ongoing' ? 'نتایج زنده' : 'نتایج', body: <Leaderboard slug={e.slug} initial={board} live={phase === 'ongoing'} /> }]
+                    : []),
+                  {
+                    id: 'about',
+                    label: 'معرفی و قوانین',
+                    body: (
+                      <>
+                        {about || <p className={styles.muted}>جزئیات قوانین به‌زودی اعلام می‌شه.</p>}
+                        {e.sessions.length > 1 && <Sessions sessions={e.sessions} now={now} title="برنامهٔ مسابقه" />}
+                        {judges.length > 0 && <People title="داورها" people={judges} />}
+                      </>
+                    ),
+                  },
+                  ...(board && board.rows.length > 0
+                    ? [
+                        {
+                          id: 'teams',
+                          label: `تیم‌ها (${faDigits(board.rows.length)})`,
+                          body: (
+                            <section className={styles.panel} aria-label="تیم‌های شرکت‌کننده">
+                              <ul className={styles.teams}>
+                                {[...board.rows].sort((a, b) => a.name.localeCompare(b.name, 'fa')).map((r) => (
+                                  <li key={r.key}>
+                                    <Icon name="users" size={16} />
+                                    <bdi>{r.name}</bdi>
+                                  </li>
+                                ))}
+                              </ul>
+                            </section>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            ) : isConf ? (
+              <>
+                {speakers.length > 0 && <People title="سخنران‌ها" people={speakers} grid />}
+                {e.sessions.length > 0 && <Agenda e={e} />}
+                {e.submissionsCloseAt && <SubmissionCall slug={e.slug} closesAt={e.submissionsCloseAt} />}
+                {about}
+              </>
+            ) : (
+              <>
+                {about}
+                {e.sessions.length > 1 && <Sessions sessions={e.sessions} now={now} />}
+                {instructors.length > 0 && <People title={e.eventType === 'visit' ? 'همراه‌ها' : 'مدرس‌ها'} people={instructors} />}
+                {speakers.length > 0 && <People title="سخنران‌ها" people={speakers} />}
+                {e.submissionsCloseAt && <SubmissionCall slug={e.slug} closesAt={e.submissionsCloseAt} />}
+              </>
+            )}
+
+            {!e.isOnline && e.venueFa && (
+              <section className={styles.panel} aria-labelledby="venue">
+                <h2 id="venue">محل برگزاری</h2>
+                <p className={styles.venue}>
+                  <Icon name="pin" size={18} />
+                  {e.venueFa}
+                </p>
+                <a className={styles.mapLink} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venueFa} تبریز`)}`} target="_blank" rel="noopener noreferrer">
+                  مسیریابی روی نقشه
+                </a>
+              </section>
+            )}
+
+            {e.sponsors.length > 0 && (
+              <section className={styles.sponsors} aria-labelledby="sponsors">
+                <h2 id="sponsors">با حمایت</h2>
+                <ul>
+                  {e.sponsors.map((s) => (
+                    <li key={s.id}>
+                      {s.website ? (
+                        <a href={s.website} target="_blank" rel="noopener noreferrer sponsored" title={s.nameFa}>
+                          <SponsorMark s={s} />
+                        </a>
+                      ) : (
+                        <SponsorMark s={s} />
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          <aside className={styles.aside} aria-label="ثبت‌نام">
+            <RegisterBox event={stripForClient(e)} />
+          </aside>
+        </div>
+
+        {related.length > 0 && (
+          <section className={styles.related} aria-labelledby="related">
+            <div className={styles.relatedHead}>
+              <h2 id="related">اینا رو هم ببین</h2>
+              <Link href="/events" className={styles.more}>
+                همهٔ رویدادها
+                <Icon name="arrowNext" size={16} />
+              </Link>
+            </div>
+            <div className={styles.relatedGrid}>
+              {related.map((r) => (
+                <EventCard key={r.id} e={r} now={now} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Only what the registration box needs travels to the browser (the description HTML stays on the server). */
+function stripForClient(e: EventDetail) {
+  const { descriptionFa: _d, outcomesFa: _o, speakers: _s, sponsors: _sp, ...rest } = e;
+  return rest;
+}
+
+const sameDayAll = (s: EventSessionRow[]) => s.every((x) => dateShort(x.startsAt) === dateShort(s[0].startsAt));
+
+function Sessions({ sessions, now, title = 'جلسه‌ها' }: { sessions: EventSessionRow[]; now: number; title?: string }) {
+  const week = 7 * 86_400_000;
+  // the next session that hasn't ended is "this week" when it's within 7 days
+  const next = sessions.find((s) => new Date(s.endsAt).getTime() > now);
+  return (
+    <section className={styles.panel} aria-labelledby="sessions">
+      <div className={styles.panelHead}>
+        <h2 id="sessions">{title}</h2>
+        <span className={styles.muted}>{faDigits(sessions.length)} جلسه</span>
+      </div>
+      <ol className={styles.timeline}>
+        {sessions.map((s, i) => {
+          const done = new Date(s.endsAt).getTime() <= now;
+          const soon = s === next && new Date(s.startsAt).getTime() - now < week;
+          return (
+            <li key={s.id} className={done ? styles.done : soon ? styles.soon : undefined}>
+              <span className={styles.num}>{faDigits(i + 1)}</span>
+              <div className={styles.sessionBody}>
+                <strong>{s.titleFa || `جلسهٔ ${faDigits(i + 1)}`}</strong>
+                <span>
+                  {dateShort(s.startsAt)} · {weekday(s.startsAt)} {time(s.startsAt)} تا {time(s.endsAt)}
+                  {s.venueFa && ` · ${s.venueFa}`}
+                </span>
+              </div>
+              <span className={styles.state}>{done ? 'برگزار شد' : soon ? 'این هفته' : 'پیش‌رو'}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function Agenda({ e }: { e: EventDetail }) {
+  const byDay = new Map<string, EventSessionRow[]>();
+  for (const s of e.sessions) {
+    const k = dateShort(s.startsAt);
+    byDay.set(k, [...(byDay.get(k) ?? []), s]);
+  }
+  const names = (id: string) =>
+    e.speakers
+      .filter((p) => p.sessionId === id)
+      .map((p) => p.fullNameFa)
+      .join('، ');
+  return (
+    <section className={styles.agenda} aria-labelledby="agenda">
+      {[...byDay].map(([dayLabel, list], di) => (
+        <div key={dayLabel}>
+          <div className={styles.agendaHead}>
+            <h2 id={di === 0 ? 'agenda' : undefined}>{di === 0 ? 'برنامهٔ همایش' : `روز ${faDigits(di + 1)}`}</h2>
+            <span className={styles.muted}>{dateShort(list[0].startsAt)} {list[0].startsAt && weekday(list[0].startsAt)}</span>
+          </div>
+          <ol className={styles.agendaList}>
+            {list.map((s) => {
+              const who = names(s.id);
+              const quiet = s.sessionType === 'break' || (s.sessionType === 'ceremony' && !who);
+              return (
+                <li key={s.id} className={quiet ? styles.quiet : undefined} data-type={s.sessionType}>
+                  <time className={`${styles.at} mono`} dateTime={s.startsAt}>
+                    {time(s.startsAt)}
+                  </time>
+                  <div className={styles.agendaBody}>
+                    <strong>{s.titleFa || SESSION_LABEL[s.sessionType]}</strong>
+                    {who && <span>{who}</span>}
+                  </div>
+                  {!quiet && s.sessionType !== 'session' && <span className={styles.kind}>{SESSION_LABEL[s.sessionType]}</span>}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function People({ title, people, grid }: { title: string; people: EventSpeakerRow[]; grid?: boolean }) {
+  // a speaker may appear once per session; show each person once
+  const seen = new Set<string>();
+  const list = people.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
+  return grid ? (
+    <section aria-label={title} className={styles.peopleBlock}>
+      <h2 className={styles.blockTitle}>{title}</h2>
+      <ul className={styles.peopleGrid}>
+        {list.map((p) => (
+          <li key={p.id}>
+            <SpeakerCard p={p} variant="card" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ) : (
+    <section className={styles.panel} aria-label={title}>
+      <h2>{title}</h2>
+      <ul className={styles.peopleRow}>
+        {list.map((p) => (
+          <li key={p.id}>
+            <SpeakerCard p={p} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SponsorMark({ s }: { s: EventDetail['sponsors'][number] }) {
+  return s.logoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={s.logoUrl} alt={s.nameFa} loading="lazy" />
+  ) : (
+    <span>{s.nameFa}</span>
+  );
+}
+
+function JsonLd({ e }: { e: EventDetail }) {
+  const url = `${SITE_URL}${eventHref(e.slug)}`;
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'Event',
+    name: e.titleFa,
+    description: e.summaryFa ?? undefined,
+    startDate: e.startsAt,
+    endDate: e.endsAt,
+    url,
+    image: e.coverUrl ? [new URL(e.coverUrl, SITE_URL).toString()] : undefined,
+    eventStatus: e.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
+    eventAttendanceMode: e.isOnline ? 'https://schema.org/OnlineEventAttendanceMode' : 'https://schema.org/OfflineEventAttendanceMode',
+    location: e.isOnline ? { '@type': 'VirtualLocation', url } : { '@type': 'Place', name: e.venueFa ?? 'دانشگاه تبریز', address: { '@type': 'PostalAddress', addressLocality: 'تبریز', addressCountry: 'IR' } },
+    organizer: { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
+    offers: { '@type': 'Offer', url, price: e.price, priceCurrency: 'IRR', availability: e.registration.state === 'open' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut' },
+  };
+  // "<" is escaped so a title can never close the script tag
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
+}

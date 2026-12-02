@@ -1,0 +1,44 @@
+.call {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  align-items: center;
+  padding: 22px 24px;
+  border: 1px solid color-mix(in srgb, var(--copper) 40%, var(--line));
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  scroll-margin-top: calc(var(--header-h) + 20px);
+}
+.icon { width: 48px; height: 48px; border-radius: var(--radius); display: inline-flex; align-items: center; justify-content: center; background: var(--copper-soft); color: var(--copper); }
+.text { display: flex; flex-direction: column; gap: 4px; }
+.text h2 { font-size: 17px; }
+.text p { font-size: 14px; }
+.mine { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px !important; color: var(--brand-ink) !important; }
+.mine[data-status="accepted"] { color: var(--ok) !important; }
+.mine[data-status="rejected"] { color: var(--danger) !important; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) { border-color: var(--copper); color: var(--copper); }
+.btn:disabled { opacity: .6; cursor: wait; }
+.form { display: flex; flex-direction: column; gap: 18px; }
+.file { display: flex; align-items: center; gap: 10px; }
+.fileName { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.fileName svg { color: var(--brand); }
+.fileName button { border: 0; background: none; color: var(--danger); cursor: pointer; font-size: 13px; }
+@media (max-width: 767px) {
+  .call { grid-template-columns: auto minmax(0, 1fr); padding: 18px; }
+  .btn { grid-column: 1 / -1; justify-content: center; }
+}

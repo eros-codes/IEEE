@@ -1,0 +1,13 @@
+.cover { display: flex; aspect-ratio: 3 / 4; border-radius: var(--radius); overflow: hidden; }
+.cover img { width: 100%; height: 100%; object-fit: cover; }
+.art { flex-direction: column; justify-content: space-between; padding: 14px; background: var(--brand); color: #FFFFFF; }
+.plain { background-color: var(--sunk); background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line2) 45%, transparent) 10px 11px); color: var(--muted); }
+.art small { font-size: 10.5px; opacity: .85; }
+.art b { font-size: 40px; line-height: 1.1; }
+.art span { font-size: 17px; font-weight: 700; align-self: flex-end; }
+.plain b { color: color-mix(in srgb, var(--ink) 30%, transparent); }
+.sm b { font-size: 30px; }
+.sm span { font-size: 14px; }
+.lg { padding: 20px; }
+.lg b { font-size: 60px; }
+.lg span { font-size: 26px; }

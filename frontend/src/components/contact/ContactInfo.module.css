@@ -1,0 +1,13 @@
+.box { padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.box h2 { font-size: 17px; margin-bottom: 6px; }
+.list { margin: 0; }
+.list > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.list > div:last-child { border-bottom: 0; }
+.list svg { grid-row: span 2; margin-top: 3px; color: var(--brand); }
+.list dt { font-size: 12.5px; color: var(--muted); }
+.list dd { margin: 2px 0 0; font-size: 14.5px; line-height: 1.85; color: var(--ink); overflow-wrap: anywhere; }
+.list dd a { color: var(--ink); }
+.list dd a:hover { color: var(--brand); }
+.social { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.more { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+.more a { color: var(--brand); font-weight: 600; }

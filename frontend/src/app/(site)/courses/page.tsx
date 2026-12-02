@@ -1,0 +1,136 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { listCourses } from '@/lib/content';
+import { faDigits } from '@/lib/fa';
+import { CourseCard } from '@/components/courses/CourseCard';
+import { PageIntro } from '@/components/site/PageIntro';
+import { Pagination } from '@/components/site/Pagination';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import events from '../events/events.module.css';
+import styles from './courses.module.css';
+
+const LEVELS = [
+  { value: '', label: 'همهٔ سطح‌ها' },
+  { value: 'beginner', label: 'مقدماتی' },
+  { value: 'intermediate', label: 'متوسط' },
+  { value: 'advanced', label: 'پیشرفته' },
+] as const;
+const PAGE_SIZE = 9;
+
+const PERKS: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'play', title: 'هر وقت خواستی ببین', text: 'دسترسی دائمی به ویدیوها، روی موبایل و لپ‌تاپ' },
+  { icon: 'award', title: 'گواهی با کد استعلام', text: 'بعد از دیدن همهٔ ویدیوها و قبولی در آزمون پایانی' },
+  { icon: 'users', title: 'تخفیف اعضا', text: 'اعضای تأییدشدهٔ شاخه با قیمت ویژه ثبت‌نام می‌کنن' },
+];
+
+type Search = { level?: string; free?: string; q?: string; page?: string };
+
+function parse(sp: Search) {
+  const level = LEVELS.some((l) => l.value === sp.level) ? (sp.level as string) : '';
+  const free = sp.free === '1';
+  const q = (sp.q ?? '').trim().slice(0, 100);
+  const page = Math.max(1, Math.min(500, Number.parseInt(sp.page ?? '1', 10) || 1));
+  return { level, free, q, page };
+}
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
+  const { level, free, q, page } = parse(await searchParams);
+  return {
+    title: 'دوره‌های ویدیویی',
+    description: 'دوره‌های ویدیویی برق و کامپیوتر از مدرس‌های دانشگاه و صنعت؛ با آزمون پایانی و گواهی دارای کد استعلام.',
+    alternates: { canonical: '/courses' },
+    robots: level || free || q || page > 1 ? { index: false, follow: true } : undefined,
+  };
+}
+
+export default async function CoursesPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const { level, free, q, page } = parse(await searchParams);
+  const data = await listCourses({ level: level || undefined, free: free || undefined, q: q || undefined, page, pageSize: PAGE_SIZE });
+
+  const href = (over: Partial<{ level: string; free: boolean; q: string; page: number }>) => {
+    const v = { level, free, q, page: 1, ...over };
+    const sp = new URLSearchParams();
+    if (v.level) sp.set('level', v.level);
+    if (v.free) sp.set('free', '1');
+    if (v.q) sp.set('q', v.q);
+    if (v.page > 1) sp.set('page', String(v.page));
+    const s = sp.toString();
+    return s ? `/courses?${s}` : '/courses';
+  };
+
+  return (
+    <>
+      <PageIntro
+        title="دوره‌های ویدیویی"
+        crumbs={[{ label: 'دوره‌ها' }]}
+        lead="هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن."
+      />
+      <div className="wrap">
+        <ul className={styles.perks}>
+          {PERKS.map((p) => (
+            <li key={p.title}>
+              <Icon name={p.icon} size={22} />
+              <div>
+                <strong>{p.title}</strong>
+                <span>{p.text}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <div className={events.filters}>
+          <nav aria-label="سطح دوره" className={events.chips}>
+            {LEVELS.map((l) => (
+              <Link key={l.value || 'all'} href={href({ level: l.value })} className={events.chip} aria-current={level === l.value ? 'true' : undefined} scroll={false}>
+                {l.label}
+              </Link>
+            ))}
+            <Link href={href({ free: !free })} className={events.chip} aria-current={free ? 'true' : undefined} scroll={false}>
+              رایگان
+            </Link>
+          </nav>
+          <form action="/courses" className={events.search} role="search">
+            {level && <input type="hidden" name="level" value={level} />}
+            {free && <input type="hidden" name="free" value="1" />}
+            <label htmlFor="co-q" className="sr-only">
+              جستجو در دوره‌ها
+            </label>
+            <input id="co-q" name="q" type="search" defaultValue={q} placeholder="جستجو…" maxLength={100} />
+            <button type="submit" aria-label="جستجو">
+              <Icon name="search" size={17} />
+            </button>
+          </form>
+        </div>
+
+        {q && (
+          <p className={events.found} aria-live="polite">
+            {data.total ? `${faDigits(data.total)} دوره برای «${q}»` : `دوره‌ای برای «${q}» پیدا نشد`} · <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
+          </p>
+        )}
+
+        {data.items.length ? (
+          <div className={events.grid}>
+            {data.items.map((c) => (
+              <CourseCard key={c.id} c={c} />
+            ))}
+          </div>
+        ) : (
+          !q && (
+            <div className={events.empty}>
+              <Icon name="book" size={28} />
+              <h2>{level || free ? 'دوره‌ای با این فیلتر نداریم' : 'دوره‌ها به‌زودی منتشر می‌شن'}</h2>
+              <p>{level || free ? 'یه سطح دیگه رو امتحان کن.' : 'مدرس‌ها دارن دوره‌های اول رو ضبط می‌کنن.'}</p>
+              {(level || free) && (
+                <Link href="/courses" className={events.emptyLink}>
+                  همهٔ دوره‌ها
+                </Link>
+              )}
+            </div>
+          )
+        )}
+
+        <Pagination page={data.page} pages={data.pages} href={(p) => href({ page: p })} />
+      </div>
+    </>
+  );
+}

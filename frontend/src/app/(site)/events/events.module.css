@@ -1,0 +1,83 @@
+.filters {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 32px 0 28px;
+}
+.side { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color .2s, color .2s, background .2s;
+}
+.chip:hover { border-color: var(--brand); color: var(--brand); }
+.chip[aria-current="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
+.search { position: relative; display: flex; }
+.search input {
+  width: 220px;
+  height: 40px;
+  padding: 0 14px 0 40px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14px;
+}
+.search input:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search button {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.search button:hover { color: var(--brand); }
+.found { margin: -8px 0 20px; font-size: 14px; color: var(--muted); }
+.found a { color: var(--brand); }
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 72px 24px;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--line2);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.empty h2 { font-size: 20px; }
+.empty p { max-width: 30em; }
+.emptyLink { margin-top: 6px; color: var(--brand); font-weight: 600; }
+@media (max-width: 1199px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .grid { grid-template-columns: 1fr; gap: 16px; }
+  .filters { padding: 20px 0; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; }
+  .side { width: 100%; }
+  .search, .search input { width: 100%; }
+}

@@ -1,0 +1,10 @@
+/* Latin text sits tighter than Persian: the same layout as the Persian home, with English line heights. */
+.en { line-height: 1.6; }
+.en h1 { line-height: 1.12 !important; letter-spacing: -0.02em; }
+.en h2 { line-height: 1.25 !important; letter-spacing: -0.01em; }
+.en h3 { line-height: 1.35 !important; }
+.en p { line-height: 1.65; }
+.en h1 { font-size: 54px; }
+.en .magName { font-size: 30px; }
+@media (max-width: 1199px) { .en h1 { font-size: 44px; } }
+@media (max-width: 767px) { .en h1 { font-size: 34px; } }

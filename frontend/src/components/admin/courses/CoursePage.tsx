@@ -1,0 +1,424 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { has } from '@/lib/admin';
+import { ApiError, api, errorText } from '@/lib/api';
+import { courseHref } from '@/lib/courses';
+import { faDigits, formatDateTime, toLatinDigits, toman } from '@/lib/fa';
+import { STATUS_LABEL, STATUS_TONE, type AdminCourse } from '@/lib/teaching';
+import { CourseContent } from '../../teach/CourseEditor';
+import { Button, ButtonLink } from '../../ui/Button';
+import { Field, FormError, Input, Switch } from '../../ui/Form';
+import { Icon } from '../../ui/Icon';
+import { Modal } from '../../ui/Modal';
+import { Pill } from '../../ui/Pill';
+import { Loading } from '../../ui/Spinner';
+import { AdminHead } from '../AdminShell';
+import { Failed } from '../Failed';
+import a from '../admin.module.css';
+import styles from './Courses.module.css';
+import { ReviewButtons } from './Review';
+
+interface Stats {
+  students: number;
+  refunded: number;
+  completed: number;
+  passed: number;
+  revenue: string;
+}
+
+/**
+ * One course for the branch's admins: its content (the same editor instructors use), and the business side —
+ * review and publishing, prices, who teaches it and what share of each sale they get, and how it's selling.
+ */
+export function CoursePage({ id }: { id: string }) {
+  const [course, setCourse] = useState<AdminCourse | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      const [c, s] = await Promise.all([api<AdminCourse>(`/admin/courses/${id}`), api<Stats>(`/admin/courses/${id}/stats`)]);
+      setCourse(c);
+      setStats(s);
+      setFailed(null);
+    } catch (e) {
+      setFailed(e instanceof ApiError && e.status === 404 ? 'این دوره پیدا نشد.' : e instanceof ApiError && e.status === 403 ? 'به این دوره دسترسی نداری.' : errorText(e));
+    }
+  }, [id]);
+  useEffect(() => void load(), [load]);
+
+  // a video still being processed by the video service: look again every 10 seconds
+  const processing = course?.courseSections.some((s) => s.courseLessons.some((l) => l.videoStatus === 'processing'));
+  useEffect(() => {
+    if (!processing) return;
+    const t = setInterval(() => void load(), 10_000);
+    return () => clearInterval(t);
+  }, [processing, load]);
+
+  if (failed)
+    return (
+      <>
+        <AdminHead title="دوره" crumbs={[{ href: '/admin/courses', label: 'دوره‌ها' }]} />
+        <div className={a.page}>
+          <Failed text={failed} retry={load} />
+        </div>
+      </>
+    );
+  if (!course || !stats) return <Loading />;
+  return (
+    <>
+      <AdminHead title={course.titleFa} crumbs={[{ href: '/admin/courses', label: 'دوره‌ها' }, { label: course.titleFa }]}>
+        <ButtonLink href={`/teach/exam?course=${course.id}`} variant="secondary" size="sm">
+          <Icon name="file" size={15} />
+          آزمون پایانی
+        </ButtonLink>
+        <ButtonLink href={`/teach/students?course=${course.id}`} variant="secondary" size="sm">
+          <Icon name="users" size={15} />
+          دانشجوها
+        </ButtonLink>
+        {course.status === 'published' && (
+          <ButtonLink href={courseHref(course.slug)} variant="secondary" size="sm" target="_blank">
+            <Icon name="eye" size={15} />
+            صفحهٔ دوره
+          </ButtonLink>
+        )}
+      </AdminHead>
+      <div className={a.page}>
+        <div className={styles.layout}>
+          <div className={styles.main}>
+            <CourseContent course={course} setCourse={setCourse} reload={load} editable />
+          </div>
+          <aside className={styles.side}>
+            <StatusBox course={course} reload={load} />
+            <PriceBox key={`${course.price}-${course.memberPrice}-${course.listPrice}-${course.isFeatured}`} course={course} onSaved={setCourse} />
+            <Instructors key={course.courseInstructors.map((i) => `${i.speaker.id}:${i.revenueSharePercent}:${i.canEdit}`).join()} course={course} onSaved={setCourse} />
+            <section className={a.box} aria-labelledby="st-t">
+              <h2 id="st-t" className={styles.h2}>
+                آمار دوره
+              </h2>
+              <dl className={a.dl}>
+                <div>
+                  <dt>دانشجوی فعال</dt>
+                  <dd>{faDigits(stats.students)}</dd>
+                </div>
+                <div>
+                  <dt>تمام‌کرده</dt>
+                  <dd>{faDigits(stats.completed)}</dd>
+                </div>
+                <div>
+                  <dt>قبولی در آزمون</dt>
+                  <dd>{faDigits(stats.passed)} نفر</dd>
+                </div>
+                <div>
+                  <dt>بازگشت وجه</dt>
+                  <dd>{faDigits(stats.refunded)}</dd>
+                </div>
+                <div>
+                  <dt>درآمد کل</dt>
+                  <dd>
+                    <strong>{BigInt(stats.revenue) ? toman(stats.revenue) : '—'}</strong>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function StatusBox({ course, reload }: { course: AdminCourse; reload: () => Promise<void> }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const ready = course.courseSections.flatMap((s) => s.courseLessons).filter((l) => l.videoStatus === 'ready').length;
+  const archive = async (on: boolean) => {
+    setBusy(true);
+    try {
+      await api(`/admin/courses/${course.id}/${on ? 'archive' : 'unarchive'}`, { method: 'POST' });
+      toast.ok(on ? 'دوره بایگانی شد؛ دانشجوهای فعلی هنوز بهش دسترسی دارن' : 'دوره دوباره منتشر شد');
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const canPublish = has(user, 'courses.publish');
+  return (
+    <section className={a.box} aria-labelledby="cs-t">
+      <div className={a.boxHead}>
+        <h2 id="cs-t">وضعیت</h2>
+        <Pill tone={STATUS_TONE[course.status]}>{STATUS_LABEL[course.status]}</Pill>
+      </div>
+      {course.reviewNote && (course.status === 'changes_requested' || course.status === 'in_review') && (
+        <p className={styles.reviewNote}>
+          <strong>یادداشت بررسی{course.reviewedBy2 ? ` (${course.reviewedBy2.firstNameFa} ${course.reviewedBy2.lastNameFa})` : ''}:</strong> {course.reviewNote}
+        </p>
+      )}
+      <dl className={a.dl}>
+        <div>
+          <dt>درس با ویدیوی آماده</dt>
+          <dd>{faDigits(ready)}</dd>
+        </div>
+        {course.submittedAt && (
+          <div>
+            <dt>ارسال برای بررسی</dt>
+            <dd>{formatDateTime(course.submittedAt)}</dd>
+          </div>
+        )}
+        {course.publishedAt && (
+          <div>
+            <dt>انتشار</dt>
+            <dd>{formatDateTime(course.publishedAt)}</dd>
+          </div>
+        )}
+      </dl>
+      {canPublish && course.status !== 'published' && (
+        <div className={styles.actions}>
+          <ReviewButtons course={course} onDone={reload} publishLabel={course.status === 'in_review' ? 'تأیید و انتشار' : course.status === 'archived' ? 'انتشار دوباره' : 'انتشار مستقیم'} />
+        </div>
+      )}
+      {canPublish && course.status !== 'published' && !ready && <p className={a.small}>برای انتشار حداقل یه درس با ویدیوی آماده لازمه.</p>}
+      {course.status === 'published' && (
+        <Button variant="secondary" full loading={busy} onClick={() => void archive(true)}>
+          بایگانی (از فهرست سایت برداشته می‌شه)
+        </Button>
+      )}
+      {course.status === 'archived' && !canPublish && (
+        <Button variant="secondary" full loading={busy} onClick={() => void archive(false)}>
+          برگرداندن از بایگانی
+        </Button>
+      )}
+    </section>
+  );
+}
+
+const tomanOf = (rials: string | null) => (rials === null ? '' : (BigInt(rials) / 10n).toString());
+const rialsOf = (text: string) => {
+  const t = toLatinDigits(text.trim()).replace(/[,٬\s]/g, '');
+  return !t ? null : /^\d{1,13}$/.test(t) ? (BigInt(t) * 10n).toString() : 'bad';
+};
+
+/** Price, members' price and the struck-through old price. The rest of the course goes back as it is (the API would clear what's left out). */
+function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: AdminCourse) => void }) {
+  const toast = useToast();
+  const [f, setF] = useState({ price: tomanOf(course.price), memberPrice: tomanOf(course.memberPrice), listPrice: tomanOf(course.listPrice), isFeatured: !!course.isFeatured });
+  const [dirty, setDirty] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => (setF((x) => ({ ...x, [k]: v })), setDirty(true), setErr(null));
+  const save = async () => {
+    const price = rialsOf(f.price || '0');
+    const memberPrice = rialsOf(f.memberPrice);
+    const listPrice = rialsOf(f.listPrice);
+    if (price === 'bad' || memberPrice === 'bad' || listPrice === 'bad') return setErr('مبلغ‌ها رو به عدد (تومان) بنویس.');
+    if (memberPrice !== null && BigInt(memberPrice) > BigInt(price!)) return setErr('قیمت اعضا از قیمت عادی بیشتره.');
+    if (listPrice !== null && BigInt(listPrice) <= BigInt(price!)) return setErr('قیمت قبل از تخفیف باید از قیمت فعلی بیشتر باشه.');
+    setBusy(true);
+    try {
+      const c = await api<AdminCourse>(`/admin/courses/${course.id}`, {
+        method: 'PUT',
+        json: {
+          titleFa: course.titleFa,
+          titleEn: course.titleEn,
+          summaryFa: course.summaryFa,
+          summaryEn: course.summaryEn,
+          descriptionFa: course.descriptionFa,
+          descriptionEn: course.descriptionEn,
+          prerequisitesFa: course.prerequisitesFa,
+          prerequisitesEn: course.prerequisitesEn,
+          outcomesFa: course.outcomesFa,
+          outcomesEn: course.outcomesEn,
+          coverUrl: course.coverUrl,
+          level: course.level,
+          contentLang: course.contentLang,
+          hasCertificate: course.hasCertificate,
+          price,
+          memberPrice,
+          listPrice,
+          isFeatured: f.isFeatured,
+        },
+      });
+      onSaved(c);
+      setDirty(false);
+      toast.ok('قیمت دوره ذخیره شد');
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const p = rialsOf(f.price || '0');
+  return (
+    <section className={a.box} aria-labelledby="pr-t">
+      <h2 id="pr-t" className={styles.h2}>
+        قیمت و نمایش
+      </h2>
+      <div className={styles.grid2}>
+        <Field label="قیمت (تومان)" required hint={p && p !== 'bad' ? (BigInt(p) === 0n ? 'رایگان' : toman(p)) : undefined}>
+          {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" value={f.price} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('price', e.target.value)} />}
+        </Field>
+        <Field label="قیمت اعضا" hint="خالی = همون قیمت">
+          {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" value={f.memberPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('memberPrice', e.target.value)} />}
+        </Field>
+      </div>
+      <Field label="قیمت قبل از تخفیف" hint="اختیاری؛ خط‌خورده کنار قیمت نشون داده می‌شه و باید بیشتر از قیمت باشه">
+        {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" value={f.listPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('listPrice', e.target.value)} />}
+      </Field>
+      <Switch checked={f.isFeatured} onChange={(v) => set('isFeatured', v)} hint="کارت دوره توی صفحهٔ اول سایت">
+        نمایش در صفحهٔ اول
+      </Switch>
+      <FormError>{err}</FormError>
+      <Button full onClick={() => void save()} loading={busy} disabled={!dirty}>
+        <Icon name="check" size={16} />
+        ذخیرهٔ قیمت
+      </Button>
+      <p className={a.small}>قیمت تازه فقط برای خریدهای بعدیه؛ سهم مدرس از مبلغ نهایی هر خرید (بعد از تخفیف) حساب می‌شه.</p>
+    </section>
+  );
+}
+
+interface SpeakerHit {
+  id: string;
+  fullNameFa: string;
+  headlineFa: string | null;
+  userId: string | null;
+}
+interface Row {
+  speakerId: string;
+  name: string;
+  userId: string | null;
+  canEdit: boolean;
+  share: string;
+}
+
+/** Who teaches the course: who may edit its content, and each one's percent of every sale. */
+function Instructors({ course, onSaved }: { course: AdminCourse; onSaved: (c: AdminCourse) => void }) {
+  const toast = useToast();
+  const [rows, setRows] = useState<Row[]>(() => course.courseInstructors.map((i) => ({ speakerId: i.speaker.id, name: i.speaker.fullNameFa, userId: i.speaker.userId, canEdit: i.canEdit, share: i.revenueSharePercent === null ? '' : String(i.revenueSharePercent) })));
+  const [dirty, setDirty] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<SpeakerHit[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => {
+      api<{ items: SpeakerHit[] }>(`/admin/speakers?active=true&pageSize=12${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`).then(
+        (r) => setHits(r.items),
+        () => setHits([]),
+      );
+    }, 250);
+    return () => clearTimeout(t);
+  }, [open, q]);
+  const update = (id: string, p: Partial<Row>) => (setRows((l) => l.map((r) => (r.speakerId === id ? { ...r, ...p } : r))), setDirty(true), setErr(null));
+  const shares = rows.map((r) => Number(toLatinDigits(r.share.trim()) || '0'));
+  const total = shares.reduce((x, y) => x + (Number.isFinite(y) ? y : 0), 0);
+  const save = async () => {
+    if (rows.some((r) => r.share.trim() && !/^\d{1,3}$/.test(toLatinDigits(r.share.trim())))) return setErr('سهم‌ها عدد صحیح بین ۰ تا ۱۰۰ باشن.');
+    if (total > 100) return setErr('جمع سهم مدرس‌ها بیشتر از ۱۰۰٪ شده.');
+    setBusy(true);
+    try {
+      const c = await api<AdminCourse>(`/admin/courses/${course.id}/instructors`, {
+        method: 'PUT',
+        json: { items: rows.map((r) => ({ speakerId: r.speakerId, canEdit: r.canEdit, revenueSharePercent: r.share.trim() ? Number(toLatinDigits(r.share.trim())) : null })) },
+      });
+      onSaved(c);
+      setDirty(false);
+      toast.ok('مدرس‌های دوره ذخیره شد');
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className={a.box} aria-labelledby="in-t">
+      <h2 id="in-t" className={styles.h2}>
+        مدرس‌ها و سهم فروش
+      </h2>
+      {rows.length === 0 ? (
+        <p className={a.small}>هنوز مدرسی نداره.</p>
+      ) : (
+        <ul className={styles.people}>
+          {rows.map((r) => (
+            <li key={r.speakerId}>
+              <div className={styles.personTop}>
+                <span>
+                  {r.name}
+                  {!r.userId && <small className={a.small}> · حساب کاربری نداره</small>}
+                </span>
+                <button type="button" className={`${a.iconBtn} ${a.bad}`} aria-label={`برداشتن ${r.name}`} onClick={() => (setRows((l) => l.filter((x) => x.speakerId !== r.speakerId)), setDirty(true))}>
+                  <Icon name="x" size={16} />
+                </button>
+              </div>
+              <div className={styles.personRow}>
+                <Input aria-label={`سهم ${r.name} (درصد)`} ltr inputMode="numeric" placeholder="۰" value={r.share} maxLength={3} onChange={(e) => update(r.speakerId, { share: e.target.value })} />
+                <span>٪ از هر فروش</span>
+              </div>
+              <Switch checked={r.canEdit} onChange={(v) => update(r.speakerId, { canEdit: v })}>
+                ویرایش محتوا و آپلود ویدیو
+              </Switch>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={`${styles.sum} ${total > 100 ? styles.bad : ''}`}>
+        جمع سهم مدرس‌ها: {faDigits(total)}٪ · سهم شاخه: {faDigits(Math.max(0, 100 - total))}٪
+      </p>
+      <div className={styles.actions}>
+        <Button variant="secondary" size="sm" onClick={() => (setQ(''), setOpen(true))}>
+          <Icon name="plus" size={15} />
+          افزودن مدرس
+        </Button>
+        <Button size="sm" onClick={() => void save()} loading={busy} disabled={!dirty}>
+          ذخیره
+        </Button>
+      </div>
+      <FormError>{err}</FormError>
+      <p className={a.small}>
+        مدرس تازه هنوز حساب نداره؟ از <Link href="/admin/users/invites">دعوت‌نامه‌ها</Link> دعوتش کن.
+      </p>
+      <Modal open={open} onClose={() => setOpen(false)} title="افزودن مدرس">
+        <div className={a.search} style={{ maxWidth: 'none' }}>
+          <Icon name="search" size={16} />
+          <Input type="search" aria-label="جستجوی نام" placeholder="جستجوی نام" value={q} autoFocus onChange={(e) => setQ(e.target.value)} />
+        </div>
+        {!hits ? (
+          <Loading />
+        ) : hits.length === 0 ? (
+          <p className={a.small}>کسی پیدا نشد.</p>
+        ) : (
+          <ul className={styles.hits}>
+            {hits.map((h) => (
+              <li key={h.id}>
+                <span>
+                  <strong>{h.fullNameFa}</strong>
+                  {h.headlineFa && <small>{h.headlineFa}</small>}
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={rows.some((r) => r.speakerId === h.id)}
+                  onClick={() => {
+                    setRows((l) => [...l, { speakerId: h.id, name: h.fullNameFa, userId: h.userId, canEdit: true, share: '' }]);
+                    setDirty(true);
+                    setOpen(false);
+                  }}
+                >
+                  انتخاب
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+    </section>
+  );
+}

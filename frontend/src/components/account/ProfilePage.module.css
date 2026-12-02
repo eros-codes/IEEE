@@ -1,0 +1,41 @@
+.ring {
+  --p: 0;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: conic-gradient(var(--brand) calc(var(--p) * 1%), var(--line) 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ring::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: var(--paper); }
+.ring span { position: relative; font-size: 12px; font-weight: 700; color: var(--ink); }
+.ringText { font-size: 13px; color: var(--ink2); }
+
+.muted { font-size: 13px; color: var(--muted); }
+
+.avatarRow { display: flex; align-items: center; gap: 16px; padding-bottom: 6px; }
+.avatarActions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.sticky {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--line2);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  color: var(--ink2);
+}
+.sticky span { flex: 1; }
+
+@media (max-width: 767px) {
+  .ringText { display: none; }
+  .avatarRow { align-items: flex-start; }
+}

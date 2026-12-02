@@ -1,0 +1,63 @@
+.top {
+  position: relative;
+  z-index: 2;
+  height: 68px;
+  padding: 0 var(--gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.back { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--ink2); }
+.back:hover { color: var(--ink); }
+
+.main { flex: 1; display: flex; flex-direction: column; }
+
+/* the centered glass card of the login page */
+.center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px var(--gutter);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--paper) 95%, transparent) 0%, color-mix(in srgb, var(--paper) 70%, transparent) 35%, color-mix(in srgb, var(--paper) 30%, transparent) 70%);
+}
+.card {
+  width: 440px;
+  max-width: 100%;
+  padding: 36px;
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.card h1 { text-align: center; font-size: 26px; }
+.stack { display: flex; flex-direction: column; gap: 18px; }
+.lead { font-size: 14px; line-height: 1.9; color: var(--ink2); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; }
+.linkBtn {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 13px;
+  cursor: pointer;
+}
+.linkBtn:hover { text-decoration: underline; }
+.linkBtn:disabled { color: var(--muted); cursor: default; text-decoration: none; }
+.timer { color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.foot { text-align: center; font-size: 13px; color: var(--ink2); }
+.foot a, .foot button { color: var(--brand); }
+.alt { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--muted); }
+.alt::before, .alt::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+@media (max-width: 767px) {
+  .center { align-items: flex-start; padding-top: 40px; background: none; }
+  .card { padding: 0; border: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .card h1 { text-align: start; }
+}

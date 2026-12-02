@@ -1,0 +1,9 @@
+.page { padding-top: 32px; padding-bottom: 96px; }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 6px 0 28px; }
+.head h1 { font-size: 36px; line-height: 1.4; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+.meta span { display: inline-flex; align-items: center; gap: 6px; }
+.event { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--brand); }
+.empty { padding: 48px 0; color: var(--muted); }
+.back { display: inline-block; margin-top: 28px; font-size: 14px; font-weight: 600; color: var(--brand); }
+@media (max-width: 767px) { .head h1 { font-size: 26px; } }

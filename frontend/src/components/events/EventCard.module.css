@@ -1,0 +1,46 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  transition: border-color .2s, box-shadow .2s, transform .2s var(--ease);
+}
+.card:hover { border-color: var(--line2); box-shadow: var(--shadow); transform: translateY(-2px); }
+.media { position: relative; }
+.cover { aspect-ratio: 16 / 7.5; }
+.phase { position: absolute; top: 14px; inset-inline-start: 14px; box-shadow: 0 0 0 1px var(--surface); }
+.body { display: flex; flex-direction: column; gap: 8px; padding: 20px 22px 22px; flex: 1; }
+.type { font-size: 13px; font-weight: 600; color: var(--copper); }
+.title { font-size: 18px; line-height: 1.6; }
+.meta { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink2); }
+.meta svg { color: var(--muted); }
+.cap { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.capRow { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); }
+.bar { height: 4px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--brand); border-radius: 4px; }
+.foot {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.price { font-weight: 700; color: var(--ink); }
+.free { font-weight: 700; color: var(--ok); }
+.go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+  font-size: 14px;
+  font-weight: 600;
+  transition: background .2s, color .2s;
+}
+.card:hover .go { background: var(--brand); color: var(--on-brand); }

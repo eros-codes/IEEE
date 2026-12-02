@@ -1,0 +1,191 @@
+'use client';
+
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { api } from '@/lib/api';
+import type { MyCourse, MyRegistration } from '@/lib/content-types';
+import { courseHref, learnHref } from '@/lib/courses';
+import { formatDateTime, toman } from '@/lib/fa';
+import { safeNext } from '@/components/layout/nav';
+import { ButtonLink } from '@/components/ui/Button';
+import { Icon } from '@/components/ui/Icon';
+import { Loading } from '@/components/ui/Spinner';
+import styles from './PaymentResult.module.css';
+
+const REASON: Record<string, string> = {
+  registration_full: 'مهلت نگه‌داشتن جا تمام شده بود و ظرفیت پر شد؛ پرداخت تأیید نشد.',
+  event_closed: 'ثبت‌نام این رویداد بسته شده؛ پرداخت تأیید نشد.',
+  no_registration: 'ثبت‌نام مربوط به این پرداخت پیدا نشد.',
+};
+
+/** What was paid for, read from the visitor's own registrations or course enrollments. */
+interface Purchase {
+  kind: 'event' | 'course';
+  slug: string;
+  title: string;
+  what: React.ReactNode;
+  href: string;
+  amount: string;
+  done: boolean; // the registration is confirmed / the course is open
+  pending: boolean; // can still be paid again
+  refId: string | null;
+  paidAt: string | null;
+}
+
+const fromRegistration = (r: MyRegistration): Purchase => ({
+  kind: 'event',
+  slug: r.event.slug,
+  title: r.event.titleFa,
+  what: r.team ? (
+    <>
+      ثبت‌نام تیم <bdi>{r.team.name}</bdi> — <bdi>{r.event.titleFa}</bdi>
+    </>
+  ) : (
+    <bdi>{r.event.titleFa}</bdi>
+  ),
+  href: `/events/${encodeURIComponent(r.event.slug)}`,
+  amount: r.amount,
+  done: r.status === 'confirmed',
+  pending: r.status === 'pending_payment',
+  refId: r.payment?.refId ?? null,
+  paidAt: r.payment?.paidAt ?? null,
+});
+
+const fromEnrollment = (e: MyCourse): Purchase => ({
+  kind: 'course',
+  slug: e.course.slug,
+  title: e.course.titleFa,
+  what: (
+    <>
+      دورهٔ <bdi>{e.course.titleFa}</bdi>
+    </>
+  ),
+  href: courseHref(e.course.slug),
+  amount: e.amount,
+  done: e.status === 'active',
+  pending: e.status === 'pending_payment',
+  refId: e.payment?.refId ?? null,
+  paidAt: e.payment?.paidAt ?? null,
+});
+
+/**
+ * Where the bank sends the visitor back (the API's callback redirects here, or to the event or course page which
+ * the proxy forwards here). The query only says success or failure; the details come from the visitor's own lists.
+ */
+export function PaymentResult() {
+  const sp = useSearchParams();
+  const ok = sp.get('payment') === 'success';
+  const id = sp.get('id');
+  const reason = sp.get('reason');
+  const back = safeNext(sp.get('back'), '/');
+  const course = back.startsWith('/courses/');
+  const { status } = useAuth();
+  const [item, setItem] = useState<Purchase | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (status === 'loading') return;
+    if (status === 'guest' || !id) return setItem(null);
+    let off = false;
+    const events = () => api<MyRegistration[]>('/me/registrations').then((l) => l.find((r) => r.payment?.id === id)).then((r) => (r ? fromRegistration(r) : null));
+    const courses = () => api<MyCourse[]>('/me/courses').then((l) => l.find((e) => e.payment?.id === id)).then((e) => (e ? fromEnrollment(e) : null));
+    // look where the bank's return path points first, then the other list
+    const [first, second] = course ? [courses, events] : [events, courses];
+    first()
+      .then((x) => x ?? second())
+      .catch(() => null)
+      .then((x) => !off && setItem(x ?? null));
+    return () => {
+      off = true;
+    };
+  }, [status, id, course]);
+
+  if (item === undefined) return <Loading />;
+  const isCourse = item ? item.kind === 'course' : course;
+  const target = item?.href ?? back;
+  const backLabel = isCourse ? 'بازگشت به دوره' : 'بازگشت به رویداد';
+  const mine = isCourse ? '/account/courses' : '/account/events';
+
+  return (
+    <div className={styles.center}>
+      <section className={`${styles.card} ${ok ? styles.ok : styles.bad}`} aria-labelledby="pay-title">
+        <span className={styles.icon} aria-hidden="true">
+          <Icon name={ok ? 'check' : 'close'} size={34} strokeWidth={2.2} />
+        </span>
+        <h1 id="pay-title">{ok ? 'پرداخت موفق بود' : 'پرداخت انجام نشد'}</h1>
+        <p className={styles.lead} role="status">
+          {ok
+            ? item
+              ? item.done
+                ? item.kind === 'course'
+                  ? `دورهٔ «${item.title}» برات باز شد؛ از همین الان می‌تونی درس‌ها رو ببینی.`
+                  : `ثبت‌نامت در «${item.title}» قطعی شد. بلیت و جزئیات توی پنل کاربریت هست و پیامکش هم برات ارسال شد.`
+                : `پرداختت برای «${item.title}» ثبت شد.`
+              : 'پرداختت ثبت شد. جزئیاتش توی پنل کاربریت هست.'
+            : (reason && REASON[reason]) || 'پرداخت لغو شد یا بانک تأییدش نکرد. اگه پولی از حسابت کم شده، حداکثر تا ۷۲ ساعت برمی‌گرده.'}
+        </p>
+
+        {item && (
+          <dl className={styles.rows}>
+            <div>
+              <dt>بابت</dt>
+              <dd>{item.what}</dd>
+            </div>
+            <div>
+              <dt>مبلغ</dt>
+              <dd>{toman(item.amount)}</dd>
+            </div>
+            {ok && item.refId && (
+              <div>
+                <dt>کد پیگیری</dt>
+                <dd className="mono ltr">{item.refId}</dd>
+              </div>
+            )}
+            {ok && item.paidAt && (
+              <div>
+                <dt>زمان</dt>
+                <dd>{formatDateTime(item.paidAt)}</dd>
+              </div>
+            )}
+            {!ok && item.pending && (
+              <div>
+                <dt>وضعیت</dt>
+                <dd>{item.kind === 'course' ? 'ثبت‌نامت منتظر پرداخته؛ می‌تونی دوباره پرداخت کنی.' : 'جات هنوز برات نگه داشته شده؛ می‌تونی دوباره پرداخت کنی.'}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        {status === 'guest' && <p className={styles.hint}>{isCourse ? 'برای دیدن دوره وارد حسابت شو.' : 'برای دیدن جزئیات و بلیت وارد حسابت شو.'}</p>}
+
+        <div className={styles.actions}>
+          {ok ? (
+            item?.kind === 'course' && item.done ? (
+              <ButtonLink href={learnHref(item.slug)} size="lg">
+                <Icon name="play" size={18} />
+                شروع دوره
+              </ButtonLink>
+            ) : (
+              <ButtonLink href={status === 'guest' ? `/login?next=${mine}` : mine} size="lg">
+                <Icon name={isCourse ? 'book' : 'ticket'} size={18} />
+                {isCourse ? 'دوره‌های من' : 'مشاهدهٔ بلیت'}
+              </ButtonLink>
+            )
+          ) : (
+            <ButtonLink href={target} size="lg">
+              {item?.pending ? 'تلاش دوباره' : backLabel}
+            </ButtonLink>
+          )}
+          <ButtonLink href={ok ? target : '/'} variant="secondary" size="lg">
+            {ok ? backLabel : 'بازگشت به سایت'}
+          </ButtonLink>
+        </div>
+        {id && (
+          <p className={styles.ref}>
+            شمارهٔ پرداخت: <span className="mono ltr">{id}</span>
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

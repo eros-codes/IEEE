@@ -1,0 +1,34 @@
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; margin-top: 20px; }
+.side { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.box { display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); min-width: 0; }
+.box h2, .block h2 { font-size: 17px; }
+.block { display: flex; flex-direction: column; gap: 14px; margin-top: 28px; }
+.small { font-size: 12.5px; line-height: 1.85; color: var(--muted); }
+.warnText { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--copper); }
+.nowrap { white-space: nowrap; }
+.money { white-space: nowrap; font-weight: 700; }
+.until { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+
+.chart { list-style: none; margin: 0; padding: 8px 0 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; height: 240px; }
+.chart li { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.val { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.col { flex: 1; width: 100%; max-width: 56px; display: flex; align-items: flex-end; }
+.col i { display: block; width: 100%; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--muted) 30%, var(--sunk)); }
+.now .col i { background: var(--brand); }
+.now .val { color: var(--brand); font-weight: 700; }
+.mon { font-size: 12.5px; color: var(--ink2); white-space: nowrap; }
+
+.card { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: var(--radius-lg); border: 1px solid var(--line); background: repeating-linear-gradient(135deg, var(--sunk) 0 8px, color-mix(in srgb, var(--sunk) 60%, var(--surface)) 8px 16px); font-size: 12.5px; color: var(--muted); }
+.card b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); text-align: end; }
+.card span:last-child { color: var(--ink2); font-weight: 600; }
+.accForm { display: flex; flex-direction: column; gap: 14px; }
+.accActions { display: flex; justify-content: flex-end; gap: 8px; }
+
+.shares { list-style: none; margin: 0; padding: 0; }
+.shares li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.shares a:hover { color: var(--brand); }
+.shares b { color: var(--brand); }
+
+@container teach (max-width: 759px) { .grid { grid-template-columns: minmax(0, 1fr); } .side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+@container teach (max-width: 600px) { .side { grid-template-columns: minmax(0, 1fr); } .chart { gap: 6px; height: 200px; } .val { font-size: 10.5px; } }
+.course { min-width: 13em; }

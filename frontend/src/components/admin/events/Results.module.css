@@ -1,0 +1,30 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 20px; min-width: 0; }
+.h2 { font-size: 17px; }
+.who { text-align: start; font-weight: 400; display: flex; flex-direction: column; line-height: 1.6; min-width: 160px; }
+.who small { font-size: 12px; color: var(--muted); }
+.num { width: 96px; height: 40px; text-align: center; font-size: 15px; }
+.note { min-width: 120px; height: 40px; font-size: 14px; }
+.dq { position: relative; display: inline-flex; cursor: pointer; }
+.dq input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.dq span { width: 42px; height: 24px; border-radius: 12px; background: var(--line2); position: relative; transition: background .15s; }
+.dq span::after { content: ''; position: absolute; top: 3px; inset-inline-start: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); transition: inset-inline-start .15s; }
+.dq input:checked + span { background: var(--danger); }
+.dq input:checked + span::after { inset-inline-start: 21px; }
+.dq input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+.labelField { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.board li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.board li:last-child { border-bottom: 0; }
+.board b { color: var(--brand); text-align: center; }
+.board .out { color: var(--muted); text-decoration: line-through; }
+.teams { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.teams > li { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-lg); display: flex; flex-direction: column; gap: 8px; }
+.teams > li > div { display: flex; flex-direction: column; line-height: 1.6; }
+.teams small { font-size: 12px; color: var(--muted); }
+.teams ul { margin: 0; padding-inline-start: 18px; font-size: 13.5px; line-height: 1.9; color: var(--ink2); }
+@container admin (max-width: 1080px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; }
+}

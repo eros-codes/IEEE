@@ -1,0 +1,134 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { api } from '@/lib/api';
+import type { MyCourse, MyRegistration } from '@/lib/content-types';
+import { learnHref } from '@/lib/courses';
+import { REG_STATUS_LABEL, eventHref } from '@/lib/events';
+import { dayNum, faDigits, monthName, time, weekday } from '@/lib/fa';
+import { ButtonLink } from '../ui/Button';
+import { Icon } from '../ui/Icon';
+import { ProgressRing } from '../courses/ProgressRing';
+import { PageHead, Panel } from './AccountShell';
+import styles from './Dashboard.module.css';
+
+/**
+ * The dashboard: the next events this person is registered for, the courses they are in the middle of,
+ * and what the account still needs.
+ */
+export function Dashboard() {
+  const { user } = useAuth();
+  const [next, setNext] = useState<MyRegistration[] | null>(null);
+  const [learning, setLearning] = useState<MyCourse[] | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    api<MyRegistration[]>('/me/registrations')
+      .then((list) => {
+        const now = Date.now();
+        setNext(
+          list
+            .filter((r) => r.status !== 'cancelled' && new Date(r.event.endsAt).getTime() > now)
+            .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt))
+            .slice(0, 3),
+        );
+      })
+      .catch(() => setNext([]));
+    api<MyCourse[]>('/me/courses')
+      .then((list) => setLearning(list.filter((c) => c.status === 'active' && !c.completedAt && c.lessonsTotal > 0).slice(0, 3)))
+      .catch(() => setLearning([]));
+  }, [user]);
+  if (!user) return null;
+  const todo: { icon: 'user' | 'mail' | 'users' | 'shield'; title: string; text: string; href: string; cta: string }[] = [];
+  if (!user.profileCompletedAt)
+    todo.push({ icon: 'user', title: 'پروفایلت کامل نیست', text: 'برای ثبت‌نام در رویدادها و درخواست عضویت، اطلاعات تحصیلی و محل سکونت لازمه.', href: '/signup', cta: 'تکمیل پروفایل' });
+  if (user.email && !user.emailVerifiedAt)
+    todo.push({ icon: 'mail', title: 'ایمیلت هنوز تأیید نشده', text: 'گواهی‌ها و اطلاعیه‌ها به ایمیل میاد؛ با یه کد تأییدش کن.', href: '/account/profile#security', cta: 'تأیید ایمیل' });
+  if (!user.membership || user.membership.status === 'rejected')
+    todo.push({ icon: 'users', title: 'عضو شاخه شو', text: 'عضویت رایگانه: تخفیف دوره‌ها، ثبت‌نام زودتر در رویدادها و حق رأی در انتخابات.', href: '/account/membership', cta: 'درخواست عضویت' });
+  if (!user.hasPassword)
+    todo.push({ icon: 'shield', title: 'رمز عبور نداری', text: 'اختیاریه؛ با رمز عبور بدون پیامک هم می‌تونی وارد بشی.', href: '/account/profile#security', cta: 'گذاشتن رمز' });
+
+  return (
+    <>
+      <PageHead title={`سلام ${user.firstNameFa}`} />
+      {user.membership?.status === 'pending' && (
+        <div className={styles.note}>
+          <Icon name="info" size={18} />
+          درخواست عضویتت ثبت شده و در حال بررسیه. نتیجه رو پیامک می‌کنیم.
+        </div>
+      )}
+      {next && next.length > 0 && (
+        <Panel>
+          <div className={styles.upHead}>
+            <h2>رویدادهای پیش‌روی من</h2>
+            <Link href="/account/events">همهٔ بلیت‌ها</Link>
+          </div>
+          <ul className={styles.up}>
+            {next.map((r) => (
+              <li key={r.id}>
+                <span className={styles.day} aria-hidden="true">
+                  <b>{dayNum(r.event.startsAt)}</b>
+                  <i>{monthName(r.event.startsAt)}</i>
+                </span>
+                <span className={styles.upText}>
+                  <Link href={eventHref(r.event.slug)}>{r.event.titleFa}</Link>
+                  <span>
+                    {weekday(r.event.startsAt)} {time(r.event.startsAt)} · {r.event.isOnline ? 'آنلاین' : r.event.venueFa}
+                  </span>
+                </span>
+                <span className={r.status === 'confirmed' ? styles.ok : styles.wait}>{REG_STATUS_LABEL[r.status]}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+      {learning && learning.length > 0 && (
+        <Panel>
+          <div className={styles.upHead}>
+            <h2>در حال یادگیری</h2>
+            <Link href="/account/courses">همهٔ دوره‌ها</Link>
+          </div>
+          <ul className={styles.up}>
+            {learning.map((c) => (
+              <li key={c.id}>
+                <ProgressRing value={c.progressPercent} size={48} />
+                <span className={styles.upText}>
+                  <Link href={learnHref(c.course.slug, c.nextLesson?.id)}>{c.course.titleFa}</Link>
+                  <span>
+                    {c.nextLesson ? `درس بعدی: ${c.nextLesson.titleFa}` : 'همهٔ درس‌ها دیده شد · نوبت آزمونه'} · {faDigits(c.lessonsDone)} از {faDigits(c.lessonsTotal)}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+      {todo.length > 0 ? (
+        <div className={styles.grid}>
+          {todo.map((t) => (
+            <Panel key={t.title}>
+              <div className={styles.card}>
+                <span className={styles.icon}>
+                  <Icon name={t.icon} size={20} />
+                </span>
+                <h2>{t.title}</h2>
+                <p>{t.text}</p>
+                <ButtonLink href={t.href} variant="secondary">
+                  {t.cta}
+                </ButtonLink>
+              </div>
+            </Panel>
+          ))}
+        </div>
+      ) : (
+        <Panel>
+          <p>
+            همه‌چیز آماده‌ست. <Link href="/events">رویدادهای این ترم</Link> و <Link href="/courses">دوره‌های ویدیویی</Link> رو ببین؛ گواهی‌هات توی <Link href="/account/certificates">گواهی‌ها</Link> جمع می‌شن.
+          </p>
+        </Panel>
+      )}
+    </>
+  );
+}

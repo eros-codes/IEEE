@@ -1,0 +1,23 @@
+{
+  "name": "ieee-tabriz-site",
+  "private": true,
+  "description": "IEEE Student Branch, University of Tabriz \u2014 backend (NestJS), frontend (public site) and admin panel",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev:backend": "npm run start:dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build --workspaces --if-present",
+    "test:backend": "npm run test:e2e -w backend",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "overrides": {
+    "effect": "^3.22.5"
+  }
+}

@@ -1,0 +1,65 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getAlbum } from '@/lib/content';
+import { eventHref } from '@/lib/events';
+import { faDigits, monthYear } from '@/lib/fa';
+import { PhotoGrid } from '@/components/gallery/PhotoGrid';
+import { Breadcrumb } from '@/components/site/PageIntro';
+import { Icon } from '@/components/ui/Icon';
+import styles from './album.module.css';
+
+export const revalidate = 600;
+export function generateStaticParams() {
+  return [];
+}
+
+type Params = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const a = await getAlbum(decodeURIComponent((await params).slug));
+  if (!a) return { title: 'آلبوم پیدا نشد' };
+  const href = `/gallery/${encodeURIComponent(a.slug)}`;
+  return {
+    title: `${a.titleFa} · گالری`,
+    description: `${faDigits(a.photos.length)} عکس از ${a.titleFa}`,
+    alternates: { canonical: href },
+    openGraph: { type: 'website', url: href, title: a.titleFa, images: a.coverUrl ? [{ url: a.coverUrl }] : undefined },
+  };
+}
+
+export default async function AlbumPage({ params }: Params) {
+  const a = await getAlbum(decodeURIComponent((await params).slug));
+  if (!a) notFound();
+  return (
+    <div className={`wrap ${styles.page}`}>
+      <Breadcrumb items={[{ href: '/gallery', label: 'گالری' }, { label: a.titleFa }]} />
+      <div className={styles.head}>
+        <div>
+          <h1>{a.titleFa}</h1>
+          <p className={styles.meta}>
+            <span>
+              <Icon name="image" size={15} />
+              {faDigits(a.photos.length)} عکس
+            </span>
+            {a.takenAt && (
+              <span>
+                <Icon name="calendar" size={15} />
+                {monthYear(a.takenAt)}
+              </span>
+            )}
+          </p>
+        </div>
+        {a.event && (
+          <Link href={eventHref(a.event.slug)} className={styles.event}>
+            صفحهٔ رویداد <Icon name="arrowNext" size={16} />
+          </Link>
+        )}
+      </div>
+      {a.photos.length ? <PhotoGrid photos={a.photos} title={a.titleFa} /> : <p className={styles.empty}>عکس‌های این آلبوم به‌زودی اضافه می‌شن.</p>}
+      <Link href="/gallery" className={styles.back}>
+        همهٔ آلبوم‌ها
+      </Link>
+    </div>
+  );
+}

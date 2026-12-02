@@ -1,0 +1,29 @@
+.grid { list-style: none; margin: 0; padding: 0; columns: 3 260px; column-gap: 12px; }
+.grid li { break-inside: avoid; margin-bottom: 12px; }
+.thumb { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius); overflow: hidden; background: var(--sunk); cursor: zoom-in; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s var(--ease); }
+.thumb:hover img { transform: scale(1.03); }
+.thumb:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgba(5, 12, 22, .94); color: #FFFFFF; }
+.viewer::backdrop { background: rgba(5, 12, 22, .94); }
+.viewer[open] { display: flex; align-items: center; justify-content: center; }
+.figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: min(1200px, calc(100vw - 160px)); }
+.figure img { max-width: 100%; max-height: calc(100dvh - 150px); border-radius: var(--radius); object-fit: contain; }
+.figure figcaption { display: flex; flex-direction: column; align-items: center; gap: 12px; font-size: 14px; color: rgba(255, 255, 255, .85); text-align: center; }
+.actions { display: flex; gap: 10px; }
+.actions a, .actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--radius); background: #FFFFFF; color: #0B1B2E; font: 600 14px var(--font); cursor: pointer; }
+.close, .nav { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #FFFFFF; cursor: pointer; }
+.close:hover, .nav:hover { background: rgba(255, 255, 255, .24); }
+.close { top: 16px; inset-inline-end: 16px; }
+.nav { top: calc(50% - 24px); }
+.prev { inset-inline-start: 24px; }
+.next { inset-inline-end: 24px; }
+@media (max-width: 767px) {
+  .grid { columns: 2 140px; column-gap: 8px; }
+  .grid li { margin-bottom: 8px; }
+  .figure { max-width: 100vw; }
+  .figure img { border-radius: 0; max-height: calc(100dvh - 170px); }
+  .nav { top: auto; bottom: 18px; width: 44px; height: 44px; }
+  .prev { inset-inline-start: 16px; }
+  .next { inset-inline-end: 16px; }
+}

@@ -1,0 +1,18 @@
+.wrap { display: flex; flex-direction: column; gap: 18px; }
+.list { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink2);
+  font-weight: 600;
+  font-size: 14.5px;
+  cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s;
+}
+.tab:hover { border-color: var(--brand); color: var(--brand); }
+.tab[aria-selected="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); }
+.panel { display: flex; flex-direction: column; gap: 24px; }
+.panel[hidden] { display: none; }
