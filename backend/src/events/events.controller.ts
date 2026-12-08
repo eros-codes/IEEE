@@ -20,7 +20,7 @@ import { CertificatesService } from './certificates.service';
 import { EventAccess } from './event-access.service';
 import {
   AdminEventsQuery, AdminRegistrationsQuery, AdminRegistrationStatusDto, AttendanceMarkDto, CheckinDto, DiscountDto, EventDto, EventSpeakersDto, EventSponsorsDto, EventStaffDto,
-  FindUserQuery, FormFieldsDto, LegacyCertificateDto, PublicEventsQuery, QuoteDto, RegisterDto, ReviewSubmissionDto, RevokeDto, ScoresDto, SetStatusDto, SubmissionDto,
+  FindUserQuery, FormFieldsDto, LegacyCertificateDto, CertificatesQuery, IssueOneDto, PublicEventsQuery, QuoteDto, RegisterDto, ReviewSubmissionDto, RevokeDto, ScoresDto, SetStatusDto, SubmissionDto,
 } from './events.dto';
 import { EventsService } from './events.service';
 import { RegistrationsService } from './registrations.service';
@@ -392,10 +392,24 @@ export class AdminEventsController {
   @RequirePermission('certificates.issue') @Post('events/:id/certificates') issue(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Query('beforeEnd') beforeEnd?: string) {
     return this.certs.issueForEvent(u, id, { beforeEnd: beforeEnd === 'true' });
   }
-  @RequireAnyPermission('certificates.issue', 'certificates.revoke') @Get('certificates') async certificates(@Query() q: PageQuery) {
-    const where: Prisma.CertificateWhereInput = q.q ? { OR: [{ code: { contains: q.q.toUpperCase() } }, { recipientNameFa: { contains: q.q } }, { recipientNameEn: { contains: q.q, mode: 'insensitive' } }] } : {};
-    const [items, total] = await Promise.all([this.prisma.certificate.findMany({ where, orderBy: { issuedAt: 'desc' }, ...pageArgs(q) }), this.prisma.certificate.count({ where })]);
+  @RequirePermission('certificates.issue') @Post('events/:id/certificates/one') issueOne(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: IssueOneDto) {
+    return this.certs.issueOne(u, id, d.registrationId);
+  }
+  @RequireAnyPermission('certificates.issue', 'certificates.revoke') @Get('certificates') async certificates(@Query() q: CertificatesQuery) {
+    const and: Prisma.CertificateWhereInput[] = [];
+    if (q.q) and.push({ OR: [{ code: { contains: q.q.trim().toUpperCase() } }, { recipientNameFa: { contains: q.q.trim() } }, { recipientNameEn: { contains: q.q.trim(), mode: 'insensitive' } }] });
+    if (q.type) and.push({ certType: q.type });
+    if (q.status) and.push({ revokedAt: q.status === 'valid' ? null : { not: null } });
+    if (q.eventId) and.push({ eventId: q.eventId });
+    const where: Prisma.CertificateWhereInput = { AND: and };
+    const [items, total] = await Promise.all([
+      this.prisma.certificate.findMany({ where, orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }], ...pageArgs(q), include: { event: { select: { id: true, titleFa: true } }, course: { select: { id: true, titleFa: true } } } }),
+      this.prisma.certificate.count({ where }),
+    ]);
     return paged(items, total, q);
+  }
+  @RequireAnyPermission('certificates.issue', 'certificates.revoke') @Get('certificates/stats') stats() {
+    return this.certs.stats();
   }
   @RequirePermission('certificates.issue') @Post('certificates/legacy') legacy(@CurrentUser() u: AuthUser, @Body() d: LegacyCertificateDto) {
     return this.certs.legacy(u, d);

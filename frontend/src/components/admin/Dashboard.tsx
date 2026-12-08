@@ -300,6 +300,7 @@ function Recent({ list }: { list: NonNullable<Data['recent']> }) {
     <section className={a.box} aria-labelledby="recent-t">
       <div className={a.boxHead}>
         <h2 id="recent-t">فعالیت اخیر</h2>
+        <Link href="/admin/security?tab=audit">همهٔ فعالیت‌ها</Link>
       </div>
       {list.length === 0 ? (
         <p className={a.small}>هنوز فعالیتی ثبت نشده.</p>

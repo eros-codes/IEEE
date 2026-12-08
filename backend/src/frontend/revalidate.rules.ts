@@ -28,7 +28,7 @@ export const TAG_RULES: Record<string, readonly string[]> = {
 };
 
 /** Sub-paths of a listed segment that only touch private data (no public page shows them). */
-const PRIVATE_SUBPATHS = /^(events\/[^/]+\/(staff|certificates|attendance)|courses\/[^/]+\/(exam|review|submit))$/;
+const PRIVATE_SUBPATHS = /^(events\/[^/]+\/(staff|certificates(\/one)?|attendance)|courses\/[^/]+\/(exam|review|submit))$/;
 
 /** Tags for a matched route pattern like "/api/admin/events/:id/speakers". */
 export function tagsForRoute(routePath: string): string[] {

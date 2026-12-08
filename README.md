@@ -4,6 +4,7 @@
 |---|---|---|
 | `backend/` | API با NestJS، Prisma و PostgreSQL | 3000 |
 | `frontend/` | سایت (Next.js): صفحه‌های عمومی، پنل کاربری، پنل مدرس (`/teach`) و پنل مدیریت (`/admin`) | 3001 |
+| `e2e/` | تست‌های مرورگر (Playwright) برای کل سایت؛ دیتابیس و پورت‌های خودشون رو دارن | 3100 / 3101 |
 
 یه ریپو با **npm workspaces**: یه `npm install` توی ریشه، همهٔ بخش‌ها رو نصب می‌کنه.
 
@@ -12,7 +13,8 @@ npm install
 npm run dev:backend      # هر کدوم توی یه ترمینال
 npm run dev:frontend
 npm run build            # بیلد بک‌اند و سایت
-npm run test:backend
+npm run test:backend     # تست‌های API
+npm run test:ui          # تست‌های مرورگر (SETUP.md، بخش ۸)
 ```
 
 برای نصب پکیج توی یه بخش، `-w` بزن: `npm install dayjs -w frontend`.

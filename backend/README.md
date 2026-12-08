@@ -21,11 +21,11 @@ npm run dev:backend                # http://localhost:3000/api   ·   Swagger: /
 
 ## تست
 
-تست‌ها e2e هستن و روی Postgres واقعی اجرا می‌شن. دیتابیس `TEST_DATABASE_URL` هر بار **پاک و از نو ساخته می‌شه**:
+تست‌ها e2e هستن و روی Postgres واقعی اجرا می‌شن. دیتابیس تست هر بار **پاک و از نو ساخته می‌شه**. این دیتابیس از `TEST_DATABASE_URL` توی `backend/.env` (یا متغیر محیطی) خونده می‌شه. اگه خالی باشه، همون کاربر و رمز `DATABASE_URL` با دیتابیس `ieee_test` استفاده می‌شه. اسم دیتابیس باید `test` یا `e2e` داشته باشه، وگرنه تست اجرا نمی‌شه.
 
 ```bash
-TEST_DATABASE_URL=postgresql://postgres:رمز@localhost:5432/ieee_test npm run test:backend   # از ریشه
-REDIS_URL=redis://127.0.0.1:6379 npm run test:backend                                       # همین تست‌ها با صف و rate-limit روی Redis
+npm run test:backend                                    # از ریشه
+REDIS_URL=redis://127.0.0.1:6379 npm run test:backend   # همین تست‌ها با صف و rate-limit روی Redis
 ```
 
 با نقش محدود دیتابیس (ثابت می‌کنه برنامه بدون دسترسی DDL و بدون حق تغییر لاگ‌ها کار می‌کنه):

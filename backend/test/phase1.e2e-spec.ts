@@ -402,7 +402,7 @@ describe('admin reference data & links', () => {
     expect(fm.body.map((m: { id: string }) => m.id)).toEqual([majors.body[1].id]);
     const prov = (await http().get('/api/reference/provinces')).body[0];
     const del = await admin.delete(`/api/admin/reference/provinces/${prov.id}`).expect(400);
-    expect(del.body.code).toBe('invalid_reference');
+    expect(del.body.code).toBe('in_use'); // a clear reason instead of the database's
     await admin.post('/api/admin/reference/faculties').send({ nameFa: 'دانشکده آزمایشی' }).expect(409);
   });
   it('settings + useful links', async () => {

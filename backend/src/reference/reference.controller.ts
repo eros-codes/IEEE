@@ -65,7 +65,9 @@ export class AdminReferenceController {
     return this.prisma.province.update({ where: { id }, data });
   }
   @Delete('provinces/:id') async delProvince(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
-    await this.prisma.province.delete({ where: { id } }); // FK blocks it while cities/residences use it → 400
+    const [cities, people] = await Promise.all([this.prisma.city.count({ where: { provinceId: id } }), this.prisma.userResidence.count({ where: { provinceId: id } })]);
+    if (cities || people) throw badRequest('in_use', cities ? `این استان ${cities.toLocaleString('fa-IR')} شهر دارد؛ اول شهرهایش را حذف کنید` : `${people.toLocaleString('fa-IR')} کاربر این استان را در پروفایل دارند`);
+    await this.prisma.province.delete({ where: { id } });
     await this.log(me, 'delete', 'provinces', id);
     return { ok: true };
   }
@@ -77,8 +79,11 @@ export class AdminReferenceController {
   @Patch('cities/:id') editCity(@Param('id', ParseBigIntPipe) id: bigint, @Body() d: PatchNamedDto) {
     return this.prisma.city.update({ where: { id }, data: { nameFa: d.nameFa, nameEn: d.nameEn } });
   }
-  @Delete('cities/:id') async delCity(@Param('id', ParseBigIntPipe) id: bigint) {
+  @Delete('cities/:id') async delCity(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    const people = await this.prisma.userResidence.count({ where: { cityId: id } });
+    if (people) throw badRequest('in_use', `${people.toLocaleString('fa-IR')} کاربر این شهر را در پروفایل دارند`);
     await this.prisma.city.delete({ where: { id } });
+    await this.log(me, 'delete', 'cities', id);
     return { ok: true };
   }
 
@@ -124,8 +129,11 @@ export class AdminReferenceController {
     const { isActive, ...data } = d;
     return this.prisma.specialization.update({ where: { id }, data });
   }
-  @Delete('specializations/:id') async delSpec(@Param('id', ParseBigIntPipe) id: bigint) {
+  @Delete('specializations/:id') async delSpec(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    const people = await this.prisma.userEducation.count({ where: { specializationId: id } });
+    if (people) throw badRequest('in_use', `${people.toLocaleString('fa-IR')} کاربر این گرایش را در پروفایل دارند`);
     await this.prisma.specialization.delete({ where: { id } });
+    await this.log(me, 'delete', 'specializations', id);
     return { ok: true };
   }
 

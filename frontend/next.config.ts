@@ -15,6 +15,8 @@ const security = [
 ];
 
 const config: NextConfig = {
+  // the UI tests (e2e/) build into their own folder so they never replace your build
+  distDir: process.env.NEXT_DIST_DIR || '.next',
   poweredByHeader: false,
   reactStrictMode: true,
   async rewrites() {

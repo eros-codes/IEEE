@@ -4,7 +4,8 @@ import { IsIP, IsOptional, IsString, Length } from 'class-validator';
 import type { Request } from 'express';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, RequirePermission } from '../common/decorators/auth.decorators';
-import { PageQuery, pageArgs } from '../common/dto/common.dto';
+import { PageQuery, pageArgs, paged } from '../common/dto/common.dto';
+import { AuditService } from '../audit/audit.service';
 import { badRequest } from '../common/errors';
 import { normalizeIranMobile } from '../common/validators/iran';
 import { contextOf, SecurityService } from './security.service';
@@ -23,12 +24,13 @@ class UnlockDto {
 @ApiTags('admin · security')
 @Controller('admin/security')
 export class SecurityController {
-  constructor(private security: SecurityService) {}
+  constructor(private security: SecurityService, private audit: AuditService) {}
 
   @RequirePermission('security.view') @Get('events')
-  events(@Query() q: EventsQuery) {
+  async events(@Query() q: EventsQuery) {
     const target = q.target ? (normalizeIranMobile(q.target) ?? q.target.toLowerCase()) : undefined;
-    return this.security.list({ type: q.type, ip: q.ip, target, ...pageArgs(q) });
+    const { items, total } = await this.security.list({ type: q.type, ip: q.ip, target, ...pageArgs(q) });
+    return paged(items, total, q);
   }
 
   @RequirePermission('security.view') @Get('summary')
@@ -37,9 +39,11 @@ export class SecurityController {
   }
 
   @RequirePermission('security.manage') @Post('unlock') @HttpCode(200)
-  unlock(@CurrentUser() u: AuthUser, @Body() d: UnlockDto, @Req() req: Request) {
+  async unlock(@CurrentUser() u: AuthUser, @Body() d: UnlockDto, @Req() req: Request) {
     if (!d.target && !d.ip) throw badRequest('nothing_to_unlock', 'شماره/ایمیل یا IP را بفرستید');
     const target = d.target ? (normalizeIranMobile(d.target) ?? d.target.toLowerCase()) : undefined;
-    return this.security.unlock(u.id, { target, ip: d.ip }, contextOf(req));
+    const r = await this.security.unlock(u.id, { target, ip: d.ip }, contextOf(req));
+    await this.audit.log({ actorId: u.id, action: 'security.unlock', entityType: 'security_events', details: { target: target ?? null, ip: d.ip ?? null } });
+    return r;
   }
 }

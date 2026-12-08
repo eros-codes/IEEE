@@ -200,6 +200,14 @@ export class LegacyCertificateDto {
   @ApiProperty({ type: String, format: 'date' }) @Type(() => Date) @IsDate() issuedAt: Date;
   @ApiPropertyOptional({ description: 'scan of the paper certificate (PDF)' }) @OptUrl() pdfUrl?: string | null;
 }
+export class CertificatesQuery extends PageQuery {
+  @IsOptional() @IsIn(['attendance', 'completion', 'legacy']) type?: 'attendance' | 'completion' | 'legacy';
+  @IsOptional() @IsIn(['valid', 'revoked']) status?: 'valid' | 'revoked';
+  @IsOptional() @BigIntField() eventId?: bigint;
+}
+export class IssueOneDto {
+  @ApiProperty({ type: String, description: 'a confirmed registration of this event' }) @BigIntField() registrationId: bigint;
+}
 export class RevokeDto {
   @ApiProperty() @Text(3, 300) reason: string;
 }

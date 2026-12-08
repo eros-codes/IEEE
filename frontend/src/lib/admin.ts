@@ -38,7 +38,11 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/admin/gallery', label: 'گالری', icon: 'image', perms: ['content.manage'] },
   { href: '/admin/site', label: 'صفحه‌های شاخه', icon: 'layers', perms: ['content.manage'] },
   { href: '/admin/elections', label: 'انتخابات', icon: 'vote', perms: ['elections.manage'] },
-  { href: '/admin/users', label: 'کاربران و نقش‌ها', icon: 'shield', perms: ['members.view', 'users.manage_roles'] },
+  { href: '/admin/certificates', label: 'گواهی‌ها', icon: 'award', perms: ['certificates.issue', 'certificates.revoke'] },
+  { href: '/admin/messages', label: 'پیام‌ها', icon: 'mail', perms: ['messages.manage'], badge: 'messages' },
+  { href: '/admin/users', label: 'کاربران و نقش‌ها', icon: 'user', perms: ['members.view', 'users.manage_roles'] },
+  { href: '/admin/settings', label: 'تنظیمات سایت', icon: 'settings', perms: ['settings.manage'] },
+  { href: '/admin/security', label: 'امنیت و گزارش‌ها', icon: 'shield', perms: ['security.view', 'settings.manage'] },
 ];
 
 export const adminActive = (pathname: string, href: string) => (href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`));
@@ -164,7 +168,17 @@ export const AUDIT_LABEL: Record<string, string> = {
   'discount.create': 'کد تخفیف ساخت',
   'discount.update': 'یک کد تخفیف رو ویرایش کرد',
   'settings.update': 'تنظیمات سایت رو تغییر داد',
+  'settings.delete': 'یک تنظیم سایت رو پاک کرد',
   'message.update': 'به یک پیام رسیدگی کرد',
+  'certificate.issue_one': 'برای یک نفر دستی گواهی صادر کرد',
+  'registration.cancel_refund': 'یک ثبت‌نام رو لغو کرد و پولش رو برگردوند',
+  'link.create': 'لینک مفید تازه اضافه کرد',
+  'link.update': 'یک لینک مفید رو ویرایش کرد',
+  'link.delete': 'یک لینک مفید رو حذف کرد',
+  'security.unlock': 'قفل یک حساب یا IP رو باز کرد',
+  'reference.create': 'یک مورد به داده‌های پایه اضافه کرد',
+  'reference.delete': 'یک مورد رو از داده‌های پایه حذف کرد',
+  'reference.faculty_majors': 'رشته‌های یک دانشکده رو تغییر داد',
 };
 export const AUDIT_ICON = (action: string): IconName =>
   action.startsWith('membership') || action.startsWith('user') ? 'users'
@@ -174,7 +188,8 @@ export const AUDIT_ICON = (action: string): IconName =>
   : action.startsWith('certificate') ? 'award'
   : action.startsWith('payment') || action.startsWith('payout') || action.startsWith('discount') || action.startsWith('enrollment') ? 'card'
   : action.startsWith('message') ? 'mail'
-  : action.startsWith('settings') ? 'settings'
+  : action.startsWith('settings') || action.startsWith('link') || action.startsWith('reference') ? 'settings'
+  : action.startsWith('security') ? 'lock'
   : action.startsWith('election') || action.startsWith('candidate') ? 'vote'
   : action.startsWith('album') ? 'image'
   : action.startsWith('issue') || action.startsWith('episode') || action.startsWith('publication') ? 'mic'

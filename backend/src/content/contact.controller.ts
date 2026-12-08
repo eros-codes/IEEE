@@ -5,7 +5,7 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { CurrentUser, Public } from '../common/decorators/auth.decorators';
+import { CurrentUser, Public, RequirePermission } from '../common/decorators/auth.decorators';
 import { BigIntField, PageQuery, pageArgs, paged } from '../common/dto/common.dto';
 import { OptText, Text } from '../common/dto/fields';
 import { badRequest, forbidden, notFound } from '../common/errors';
@@ -93,6 +93,19 @@ export class ContactController {
       this.prisma.contactMessage.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
     ]);
     return { ...paged(items, total, q), counts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])) };
+  }
+
+  /** People a message can be referred to: everyone holding an unexpired role. */
+  @RequirePermission('messages.manage')
+  @Get('admin/messages/staff')
+  async staff() {
+    const now = new Date();
+    const users = await this.prisma.user.findMany({
+      where: { isActive: true, userRoles: { some: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } } },
+      orderBy: [{ lastNameFa: 'asc' }, { firstNameFa: 'asc' }],
+      select: { id: true, firstNameFa: true, lastNameFa: true, userRoles: { where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, select: { role: { select: { nameFa: true } } } } },
+    });
+    return users.map(({ userRoles, ...u }) => ({ ...u, roles: userRoles.map((r) => r.role.nameFa) }));
   }
 
   @Get('admin/messages/:id')
