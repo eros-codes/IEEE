@@ -9,7 +9,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
-    iframe: ['src', 'width', 'height', 'allowfullscreen', 'title'],
+    iframe: ['src', 'width', 'height', 'allowfullscreen', 'title', 'sandbox', 'referrerpolicy', 'loading'],
     th: ['colspan', 'rowspan'],
     td: ['colspan', 'rowspan'],
     '*': ['dir', 'lang', 'class'],
@@ -22,6 +22,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
   transformTags: {
     a: (tag, attribs) => ({ tagName: 'a', attribs: { ...attribs, ...(attribs.href && /^https?:/i.test(attribs.href) ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {}) } }),
     img: (tag, attribs) => ({ tagName: 'img', attribs: { ...attribs, loading: 'lazy' } }),
+    // embedded players run sandboxed: no top-page navigation, no forms, no popups taking over the site
+    iframe: (tag, attribs) => ({ tagName: 'iframe', attribs: { ...attribs, sandbox: 'allow-scripts allow-same-origin allow-presentation', referrerpolicy: 'strict-origin-when-cross-origin', loading: 'lazy' } }),
   },
 };
 

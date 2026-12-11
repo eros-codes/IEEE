@@ -50,6 +50,8 @@ export const envSchema = z
     OTP_RESEND_SEC: z.coerce.number().int().default(60),
     OTP_MAX_PER_HOUR: z.coerce.number().int().default(5),
     OTP_MAX_ATTEMPTS: z.coerce.number().int().default(5),
+    OTP_MAX_PER_IP_HOUR: z.coerce.number().int().min(0).default(20), // SMS codes one IP may ask for per hour (0 = no limit)
+    OTP_MAX_SMS_PER_DAY: z.coerce.number().int().min(0).default(2000), // SMS codes of the whole site per 24h (cost ceiling; 0 = no limit)
 
     SMS_DRIVER: z.enum(['console', 'melipayamak', 'smsir']).default('console'),
     MELIPAYAMAK_API_KEY: z.string().optional(), // REST console key (console.melipayamak.com)
@@ -139,11 +141,19 @@ export type Env = z.infer<typeof envSchema>;
 /** Env names that are secrets: never logged, never sent to the client. */
 export const SECRET_KEYS = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_SIGNUP_SECRET', 'OTP_SECRET', 'PII_KEY', 'MELIPAYAMAK_API_KEY', 'SMSIR_API_KEY', 'SMTP_PASS', 'S3_SECRET_KEY', 'S3_ACCESS_KEY', 'ZARINPAL_MERCHANT_ID', 'ARVAN_API_KEY', 'REDIS_URL', 'FRONTEND_REVALIDATE_SECRET'] as const;
 
+/** localhost / 127.x / ::1 — a development machine, not a server people visit. */
+const LOCAL_URL = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:\d+)?(\/|$)/i;
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const r = envSchema.safeParse(raw);
-  if (!r.success) {
+  const issues = r.success ? [] : r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+  // a server whose NODE_ENV was simply forgotten would run in development mode: Swagger on, mock payments,
+  // codes only in the log. NODE_ENV defaults to development only on a developer's own machine.
+  const appUrl = typeof raw.APP_URL === 'string' && raw.APP_URL ? raw.APP_URL : 'http://localhost:3001';
+  if (!raw.NODE_ENV && !LOCAL_URL.test(appUrl)) issues.push({ path: 'NODE_ENV', message: 'not set, but APP_URL is not a local address: set NODE_ENV=production on a server (or NODE_ENV=development on purpose)' });
+  if (!r.success || issues.length) {
     // names and reasons only — never the values, which may be secrets
-    const msg = r.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
+    const msg = issues.map((i) => `  - ${i.path}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment:\n${msg}`);
   }
   return r.data;

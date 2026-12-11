@@ -21,6 +21,14 @@
     "test": "npm run test:backend && npm run test:ui"
   },
   "overrides": {
-    "effect": "^3.22.5"
+    "effect": "^3.22.5",
+    "cross-spawn": "^7.1.2",
+    "@nestjs/cli": {
+      "minimatch": "^11.0.12"
+    },
+    "glob": "^14.0.9",
+    "test-exclude": {
+      "minimatch": "^11.0.12"
+    }
   }
 }

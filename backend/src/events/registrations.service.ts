@@ -7,6 +7,7 @@ import { randomInt } from 'node:crypto';
 import { AppConfig } from '../config/app-config';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
+import { ProtectedFiles } from '../storage/protected-files';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnswerDto, RegisterDto } from './events.dto';
@@ -24,6 +25,21 @@ const teamCode = () => readableCode(8);
 const WAITLIST_HOLD_H = 24;
 
 /** Discount for one price. Throws with a Persian reason when the code can't be used. */
+/**
+ * Takes one use of a discount code, atomically: two people using the last use at the same moment can't both get it
+ * (the check in applyDiscount runs before, outside any lock on the code).
+ */
+export async function takeDiscountUse(tx: Tx, id: bigint) {
+  const n = await tx.$executeRaw`UPDATE discount_codes SET used_count = used_count + 1 WHERE id = ${id} AND (max_uses IS NULL OR used_count < max_uses)`;
+  if (n !== 1) throw badRequest('discount_invalid', 'ظرفیت این کد تخفیف پر شده');
+}
+
+/** Is a use of this code still free? Locks the code's row until the transaction ends. */
+export async function discountHasRoom(tx: Tx, id: bigint) {
+  const [d] = await tx.$queryRaw<{ room: boolean }[]>`SELECT (max_uses IS NULL OR used_count < max_uses) AS room FROM discount_codes WHERE id = ${id} FOR UPDATE`;
+  return !!d?.room;
+}
+
 export async function applyDiscount(db: Tx | PrismaService, code: string | undefined, ctx: { userId: bigint; isMember: boolean; base: bigint; eventId?: bigint; courseId?: bigint }) {
   if (!code) return { amount: ctx.base, discount: null as null | { id: bigint; code: string; off: bigint } };
   const d = await db.discountCode.findUnique({ where: { code: code.trim().toUpperCase() } });
@@ -52,7 +68,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Registrations');
   private timer?: NodeJS.Timeout;
 
-  constructor(private prisma: PrismaService, private payments: PaymentsService, private sms: SmsService, private audit: AuditService, private cfg: AppConfig) {}
+  constructor(private prisma: PrismaService, private payments: PaymentsService, private sms: SmsService, private audit: AuditService, private cfg: AppConfig, private files: ProtectedFiles) {}
 
   onModuleInit() {
     this.payments.register('event', {
@@ -94,11 +110,10 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     return { price: e.price, memberPrice: e.memberPrice, isMember: member, base, discount: r.discount ? { code: r.discount.code, off: r.discount.off } : null, amount: r.amount };
   }
 
-  private validateAnswers(e: EventRow, answers: AnswerDto[] = []) {
+  private validateAnswers(e: EventRow, userId: bigint, answers: AnswerDto[] = []) {
     const byId = new Map(answers.map((a) => [a.fieldId.toString(), a.value]));
     if (byId.size !== answers.length) throw badRequest('duplicate_answer', 'به یک سؤال دو بار پاسخ داده شده');
     for (const k of byId.keys()) if (!e.eventFormFields.some((f) => f.id.toString() === k)) throw badRequest('bad_field', 'سؤال متعلق به این رویداد نیست');
-    const filesBase = this.cfg.get('PUBLIC_FILES_URL').replace(/\/$/, '') + '/forms/';
     const out: { fieldId: bigint; value: string | null }[] = [];
     for (const f of e.eventFormFields) {
       const raw = byId.get(f.id.toString());
@@ -136,7 +151,8 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
           value = 'true';
           break;
         case 'file':
-          if (typeof raw !== 'string' || !raw.startsWith(filesBase)) throw fail('فایل را از طریق آپلود فرم بفرستید');
+          // only a file this same user uploaded through /me/uploads/form (not someone else's, not any URL)
+          if (typeof raw !== 'string' || !this.files.ownedBy(raw, userId, 'form')) throw fail('فایل را از طریق آپلود فرم بفرستید');
           value = raw;
           break;
         default:
@@ -154,7 +170,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
   async register(u: AuthUser, slug: string, d: RegisterDto) {
     const e = await this.prisma.event.findFirst({ where: { slug, status: 'published' }, include: { eventFormFields: true } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
-    const answers = this.validateAnswers(e, d.answers);
+    const answers = this.validateAnswers(e, u.id, d.answers);
     if (e.isTeamBased && !d.team) throw badRequest('team_required', 'تیم بسازید یا با کد به تیمی بپیوندید');
     if (!e.isTeamBased && d.team) throw badRequest('not_team_event', 'این رویداد تیمی نیست');
     const member = await this.isMember(u.id);
@@ -202,7 +218,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         const reg = existing ? await tx.eventRegistration.update({ where: { id: existing.id }, data }) : await tx.eventRegistration.create({ data: { ...data, eventId: e.id, userId: u.id } });
         await tx.registrationAnswer.deleteMany({ where: { registrationId: reg.id } });
         if (answers.length) await tx.registrationAnswer.createMany({ data: answers.map((a) => ({ ...a, registrationId: reg.id })) });
-        if (priced.discount) await tx.discountCode.update({ where: { id: priced.discount.id }, data: { usedCount: { increment: 1 } } });
+        if (priced.discount) await takeDiscountUse(tx, priced.discount.id);
         return { reg, team: team && team.inviteCode ? team : team ? { id: team.id, name: team.name } : null };
       },
       { timeout: 20_000 },
@@ -266,6 +282,8 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const ended = reg.event.endsAt <= new Date();
     if (reg.event.status !== 'published' || ended) return { ok: false as const, reason: 'event_closed', message: 'رویداد دیگر ثبت‌نام نمی‌پذیرد' };
     if (reg.event.capacity !== null && taken >= reg.event.capacity) return { ok: false as const, reason: 'registration_full', message: 'مهلت پرداخت تمام شد و ظرفیت پر شده است' };
+    // its discount use was given back when the hold ran out; the code may have been used up since
+    if (cur.status === 'cancelled' && cur.discountCodeId && !(await discountHasRoom(tx, cur.discountCodeId))) return { ok: false as const, reason: 'discount_used_up', message: 'ظرفیت کد تخفیف پیش از پرداخت شما پر شد' };
     return { ok: true as const };
   }
 

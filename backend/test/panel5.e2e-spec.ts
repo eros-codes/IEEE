@@ -26,7 +26,8 @@ afterAll(async () => {
   await prisma.city.deleteMany({ where: { nameFa: { startsWith: T } } });
   await prisma.province.deleteMany({ where: { nameFa: { startsWith: T } } });
   await prisma.siteSetting.deleteMany({ where: { settingKey: 'contact.notify_email' } });
-  await prisma.securityEvent.deleteMany({ where: { target: '09140005599' } });
+  // with TEST_DB_HARDEN=1 the app role may not delete security logs (by design): leaving them is harmless
+  await prisma.securityEvent.deleteMany({ where: { target: '09140005599' } }).catch(() => undefined);
   await app.close();
 });
 

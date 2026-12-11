@@ -37,7 +37,34 @@ export const uploadLimits = (maxBytes: number, files = 1) => ({ fileSize: maxByt
 
 export const randomKey = () => randomToken(12);
 
-const EXT: Record<string, string> = { 'application/zip': 'zip', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
+/** folder[/sub…]/yyyy/mm/<random>.<ext> — the shape of every key newKey() makes (no '..', no encoding). */
+export const isStorageKey = (key: string) =>
+  /^[a-z]+(\/[a-z0-9_-]+)*\/\d{4}\/\d{2}\/[A-Za-z0-9_-]{16}\.[a-z0-9]{2,4}$/.test(key) || /^certificates\/[A-Z]{2,10}_\d{1,10}-[a-z0-9]+\.pdf$/.test(key);
+
+/** A URL of a file this service stored in `folder` (exact shape, so no path tricks in links shown to users). */
+export function isOwnFileUrl(storage: { url(key: string): string }, url: string, folder: string) {
+  const base = storage.url('');
+  return url.startsWith(base) && isStorageKey(url.slice(base.length)) && url.slice(base.length).startsWith(`${folder}/`);
+}
+
+/** Uploads by ordinary users that may hold personal data (ID cards, CVs…): never public, see ProtectedFiles. */
+export const PROTECTED_KINDS = ['form', 'submission'] as const;
+export type ProtectedKind = (typeof PROTECTED_KINDS)[number];
+
+export type UploadInput = { buffer?: Buffer; path?: string; size: number };
+
+/** Size and real type (magic bytes) of an upload; returns the sniffed MIME type or throws 400. */
+export async function checkUpload(kind: UploadKind, file: UploadInput | undefined): Promise<string> {
+  const rule = UPLOAD_KINDS[kind];
+  if (!file || (!file.buffer?.length && !file.path) || !file.size) throw badRequest('file_required', 'فایلی ارسال نشده');
+  if (file.size > rule.maxBytes) throw badRequest('file_too_large', `حجم فایل حداکثر ${Math.round(rule.maxBytes / 1024 / 1024)} مگابایت است`);
+  const head = file.buffer ?? (await readHead(file.path!));
+  const mime = sniffMime(head);
+  if (!mime || !(rule.mimes as readonly string[]).includes(mime)) throw badRequest('file_type', 'نوع فایل مجاز نیست');
+  return mime;
+}
+
+export const EXT: Record<string, string> = { 'application/zip': 'zip', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
 
 /** Real type from magic bytes — the client's Content-Type is not trusted. */
 export function sniffMime(b: Buffer): string | null {
@@ -79,14 +106,12 @@ export class StorageService {
    * Validates size and real file type, then stores under <folder>/<yyyy>/<mm>/<random>.<ext>.
    * Accepts multer memory files (buffer) and disk files (path); disk files are streamed and removed afterwards.
    */
-  async upload(kind: UploadKind, file: { buffer?: Buffer; path?: string; size: number } | undefined): Promise<StoredFile & { mime: string; size: number }> {
+  async upload(kind: UploadKind, file: UploadInput | undefined): Promise<StoredFile & { mime: string; size: number }> {
+    if (PROTECTED_KINDS.includes(kind as ProtectedKind)) throw new Error(`${kind} uploads are private: use ProtectedFiles`);
     const rule = UPLOAD_KINDS[kind];
     try {
-      if (!file || (!file.buffer?.length && !file.path) || !file.size) throw badRequest('file_required', 'فایلی ارسال نشده');
-      if (file.size > rule.maxBytes) throw badRequest('file_too_large', `حجم فایل حداکثر ${Math.round(rule.maxBytes / 1024 / 1024)} مگابایت است`);
-      const head = file.buffer ?? (await readHead(file.path!));
-      const mime = sniffMime(head);
-      if (!mime || !(rule.mimes as readonly string[]).includes(mime)) throw badRequest('file_type', 'نوع فایل مجاز نیست');
+      const mime = await checkUpload(kind, file);
+      if (!file) throw badRequest('file_required', 'فایلی ارسال نشده');
       const key = this.newKey(rule.folder, EXT[mime]);
       if (file.buffer) await this.put(key, file.buffer, mime);
       else await this.putFile(key, file.path!, mime);
@@ -137,7 +162,11 @@ export class StorageService {
   /** Turns a stored public URL back into its key (for deleting old files). */
   keyFromUrl(url: string | null | undefined): string | null {
     const base = this.cfg.get('PUBLIC_FILES_URL').replace(/\/$/, '') + '/';
-    return url && url.startsWith(base) ? url.slice(base.length) : null;
+    if (!url || !url.startsWith(base)) return null;
+    const key = url.slice(base.length);
+    // only keys this service creates (folder/…/yyyy/mm/random.ext): a URL like files/attachments/../images/x
+    // stored by someone must not let a later "delete" remove another file
+    return isStorageKey(key) ? key : null;
   }
 
   private localPath(key: string) {
@@ -184,6 +213,29 @@ export class PrivateStorage {
     const dest = this.localPath(key);
     await mkdir(dirname(dest), { recursive: true });
     await writeFile(dest, createReadStream(path));
+  }
+
+  async put(key: string, body: Buffer, contentType: string) {
+    if (this.s3) {
+      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}`, Body: body, ContentType: contentType }));
+      return;
+    }
+    const dest = this.localPath(key);
+    await mkdir(dirname(dest), { recursive: true });
+    await writeFile(dest, body);
+  }
+
+  /** Whole file (small private uploads only, ≤20MB). null = not there. */
+  async read(key: string): Promise<Buffer | null> {
+    try {
+      if (this.s3) {
+        const r = await this.s3.send(new GetObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}` }));
+        return Buffer.from(await r.Body!.transformToByteArray());
+      }
+      return await readFile(this.localPath(key));
+    } catch {
+      return null;
+    }
   }
 
   async remove(key: string) {

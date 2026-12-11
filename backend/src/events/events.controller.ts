@@ -15,7 +15,9 @@ import { normalizeIranMobile, toLatinDigits } from '../common/validators/iran';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { StorageService, UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
+import { ProtectedFiles } from '../storage/protected-files';
+import { UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
+import { unlink } from 'node:fs/promises';
 import { CertificatesService } from './certificates.service';
 import { EventAccess } from './event-access.service';
 import {
@@ -55,7 +57,7 @@ async function leaderboard(prisma: PrismaService, eventId: bigint, round?: numbe
 @ApiTags('events')
 @Controller()
 export class EventsController {
-  constructor(private events: EventsService, private regs: RegistrationsService, private certs: CertificatesService, private prisma: PrismaService, private storage: StorageService) {}
+  constructor(private events: EventsService, private regs: RegistrationsService, private certs: CertificatesService, private prisma: PrismaService, private files: ProtectedFiles) {}
 
   @Public() @Get('events') list(@Query() q: PublicEventsQuery) {
     return this.events.listPublic(q);
@@ -105,9 +107,13 @@ export class EventsController {
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(FileInterceptor('file', { storage: diskStorage({ destination: tmpdir() }), limits: uploadLimits(UPLOAD_KINDS.submission.maxBytes) }))
-  async upload(@Param('kind') kind: string, @UploadedFile() file: Express.Multer.File) {
-    if (kind !== 'form' && kind !== 'submission') throw badRequest('bad_kind', 'نوع آپلود نامعتبر است');
-    const r = await this.storage.upload(kind, file);
+  async upload(@CurrentUser() u: AuthUser, @Param('kind') kind: string, @UploadedFile() file: Express.Multer.File) {
+    if (kind !== 'form' && kind !== 'submission') {
+      if (file?.path) await unlink(file.path).catch(() => undefined);
+      throw badRequest('bad_kind', 'نوع آپلود نامعتبر است');
+    }
+    // private: only this user and the event's managers can open it (GET /api/files/…)
+    const r = await this.files.upload(kind, file, u.id);
     return { url: r.url, size: r.size, mime: r.mime };
   }
 
@@ -117,12 +123,12 @@ export class EventsController {
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     if (!e.submissionsCloseAt) throw badRequest('no_call', 'این رویداد فراخوان ندارد');
     if (e.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');
-    this.ownFile(d.fileUrl);
+    this.ownFile(u, d.fileUrl);
     if (await this.prisma.eventSubmission.findFirst({ where: { eventId: e.id, userId: u.id, status: { not: 'withdrawn' } } })) throw conflict('already_submitted', 'قبلاً اثری فرستاده‌اید؛ همان را ویرایش کنید');
     return this.prisma.eventSubmission.create({ data: { eventId: e.id, userId: u.id, title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null } });
   }
-  private ownFile(url?: string | null) {
-    if (url && !url.startsWith(this.storage.url('submissions/'))) throw badRequest('bad_file', 'فایل را از طریق آپلود سایت بفرستید');
+  private ownFile(u: AuthUser, url?: string | null) {
+    if (url && !this.files.ownedBy(url, u.id, 'submission')) throw badRequest('bad_file', 'فایل را از طریق آپلود سایت بفرستید');
   }
   @Get('me/submissions') mySubs(@CurrentUser() u: AuthUser) {
     return this.prisma.eventSubmission.findMany({ where: { userId: u.id }, orderBy: { createdAt: 'desc' }, include: { event: { select: { slug: true, titleFa: true, submissionsCloseAt: true } } } });
@@ -132,7 +138,7 @@ export class EventsController {
     if (!s) throw notFound();
     if (s.status !== 'submitted') throw badRequest('not_editable', 'فقط اثرِ در حال بررسی ویرایش می‌شود');
     if (!s.event.submissionsCloseAt || s.event.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');
-    this.ownFile(d.fileUrl);
+    if (d.fileUrl !== s.fileUrl) this.ownFile(u, d.fileUrl); // keeping the file already attached is fine
     return this.prisma.eventSubmission.update({ where: { id }, data: { title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null } });
   }
   @Post('me/submissions/:id/withdraw') @HttpCode(200) async withdraw(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {

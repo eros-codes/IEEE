@@ -3,7 +3,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { AppConfig } from '../config/app-config';
-import { applyDiscount } from '../events/registrations.service';
+import { applyDiscount, discountHasRoom, takeDiscountUse } from '../events/registrations.service';
 import { CertificatesService } from '../events/certificates.service';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
@@ -28,6 +28,7 @@ export class EnrollmentsService implements OnModuleInit {
 
   onModuleInit() {
     this.payments.register('course', {
+      canAccept: (tx, id) => this.canAccept(tx, id),
       onPaid: (tx, id) => this.onPaid(tx, id),
       onFailed: async (id) => {
         const e = await this.prisma.enrollment.findFirst({ where: { paymentId: id }, select: { course: { select: { slug: true } } } });
@@ -69,7 +70,7 @@ export class EnrollmentsService implements OnModuleInit {
     const e = await this.prisma.$transaction(async (tx) => {
       const row = existing ? await tx.enrollment.update({ where: { id: existing.id }, data }) : await tx.enrollment.create({ data: { ...data, courseId: c.id, userId: u.id } });
       // free enrollments use their code now; paid ones when the payment settles
-      if (priced.discount && status === 'active') await tx.discountCode.update({ where: { id: priced.discount.id }, data: { usedCount: { increment: 1 } } });
+      if (priced.discount && status === 'active') await takeDiscountUse(tx, priced.discount.id);
       return row;
     });
     if (status === 'active') return { enrollment: await this.summary(e.id) };
@@ -84,10 +85,27 @@ export class EnrollmentsService implements OnModuleInit {
     if (!e) throw notFound();
     if (e.status !== 'pending_payment') throw badRequest('not_pending', 'این ثبت‌نام منتظر پرداخت نیست');
     if (!OPEN.includes(e.course.status)) throw badRequest('course_closed', 'دوره دیگر ارائه نمی‌شود');
+    if (e.discountCodeId) {
+      const d = await this.prisma.discountCode.findUnique({ where: { id: e.discountCodeId }, select: { maxUses: true, usedCount: true } });
+      if (d && d.maxUses !== null && d.usedCount >= d.maxUses) throw badRequest('discount_used_up', 'ظرفیت کد تخفیفِ این ثبت‌نام پر شده؛ دوباره ثبت‌نام کنید');
+    }
     if (e.paymentId) await this.prisma.payment.updateMany({ where: { id: e.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
     const p = await this.payments.start(u.id, e.amount, 'course', `دوره: ${e.course.titleFa}`.slice(0, 250));
     await this.prisma.enrollment.update({ where: { id: e.id }, data: { paymentId: p.paymentId } });
     return p;
+  }
+
+  /**
+   * Before verify. A course has no seat limit, but its discount code may: the code is only counted when a payment
+   * settles, so many people could start paying with the last use. Under a lock on the code, only payments that
+   * still fit are verified; the rest stay unverified and the gateway returns the money.
+   */
+  private async canAccept(tx: Tx, paymentId: bigint) {
+    const e = await tx.enrollment.findFirst({ where: { paymentId }, select: { status: true, discountCodeId: true } });
+    if (!e) return { ok: false as const, reason: 'no_enrollment', message: 'ثبت‌نام پیدا نشد' };
+    if (e.status === 'active' || !e.discountCodeId) return { ok: true as const };
+    if (!(await discountHasRoom(tx, e.discountCodeId))) return { ok: false as const, reason: 'discount_used_up', message: 'ظرفیت کد تخفیف پیش از پرداخت شما پر شد؛ مبلغ به حسابتان برمی‌گردد' };
+    return { ok: true as const };
   }
 
   private async onPaid(tx: Tx, paymentId: bigint) {

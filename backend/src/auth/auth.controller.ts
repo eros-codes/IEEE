@@ -20,8 +20,8 @@ export class AuthController {
   constructor(private auth: AuthService, private tokens: TokensService) {}
 
   @Public() @Throttle(STRICT) @Post('otp/request') @HttpCode(200)
-  requestOtp(@Body() dto: RequestLoginOtpDto) {
-    return this.auth.requestLoginOtp(dto.phone);
+  requestOtp(@Body() dto: RequestLoginOtpDto, @Req() req: Request) {
+    return this.auth.requestLoginOtp(dto.phone, req);
   }
 
   @Public() @Throttle(STRICT) @Post('otp/verify') @HttpCode(200)
@@ -40,8 +40,8 @@ export class AuthController {
   }
 
   @Public() @Throttle(STRICT) @Post('password/reset/request') @HttpCode(200)
-  resetRequest(@Body() dto: ResetPasswordRequestDto) {
-    return this.auth.requestPasswordReset(dto.phone);
+  resetRequest(@Body() dto: ResetPasswordRequestDto, @Req() req: Request) {
+    return this.auth.requestPasswordReset(dto.phone, req);
   }
 
   @Public() @Throttle(STRICT) @Post('password/reset') @HttpCode(200)
@@ -71,8 +71,8 @@ export class AuthController {
   }
 
   @Throttle(STRICT) @Post('email/request') @HttpCode(200)
-  emailRequest(@CurrentUser() u: AuthUser, @Body() dto: ChangeEmailDto) {
-    return this.auth.requestEmailCode(u.id, dto.email);
+  emailRequest(@CurrentUser() u: AuthUser, @Body() dto: ChangeEmailDto, @Req() req: Request) {
+    return this.auth.requestEmailCode(u.id, dto.email, req);
   }
 
   @Throttle(STRICT) @Post('email/confirm') @HttpCode(200)
@@ -81,8 +81,8 @@ export class AuthController {
   }
 
   @Throttle(STRICT) @Post('phone/request') @HttpCode(200)
-  phoneRequest(@CurrentUser() u: AuthUser, @Body() dto: ChangePhoneRequestDto) {
-    return this.auth.requestPhoneChange(u.id, dto.phone);
+  phoneRequest(@CurrentUser() u: AuthUser, @Body() dto: ChangePhoneRequestDto, @Req() req: Request) {
+    return this.auth.requestPhoneChange(u.id, dto.phone, req);
   }
 
   @Throttle(STRICT) @Post('phone/confirm') @HttpCode(200)

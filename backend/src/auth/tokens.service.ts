@@ -8,6 +8,10 @@ import { AccessPayload } from './auth.types';
 
 export const REFRESH_PATH = '/api/auth';
 export const CSRF_HEADER = 'x-csrf-token';
+/** An old refresh token seen again within this time is a race between tabs, not theft. */
+export const REUSE_GRACE_MS = 30_000;
+
+export type RotateResult = { reused: false; accessToken: string; userId: bigint; sessionId: bigint } | { reused: true; userId: bigint; sessionId: bigint };
 
 /**
  * Cookie names. With COOKIE_SECURE (production) they get the browser-enforced prefixes:
@@ -85,19 +89,33 @@ export class TokensService {
     return { accessToken: access, sessionId: s.id };
   }
 
-  /** Returns null if the refresh token is unknown, revoked or expired. */
-  async rotate(refresh: string, req: Request, res: Response) {
-    const s = await this.prisma.authSession.findUnique({ where: { refreshTokenHash: this.hashRefresh(refresh) }, include: { user: { select: { isActive: true } } } });
-    if (!s || s.revokedAt || s.expiresAt < new Date() || !s.user.isActive) return null;
+  /**
+   * Returns null if the refresh token is unknown, revoked or expired.
+   * Reuse detection: every rotation remembers the token it replaced. If that old token comes back later than
+   * REUSE_GRACE_MS (two tabs refreshing at the same moment is normal), someone else holds a copy of it, so the
+   * whole session is revoked: both the thief and the real user have to log in again, and only the real user can.
+   */
+  async rotate(refresh: string, req: Request, res: Response): Promise<RotateResult | null> {
+    const hash = this.hashRefresh(refresh);
+    const s = await this.prisma.authSession.findUnique({ where: { refreshTokenHash: hash }, include: { user: { select: { isActive: true } } } });
+    if (!s) {
+      const old = await this.prisma.authSession.findFirst({ where: { prevRefreshTokenHash: hash, revokedAt: null }, select: { id: true, userId: true, rotatedAt: true } });
+      if (old && (!old.rotatedAt || Date.now() - old.rotatedAt.getTime() > REUSE_GRACE_MS)) {
+        await this.prisma.authSession.updateMany({ where: { id: old.id, revokedAt: null }, data: { revokedAt: new Date() } });
+        return { reused: true, sessionId: old.id, userId: old.userId };
+      }
+      return null;
+    }
+    if (s.revokedAt || s.expiresAt < new Date() || !s.user.isActive) return null;
     const next = randomToken(32);
     const updated = await this.prisma.authSession.updateMany({
       where: { id: s.id, refreshTokenHash: s.refreshTokenHash, revokedAt: null },
-      data: { refreshTokenHash: this.hashRefresh(next), expiresAt: this.refreshExpiry(), ip: clientIp(req), userAgent: req.headers['user-agent']?.slice(0, 500) ?? s.userAgent },
+      data: { refreshTokenHash: this.hashRefresh(next), prevRefreshTokenHash: s.refreshTokenHash, rotatedAt: new Date(), expiresAt: this.refreshExpiry(), ip: clientIp(req), userAgent: req.headers['user-agent']?.slice(0, 500) ?? s.userAgent },
     });
     if (updated.count !== 1) return null; // a parallel refresh won
     const access = this.signAccess(s.userId, s.id);
     this.setCookies(res, access, next, s.id);
-    return { accessToken: access, userId: s.userId, sessionId: s.id };
+    return { reused: false, accessToken: access, userId: s.userId, sessionId: s.id };
   }
 
   private base() {

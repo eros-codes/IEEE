@@ -14,7 +14,13 @@ export type SecurityEventType =
   | 'account_locked'
   | 'ip_blocked'
   | 'unlocked' // by an admin
-  | 'refresh_invalid' // unknown / revoked refresh token (possible theft)
+  | 'refresh_invalid' // unknown / revoked / expired refresh token
+  | 'refresh_reuse' // an already-rotated refresh token came back → session revoked (token theft)
+  | 'otp_ip_limit' // too many codes requested from one IP (SMS bombing)
+  | 'otp_global_limit' // the daily SMS budget of the whole site ran out
+  | 'phone_changed'
+  | 'email_changed'
+  | 'file_denied' // someone tried to open a private upload without access
   | 'csrf_failed'
   | 'origin_blocked'
   | 'forbidden' // logged-in user hit an admin route without the permission
@@ -117,7 +123,12 @@ export class SecurityService {
     }
   }
 
-  private async alert(subject: string, text: string) {
+  /** A stolen refresh token was used: tell the security mailbox (the session is already revoked). */
+  alertReuse(userId: bigint, ctx: SecurityContext) {
+    return this.alert(`توکن نشست کاربر ${userId} دوباره استفاده شد`, `یک refresh token قدیمی دوباره فرستاده شد؛ یعنی یک نسخه از آن جای دیگری است. نشست باطل شد.\nIP: ${ctx.ip ?? '-'}\nUser-Agent: ${ctx.userAgent ?? '-'}`);
+  }
+
+  async alert(subject: string, text: string) {
     const to = this.cfg.get('SECURITY_ALERT_EMAIL');
     if (!to) return;
     await this.mail.send(to, `[امنیت IEEE تبریز] ${subject}`, text).catch((e) => this.log.error(`alert mail failed: ${(e as Error).message}`));

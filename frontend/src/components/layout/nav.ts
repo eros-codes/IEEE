@@ -45,9 +45,23 @@ export function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Only same-site paths are followed after login (no //evil.com, no javascript:). */
+/**
+ * Only same-site paths are followed after login (no //evil.com, no javascript:).
+ * Browsers drop tabs and newlines inside URLs and read `\` as `/`, so `/<TAB>/evil.com` would become `//evil.com`:
+ * control characters and backslashes are refused outright, and the result must resolve to this site.
+ */
 export function safeNext(next: string | null | undefined, fallback = '/account'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return fallback;
-  if (next.startsWith('/login') || next.startsWith('/signup')) return fallback;
-  return next;
+  // eslint-disable-next-line no-control-regex
+  if (!next || next.length > 2000 || !next.startsWith('/') || /[\u0000-\u001f\u007f\\]/.test(next)) return fallback;
+  const base = 'https://next.invalid';
+  let url: URL;
+  try {
+    url = new URL(next, base);
+  } catch {
+    return fallback;
+  }
+  if (url.origin !== base) return fallback;
+  const path = `${url.pathname}${url.search}${url.hash}`;
+  if (/^\/(login|signup)(\/|$|\?)/.test(url.pathname)) return fallback;
+  return path;
 }

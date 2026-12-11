@@ -16,3 +16,6 @@ process.env.STORAGE_DRIVER = 'local';
 process.env.LOCAL_STORAGE_DIR = '/tmp/ieee-test-uploads';
 process.env.PUBLIC_FILES_URL = 'http://localhost:3000/files';
 process.env.IP_BLOCK_MAX_FAILURES = '100000'; // all tests come from 127.0.0.1; security.e2e-spec tests IP blocks with its own limits
+process.env.OTP_MAX_PER_IP_HOUR = '0'; // every test request comes from 127.0.0.1; hardening.e2e-spec tests the limit with its own value
+process.env.OTP_MAX_SMS_PER_DAY = '0';
+process.env.PRIVATE_STORAGE_DIR = '/tmp/ieee-test-private';

@@ -8,7 +8,7 @@ import { OptText, OptUrl, Text } from '../common/dto/fields';
 import { badRequest, forbidden } from '../common/errors';
 import { RevalidateService } from '../frontend/revalidate.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { StorageService } from '../storage/storage.service';
+import { isOwnFileUrl, StorageService } from '../storage/storage.service';
 import { CourseAccess } from './course-access';
 
 /** Anyone who teaches: the instructor role has all four. */
@@ -113,7 +113,7 @@ export class TeachingController {
     const s = await this.prisma.speaker.findFirst({ where: { userId: u.id }, select: { id: true } });
     if (!s) throw forbidden('no_speaker_profile', 'پروفایل مدرس شما ساخته نشده؛ با ادمین تماس بگیرید');
     // a photo must be one uploaded to our own storage
-    if (d.photoUrl && !d.photoUrl.startsWith(this.storage.url('images/'))) throw badRequest('bad_photo', 'عکس رو از طریق دکمهٔ «تغییر عکس» آپلود کن');
+    if (d.photoUrl && !isOwnFileUrl(this.storage, d.photoUrl, 'images')) throw badRequest('bad_photo', 'عکس رو از طریق دکمهٔ «تغییر عکس» آپلود کن');
     const out = await this.prisma.speaker.update({
       where: { id: s.id },
       data: { fullNameFa: d.fullNameFa, fullNameEn: d.fullNameEn ?? null, headlineFa: d.headlineFa ?? null, bioFa: d.bioFa ?? null, photoUrl: d.photoUrl ?? null, linkedinUrl: d.linkedinUrl ?? null },

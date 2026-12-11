@@ -4,6 +4,7 @@ import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged } from '../common/dto/common.dto';
 import { badRequest, forbidden, notFound } from '../common/errors';
 import { sanitizeBody } from '../common/utils/html';
+import { isOwnFileUrl } from '../storage/storage.service';
 import { uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -206,7 +207,7 @@ export class CoursesService {
 
   async addAttachment(u: AuthUser, lessonId: bigint, d: AttachmentDto) {
     await this.access.assertEdit(u, await this.access.courseOfLesson(lessonId));
-    if (!d.fileUrl.startsWith(this.storage.url('attachments/'))) throw badRequest('bad_file', 'فایل را از طریق آپلود پیوست بفرستید');
+    if (!isOwnFileUrl(this.storage, d.fileUrl, 'attachments')) throw badRequest('bad_file', 'فایل را از طریق آپلود پیوست بفرستید');
     return this.prisma.lessonAttachment.create({ data: { lessonId, title: d.title, fileUrl: d.fileUrl } });
   }
   async removeAttachment(u: AuthUser, id: bigint) {

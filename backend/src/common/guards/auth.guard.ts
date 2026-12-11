@@ -7,6 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { RbacService } from '../../rbac/rbac.service';
 import { contextOf, SecurityService } from '../../security/security.service';
 import { safeEqualHex } from '../utils/crypto';
+import { isAdminPath } from '../utils/path';
 import { forbidden, unauthorized } from '../errors';
 import { IS_PUBLIC, PERMISSIONS, PERMISSIONS_ANY } from '../decorators/auth.decorators';
 
@@ -47,7 +48,7 @@ export class AuthGuard implements CanActivate {
     const any = meta<string[]>(PERMISSIONS_ANY) ?? [];
     if (user.isSuperAdmin) return true;
     // blanket rule: /api/admin/* is for staff (someone with a role), whatever the route's own decorators say
-    const adminPath = (req.originalUrl ?? req.url).startsWith('/api/admin');
+    const adminPath = isAdminPath(req);
     if ((adminPath && !user.roles.length) || all.some((p) => !user.permissions.includes(p)) || (any.length && !any.some((p) => user.permissions.includes(p)))) {
       // someone poking at admin routes is worth knowing about
       await this.security.record('forbidden', contextOf(req), { userId: user.id, details: { method: req.method, needs: all.length ? all : any } });

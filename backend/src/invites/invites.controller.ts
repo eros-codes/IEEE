@@ -60,6 +60,7 @@ export class InvitesController {
     const role = await this.prisma.role.findUnique({ where: { roleKey: dto.roleKey } });
     if (!role) throw badRequest('unknown_role', 'نقش ناشناخته');
     if (role.roleKey === 'super_admin') throw badRequest('no_super_admin_invite', 'مدیر ارشد با دعوت‌نامه ساخته نمی‌شود');
+    this.rbac.assertCanHandOut(me, await this.rbac.rolePermissionKeys(role.id));
     if (dto.speakerId) {
       const sp = await this.prisma.speaker.findUnique({ where: { id: dto.speakerId }, select: { userId: true } });
       if (!sp) throw badRequest('unknown_speaker', 'پروفایل مدرس پیدا نشد');

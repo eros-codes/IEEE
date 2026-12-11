@@ -41,8 +41,13 @@ npm run dev:backend
 
 گزارش کامل بررسی امنیتی، مشکلاتی که پیدا و رفع شدن، و کارهایی که روی سرور باید انجام بشه: **[SECURITY.md](SECURITY.md)**.
 
+```bash
+npm run security:audit -w backend     # پکیج‌های آسیب‌پذیر
+npm run security:secrets -w backend   # سکرت لورفته در کل تاریخچهٔ گیت
+```
+
 ## دیتابیس
 
-- آخرین نسخهٔ کامل اسکیما: `database/ieee-site-v14.sql`. این فایل برای مرجع و import توی ERD Studio است؛ دیتابیس واقعی رو با migrationها بساز.
+- آخرین نسخهٔ کامل اسکیما: `database/ieee-site-v14.sql`. v15 همون v14 به‌اضافهٔ `backend/prisma/migrations/6_security_hardening` است: چند ستون برای تشخیص توکن دزدیده‌شده و سقف پیامک. این فایل برای مرجع و import توی ERD Studio است؛ دیتابیس واقعی رو با migrationها بساز.
 - `database/security/`: اسکریپت نقش‌های محدود دیتابیس (`db-hardening.sql`) و تنظیمات امن خود PostgreSQL.
 - migrationها توی `backend/prisma/migrations` هستن و `npm run db:migrate` همه‌شون رو به ترتیب اجرا می‌کنه.

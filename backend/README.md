@@ -32,7 +32,7 @@ REDIS_URL=redis://127.0.0.1:6379 npm run test:backend   # همین تست‌ها
 
 ```bash
 TEST_DB_HARDEN=1 TEST_SUPER_URL=postgresql://postgres:رمز@localhost:5432/ieee_test \
-TEST_DATABASE_URL=postgresql://ieee_app:AppPw4471xQz@localhost:5432/ieee_test npm run test:backend
+TEST_DATABASE_URL=postgresql://ieee_app:<یک_رمز_تصادفی>@localhost:5432/ieee_test npm run test:backend
 ```
 
 `test/security.e2e-spec.ts` همهٔ محافظت‌ها رو روی یه برنامه با تنظیمات شبیه پروداکشن تست می‌کنه (HTTPS، کوکی‌ها، CSRF، قفل حساب، …).

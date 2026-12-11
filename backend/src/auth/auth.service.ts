@@ -8,6 +8,8 @@ import { AuditService } from '../audit/audit.service';
 import { RbacService } from '../rbac/rbac.service';
 import { OtpService } from './otp.service';
 import { RegisterDto } from './auth.dto';
+import { MailService } from '../notify/mail.service';
+import { SmsService } from '../notify/sms.service';
 import { contextOf, SecurityService } from '../security/security.service';
 import { clientIp, TokensService } from './tokens.service';
 
@@ -23,10 +25,13 @@ const DUMMY_HASH = '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$J0kD3H
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private otp: OtpService, private tokens: TokensService, private audit: AuditService, private rbac: RbacService, private security: SecurityService) {}
+  constructor(
+    private prisma: PrismaService, private otp: OtpService, private tokens: TokensService, private audit: AuditService, private rbac: RbacService, private security: SecurityService,
+    private sms: SmsService, private mail: MailService,
+  ) {}
 
-  async requestLoginOtp(phone: string) {
-    return this.otp.send(phone, 'sms', 'login');
+  async requestLoginOtp(phone: string, req: Request) {
+    return this.otp.send(phone, 'sms', 'login', contextOf(req));
   }
 
   /** Existing user → logged in. New phone → { isNew: true, signupToken } to finish /auth/register. */
@@ -73,11 +78,11 @@ export class AuthService {
     return { user: await this.me(user.id), csrfToken: this.tokens.csrfFor(s.sessionId) };
   }
 
-  async requestPasswordReset(phone: string) {
+  async requestPasswordReset(phone: string, req: Request) {
     // same answer whether or not the phone exists (no SMS is sent to unknown numbers)
     const exists = await this.prisma.user.findUnique({ where: { phone }, select: { id: true } });
     if (!exists) return this.otp.shape();
-    return this.otp.send(phone, 'sms', 'reset_password');
+    return this.otp.send(phone, 'sms', 'reset_password', contextOf(req));
   }
 
   /** The reset "link" is a 5-digit SMS code: valid OTP_TTL_SEC (2 min), single use, OTP_MAX_ATTEMPTS tries, plus the account lockout. */
@@ -112,23 +117,30 @@ export class AuthService {
     return { ok: true };
   }
 
-  async requestEmailCode(userId: bigint, email: string) {
+  async requestEmailCode(userId: bigint, email: string, req: Request) {
     const other = await this.prisma.user.findFirst({ where: { email, id: { not: userId } }, select: { id: true } });
     if (other) throw conflict('email_taken', 'این ایمیل قبلاً استفاده شده است');
-    return this.otp.send(email, 'email', 'verify');
+    return this.otp.send(email, 'email', 'verify', contextOf(req));
   }
 
   async confirmEmail(userId: bigint, email: string, code: string, req: Request) {
-    await this.security.guarded('otp_failed', email, contextOf(req), () => this.otp.verify(email, 'verify', code));
+    const ctx = contextOf(req);
+    await this.security.guarded('otp_failed', email, ctx, () => this.otp.verify(email, 'verify', code));
+    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, emailVerifiedAt: true } });
     await this.prisma.user.update({ where: { id: userId }, data: { email, emailVerifiedAt: new Date(), updatedAt: new Date() } });
     await this.audit.log({ actorId: userId, action: 'user.email_verified', entityType: 'users', entityId: userId, details: { email } });
+    if (before.email && before.email !== email) {
+      await this.security.record('email_changed', ctx, { userId, target: before.email });
+      // the old address hears about it: a stolen session can't quietly move the account
+      if (before.emailVerifiedAt) await this.mail.send(before.email, 'ایمیل حساب شما در IEEE تبریز تغییر کرد', `ایمیل حساب کاربری شما در سایت شاخهٔ دانشجویی IEEE دانشگاه تبریز تغییر کرد.\nاگر این کار را خودتان نکرده‌اید، فوراً رمز عبورتان را عوض کنید و با ما تماس بگیرید.`).catch(() => undefined);
+    }
     return { user: await this.me(userId) };
   }
 
-  async requestPhoneChange(userId: bigint, phone: string) {
+  async requestPhoneChange(userId: bigint, phone: string, req: Request) {
     const other = await this.prisma.user.findFirst({ where: { phone, id: { not: userId } }, select: { id: true } });
     if (other) throw conflict('phone_taken', 'این شماره متعلق به حساب دیگری است');
-    return this.otp.send(phone, 'sms', 'verify');
+    return this.otp.send(phone, 'sms', 'verify', contextOf(req));
   }
 
   async confirmPhoneChange(userId: bigint, phone: string, code: string, req: Request) {
@@ -136,13 +148,20 @@ export class AuthService {
     const before = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { phone: true } });
     await this.prisma.user.update({ where: { id: userId }, data: { phone, phoneVerifiedAt: new Date(), updatedAt: new Date() } });
     await this.audit.log({ actorId: userId, action: 'user.phone_change', entityType: 'users', entityId: userId, details: { from: before.phone, to: phone } });
+    await this.security.record('phone_changed', contextOf(req), { userId, target: before.phone, details: { to: phone } });
+    // the old number hears about it: a stolen session can't quietly move the account to another phone
+    await this.sms.sendText(before.phone, 'شمارهٔ حساب شما در سایت IEEE دانشگاه تبریز عوض شد. اگر خودتان نبودید فوراً با شاخه تماس بگیرید.').catch(() => undefined);
     return { user: await this.me(userId) };
   }
 
   async refresh(token: string | undefined, req: Request, res: Response) {
     const r = token ? await this.tokens.rotate(token, req, res) : null;
-    if (!r && token) await this.security.record('refresh_invalid', contextOf(req), { details: { hint: 'unknown, revoked or expired refresh token (reuse of a stolen token looks like this)' } });
-    if (!r) {
+    if (r?.reused) {
+      // an already-replaced refresh token came back: a copy of it exists somewhere → the session was revoked
+      await this.security.record('refresh_reuse', contextOf(req), { userId: r.userId, details: { sessionId: r.sessionId.toString() } });
+      await this.security.alertReuse(r.userId, contextOf(req));
+    } else if (!r && token) await this.security.record('refresh_invalid', contextOf(req), { details: { hint: 'unknown, revoked or expired refresh token' } });
+    if (!r || r.reused) {
       this.tokens.clearCookies(res);
       throw unauthorized('session_expired', 'نشست شما تمام شده؛ دوباره وارد شوید');
     }

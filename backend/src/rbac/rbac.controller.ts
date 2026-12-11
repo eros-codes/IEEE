@@ -69,6 +69,9 @@ export class RbacController {
     const perms = await this.prisma.permission.findMany({ where: { permKey: { in: dto.permissions } } });
     const unknown = dto.permissions.filter((k) => !perms.some((p) => p.permKey === k));
     if (unknown.length) throw badRequest('unknown_permission', 'دسترسی ناشناخته', { unknown });
+    // only permissions being added need to be held; removing ones you don't have is fine
+    const before = await this.rbac.rolePermissionKeys(id);
+    this.rbac.assertCanHandOut(me, dto.permissions.filter((k) => !before.includes(k)));
     await this.prisma.$transaction([
       this.prisma.rolePermission.deleteMany({ where: { roleId: id } }),
       this.prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: id, permissionId: p.id })) }),
@@ -92,6 +95,8 @@ export class RbacController {
     if (role.roleKey === 'super_admin' && !me.isSuperAdmin) throw forbidden('super_admin_only', 'فقط مدیر ارشد می‌تواند این نقش را بدهد');
     if (dto.expiresAt && dto.expiresAt <= new Date()) throw badRequest('bad_expiry', 'تاریخ پایان باید در آینده باشد');
     await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true } });
+    this.rbac.assertCanHandOut(me, await this.rbac.rolePermissionKeys(role.id));
+    await this.rbac.assertNotSuperAdminTarget(me, userId);
     const ur = await this.prisma.userRole.upsert({
       where: { userId_roleId: { userId, roleId: role.id } },
       create: { userId, roleId: role.id, grantedBy: me.id, expiresAt: dto.expiresAt ?? null },
@@ -107,6 +112,7 @@ export class RbacController {
   async revoke(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) userId: bigint, @Param('roleKey') roleKey: string) {
     const role = await this.prisma.role.findUnique({ where: { roleKey } });
     if (!role) throw notFound();
+    await this.rbac.assertNotSuperAdminTarget(me, userId);
     if (roleKey === 'super_admin') {
       if (!me.isSuperAdmin) throw forbidden('super_admin_only', 'فقط مدیر ارشد می‌تواند این نقش را بگیرد');
       const left = await this.prisma.userRole.count({ where: { roleId: role.id, userId: { not: userId }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } });

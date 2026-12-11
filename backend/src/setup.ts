@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { BlockList, isIP } from 'node:net';
 import { resolve } from 'node:path';
 import { AppConfig } from './config/app-config';
+import { isAdminPath, routePath } from './common/utils/path';
 import { contextOf, SecurityService } from './security/security.service';
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -82,7 +83,7 @@ export function configureApp(app: INestApplication) {
   express.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
     // personal data must not sit in shared caches or the browser's back/forward cache
-    if (/^\/api\/(auth|me|admin)\b/.test(req.path)) res.setHeader('Cache-Control', 'no-store');
+    if (/^\/api\/(auth|me|admin)\b/.test(routePath(req))) res.setHeader('Cache-Control', 'no-store');
     next();
   });
   if (!cfg.isProd) {
@@ -105,8 +106,9 @@ export function configureApp(app: INestApplication) {
 
   // 4) optional: admin routes only from the branch's network / VPN
   if (adminIps) {
-    express.use('/api/admin', async (req: Request, res: Response, next: NextFunction) => {
-      if (ipAllowed(adminIps, req.ip)) return next();
+    // matched on the normalized path: the router also serves /api/ADMIN/… and /api//admin/… to admin handlers
+    express.use(async (req: Request, res: Response, next: NextFunction) => {
+      if (!isAdminPath(req) || ipAllowed(adminIps, req.ip)) return next();
       await security.record('admin_ip_blocked', contextOf(req));
       res.status(403).json({ statusCode: 403, code: 'admin_ip_blocked', message: 'دسترسی به بخش مدیریت از این شبکه مجاز نیست' });
     });
@@ -130,14 +132,21 @@ export function configureApp(app: INestApplication) {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: false }, stopAtFirstError: false }));
 
   if (cfg.get('STORAGE_DRIVER') === 'local') {
+    // form files and submissions hold personal data: never served statically. Old links go to the gated route.
+    const site = cfg.get('APP_URL').replace(/\/$/, '');
+    express.use((req: Request, res: Response, next: NextFunction) => {
+      const m = /^\/files\/((?:forms|submissions)\/.*)$/.exec(routePath(req));
+      if (!m) return next();
+      if (!/^(forms|submissions)\/\d{4}\/\d{2}\/[a-z0-9_-]{16}\.(pdf|jpg|png)$/.test(m[1])) return res.status(404).json({ statusCode: 404, code: 'not_found', message: 'پیدا نشد' });
+      // the original case of the random name matters: take it from the raw path
+      res.redirect(302, `${site}/api/files/${(req.originalUrl ?? req.url).split('?')[0].replace(/^.*?\/files\//i, '')}`);
+    });
     express.useStaticAssets(resolve(cfg.get('LOCAL_STORAGE_DIR')), {
       prefix: '/files',
       index: false,
       dotfiles: 'deny',
       redirect: false,
       setHeaders: (res, path) => {
-        // files people attach to forms / submissions: unguessable names, and kept out of search engines
-        if (/[\\/](forms|submissions)[\\/]/.test(path)) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
         // uploaded files: images / PDFs / audio only (type sniffed at upload); nothing in them may run
         res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'");
         res.setHeader('X-Content-Type-Options', 'nosniff');

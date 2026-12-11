@@ -48,6 +48,8 @@ export function apiEnv(): NodeJS.ProcessEnv {
     OTP_TTL_SEC: '300',
     OTP_RESEND_SEC: '1',
     OTP_MAX_PER_HOUR: '1000',
+    OTP_MAX_PER_IP_HOUR: '0', // all UI tests come from one IP
+    OTP_MAX_SMS_PER_DAY: '0',
     OTP_MAX_ATTEMPTS: '5',
     SMS_DRIVER: 'console',
     MAIL_DRIVER: 'console',
