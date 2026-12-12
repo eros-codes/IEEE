@@ -112,12 +112,65 @@ const EVENTS: EventItem[] = [
     sessions: [{ titleFa: 'قسمت اول: نقش مهندسان برق در پروژه‌های صنعتی', startsAt: '2026-12-05T12:00:00', endsAt: '2026-12-05T13:30:00' }],
     speakers: [{ fullNameFa: 'مهندس پورامیری', headlineFa: 'مدیرعامل شرکت صنعتی ایما', photo: 'yol-1405/speaker.jpg', session: 0 }],
   },
+  {
+    slug: 'ieee-day-2025',
+    eventType: 'other',
+    titleFa: 'جشن روز جهانی IEEE، مهر ۱۴۰۴',
+    titleEn: 'IEEE Day 2025',
+    summaryFa:
+      'جشن روز جهانی IEEE با همکاری شاخه‌های دانشجویی IEEE دانشگاه تبریز و دانشگاه صنعتی سهند، در صد و چهل و یکمین سالگرد نخستین گردهمایی اعضای IEEE و با شعار جهانی «بهره‌گیری از فناوری برای فردایی بهتر».',
+    descriptionFa: `
+<p>روز IEEE هر سال در نخستین سه‌شنبهٔ ماه اکتبر، به یاد نخستین گردهمایی اعضای IEEE برای تبادل ایده‌های فنی در سال ۱۸۸۴، در سراسر جهان گرامی داشته می‌شود. شاخهٔ دانشجویی IEEE دانشگاه تبریز جشن سال ۲۰۲۵ این روز را با همکاری شاخهٔ دانشجویی IEEE دانشگاه صنعتی سهند و با شعار جهانی «بهره‌گیری از فناوری برای فردایی بهتر» (<span dir="ltr" lang="en">Leveraging Technology for a Better Tomorrow</span>) برگزار کرد.</p>
+<p>برنامهٔ جشن شامل سخنرانی معرفی IEEE، برش کیک صد و چهل و یکمین سالگرد و پذیرایی بود.</p>`,
+    venueFa: 'تالار خداپناه، دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز',
+    cover: 'ieee-day-1404/event-cover.jpg',
+    registrationRequired: true,
+    // the day is known (Thursday 17 Mehr 1404); the hours are not, so the panel should correct them if someone has them
+    sessions: [{ titleFa: 'جشن روز جهانی IEEE', startsAt: '2025-10-09T10:00:00', endsAt: '2025-10-09T12:00:00' }],
+    speakers: [],
+  },
 ];
 
 const SHAB_ELM_ALBUM = 'shab-elm-tabriz-1405';
 const HAREKAT_ALBUM = 'harekat-19-tabriz-1405';
 
 const NEWS: NewsItem[] = [
+  {
+    slug: 'ieee-day-2025-tabriz-sahand',
+    titleFa: 'جشن روز جهانی IEEE با همکاری شاخه‌های دانشجویی دانشگاه تبریز و دانشگاه صنعتی سهند برگزار شد',
+    summaryFa:
+      'جشن روز جهانی IEEE، پنج‌شنبه ۱۷ مهر ۱۴۰۴، به همت شاخه‌های دانشجویی IEEE دانشگاه تبریز و دانشگاه صنعتی سهند در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز برگزار شد. سخنرانی معرفی IEEE، برش کیک صد و چهل و یکمین سالگرد و پذیرایی، برنامه‌های این جشن بود.',
+    bodyFa: `
+<p>جشن روز جهانی IEEE (IEEE Day)، پنج‌شنبه ۱۷ مهر ۱۴۰۴، به همت شاخهٔ دانشجویی IEEE دانشگاه تبریز و با همکاری شاخهٔ دانشجویی IEEE دانشگاه صنعتی سهند، در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز برگزار شد و با استقبال دانشجویان دو دانشگاه همراه بود.</p>
+<p>روز IEEE هر سال در نخستین سه‌شنبهٔ ماه اکتبر، به یاد نخستین گردهمایی اعضای IEEE برای تبادل ایده‌های فنی در سال ۱۸۸۴، در سراسر جهان گرامی داشته می‌شود و شاخه‌ها و بخش‌های IEEE در کشورهای مختلف، در روزهای پیرامون آن برنامه‌های خود را برگزار می‌کنند. شعار جهانی این روز «بهره‌گیری از فناوری برای فردایی بهتر» (<span dir="ltr" lang="en">Leveraging Technology for a Better Tomorrow</span>) است.</p>
+<h2>برنامه‌های جشن</h2>
+<ul>
+<li><strong>معرفی IEEE:</strong> برنامه با سخنرانی‌ای در معرفی IEEE و فعالیت‌های آن آغاز شد.</li>
+<li><strong>برش کیک صد و چهل و یکمین سالگرد:</strong> به مناسبت صد و چهل و یکمین سالگرد نخستین گردهمایی اعضای IEEE، کیک جشن در جمع حاضران بریده شد.</li>
+<li><strong>پذیرایی و گفت‌وگو:</strong> پذیرایی، فرصتی برای آشنایی و گفت‌وگوی دانشجویان و اعضای دو شاخه فراهم کرد.</li>
+<li><strong>عکس یادگاری:</strong> عکس جمعی حاضران با نوشتهٔ «<span dir="ltr" lang="en">HAPPY IEEE DAY 2025</span>» از لحظه‌های ماندگار این جشن بود.</li>
+</ul>
+<p>تصاویر این جشن را در <a href="/gallery/ieee-day-2025">آلبوم جشن روز جهانی IEEE، مهر ۱۴۰۴</a> ببینید.</p>`,
+    cover: 'ieee-day-1404/cover.jpg',
+    publishedAt: '2025-10-09T18:00:00',
+    isFeatured: false,
+    tags: [['ieee-day', 'روز IEEE']],
+    relatedEvent: 'ieee-day-2025',
+    album: {
+      slug: 'ieee-day-2025',
+      event: 'ieee-day-2025',
+      titleFa: 'جشن روز جهانی IEEE، مهر ۱۴۰۴',
+      takenAt: '2025-10-09',
+      cover: 'ieee-day-1404/05-group.jpg',
+      photos: [
+        { file: 'ieee-day-1404/01-talk.jpg', captionFa: 'سخنرانی معرفی IEEE در آغاز جشن' },
+        { file: 'ieee-day-1404/02-guests.jpg', captionFa: 'حاضران در جشن روز جهانی IEEE' },
+        { file: 'ieee-day-1404/03-hall.jpg', captionFa: 'تالار خداپناه در جشن روز جهانی IEEE' },
+        { file: 'ieee-day-1404/04-cake.jpg', captionFa: 'برش کیک صد و چهل و یکمین سالگرد IEEE' },
+        { file: 'ieee-day-1404/05-group.jpg', captionFa: 'عکس یادگاری حاضران در پایان جشن' },
+      ],
+    },
+  },
   {
     slug: 'yol-episode-1-1405',
     titleFa: 'نخستین نشست از سلسله‌نشست‌های «یول» برگزار شد',

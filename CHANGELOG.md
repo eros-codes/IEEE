@@ -45,7 +45,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - The event page lists the news posts written about the event and its photo albums ("گزارش‌ها و عکس‌ها").
 - `npm run db:content -w backend`: real site content shipped with the repo (`backend/prisma/content.ts`): the
   Harekat 1405 and Science Night 1405 news posts with their albums, the Science Night best-booth achievement, and
-  the YOL talk series (open-entry event, first session with its speaker, report and album).
+  the YOL talk series (open-entry event, first session with its speaker, report and album), and IEEE Day 2025
+  (the celebration held with the Sahand University of Technology branch: event, report and album).
   Pictures go through the same pipeline as admin uploads; items that already exist are skipped.
 - Indexes for every foreign key (migration `7_fk_indexes`); `npm run db:drift` checks schema and migrations agree.
 - RBAC cache invalidation across API instances (Redis pub/sub).
