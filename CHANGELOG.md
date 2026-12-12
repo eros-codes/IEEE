@@ -6,6 +6,10 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- `db:migrate` now regenerates the Prisma client after applying migrations, and `test:e2e` regenerates it
+  before running. After pulling a schema change without `npm install`, the stale client used to reject the new
+  columns (`Unknown argument registrationRequired`). Open entry is now set only by an explicit
+  `registrationRequired = false`, so a row read without that column can't refuse registrations.
 - Replaced or deleted pictures (covers, pictures in posts, logos, team photos), magazine PDFs and podcast audio
   used to stay online at their old address. An hourly sweep now deletes uploads nothing refers to any more
   (`FileGc`; `npm run files:gc -w backend -- --dry-run` / `--now`). Files younger than 24 hours are kept.

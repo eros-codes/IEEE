@@ -72,6 +72,6 @@ npm run files:gc -w backend -- --now       # همین الان، بدون مهل
 
 1. CI سبز باشه (lint، تایپ، تست‌های API در سه حالت، تست‌های UI، drift).
 2. پشتیبان بگیرید (`ops/backup.sh`).
-3. `npm ci && npm run build`، بعد `npm run db:migrate -w backend` (با `ieee_owner`)، بعد `db-hardening.sql` اگه جدول جدید اضافه شده، بعد ری‌استارت `ieee-api` و `ieee-web`.
+3. `npm ci && npm run build`، بعد `npm run db:migrate -w backend` (با `ieee_owner`)؛ `db:migrate` خودش Prisma Client رو هم دوباره می‌سازه، بعد `db-hardening.sql` اگه جدول جدید اضافه شده، بعد ری‌استارت `ieee-api` و `ieee-web`.
 4. `/api/health/ready` و یه صفحهٔ عمومی رو چک کنید.
 5. اگه مشکلی بود: نسخهٔ قبلی رو برگردونید. مایگریشن‌ها فقط رو به جلو هستن، پس برگشت دیتابیس یعنی بازیابی پشتیبان مرحلهٔ ۲.

@@ -53,8 +53,8 @@ export function regState(
   let state: 'cancelled' | 'ended' | 'walk_in' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open' = 'open';
   if (e.status === 'cancelled') state = 'cancelled';
   else if (e.endsAt <= now) state = 'ended';
-  else if (!e.registrationRequired)
-    state = 'walk_in'; // open entry: nothing to register for
+  else if (e.registrationRequired === false)
+    state = 'walk_in'; // open entry; only an explicit false counts, so a row read without the column never turns into open entry
   else if (e.registrationOpensAt && e.registrationOpensAt > now) state = 'not_open';
   else if (closesAt <= now) state = 'closed';
   else if (seatsLeft === 0) state = e.hasWaitlist ? 'waitlist' : 'full';
