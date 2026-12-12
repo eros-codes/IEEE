@@ -6,6 +6,12 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- English landing: the console error "Encountered a script tag while rendering React component" on switching to
+  English. The script that marks the page English before the first paint moved from the /en layout (React never runs
+  a `<script>` it renders on the client) to the root layout's `<head>`, where it checks the path.
+- The real content in `db:content` (YOL, IEEE Day, Harekat, Science Night) has English titles and summaries, so it
+  shows on /en, which only lists items with English text. On a database loaded earlier, the seed fills in the
+  English fields that are still empty and leaves anything typed in the panel alone.
 - UI tests: the site's data cache is cleared with every fresh test database, so pages no longer show rows left
   over from an earlier run.
 - `db:migrate` now regenerates the Prisma client after applying migrations, and `test:e2e` regenerates it

@@ -1,4 +1,4 @@
-import { DOC_LANG_SCRIPT, DocLang } from '@/components/en/DocLang';
+import { DocLang } from '@/components/en/DocLang';
 import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 
@@ -6,7 +6,6 @@ import { Header } from '@/components/layout/Header';
 export default function EnLayout({ children }: { children: React.ReactNode }) {
   return (
     <div lang="en" dir="ltr" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-      <script dangerouslySetInnerHTML={{ __html: DOC_LANG_SCRIPT }} />
       <DocLang />
       <a href="#main" className="sr-only">
         Skip to content

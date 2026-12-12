@@ -8,6 +8,7 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './globals.css';
 import { Providers } from '@/contexts/Providers';
 import { themeScript } from '@/contexts/ThemeContext';
+import { DOC_LANG_SCRIPT } from '@/components/en/DocLang';
 
 import { SITE_URL as SITE } from '@/lib/site';
 const NAME = 'شاخهٔ دانشجویی IEEE دانشگاه تبریز';
@@ -32,10 +33,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // data-theme / data-auth are set by the inline script before the first paint, so React must not complain about them
+    // data-theme / data-auth (and lang / dir on /en) are set by the inline scripts before the first paint, so React
+    // must not complain about them
     <html lang="fa" dir="rtl" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: DOC_LANG_SCRIPT }} />
       </head>
       {/* extensions (ColorZilla, Grammarly…) add attributes to <body> before React loads; only this element's attributes are ignored */}
       <body suppressHydrationWarning>

@@ -12,7 +12,7 @@ import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pgAdapter } from '../src/prisma/adapter';
-import { PrismaClient } from '../src/generated/prisma/client';
+import { type Prisma, PrismaClient } from '../src/generated/prisma/client';
 import { validateEnv } from '../src/config/env';
 import type { AppConfig } from '../src/config/app-config';
 import { StorageService } from '../src/storage/storage.service';
@@ -46,6 +46,10 @@ interface Album {
 
 interface Achievement {
   titleFa: string;
+  /** English, for the /en landing (shown only when filled in) */
+  titleEn?: string;
+  rankLabelEn?: string;
+  descriptionEn?: string;
   descriptionFa: string;
   competitionName: string;
   rankLabelFa: string;
@@ -59,6 +63,9 @@ interface NewsItem {
   slug: string;
   titleFa: string;
   summaryFa: string;
+  /** English, for the /en landing; its links lead to the Persian page */
+  titleEn?: string;
+  summaryEn?: string;
   /** HTML; run through the same sanitizer as the admin editor */
   bodyFa: string;
   cover: string;
@@ -77,9 +84,11 @@ interface EventItem {
   titleFa: string;
   titleEn?: string;
   summaryFa: string;
+  summaryEn?: string;
   /** HTML; run through the same sanitizer as the admin editor */
   descriptionFa: string;
   venueFa: string;
+  venueEn?: string;
   cover: string;
   /** false = open entry: no registration box, anyone can come */
   registrationRequired: boolean;
@@ -97,6 +106,9 @@ const EVENTS: EventItem[] = [
     eventType: 'conference',
     titleFa: 'سلسله‌نشست‌های یول | مسیری برای آینده',
     titleEn: 'YOL: A Path to the Future',
+    summaryEn:
+      'A talk series in five parts: in each, a successful figure from industry talks about the road after university, from working in industry to filing patents, investment and the job market. Entry is free and open to everyone.',
+    venueEn: 'Khodapanah Hall, Faculty of Electrical and Computer Engineering, University of Tabriz',
     summaryFa:
       'سلسله‌نشست‌هایی در پنج قسمت که در هر قسمت، یک چهرهٔ موفق صنعت از مسیر حرفه‌ای پس از دانشگاه می‌گوید؛ از کار در صنعت تا ثبت اختراع، سرمایه‌گذاری و ورود به بازار کار. ورود برای همه آزاد و رایگان است.',
     descriptionFa: `
@@ -117,6 +129,9 @@ const EVENTS: EventItem[] = [
     eventType: 'other',
     titleFa: 'جشن روز جهانی IEEE، مهر ۱۴۰۴',
     titleEn: 'IEEE Day 2025',
+    summaryEn:
+      'IEEE Day, celebrated together by the IEEE student branches of the University of Tabriz and Sahand University of Technology on the 141st anniversary of the first gathering of IEEE members, under the global theme “Leveraging Technology for a Better Tomorrow”.',
+    venueEn: 'Khodapanah Hall, Faculty of Electrical and Computer Engineering, University of Tabriz',
     summaryFa:
       'جشن روز جهانی IEEE با همکاری شاخه‌های دانشجویی IEEE دانشگاه تبریز و دانشگاه صنعتی سهند، در صد و چهل و یکمین سالگرد نخستین گردهمایی اعضای IEEE و با شعار جهانی «بهره‌گیری از فناوری برای فردایی بهتر».',
     descriptionFa: `
@@ -138,6 +153,9 @@ const NEWS: NewsItem[] = [
   {
     slug: 'ieee-day-2025-tabriz-sahand',
     titleFa: 'جشن روز جهانی IEEE با همکاری شاخه‌های دانشجویی دانشگاه تبریز و دانشگاه صنعتی سهند برگزار شد',
+    titleEn: 'IEEE Day 2025 celebrated by the student branches of the University of Tabriz and Sahand University of Technology',
+    summaryEn:
+      'The IEEE student branches of the University of Tabriz and Sahand University of Technology celebrated IEEE Day on Thursday, 9 October 2025, in Khodapanah Hall of the Faculty of Electrical and Computer Engineering, University of Tabriz. The programme included a talk introducing IEEE, cutting the cake for its 141st anniversary, and refreshments.',
     summaryFa:
       'جشن روز جهانی IEEE، پنج‌شنبه ۱۷ مهر ۱۴۰۴، به همت شاخه‌های دانشجویی IEEE دانشگاه تبریز و دانشگاه صنعتی سهند در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز برگزار شد. سخنرانی معرفی IEEE، برش کیک صد و چهل و یکمین سالگرد و پذیرایی، برنامه‌های این جشن بود.',
     bodyFa: `
@@ -174,6 +192,9 @@ const NEWS: NewsItem[] = [
   {
     slug: 'yol-episode-1-1405',
     titleFa: 'نخستین نشست از سلسله‌نشست‌های «یول» برگزار شد',
+    titleEn: 'First session of the YOL talk series held',
+    summaryEn:
+      'The first session of “YOL: A Path to the Future” was held on 5 December 2026 in Khodapanah Hall of the Faculty of Electrical and Computer Engineering, with Mr. Pouramiri, CEO of IMA Industrial Company, and more than 60 students. The talk was about the role of electrical engineers in industrial projects.',
     summaryFa:
       'نخستین نشست از سلسله‌نشست‌های «یول | مسیری برای آینده» با حضور مهندس پورامیری، مدیرعامل شرکت صنعتی ایما، و بیش از ۶۰ نفر از دانشجویان در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر برگزار شد. موضوع این نشست، نقش مهندسان برق در پروژه‌های صنعتی بود.',
     bodyFa: `
@@ -220,6 +241,9 @@ const NEWS: NewsItem[] = [
   {
     slug: 'harekat-19-tabriz-1405',
     titleFa: 'حضور شاخهٔ دانشجویی IEEE دانشگاه تبریز در بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت',
+    titleEn: 'The IEEE Student Branch at the university round of the 19th Harekat Festival',
+    summaryEn:
+      'From 6 to 10 December 2026, the IEEE Student Branch of the University of Tabriz, together with the Computer Engineering Scientific Association, presented its members’ work in robotics, power grid protection, telecommunications and software at the booth of the Faculty of Electrical and Computer Engineering in the university round of the 19th Harekat Festival.',
     summaryFa:
       'شاخهٔ دانشجویی IEEE دانشگاه تبریز همراه با انجمن علمی مهندسی کامپیوتر، از ۱۵ تا ۱۹ آذر ۱۴۰۵ در غرفهٔ دانشکدهٔ مهندسی برق و کامپیوتر در بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت حضور داشت و دستاوردهای اعضای خود را در حوزه‌های رباتیک، حفاظت از شبکهٔ برق، مخابرات و نرم‌افزار ارائه کرد.',
     bodyFa: `
@@ -266,6 +290,9 @@ const NEWS: NewsItem[] = [
   {
     slug: 'shab-elm-tabriz-1405-best-booth',
     titleFa: 'غرفهٔ دانشکدهٔ مهندسی برق و کامپیوتر، غرفهٔ برتر رویداد شب علم دانشگاه تبریز شد',
+    titleEn: 'Electrical and Computer Engineering booth named best booth of the University of Tabriz Science Night',
+    summaryEn:
+      'At the University of Tabriz Science Night on Thursday, 10 December 2026, the booth of the Faculty of Electrical and Computer Engineering, run with the IEEE Student Branch and the Computer Engineering Scientific Association, was named the best booth of the event. The work shown included the interactive robot Ivy, the Medi-band health monitoring system and the FOVA power cable monitoring system.',
     summaryFa:
       'در رویداد شب علم دانشگاه تبریز که پنجشنبه ۱۹ آذر ۱۴۰۵ برگزار شد، غرفهٔ دانشکدهٔ مهندسی برق و کامپیوتر با مشارکت شاخهٔ دانشجویی IEEE و انجمن علمی مهندسی کامپیوتر به‌عنوان غرفهٔ برتر رویداد انتخاب شد. ربات تعاملی آیوی، سامانهٔ پایش سلامت مدی‌بند و سامانهٔ پایش کابل‌های برق فووا از جمله دستاوردهای ارائه‌شده در این غرفه بودند.',
     bodyFa: `
@@ -303,6 +330,10 @@ const NEWS: NewsItem[] = [
     },
     achievement: {
       titleFa: 'غرفهٔ برتر رویداد شب علم دانشگاه تبریز',
+      titleEn: 'University of Tabriz Science Night',
+      rankLabelEn: 'Best booth',
+      descriptionEn:
+        'The booth of the Faculty of Electrical and Computer Engineering, run with the IEEE Student Branch and the Computer Engineering Scientific Association, was named the best booth at the closing ceremony of the University of Tabriz Science Night.',
       descriptionFa:
         'غرفهٔ دانشکدهٔ مهندسی برق و کامپیوتر با مشارکت شاخهٔ دانشجویی IEEE و انجمن علمی مهندسی کامپیوتر، در آیین اختتامیهٔ رویداد شب علم دانشگاه تبریز به‌عنوان غرفهٔ برتر معرفی شد.',
       competitionName: 'شب علم دانشگاه تبریز',
@@ -338,19 +369,29 @@ async function eventId(slug: string) {
   return e.id;
 }
 
+/**
+ * Text written here after a row was loaded (English for the /en landing): only the fields the row doesn't have yet
+ * are filled in, so nothing typed in the panel since is overwritten. Returns what was filled.
+ */
+function missing<K extends string>(row: Record<NoInfer<K>, unknown>, wanted: Partial<Record<K, string>>) {
+  const out: Partial<Record<K, string>> = {};
+  for (const k of Object.keys(wanted) as K[]) if (wanted[k] && (row[k] === null || row[k] === '')) out[k] = wanted[k];
+  return out;
+}
+const told = (what: string, filled: object) => (Object.keys(filled).length ? `${what}, English added` : what);
+
 async function loadEvent(ev: EventItem, authorId: bigint) {
   const existing = await prisma.event.findUnique({ where: { slug: ev.slug }, include: { eventSessions: { select: { sessionType: true } } } });
   if (existing) {
+    const data: Prisma.EventUpdateInput = missing(existing, { titleEn: ev.titleEn, summaryEn: ev.summaryEn, venueEn: ev.venueEn });
+    const english = { ...data };
     // loaded before series existed: make it one, unless someone has set the number of parts in the panel since
-    if (ev.plannedSessions && existing.plannedSessions === null) {
-      await prisma.event.update({
-        where: { id: existing.id },
-        data: { plannedSessions: ev.plannedSessions, seriesOpen: seriesOpenFor(ev.plannedSessions, existing.eventSessions) },
-      });
-      changed = true;
-      return console.log(`  event ${ev.slug}: exists, now a series of ${ev.plannedSessions} parts`);
-    }
-    return console.log(`  event ${ev.slug}: exists, skipped`);
+    const series = !!ev.plannedSessions && existing.plannedSessions === null;
+    if (series) Object.assign(data, { plannedSessions: ev.plannedSessions, seriesOpen: seriesOpenFor(ev.plannedSessions, existing.eventSessions) });
+    if (!Object.keys(data).length) return console.log(`  event ${ev.slug}: exists, skipped`);
+    await prisma.event.update({ where: { id: existing.id }, data });
+    changed = true;
+    return console.log(`  ${told(`event ${ev.slug}: exists${series ? `, now a series of ${ev.plannedSessions} parts` : ''}`, english)}`);
   }
   const sessions = ev.sessions.map((x) => ({ titleFa: x.titleFa, startsAt: tehran(x.startsAt), endsAt: tehran(x.endsAt) }));
   const cover = await images.single(await photo(ev.cover));
@@ -361,6 +402,8 @@ async function loadEvent(ev: EventItem, authorId: bigint) {
       titleFa: ev.titleFa,
       titleEn: ev.titleEn ?? null,
       summaryFa: ev.summaryFa,
+      summaryEn: ev.summaryEn ?? null,
+      venueEn: ev.venueEn ?? null,
       descriptionFa: sanitizeBody(ev.descriptionFa.trim()),
       venueFa: ev.venueFa,
       coverUrl: cover.url,
@@ -421,7 +464,15 @@ async function loadAlbum(a: Album) {
 
 async function loadAchievement(a: Achievement) {
   const achievedAt = new Date(a.achievedAt);
-  if (await prisma.achievement.findFirst({ where: { titleFa: a.titleFa, achievedAt } })) return console.log(`  achievement "${a.titleFa}": exists, skipped`);
+  const existing = await prisma.achievement.findFirst({ where: { titleFa: a.titleFa, achievedAt } });
+  if (existing) {
+    const english = missing(existing, { titleEn: a.titleEn, rankLabelEn: a.rankLabelEn, descriptionEn: a.descriptionEn });
+    if (Object.keys(english).length) {
+      await prisma.achievement.update({ where: { id: existing.id }, data: english });
+      changed = true;
+    }
+    return console.log(`  ${told(`achievement "${a.titleFa}": exists`, english)}${Object.keys(english).length ? '' : ', skipped'}`);
+  }
   const img = await images.single(await photo(a.image));
   const { image: _image, achievedAt: _at, ...rest } = a;
   await prisma.achievement.create({ data: { ...rest, achievedAt, imageUrl: img.url } });
@@ -430,7 +481,15 @@ async function loadAchievement(a: Achievement) {
 }
 
 async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null) {
-  if (await prisma.post.findUnique({ where: { slug: n.slug } })) return console.log(`  post ${n.slug}: exists, skipped`);
+  const existing = await prisma.post.findUnique({ where: { slug: n.slug } });
+  if (existing) {
+    const english = missing(existing, { titleEn: n.titleEn, summaryEn: n.summaryEn });
+    if (Object.keys(english).length) {
+      await prisma.post.update({ where: { id: existing.id }, data: english });
+      changed = true;
+    }
+    return console.log(`  ${told(`post ${n.slug}: exists`, english)}${Object.keys(english).length ? '' : ', skipped'}`);
+  }
   const cover = await images.single(await photo(n.cover));
   const bodyFa = sanitizeBody(n.bodyFa.trim());
   const tagIds = [];
@@ -441,7 +500,9 @@ async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null
       postType: 'news',
       slug: n.slug,
       titleFa: n.titleFa,
+      titleEn: n.titleEn ?? null,
       summaryFa: n.summaryFa,
+      summaryEn: n.summaryEn ?? null,
       bodyFa,
       coverUrl: cover.url,
       categoryId,
@@ -468,7 +529,7 @@ async function main() {
     await loadEvent(ev, authorId);
   }
   for (const n of NEWS) {
-    if (n.summaryFa.length > 500) throw new Error(`${n.slug}: summary is ${n.summaryFa.length} characters (max 500)`);
+    for (const t of [n.summaryFa, n.summaryEn ?? '']) if (t.length > 500) throw new Error(`${n.slug}: summary is ${t.length} characters (max 500)`);
     console.log(n.slug);
     if (n.album) await loadAlbum(n.album);
     if (n.achievement) await loadAchievement(n.achievement);
