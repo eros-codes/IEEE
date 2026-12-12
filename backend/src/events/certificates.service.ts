@@ -10,6 +10,7 @@ import { StorageService } from '../storage/storage.service';
 import { type CertColors, type CertificateView, DEFAULT_COLORS, renderCertificatePdf, renderCertificatePng } from './certificate-renderer';
 import { pageArgs, paged } from '../common/dto/common.dto';
 import { CertificatesQuery, LegacyCertificateDto } from './events.dto';
+import { isOver } from './series';
 
 const NOT_COUNTED = ['break']; // session types that don't count toward attendance
 
@@ -100,7 +101,7 @@ export class CertificatesService implements OnModuleInit {
     const { event: e, rows } = await this.eligibility(eventId);
     if (!e.hasCertificate) throw badRequest('no_certificate', 'این رویداد گواهی ندارد');
     if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده');
-    if (e.endsAt > new Date() && !opts.beforeEnd) throw badRequest('event_not_ended', 'رویداد هنوز تمام نشده');
+    if (!isOver(e) && !opts.beforeEnd) throw badRequest('event_not_ended', 'رویداد هنوز تمام نشده');
     const s = await this.settings();
     const todo = rows.filter((r) => r.eligible && !r.certificateCode);
     const ids: bigint[] = [];

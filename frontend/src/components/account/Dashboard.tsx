@@ -28,7 +28,7 @@ export function Dashboard() {
     ? []
     : regs.data && now !== null
       ? regs.data
-          .filter((r) => r.status !== 'cancelled' && new Date(r.event.endsAt).getTime() > now)
+          .filter((r) => r.status !== 'cancelled' && (new Date(r.event.endsAt).getTime() > now || r.event.seriesOpen))
           .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt))
           .slice(0, 3)
       : null;

@@ -125,3 +125,97 @@ describe('event page: reports and open entry', () => {
     expect(e.body.albums).toEqual([expect.objectContaining({ slug: 'yol-1', photoCount: 1, coverUrl: 'http://localhost:3000/files/gallery/t.webp' })]);
   });
 });
+
+describe('series: parts without a date yet', () => {
+  type Card = { slug: string; seriesOpen: boolean; partsHeld: number; nextSessionAt: string | null };
+  const base = { eventType: 'conference', titleFa: 'سری آزمایشی', venueFa: 'تالار خداپناه', registrationRequired: false };
+  const make = async (body: object) => {
+    const r = await admin.post('/api/admin/events').send(body).expect(201);
+    await admin.post(`/api/admin/events/${r.body.id}/status`).send({ status: 'published' }).expect(200);
+    return r.body as { id: string; slug: string; eventSessions: { id: string; startsAt: string; endsAt: string }[] };
+  };
+  const slugs = async (when: string) => ((await http().get(`/api/events?when=${when}&pageSize=50`).expect(200)).body.items as Card[]).map((e) => e.slug);
+  let series: Awaited<ReturnType<typeof make>>;
+  let soon: string;
+  let later: string;
+
+  it('a series is not over after its last scheduled part; it goes after events with a date', async () => {
+    series = await make({ ...base, slug: 'series-a', plannedSessions: 3, sessions: [{ titleFa: 'قسمت اول', startsAt: at(-3), endsAt: at(-2) }] });
+    soon = (await make({ ...base, titleFa: 'کارگاه فردا', sessions: [{ startsAt: at(24), endsAt: at(26) }] })).slug;
+    later = (await make({ ...base, titleFa: 'کارگاه سه روز بعد', sessions: [{ startsAt: at(72), endsAt: at(74) }] })).slug;
+
+    const e = await http().get('/api/events/series-a').expect(200);
+    expect(e.body).toMatchObject({ plannedSessions: 3, seriesOpen: true, partsHeld: 1, nextSessionAt: null, registration: { state: 'walk_in' } });
+    const upcoming = (await slugs('upcoming')).filter((s) => [soon, later, 'series-a'].includes(s));
+    expect(upcoming).toEqual([soon, later, 'series-a']);
+    expect(await slugs('ongoing')).toContain('series-a');
+    expect(await slugs('past')).not.toContain('series-a');
+  });
+
+  it('once the next part has a date the series sorts by it; with every part scheduled it ends with its last one', async () => {
+    const next = at(12);
+    const keep = series.eventSessions.map((s) => ({ id: s.id, titleFa: 'قسمت اول', startsAt: s.startsAt, endsAt: s.endsAt }));
+    const r = await admin
+      .put(`/api/admin/events/${series.id}`)
+      .send({ ...base, slug: 'series-a', plannedSessions: 3, sessions: [...keep, { titleFa: 'قسمت دوم', startsAt: next, endsAt: at(13) }] })
+      .expect(200);
+    expect(r.body.seriesOpen).toBe(true);
+    const card = ((await http().get('/api/events?when=upcoming&pageSize=50')).body.items as Card[]).find((e) => e.slug === 'series-a')!;
+    expect(card).toMatchObject({ partsHeld: 1, nextSessionAt: next });
+    expect((await slugs('upcoming')).filter((s) => [soon, 'series-a'].includes(s))).toEqual(['series-a', soon]);
+
+    // all three parts held: an ordinary past event now
+    const held = [-30, -20, -10].map((h, i) => ({ titleFa: `قسمت ${i + 1}`, startsAt: at(h), endsAt: at(h + 1) }));
+    const done = await admin
+      .put(`/api/admin/events/${series.id}`)
+      .send({ ...base, slug: 'series-a', plannedSessions: 3, sessions: held })
+      .expect(200);
+    expect(done.body.seriesOpen).toBe(false);
+    expect(await slugs('past')).toContain('series-a');
+    expect(await slugs('upcoming')).not.toContain('series-a');
+    expect((await http().get('/api/events/series-a')).body.registration.state).toBe('ended');
+  });
+
+  it('an event stored without sessions (older data) sorts and shows by its own start', async () => {
+    const legacy = await prisma.event.create({
+      data: {
+        slug: 'legacy-no-sessions',
+        eventType: 'competition',
+        titleFa: 'مسابقهٔ قدیمی',
+        startsAt: new Date(at(-1)),
+        endsAt: new Date(at(30)),
+        status: 'published',
+        createdBy: 1n,
+      },
+    });
+    const cards = (await http().get('/api/events?when=upcoming&pageSize=50')).body.items as Card[];
+    expect(cards.find((e) => e.slug === legacy.slug)).toMatchObject({ partsHeld: 0, nextSessionAt: legacy.startsAt.toISOString() });
+    const order = cards.map((e) => e.slug).filter((x) => [legacy.slug, soon].includes(x));
+    expect(order).toEqual([legacy.slug, soon]); // started an hour ago: before tomorrow's workshop
+  });
+
+  it('the number of parts is at least 2 and not below the sessions that exist', async () => {
+    const two = [0, 1].map((i) => ({ startsAt: at(100 + i * 24), endsAt: at(101 + i * 24) }));
+    expect(
+      (
+        await admin
+          .post('/api/admin/events')
+          .send({ ...base, plannedSessions: 1, sessions: two.slice(0, 1) })
+          .expect(400)
+      ).body.code,
+    ).toBeDefined();
+    expect(
+      (
+        await admin
+          .post('/api/admin/events')
+          .send({ ...base, plannedSessions: 2, sessions: [...two, { startsAt: at(200), endsAt: at(201) }] })
+          .expect(400)
+      ).body.code,
+    ).toBe('planned_sessions');
+    // a break isn't a part
+    await admin
+      .post('/api/admin/events')
+      .send({ ...base, plannedSessions: 2, sessions: [...two, { sessionType: 'break', startsAt: at(101), endsAt: at(101.5) }] })
+      .expect(201);
+  });
+});

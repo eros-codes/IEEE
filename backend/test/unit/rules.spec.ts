@@ -4,6 +4,7 @@
  */
 import { csvCell } from '../../src/events/registrations-admin.service';
 import { regState } from '../../src/events/events.service';
+import { isOver, seriesOpenFor } from '../../src/events/series';
 import { priceAfterDiscount } from '../../src/events/registrations.service';
 import { isValidIban } from '../../src/earnings/earnings.controller';
 import { frozen, phase, shuffle, stored, tieAtLastSeat, type Election } from '../../src/elections/election-rules';
@@ -43,6 +44,7 @@ describe('regState', () => {
     capacity: 10,
     hasWaitlist: false,
     registrationRequired: true,
+    seriesOpen: false,
     ...over,
   });
 
@@ -65,6 +67,29 @@ describe('regState', () => {
     expect(regState(walkIn({ startsAt: h(-1) }), 0, now).state).toBe('walk_in'); // no deadline: it never "closes"
     expect(regState(walkIn({ startsAt: h(-3), endsAt: h(-1) }), 0, now).state).toBe('ended');
     expect(regState(walkIn({ status: 'cancelled' }), 0, now).state).toBe('cancelled');
+  });
+  it('a series waiting for the dates of its later parts is not over after its last scheduled session', () => {
+    const held = { startsAt: h(-3), endsAt: h(-1) };
+    expect(regState(ev({ ...held, registrationRequired: false, seriesOpen: true }), 0, now).state).toBe('walk_in');
+    expect(regState(ev({ ...held, seriesOpen: true }), 0, now).state).toBe('closed'); // registration still closes when it starts
+    expect(regState(ev({ ...held, seriesOpen: true, status: 'cancelled' }), 0, now).state).toBe('cancelled');
+  });
+});
+
+describe('series', () => {
+  const now = new Date('2026-12-01T12:00:00Z');
+  const part = (sessionType = 'session') => ({ sessionType });
+  it('open while fewer parts exist than planned; breaks are not parts', () => {
+    expect(seriesOpenFor(5, [part()])).toBe(true);
+    expect(seriesOpenFor(2, [part(), part('break')])).toBe(true);
+    expect(seriesOpenFor(2, [part(), part('talk')])).toBe(false);
+    expect(seriesOpenFor(null, [part()])).toBe(false);
+  });
+  it('over = after the last session and not an open series', () => {
+    const past = new Date(now.getTime() - 1);
+    expect(isOver({ endsAt: past, seriesOpen: false }, now)).toBe(true);
+    expect(isOver({ endsAt: past, seriesOpen: true }, now)).toBe(false);
+    expect(isOver({ endsAt: now, seriesOpen: false }, now)).toBe(true);
   });
 });
 

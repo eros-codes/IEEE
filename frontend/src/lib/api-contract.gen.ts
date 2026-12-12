@@ -4224,6 +4224,8 @@ export interface components {
             outcomesEn?: string | null;
             /** @description one item per line */
             outcomesFa?: string | null;
+            /** @description A series: how many parts it will have. Until that many sessions exist the event is not over, even after its last scheduled session. */
+            plannedSessions?: number | null;
             /**
              * @description Rials; 0 = free
              * @example 2000000

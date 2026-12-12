@@ -6,6 +6,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- UI tests: the site's data cache is cleared with every fresh test database, so pages no longer show rows left
+  over from an earlier run.
 - `db:migrate` now regenerates the Prisma client after applying migrations, and `test:e2e` regenerates it
   before running. After pulling a schema change without `npm install`, the stale client used to reject the new
   columns (`Unknown argument registrationRequired`). Open entry is now set only by an explicit
@@ -30,6 +32,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `backend/Dockerfile` referenced a workspace that no longer exists.
 
 ### Added
+- Series (migration `9_event_series`): "سری چندقسمتی" and the number of parts in the event editor. Until every part
+  has a session the event is in progress, not over: it stays under upcoming/ongoing, the site writes "قسمت ۱ از ۵
+  برگزار شد" and "زمان قسمت بعد اعلام می‌شود", and the event page lists the parts still to come. Registration,
+  certificates, discount targets and the admin dashboard follow the same rule (`events/series.ts`). YOL is a
+  series of 5 parts; `db:content` turns the YOL event already in a database into one.
+- Event lists and the home page are ordered by the next session (a series waiting for a date goes last). The big
+  card on the home page goes to an event with a session running now, else a featured one, else the soonest. The
+  latest event held closes the list when there's room, and is shown alone when nothing is coming up.
 - Open-entry events (migration `8_walk_in_events`): "ورود آزاد، بدون ثبت‌نام" in the event editor. The site shows
   the time and place instead of a registration box and the API refuses registrations (`registration_walk_in`).
 - The event page lists the news posts written about the event and its photo albums ("گزارش‌ها و عکس‌ها").
@@ -47,5 +57,7 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - ESLint (flat config) and Prettier for every workspace, CI (GitHub Actions), commit conventions, `CONTRIBUTING.md`.
 
 ### Changed
+- Home page (fa and en): the row of figures under the hero buttons (founding year, members, events held, awards)
+  is gone. The About and Partnership pages still show them.
 - The frontend loads data through TanStack Query (`lib/query.ts`) instead of `useEffect` + `useState`.
 - The events and elections controllers are HTTP-only; their rules live in services.

@@ -70,6 +70,8 @@ export interface AdminEvent {
   capacity: number | null;
   hasWaitlist: boolean;
   registrationRequired: boolean;
+  plannedSessions: number | null;
+  seriesOpen: boolean;
   price: string;
   memberPrice: string | null;
   isTeamBased: boolean;

@@ -251,6 +251,12 @@
   color: var(--brand);
   font-weight: 600;
 }
+.tba .num {
+  border-style: dashed;
+}
+.tba strong {
+  color: var(--muted);
+}
 
 /* people */
 .peopleBlock {

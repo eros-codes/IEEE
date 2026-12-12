@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { homeData, setting, siteStats } from '@/lib/content';
+import { homeData, setting } from '@/lib/content';
 import type { CourseCard, ElectionCard, EventCard as Ev, PostCard, TeamMember } from '@/lib/content-types';
-import { LEVEL_EN, en, enDate, enDay, enMonth, enRange, enToman, enYear, hasPersian, isFreeAmount, priceLabelEn, typeLineEn } from '@/lib/en';
-import { eventHref, phaseOf } from '@/lib/events';
+import { LEVEL_EN, en, enDate, enDay, enMonth, enToman, enYear, hasPersian, isFreeAmount, priceLabelEn, seriesLineEn, typeLineEn, whenLineEn } from '@/lib/en';
+import { cardDate, eventHref, liveNow, phaseOf } from '@/lib/events';
 import { downloadHref } from '@/lib/publications';
 import { Banner } from '@/components/home/Banner';
 import { BANNER_ART } from '@/components/home/bannerArt';
@@ -36,13 +36,14 @@ const NEXT: IconName = 'arrowBack';
  * shown only when the admin has filled in their English text: the page never mixes in Persian titles.
  */
 export default async function EnglishHome() {
-  const [d, stats] = await Promise.all([homeData(), siteStats()]);
+  const d = await homeData();
   const now = renderTime();
   const s = d.settings;
   const founded = setting(s, 'site.founded_year');
   const members = Number(setting(s, 'home.stat_members')) || 0;
 
   const events = d.upcoming.filter((e) => en(e.titleEn));
+  const latestPast = d.latestPast && en(d.latestPast.titleEn) ? d.latestPast : null;
   const courses = d.courses.filter((c) => en(c.titleEn));
   const news = d.news.filter((p) => en(p.titleEn));
   const team = d.team.filter((m) => en(m.fullNameEn) && en(m.positionEn));
@@ -51,13 +52,13 @@ export default async function EnglishHome() {
 
   return (
     <div className={own.en}>
-      <Hero d={d} now={now} founded={founded} members={members} events={stats.events} awards={stats.awards} />
+      <Hero d={d} now={now} founded={founded} members={members} />
       {d.banner && en(d.banner.titleEn) && (
         <div className={`wrap ${styles.bannerWrap}`}>
           <Banner b={d.banner} en visual={<span className={styles.art} dangerouslySetInnerHTML={{ __html: BANNER_ART }} />} />
         </div>
       )}
-      {events.length > 0 && <Events list={events} now={now} />}
+      <Events list={events} past={latestPast} now={now} />
       <Membership />
       {courses.length > 0 && <Courses list={courses} />}
       <Election list={d.elections} now={now} />
@@ -76,29 +77,9 @@ const gregorian = (y: string) => {
   return n > 1300 && n < 1500 ? n + 621 : n || null;
 };
 
-function Hero({
-  d,
-  now,
-  founded,
-  members,
-  events,
-  awards,
-}: {
-  d: Awaited<ReturnType<typeof homeData>>;
-  now: number;
-  founded: string;
-  members: number;
-  events: number;
-  awards: number;
-}) {
+function Hero({ d, now, founded, members }: { d: Awaited<ReturnType<typeof homeData>>; now: number; founded: string; members: number }) {
   const next = d.upcoming.find((e) => new Date(e.startsAt).getTime() > now) ?? d.upcoming[0];
   const since = gregorian(founded);
-  const stats = [
-    since && { v: String(since), l: 'Founded' },
-    members > 0 && { v: `${members.toLocaleString('en-US')}+`, l: 'Active members' },
-    events > 0 && { v: events.toLocaleString('en-US'), l: 'Events held' },
-    awards > 0 && { v: awards.toLocaleString('en-US'), l: 'National & international awards' },
-  ].filter(Boolean) as { v: string; l: string }[];
   const achievements = d.achievements.filter((a) => en(a.rankLabelEn) || en(a.titleEn)).slice(0, 3);
 
   return (
@@ -123,16 +104,6 @@ function Hero({
                 About the branch
               </ButtonLink>
             </div>
-            {stats.length > 0 && (
-              <dl className={`${styles.stats} ${styles.enter}`} style={{ ['--d' as string]: '.35s' }}>
-                {stats.map((x) => (
-                  <div key={x.l}>
-                    <dt>{x.l}</dt>
-                    <dd>{x.v}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
           </div>
           <div className={`${styles.board} ${styles.enter}`} style={{ ['--d' as string]: '.1s' }}>
             <svg
@@ -197,35 +168,60 @@ function Head({ title, lead, href, more }: { title: string; lead?: string; href?
   );
 }
 
-function Events({ list, now }: { list: Ev[]; now: number }) {
-  const feature = list.find((e) => phaseOf(e, now) === 'ongoing') ?? list.find((e) => e.isFeatured) ?? list[0];
+/** Same rules as the Persian home page: next session first, a live one in the big card, the latest event held to close the list. */
+function Events({ list, past, now }: { list: Ev[]; past: Ev | null; now: number }) {
+  const active = list.filter((e) => e.status !== 'cancelled'); // a cancelled event never takes the big card
+  const feature = active.find((e) => liveNow(e, now)) ?? active.find((e) => e.isFeatured) ?? active[0] ?? list[0] ?? past;
+  if (!feature) return null;
   const rest = list.filter((e) => e !== feature).slice(0, 3);
+  const recent = past && past !== feature && rest.length < 3 ? past : null;
   const phase = phaseOf(feature, now);
+  const series = seriesLineEn(feature);
+  const nothingAhead = list.length === 0;
   const where = (e: Ev) => (e.isOnline ? 'Online' : en(e.venueEn));
   return (
     <section className={styles.sec}>
       <div className="wrap">
-        <Head title="Where to be this month" lead="Workshops, conferences and competitions open for registration — many are free for members." href="/events" more="All events" />
+        <Head
+          title={nothingAhead ? 'Our latest event' : 'Where to be this month'}
+          lead={
+            nothingAhead
+              ? 'Nothing coming up right now; here is the report and photos from our latest event.'
+              : 'Workshops, conferences and competitions open for registration — many are free for members.'
+          }
+          href="/events"
+          more="All events"
+        />
         <div className={styles.evGrid}>
           <Link href={eventHref(feature.slug)} className={`${styles.panel} ${styles.lift} ${styles.feature}`}>
             <Cover src={feature.coverUrl} label="Event photo" className={styles.featureCover} />
             <div className={styles.featureBody}>
               <span className={`${styles.tag} ${phase === 'ongoing' ? styles.tagOk : ''}`}>
                 <span className={styles.dot} />
-                {phase === 'ongoing'
-                  ? 'Happening now · '
-                  : feature.registration.state === 'open'
-                    ? 'Registration open · '
-                    : feature.registration.state === 'walk_in'
-                      ? 'Free entry · '
-                      : ''}
+                {phase === 'past'
+                  ? 'Held · '
+                  : phase === 'cancelled'
+                    ? 'Cancelled · '
+                    : phase === 'ongoing'
+                      ? 'Happening now · '
+                      : feature.registration.state === 'open'
+                        ? 'Registration open · '
+                        : feature.registration.state === 'walk_in'
+                          ? 'Free entry · '
+                          : ''}
                 {typeLineEn(feature)}
               </span>
               <h3>{en(feature.titleEn)}</h3>
               <span className={styles.meta}>
                 <Icon name="calendar" size={16} />
-                {enRange(feature.startsAt, feature.endsAt)}
+                {whenLineEn(feature)}
               </span>
+              {series && (
+                <span className={styles.meta}>
+                  <Icon name="layers" size={16} />
+                  {series}
+                </span>
+              )}
               {where(feature) && (
                 <span className={styles.meta}>
                   <Icon name={feature.isOnline ? 'online' : 'pin'} size={16} />
@@ -233,9 +229,15 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
                 </span>
               )}
               <div className={styles.featureFoot}>
-                <span className={isFreeAmount(feature.price) ? styles.free : styles.price}>{priceLabelEn(feature)}</span>
+                {phase === 'past' ? <span /> : <span className={isFreeAmount(feature.price) ? styles.free : styles.price}>{priceLabelEn(feature)}</span>}
                 <span className={styles.more}>
-                  {phase === 'ongoing' && feature.eventType === 'competition' ? 'Live results' : 'Details & registration'}
+                  {phase === 'past'
+                    ? 'Report & photos'
+                    : phase === 'ongoing' && feature.eventType === 'competition'
+                      ? 'Live results'
+                      : feature.registration.state === 'walk_in'
+                        ? 'Details'
+                        : 'Details & registration'}
                   <Icon name={NEXT} size={16} />
                 </span>
               </div>
@@ -243,31 +245,9 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
           </Link>
           <div className={styles.evList}>
             {rest.map((e) => (
-              <Link key={e.id} href={eventHref(e.slug)} className={`${styles.panel} ${styles.lift} ${styles.evRow}`}>
-                <span className={styles.date} aria-hidden="true">
-                  <b>{enDay(e.startsAt)}</b>
-                  <i>{enMonth(e.startsAt)}</i>
-                </span>
-                <span className={styles.evText}>
-                  <span className={`${styles.tag} ${styles.tagBrand}`}>
-                    <span className={styles.dot} />
-                    {e.registration.state === 'open' ? 'Registration open · ' : e.registration.state === 'walk_in' ? 'Free entry · ' : ''}
-                    {typeLineEn(e)}
-                  </span>
-                  <strong>{en(e.titleEn)}</strong>
-                  <span className={styles.meta}>
-                    {where(e) && (
-                      <>
-                        <Icon name={e.isOnline ? 'online' : 'pin'} size={15} />
-                        {where(e)}
-                      </>
-                    )}
-                    <span className="sr-only"> · {enDate(e.startsAt)}</span>
-                  </span>
-                  <span className={isFreeAmount(e.price) ? styles.free : styles.price}>{priceLabelEn(e)}</span>
-                </span>
-              </Link>
+              <EventRow key={e.id} e={e} where={where(e)} />
             ))}
+            {recent && <EventRow e={recent} where={where(recent)} held />}
             <ButtonLink href="/events" variant="secondary" className={styles.calBtn}>
               Full event calendar
             </ButtonLink>
@@ -275,6 +255,45 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function EventRow({ e, where, held = false }: { e: Ev; where: string | null | undefined; held?: boolean }) {
+  const date = cardDate(e);
+  const undated = e.seriesOpen && !e.nextSessionAt; // a series whose next part has no date yet
+  return (
+    <Link href={eventHref(e.slug)} className={`${styles.panel} ${styles.lift} ${styles.evRow}`}>
+      <span className={styles.date} aria-hidden="true">
+        <b>{undated ? '?' : enDay(date)}</b>
+        <i>{undated ? 'TBA' : enMonth(date)}</i>
+      </span>
+      <span className={styles.evText}>
+        <span className={`${styles.tag} ${held ? '' : styles.tagBrand}`}>
+          <span className={styles.dot} />
+          {held
+            ? 'Held · '
+            : e.status === 'cancelled'
+              ? 'Cancelled · '
+              : e.registration.state === 'open'
+                ? 'Registration open · '
+                : e.registration.state === 'walk_in'
+                  ? 'Free entry · '
+                  : ''}
+          {(!held && seriesLineEn(e)) || typeLineEn(e)}
+        </span>
+        <strong>{en(e.titleEn)}</strong>
+        <span className={styles.meta}>
+          {where && (
+            <>
+              <Icon name={e.isOnline ? 'online' : 'pin'} size={15} />
+              {where}
+            </>
+          )}
+          <span className="sr-only"> · {undated ? whenLineEn(e) : enDate(date)}</span>
+        </span>
+        {held ? <span className={styles.more}>Report &amp; photos</span> : <span className={isFreeAmount(e.price) ? styles.free : styles.price}>{priceLabelEn(e)}</span>}
+      </span>
+    </Link>
   );
 }
 

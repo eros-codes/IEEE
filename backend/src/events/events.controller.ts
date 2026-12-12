@@ -46,6 +46,7 @@ import { EventsService } from './events.service';
 import { RegistrationsAdminService } from './registrations-admin.service';
 import { RegistrationsService } from './registrations.service';
 import { SubmissionsService } from './submissions.service';
+import { isOver } from './series';
 
 /*
  * HTTP only: routing, permissions, DTO validation, response shape. Every rule and every query lives in a service,
@@ -275,7 +276,7 @@ export class AdminEventsController {
   // certificates
   @RequirePermission('certificates.issue') @Get('events/:id/certificates') async eligibility(@Param('id', ParseBigIntPipe) id: bigint) {
     const { event, rows } = await this.certs.eligibility(id);
-    return { hasCertificate: event.hasCertificate, minAttendance: event.certificateMinAttendance, ended: event.endsAt <= new Date(), rows };
+    return { hasCertificate: event.hasCertificate, minAttendance: event.certificateMinAttendance, ended: isOver(event), rows };
   }
   @RequirePermission('certificates.issue') @Post('events/:id/certificates') issue(
     @CurrentUser() u: AuthUser,

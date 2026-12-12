@@ -98,6 +98,8 @@ export function fromEvent(e: AdminEvent | null) {
     capacity: e?.capacity ? String(e.capacity) : '',
     hasWaitlist: e?.hasWaitlist ?? false,
     walkIn: e ? !e.registrationRequired : false,
+    isSeries: !!e?.plannedSessions,
+    plannedSessions: e?.plannedSessions ? String(e.plannedSessions) : '',
     price: e ? tomanText(e.price) : '0',
     memberPrice: tomanText(e?.memberPrice),
     regOpens: dt(e?.registrationOpensAt),
@@ -200,6 +202,10 @@ export function buildEvent(f: Draft, sessions: SessionDraft[], fields: FieldDraf
     };
   });
   if (!sessions.length) er.sessions = 'حداقل یک جلسه لازمه.';
+  const planned = Number(digits(f.plannedSessions));
+  const parts = sessions.filter((s) => s.sessionType !== 'break').length;
+  if (f.isSeries && (!Number.isInteger(planned) || planned < 2 || planned > 100)) er.plannedSessions = 'تعداد قسمت‌ها یه عدد بین ۲ تا ۱۰۰ه.';
+  else if (f.isSeries && planned < parts) er.plannedSessions = `${faDigits(parts)} جلسه ثبت شده؛ تعداد قسمت‌ها نمی‌تونه کمتر باشه.`;
   const price = digits(f.price || '0');
   const member = digits(f.memberPrice);
   if (!/^\d{1,13}$/.test(price)) er.price = 'قیمت رو به عدد (تومان) بنویس؛ ۰ یعنی رایگان.';
@@ -250,6 +256,7 @@ export function buildEvent(f: Draft, sessions: SessionDraft[], fields: FieldDraf
     capacity: cap ? Number(cap) : null,
     hasWaitlist: f.hasWaitlist,
     registrationRequired: !f.walkIn,
+    plannedSessions: f.isSeries ? planned : null,
     price: (BigInt(price) * 10n).toString(),
     memberPrice: member ? (BigInt(member) * 10n).toString() : null,
     isTeamBased: f.isTeamBased,

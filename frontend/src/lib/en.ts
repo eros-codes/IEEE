@@ -23,6 +23,18 @@ export function enRange(startIso: string, endIso: string): string {
   return sameYear ? `${F_MD.format(a)} – ${F_MD.format(b)}, ${F_Y.format(b)}` : `${F_MDY.format(a)} – ${F_MDY.format(b)}`;
 }
 
+/** "Part 1 of 5 held" / "A series in 5 parts" for a series; null for a normal event. */
+export function seriesLineEn(e: Pick<EventCard, 'plannedSessions' | 'partsHeld'>): string | null {
+  if (!e.plannedSessions) return null;
+  return e.partsHeld > 0 ? `Part ${e.partsHeld} of ${e.plannedSessions} held` : `A series in ${e.plannedSessions} parts`;
+}
+
+/** When, in one line: the next part of a running series (or that it has no date yet), else the date range. */
+export function whenLineEn(e: Pick<EventCard, 'seriesOpen' | 'nextSessionAt' | 'startsAt' | 'endsAt' | 'status'>): string {
+  if (e.seriesOpen && e.status !== 'cancelled') return e.nextSessionAt ? `Next part: ${enDate(e.nextSessionAt)}` : 'Next part: date to be announced';
+  return enRange(e.startsAt, e.endsAt);
+}
+
 /** Rials (bigint as string) → "890,000 Toman". */
 export function enToman(rials: string | number | bigint): string {
   return `${(BigInt(rials) / 10n).toLocaleString('en-US')} Toman`;

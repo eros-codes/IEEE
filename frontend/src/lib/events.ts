@@ -1,6 +1,6 @@
 /** Labels and small rules for events, shared by server and client components. */
 import type { EventCard, EventType, RegState, RegStatus, SessionType, SpeakerRole } from './content-types';
-import { faDigits, isFree, toman } from './fa';
+import { dateRange, faDigits, isFree, toman } from './fa';
 
 export const TYPE_LABEL: Record<EventType, string> = {
   workshop: 'کارگاه',
@@ -51,14 +51,34 @@ export const REG_STATUS_LABEL: Record<RegStatus, string> = {
 
 export type Phase = 'upcoming' | 'ongoing' | 'past' | 'cancelled';
 
-export function phaseOf(e: Pick<EventCard, 'status' | 'startsAt' | 'endsAt'>, now = Date.now()): Phase {
+export function phaseOf(e: Pick<EventCard, 'status' | 'startsAt' | 'endsAt'> & { seriesOpen?: boolean }, now = Date.now()): Phase {
   if (e.status === 'cancelled') return 'cancelled';
-  if (new Date(e.endsAt).getTime() <= now) return 'past';
+  if (new Date(e.endsAt).getTime() <= now && !e.seriesOpen) return 'past'; // a series waiting for dates isn't over
   if (new Date(e.startsAt).getTime() <= now) return 'ongoing';
   return 'upcoming';
 }
 
 export const PHASE_LABEL: Record<Phase, string> = { upcoming: 'پیش‌رو', ongoing: 'در جریان', past: 'برگزار شد', cancelled: 'لغو شد' };
+
+type SeriesBits = Pick<EventCard, 'plannedSessions' | 'seriesOpen' | 'partsHeld' | 'nextSessionAt'>;
+
+/** One of its sessions is running right now. */
+export const liveNow = (e: Pick<EventCard, 'nextSessionAt'>, now = Date.now()) => !!e.nextSessionAt && new Date(e.nextSessionAt).getTime() <= now;
+
+/** The date a card shows: the next session for something already running, otherwise the start. */
+export const cardDate = (e: Pick<EventCard, 'startsAt' | 'nextSessionAt'>) => e.nextSessionAt ?? e.startsAt;
+
+/** "قسمت ۱ از ۵ برگزار شد" / "سری ۵ قسمتی" for a series; null for a normal event. */
+export function seriesLine(e: SeriesBits): string | null {
+  if (!e.plannedSessions) return null;
+  return e.partsHeld > 0 ? `قسمت ${faDigits(e.partsHeld)} از ${faDigits(e.plannedSessions)} برگزار شد` : `سری ${faDigits(e.plannedSessions)} قسمتی`;
+}
+
+/** When, in one line: the next part of a running series (or that it has no date yet), else the date range. */
+export function whenLine(e: SeriesBits & Pick<EventCard, 'startsAt' | 'endsAt' | 'status'>): string {
+  if (e.seriesOpen && e.status !== 'cancelled') return e.nextSessionAt ? `قسمت بعد: ${dateRange(e.nextSessionAt, e.nextSessionAt)}` : 'زمان قسمت بعد اعلام می‌شود';
+  return dateRange(e.startsAt, e.endsAt);
+}
 
 /** Tehran calendar day number of a moment (Iran keeps +03:30 all year). */
 const tehranDay = (ms: number) => Math.floor((ms + 3.5 * 3_600_000) / 86_400_000);

@@ -5,6 +5,7 @@ import { PageQuery } from '../common/dto/common.dto';
 import { badRequest, notFound } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
 import type { DiscountDto } from './events.dto';
+import { notOverWhere } from './series';
 
 /** Discount codes (applied in RegistrationsService / EnrollmentsService through applyDiscount). */
 @Injectable()
@@ -26,7 +27,7 @@ export class DiscountsService {
   async targets() {
     const [events, courses] = await Promise.all([
       this.prisma.event.findMany({
-        where: { status: { in: ['draft', 'published'] }, endsAt: { gt: new Date() } },
+        where: { AND: [{ status: { in: ['draft', 'published'] } }, notOverWhere()] },
         orderBy: { startsAt: 'asc' },
         select: { id: true, titleFa: true, startsAt: true, price: true, status: true },
       }),

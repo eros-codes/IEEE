@@ -12,6 +12,7 @@ import { LIST_SELECT, shape, visiblePost } from '../content/posts.service';
 import { EventAccess } from './event-access.service';
 import { AdminEventsQuery, EventDto, EventSpeakersDto, EventSponsorsDto, EventStaffDto, FormFieldsDto, PublicEventsQuery, SetStatusDto } from './events.dto';
 import { occupied } from './seats';
+import { isOver, isPart, notOverWhere, overWhere, partsOf, seriesOpenFor } from './series';
 
 const LIST = {
   id: true,
@@ -33,6 +34,8 @@ const LIST = {
   capacity: true,
   hasWaitlist: true,
   registrationRequired: true,
+  plannedSessions: true,
+  seriesOpen: true,
   price: true,
   memberPrice: true,
   isTeamBased: true,
@@ -44,7 +47,7 @@ type Row = Prisma.EventGetPayload<{ select: typeof LIST }>;
 
 /** Registration state shown on cards and the event page. */
 export function regState(
-  e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist' | 'registrationRequired'>,
+  e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist' | 'registrationRequired' | 'seriesOpen'>,
   taken: number,
   now = new Date(),
 ) {
@@ -52,7 +55,7 @@ export function regState(
   const seatsLeft = e.capacity === null ? null : Math.max(0, e.capacity - taken);
   let state: 'cancelled' | 'ended' | 'walk_in' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open' = 'open';
   if (e.status === 'cancelled') state = 'cancelled';
-  else if (e.endsAt <= now) state = 'ended';
+  else if (isOver(e, now)) state = 'ended';
   else if (e.registrationRequired === false)
     state = 'walk_in'; // open entry; only an explicit false counts, so a row read without the column never turns into open entry
   else if (e.registrationOpensAt && e.registrationOpensAt > now) state = 'not_open';
@@ -74,24 +77,44 @@ export class EventsService {
   async listPublic(q: PublicEventsQuery) {
     const now = new Date();
     const when = q.when ?? 'upcoming';
+    // upcoming = not over yet (includes ongoing); ongoing = started and not over. A series waiting for the dates of
+    // its later parts isn't over (see series.ts).
+    const phase: Prisma.EventWhereInput =
+      when === 'upcoming' ? notOverWhere(now) : when === 'ongoing' ? { AND: [{ startsAt: { lte: now } }, notOverWhere(now)] } : when === 'past' ? overWhere(now) : {};
     const where: Prisma.EventWhereInput = {
-      status: { in: ['published', 'cancelled'] },
-      eventType: q.type,
-      isFeatured: q.featured,
-      // upcoming = not over yet (includes ongoing); ongoing = started and not over
-      ...(when === 'upcoming' ? { endsAt: { gt: now } } : when === 'ongoing' ? { startsAt: { lte: now }, endsAt: { gt: now } } : when === 'past' ? { endsAt: { lte: now } } : {}),
-      ...(q.q ? { OR: [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }] } : {}),
+      AND: [
+        { status: { in: ['published', 'cancelled'] }, eventType: q.type, isFeatured: q.featured },
+        phase,
+        q.q ? { OR: [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }] } : {},
+      ],
     };
-    const [rows, total] = await Promise.all([
-      this.prisma.event.findMany({ where, select: LIST, orderBy: { startsAt: when === 'past' ? 'desc' : 'asc' }, ...pageArgs(q) }),
-      this.prisma.event.count({ where }),
+    let rows: Row[];
+    let total: number;
+    if (when === 'upcoming' || when === 'ongoing') {
+      // soonest next part first; a series with no date for its next part goes last. Lists of events that aren't
+      // over are short, so they're ordered here rather than in SQL.
+      const all = await this.prisma.event.findMany({ where, select: LIST, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }] });
+      const parts = await partsOf(this.prisma, all, now);
+      const key = (r: Row) => parts.get(r.id)?.nextSessionAt?.getTime() ?? Infinity;
+      all.sort((a, b) => key(a) - key(b));
+      const { skip, take } = pageArgs(q);
+      rows = all.slice(skip, skip + take);
+      total = all.length;
+    } else {
+      [rows, total] = await Promise.all([
+        this.prisma.event.findMany({ where, select: LIST, orderBy: { startsAt: when === 'past' ? 'desc' : 'asc' }, ...pageArgs(q) }),
+        this.prisma.event.count({ where }),
+      ]);
+    }
+    const [taken, parts] = await Promise.all([
+      occupied(
+        this.prisma,
+        rows.map((r) => r.id),
+      ),
+      partsOf(this.prisma, rows, now),
     ]);
-    const taken = await occupied(
-      this.prisma,
-      rows.map((r) => r.id),
-    );
     return paged(
-      rows.map((r) => ({ ...r, registration: regState(r, taken.get(r.id) ?? 0, now) })),
+      rows.map((r) => ({ ...r, ...parts.get(r.id)!, registration: regState(r, taken.get(r.id) ?? 0, now) })),
       total,
       q,
     );
@@ -124,7 +147,7 @@ export class EventsService {
       },
     });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
-    const taken = (await occupied(this.prisma, [e.id])).get(e.id) ?? 0;
+    const [taken, parts] = await Promise.all([occupied(this.prisma, [e.id]).then((m) => m.get(e.id) ?? 0), partsOf(this.prisma, [e]).then((m) => m.get(e.id)!)]);
     const mine = viewer
       ? await this.prisma.eventRegistration.findUnique({
           where: { eventId_userId: { eventId: e.id, userId: viewer.id } },
@@ -136,6 +159,7 @@ export class EventsService {
     const { posts, albums } = await this.reports(e.id);
     return {
       ...rest,
+      ...parts,
       onlineLink: confirmed ? onlineLink : null,
       sessions: eventSessions.map((s) => ({ ...s, onlineLink: confirmed ? s.onlineLink : null })),
       speakers: eventSpeakers.map((s) => ({ ...s.speaker, role: s.role, sessionId: s.sessionId })),
@@ -225,6 +249,7 @@ export class EventsService {
   private check(d: EventDto) {
     if (!d.sessions.length) throw badRequest('no_sessions', 'حداقل یک جلسه لازم است');
     for (const s of d.sessions) if (s.endsAt <= s.startsAt) throw badRequest('session_time', 'پایان جلسه باید بعد از شروعش باشد');
+    if (d.plannedSessions != null && d.sessions.filter(isPart).length > d.plannedSessions) throw badRequest('planned_sessions', 'تعداد قسمت‌های سری از جلسه‌های ثبت‌شده کمتر است');
     const price = d.price ?? 0n;
     if (d.memberPrice !== undefined && d.memberPrice !== null && d.memberPrice > price) throw badRequest('member_price', 'قیمت اعضا نباید از قیمت عادی بیشتر باشد');
     if (d.isTeamBased && (!d.minTeamSize || !d.maxTeamSize || d.maxTeamSize < d.minTeamSize)) throw badRequest('team_size', 'حداقل و حداکثر اعضای تیم را درست وارد کنید');
@@ -259,6 +284,8 @@ export class EventsService {
       capacity: d.capacity ?? null,
       hasWaitlist: d.hasWaitlist ?? false,
       registrationRequired: d.registrationRequired ?? true,
+      plannedSessions: d.plannedSessions ?? null,
+      seriesOpen: seriesOpenFor(d.plannedSessions, d.sessions),
       price: d.price ?? 0n,
       memberPrice: d.memberPrice ?? null,
       isTeamBased: d.isTeamBased ?? false,

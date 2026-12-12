@@ -95,6 +95,18 @@ export class EventDto {
   capacity?: number | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() hasWaitlist?: boolean;
   @ApiPropertyOptional({ description: 'false = open entry: anyone can come, no registration (default true)' }) @IsOptional() @IsBoolean() registrationRequired?: boolean;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: 'A series: how many parts it will have. Until that many sessions exist the event is not over, even after its last scheduled session.',
+  })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(2)
+  @Max(100)
+  plannedSessions?: number | null;
   @ApiPropertyOptional({ type: String, example: '2000000', description: 'Rials; 0 = free' }) @IsOptional() @Money() price?: bigint;
   @ApiPropertyOptional({ type: String, nullable: true, description: 'Rials, for approved members' }) @IsOptional() @Money() memberPrice?: bigint | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isTeamBased?: boolean;

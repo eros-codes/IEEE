@@ -108,7 +108,7 @@ export async function homeData() {
     achievements,
     banner,
     upcoming: upcoming.items,
-    pastTotal: past.total,
+    latestPast: past.items[0] ?? null,
     courses: courses.items,
     elections,
     news: homeNews(news.items, pinned.items[0]),

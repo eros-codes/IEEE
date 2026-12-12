@@ -3,6 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, RequireAnyPermission } from '../common/decorators/auth.decorators';
 import { EventAccess } from '../events/event-access.service';
+import { notOverWhere } from '../events/series';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Every permission that opens the admin panel (the instructor-only ones open /teach instead). */
@@ -110,7 +111,7 @@ export class DashboardController {
       has('messages.manage') ? this.prisma.contactMessage.count({ where: { status: 'new' } }) : null,
       events
         ? this.prisma.event.findMany({
-            where: { AND: [eventsWhere, { endsAt: { gte: now }, status: { in: ['draft', 'published'] } }] },
+            where: { AND: [eventsWhere, notOverWhere(now), { status: { in: ['draft', 'published'] } }] },
             orderBy: { startsAt: 'asc' },
             take: 5,
             select: {

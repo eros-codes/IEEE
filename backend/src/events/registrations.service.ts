@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AnswerDto, RegisterDto } from './events.dto';
 import { regState } from './events.service';
 import { occupied } from './seats';
+import { isOver } from './series';
 
 type Tx = Prisma.TransactionClient;
 type EventRow = Prisma.EventGetPayload<{ include: { eventFormFields: true } }>;
@@ -327,7 +328,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     if (cur.status === 'pending_payment' && cur.holdExpiresAt && cur.holdExpiresAt > new Date()) return { ok: true as const };
     // the hold ran out (cancelled, or about to be): take a seat now if one is free
     const taken = (await occupied(tx, [reg.eventId])).get(reg.eventId) ?? 0;
-    const ended = reg.event.endsAt <= new Date();
+    const ended = isOver(reg.event);
     if (reg.event.status !== 'published' || ended) return { ok: false as const, reason: 'event_closed', message: 'رویداد دیگر ثبت‌نام نمی‌پذیرد' };
     if (reg.event.capacity !== null && taken >= reg.event.capacity) return { ok: false as const, reason: 'registration_full', message: 'مهلت پرداخت تمام شد و ظرفیت پر شده است' };
     // its discount use was given back when the hold ran out; the code may have been used up since
@@ -469,6 +470,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         coverUrl: true,
         startsAt: true,
         endsAt: true,
+        seriesOpen: true,
         venueFa: true,
         isOnline: true,
         onlineLink: true,

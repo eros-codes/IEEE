@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { EventCard as Ev } from '@/lib/content-types';
-import { PHASE_LABEL, eventHref, phaseOf, priceLabel, seats, typeLine } from '@/lib/events';
-import { dateRange, faDigits, isFree } from '@/lib/fa';
+import { PHASE_LABEL, eventHref, phaseOf, priceLabel, seats, seriesLine, typeLine, whenLine } from '@/lib/events';
+import { faDigits, isFree } from '@/lib/fa';
 import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
 import { Pill, type Tone } from '@/components/ui/Pill';
@@ -34,11 +34,14 @@ export function EventCard({ e, now }: { e: Ev; now: number }) {
         </Pill>
       </div>
       <div className={styles.body}>
-        <span className={styles.type}>{typeLine(e)}</span>
+        <span className={styles.type}>
+          {typeLine(e)}
+          {e.plannedSessions ? ` · ${seriesLine(e)}` : ''}
+        </span>
         <h3 className={styles.title}>{e.titleFa}</h3>
         <span className={styles.meta}>
           <Icon name="calendar" size={16} />
-          {dateRange(e.startsAt, e.endsAt)}
+          {whenLine(e)}
         </span>
         <span className={styles.meta}>
           <Icon name={e.isOnline ? 'online' : 'pin'} size={16} />

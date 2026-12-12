@@ -5,8 +5,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import type { EventDetail, MyRegistration } from '@/lib/content-types';
-import { REG_STATE_LABEL, TYPE_LABEL, canRegister, eventHref, priceLabel, seats } from '@/lib/events';
-import { dateLong, dateRange, faDigits, isFree, toman, untilText } from '@/lib/fa';
+import { REG_STATE_LABEL, TYPE_LABEL, canRegister, eventHref, priceLabel, seats, seriesLine, whenLine } from '@/lib/events';
+import { dateLong, faDigits, isFree, toman, untilText } from '@/lib/fa';
 import { copyText, mmss, useCountdown, useNow } from '@/lib/hooks';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -166,8 +166,14 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
         <ul className={styles.meta}>
           <li>
             <Icon name="calendar" size={17} />
-            {dateRange(ev.startsAt, ev.endsAt)}
+            {whenLine(ev)}
           </li>
+          {ev.plannedSessions && (
+            <li>
+              <Icon name="layers" size={17} />
+              {seriesLine(ev)}
+            </li>
+          )}
           <li>
             <Icon name={ev.isOnline ? 'online' : 'pin'} size={17} />
             {ev.isOnline ? 'آنلاین — لینک پس از ثبت‌نام' : ev.venueFa || 'محل برگزاری به‌زودی اعلام می‌شه'}

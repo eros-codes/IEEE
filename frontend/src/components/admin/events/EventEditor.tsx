@@ -215,7 +215,7 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
 
             <BasicsSection f={f} set={set} err={err} />
 
-            <Sessions sessions={sessions} setSessions={setSessions} setSession={setSession} touch={() => touch('main', 'sessions')} err={err} />
+            <Sessions f={f} set={set} sessions={sessions} setSessions={setSessions} setSession={setSession} touch={() => touch('main', 'sessions')} err={err} />
 
             <FormFields fields={fields} setFields={(list) => (setFields(list), touch('fields', 'f'))} err={err} hasRegs={hasRegs} />
 

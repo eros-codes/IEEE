@@ -94,6 +94,9 @@ export default async function globalSetup() {
   rmSync(RUN, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   mkdirSync(join(RUN, 'uploads'), { recursive: true });
   mkdirSync(join(RUN, 'private'), { recursive: true });
+  // the site's data cache outlives builds and the database is made fresh below: drop it before building, or the build
+  // and the pages it serves show rows from an earlier run's database
+  rmSync(join(FRONTEND, '.next-e2e', 'cache', 'fetch-cache'), { recursive: true, force: true });
 
   if (!skip.includes('api')) {
     log('building the API (E2E_SKIP_BUILD=api to skip)');

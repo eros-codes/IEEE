@@ -541,6 +541,10 @@ model Event {
   hasWaitlist              Boolean   @default(false) @map("has_waitlist")
   /// false = open entry (a talk anyone can walk into): no registration, the site shows the time and place only
   registrationRequired     Boolean   @default(true) @map("registration_required")
+  /// a series: how many parts it will have, dated or not (null = a normal event)
+  plannedSessions          Int?      @map("planned_sessions")
+  /// kept by the API from the sessions: fewer parts scheduled than planned, so the event isn't over after its last session
+  seriesOpen               Boolean   @default(false) @map("series_open")
   price                    BigInt    @default(0)
   memberPrice              BigInt?   @map("member_price")
   isTeamBased              Boolean   @default(false) @map("is_team_based")

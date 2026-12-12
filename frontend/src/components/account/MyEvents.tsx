@@ -39,7 +39,7 @@ export function MyEvents() {
   const { upcoming, past } = useMemo(() => {
     const up: MyRegistration[] = [];
     const old: MyRegistration[] = [];
-    for (const r of list ?? []) (new Date(r.event.endsAt).getTime() > now ? up : old).push(r);
+    for (const r of list ?? []) (new Date(r.event.endsAt).getTime() > now || r.event.seriesOpen ? up : old).push(r);
     up.sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt));
     return { upcoming: up, past: old };
   }, [list, now]);

@@ -1280,6 +1280,11 @@
             "nullable": true,
             "type": "string"
           },
+          "plannedSessions": {
+            "description": "A series: how many parts it will have. Until that many sessions exist the event is not over, even after its last scheduled session.",
+            "nullable": true,
+            "type": "number"
+          },
           "price": {
             "description": "Rials; 0 = free",
             "example": "2000000",

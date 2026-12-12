@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getEvent, getLeaderboard, listEvents } from '@/lib/content';
 import type { EventDetail, EventSessionRow, EventSpeakerRow } from '@/lib/content-types';
-import { LEVEL_LABEL, PHASE_LABEL, SESSION_LABEL, TYPE_LABEL, eventHref, ongoingDay, phaseOf, typeLine } from '@/lib/events';
+import { LEVEL_LABEL, PHASE_LABEL, SESSION_LABEL, TYPE_LABEL, eventHref, ongoingDay, phaseOf, seriesLine, typeLine } from '@/lib/events';
 import { dateShort, faDigits, time, weekday } from '@/lib/fa';
 import { SITE_URL } from '@/lib/site';
 import { EventCard } from '@/components/events/EventCard';
@@ -60,7 +60,13 @@ export default async function EventPage({ params }: Params) {
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
-  const day = phase === 'ongoing' ? ongoingDay(e, now) : null;
+  // a series counts parts, not calendar days
+  const day = e.plannedSessions ? seriesLine(e) : phase === 'ongoing' ? ongoingDay(e, now) : null;
+  const who = (id: string) =>
+    e.speakers
+      .filter((p) => p.sessionId === id)
+      .map((p) => p.fullNameFa)
+      .join('، ');
 
   const about = (e.descriptionFa || outcomes.length > 0) && (
     <section className={styles.panel} aria-labelledby="about">
@@ -106,7 +112,7 @@ export default async function EventPage({ params }: Params) {
                 )}
                 {isComp && board && board.rows.length > 0 && <span className={styles.tag}>{faDigits(board.rows.length)} تیم</span>}
                 {e.level && <span className={styles.tag}>{LEVEL_LABEL[e.level]}</span>}
-                {isConf && e.sessions.length > 0 && sameDayAll(e.sessions) && <span className={styles.tag}>یک‌روزه</span>}
+                {isConf && !e.plannedSessions && e.sessions.length > 0 && sameDayAll(e.sessions) && <span className={styles.tag}>یک‌روزه</span>}
                 {!e.isOnline && !isComp && <span className={styles.tag}>حضوری</span>}
                 {e.hasCertificate && <span className={styles.tag}>گواهی حضور</span>}
               </div>
@@ -164,14 +170,14 @@ export default async function EventPage({ params }: Params) {
             ) : isConf ? (
               <>
                 {speakers.length > 0 && <People title="سخنران‌ها" people={speakers} grid />}
-                {e.sessions.length > 0 && <Agenda e={e} />}
+                {e.plannedSessions ? <Sessions sessions={e.sessions} now={now} title="قسمت‌ها" planned={e.plannedSessions} who={who} /> : e.sessions.length > 0 && <Agenda e={e} />}
                 {e.submissionsCloseAt && <SubmissionCall slug={e.slug} closesAt={e.submissionsCloseAt} />}
                 {about}
               </>
             ) : (
               <>
                 {about}
-                {e.sessions.length > 1 && <Sessions sessions={e.sessions} now={now} />}
+                {(e.sessions.length > 1 || e.plannedSessions) && <Sessions sessions={e.sessions} now={now} planned={e.plannedSessions} who={who} />}
                 {instructors.length > 0 && <People title={e.eventType === 'visit' ? 'همراه‌ها' : 'مدرس‌ها'} people={instructors} />}
                 {speakers.length > 0 && <People title="سخنران‌ها" people={speakers} />}
                 {e.submissionsCloseAt && <SubmissionCall slug={e.slug} closesAt={e.submissionsCloseAt} />}
@@ -285,34 +291,64 @@ function stripForClient(e: EventDetail) {
 
 const sameDayAll = (s: EventSessionRow[]) => s.every((x) => dateShort(x.startsAt) === dateShort(s[0].startsAt));
 
-function Sessions({ sessions, now, title = 'جلسه‌ها' }: { sessions: EventSessionRow[]; now: number; title?: string }) {
+/**
+ * The sessions as a timeline. For a series, the parts that have no date yet follow as "به‌زودی" placeholders, up to
+ * the planned number of parts.
+ */
+function Sessions({
+  sessions,
+  now,
+  title = 'جلسه‌ها',
+  planned = null,
+  who,
+}: {
+  sessions: EventSessionRow[];
+  now: number;
+  title?: string;
+  planned?: number | null;
+  who?: (sessionId: string) => string;
+}) {
   const week = 7 * 86_400_000;
   // the next session that hasn't ended is "this week" when it's within 7 days
   const next = sessions.find((s) => new Date(s.endsAt).getTime() > now);
+  const parts = sessions.filter((s) => s.sessionType !== 'break').length;
+  const tba = planned && planned > parts ? Array.from({ length: planned - parts }, (_, i) => sessions.length + i + 1) : [];
   return (
     <section className={styles.panel} aria-labelledby="sessions">
       <div className={styles.panelHead}>
         <h2 id="sessions">{title}</h2>
-        <span className={styles.muted}>{faDigits(sessions.length)} جلسه</span>
+        <span className={styles.muted}>{planned ? `${faDigits(planned)} قسمت` : `${faDigits(sessions.length)} جلسه`}</span>
       </div>
       <ol className={styles.timeline}>
         {sessions.map((s, i) => {
           const done = new Date(s.endsAt).getTime() <= now;
           const soon = s === next && new Date(s.startsAt).getTime() - now < week;
+          const names = who?.(s.id);
           return (
             <li key={s.id} className={done ? styles.done : soon ? styles.soon : undefined}>
               <span className={styles.num}>{faDigits(i + 1)}</span>
               <div className={styles.sessionBody}>
-                <strong>{s.titleFa || `جلسهٔ ${faDigits(i + 1)}`}</strong>
+                <strong>{s.titleFa || `${planned ? 'قسمت' : 'جلسهٔ'} ${faDigits(i + 1)}`}</strong>
                 <span>
                   {dateShort(s.startsAt)} · {weekday(s.startsAt)} {time(s.startsAt)} تا {time(s.endsAt)}
                   {s.venueFa && ` · ${s.venueFa}`}
                 </span>
+                {names && <span>{names}</span>}
               </div>
               <span className={styles.state}>{done ? 'برگزار شد' : soon ? 'این هفته' : 'پیش‌رو'}</span>
             </li>
           );
         })}
+        {tba.map((n) => (
+          <li key={`tba-${n}`} className={styles.tba}>
+            <span className={styles.num}>{faDigits(n)}</span>
+            <div className={styles.sessionBody}>
+              <strong>قسمت {faDigits(n)}</strong>
+              <span>زمان و مهمان این قسمت بعداً اعلام می‌شه</span>
+            </div>
+            <span className={styles.state}>به‌زودی</span>
+          </li>
+        ))}
       </ol>
     </section>
   );

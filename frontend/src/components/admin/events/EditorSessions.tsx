@@ -4,19 +4,22 @@ import type { SessionType } from '@/lib/content-types';
 import { SESSION_LABEL } from '@/lib/events';
 import { faDigits, jalaliText, parseJalali, tehranParts, tehranToIso } from '@/lib/fa';
 import { Button } from '../../ui/Button';
-import { Field, FormError, Input, Select } from '../../ui/Form';
+import { Field, FormError, Input, Select, Switch } from '../../ui/Form';
 import { Icon } from '../../ui/Icon';
 import a from '../admin.module.css';
 import styles from './Events.module.css';
-import { key, SESSION_TYPES, type SessionDraft } from './editor-model';
+import { digits, key, SESSION_TYPES, type SessionDraft } from './editor-model';
+import type { SectionProps } from './EditorSections';
 
 export function Sessions({
+  f,
+  set,
   sessions,
   setSessions,
   setSession,
   touch,
   err,
-}: {
+}: Pick<SectionProps, 'f' | 'set'> & {
   sessions: SessionDraft[];
   setSessions: React.Dispatch<React.SetStateAction<SessionDraft[]>>;
   setSession: (k: string, p: Partial<SessionDraft>) => void;
@@ -191,6 +194,29 @@ export function Sessions({
         </Button>
       </div>
       <p className={a.small}>جلسه‌های «استراحت» و «مراسم» توی حساب حضور برای گواهی شمرده نمی‌شن.</p>
+      <Switch
+        checked={f.isSeries}
+        onChange={(v) => set('isSeries', v)}
+        hint="برای سلسله‌نشست‌هایی که تاریخ قسمت‌های بعدیشون هنوز معلوم نیست: تا همهٔ قسمت‌ها جلسه نداشته باشن، رویداد «در جریان» می‌مونه و سایت می‌نویسه «زمان قسمت بعد اعلام می‌شود»"
+      >
+        سری چندقسمتی
+      </Switch>
+      {f.isSeries && (
+        <Field label="تعداد کل قسمت‌ها" hint={`${faDigits(sessions.filter((s) => s.sessionType !== 'break').length)} قسمت تا الان جلسه داره`} error={err('plannedSessions')}>
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              inputMode="numeric"
+              value={f.plannedSessions}
+              maxLength={3}
+              placeholder="۵"
+              invalid={invalid}
+              aria-describedby={describedBy}
+              onChange={(e) => set('plannedSessions', digits(e.target.value))}
+            />
+          )}
+        </Field>
+      )}
     </section>
   );
 }

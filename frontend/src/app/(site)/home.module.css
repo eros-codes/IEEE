@@ -149,32 +149,6 @@
 .brand {
   color: var(--brand);
 }
-.stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px 24px;
-  margin: 40px 0 0;
-}
-.stats > div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-}
-.stats > div + div {
-  padding-inline-start: 24px;
-  border-inline-start: 1px solid var(--line);
-}
-.stats dt {
-  font-size: 13px;
-  color: var(--muted);
-}
-.stats dd {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--ink);
-}
 .board {
   width: 520px;
   flex: none;
@@ -1022,18 +996,6 @@
   }
   .heroText .cta > * {
     flex: 1;
-  }
-  .stats {
-    gap: 16px 0;
-    margin-top: 16px;
-  }
-  .stats > div {
-    width: 50%;
-    padding-inline-start: 0 !important;
-    border: 0 !important;
-  }
-  .stats dd {
-    font-size: 22px;
   }
   .awards {
     margin-top: 48px;

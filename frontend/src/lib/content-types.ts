@@ -32,6 +32,14 @@ export interface EventCard {
   capacity: number | null;
   hasWaitlist: boolean;
   registrationRequired: boolean;
+  /** a series: how many parts it will have (null = a normal event) */
+  plannedSessions: number | null;
+  /** a series still waiting for the dates of later parts: not over after its last scheduled session */
+  seriesOpen: boolean;
+  /** sessions (not breaks) already over */
+  partsHeld: number;
+  /** start of the next session that hasn't ended (the one running now counts); null = none, or no date yet */
+  nextSessionAt: string | null;
   price: string;
   memberPrice: string | null;
   isTeamBased: boolean;
@@ -132,6 +140,8 @@ export interface MyRegistration {
     coverUrl: string | null;
     startsAt: string;
     endsAt: string;
+    /** a series waiting for dates: not over yet */
+    seriesOpen: boolean;
     venueFa: string | null;
     isOnline: boolean;
     onlineLink: string | null;

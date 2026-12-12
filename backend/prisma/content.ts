@@ -19,6 +19,7 @@ import { StorageService } from '../src/storage/storage.service';
 import { ImagesService } from '../src/storage/images.service';
 import { readingMinutes, sanitizeBody } from '../src/common/utils/html';
 import { signRevalidate } from '../src/frontend/revalidate.service';
+import { seriesOpenFor } from '../src/events/series';
 
 const env = validateEnv(process.env);
 const prisma = new PrismaClient({ adapter: pgAdapter(env.DATABASE_URL) });
@@ -82,6 +83,8 @@ interface EventItem {
   cover: string;
   /** false = open entry: no registration box, anyone can come */
   registrationRequired: boolean;
+  /** a series: how many parts it will have; the later ones get their sessions from the admin panel once dated */
+  plannedSessions?: number;
   sessions: { titleFa: string; startsAt: string; endsAt: string }[]; // Tehran local time
   speakers: { fullNameFa: string; headlineFa: string; photo: string; session: number }[]; // session = index in sessions
 }
@@ -105,6 +108,7 @@ const EVENTS: EventItem[] = [
     venueFa: 'تالار خداپناه، دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز',
     cover: 'yol-1405/event-cover.jpg',
     registrationRequired: false,
+    plannedSessions: 5,
     sessions: [{ titleFa: 'قسمت اول: نقش مهندسان برق در پروژه‌های صنعتی', startsAt: '2026-12-05T12:00:00', endsAt: '2026-12-05T13:30:00' }],
     speakers: [{ fullNameFa: 'مهندس پورامیری', headlineFa: 'مدیرعامل شرکت صنعتی ایما', photo: 'yol-1405/speaker.jpg', session: 0 }],
   },
@@ -282,7 +286,19 @@ async function eventId(slug: string) {
 }
 
 async function loadEvent(ev: EventItem, authorId: bigint) {
-  if (await prisma.event.findUnique({ where: { slug: ev.slug } })) return console.log(`  event ${ev.slug}: exists, skipped`);
+  const existing = await prisma.event.findUnique({ where: { slug: ev.slug }, include: { eventSessions: { select: { sessionType: true } } } });
+  if (existing) {
+    // loaded before series existed: make it one, unless someone has set the number of parts in the panel since
+    if (ev.plannedSessions && existing.plannedSessions === null) {
+      await prisma.event.update({
+        where: { id: existing.id },
+        data: { plannedSessions: ev.plannedSessions, seriesOpen: seriesOpenFor(ev.plannedSessions, existing.eventSessions) },
+      });
+      changed = true;
+      return console.log(`  event ${ev.slug}: exists, now a series of ${ev.plannedSessions} parts`);
+    }
+    return console.log(`  event ${ev.slug}: exists, skipped`);
+  }
   const sessions = ev.sessions.map((x) => ({ titleFa: x.titleFa, startsAt: tehran(x.startsAt), endsAt: tehran(x.endsAt) }));
   const cover = await images.single(await photo(ev.cover));
   const event = await prisma.event.create({
@@ -298,6 +314,11 @@ async function loadEvent(ev: EventItem, authorId: bigint) {
       startsAt: new Date(Math.min(...sessions.map((x) => x.startsAt.getTime()))),
       endsAt: new Date(Math.max(...sessions.map((x) => x.endsAt.getTime()))),
       registrationRequired: ev.registrationRequired,
+      plannedSessions: ev.plannedSessions ?? null,
+      seriesOpen: seriesOpenFor(
+        ev.plannedSessions,
+        sessions.map(() => ({ sessionType: 'session' })),
+      ),
       status: 'published',
       createdBy: authorId,
       eventSessions: { create: sessions.map((x, i) => ({ ...x, sortOrder: i })) },

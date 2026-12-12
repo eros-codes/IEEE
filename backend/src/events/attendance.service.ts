@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CertificatesService } from './certificates.service';
 import { EventAccess } from './event-access.service';
 import type { AttendanceMarkDto, CheckinDto } from './events.dto';
+import { isOver } from './series';
 
 /** Check-in at the door (ticket QR), the attendance sheet, and marking people present by hand. */
 @Injectable()
@@ -90,7 +91,7 @@ export class AttendanceService {
       confirmed: regs.length,
       hasCertificate: cert.event.hasCertificate,
       minAttendance: cert.event.certificateMinAttendance,
-      ended: cert.event.endsAt <= new Date(),
+      ended: isOver(cert.event),
       sessions: sessions.map(({ _count, ...s }) => ({ ...s, present: _count.sessionAttendances })),
       people: regs.map((r) => {
         const e = elig.get(r.id.toString());

@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { homeData, setting, siteStats } from '@/lib/content';
+import { homeData, setting } from '@/lib/content';
 import type { CourseCard, ElectionCard, EventCard as Ev, PostCard, TeamMember } from '@/lib/content-types';
-import { LEVEL_LABEL, eventHref, phaseOf, priceLabel, typeLine, PHASE_LABEL } from '@/lib/events';
-import { dateRange, dateShort, dayNum, duration, faDigits, formatJalali, isFree, isoToJalali, monthName, toman } from '@/lib/fa';
+import { LEVEL_LABEL, cardDate, eventHref, liveNow, phaseOf, priceLabel, seriesLine, typeLine, whenLine, PHASE_LABEL } from '@/lib/events';
+import { dateShort, dayNum, duration, faDigits, formatJalali, isFree, isoToJalali, monthName, toman } from '@/lib/fa';
 import { SITE_URL } from '@/lib/site';
 import { Banner } from '@/components/home/Banner';
 import { BANNER_ART } from '@/components/home/bannerArt';
@@ -27,25 +27,22 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  const [d, stats] = await Promise.all([homeData(), siteStats()]);
+  const d = await homeData();
   const now = renderTime();
   const s = d.settings;
   const founded = setting(s, 'site.founded_year');
   const members = Number(setting(s, 'home.stat_members')) || 0;
-  // counts the admin can set by hand (the site only knows what has been entered into it); the same on about & partnership
-  const statEvents = stats.events;
-  const statAwards = stats.awards;
 
   return (
     <>
       <OrgJsonLd email={setting(s, 'site.email')} links={[setting(s, 'site.instagram'), setting(s, 'site.telegram')].filter(Boolean)} />
-      <Hero d={d} now={now} founded={founded} members={members} events={statEvents} awards={statAwards} />
+      <Hero d={d} now={now} founded={founded} members={members} />
       {d.banner && (
         <div className={`wrap ${styles.bannerWrap}`}>
           <Banner b={d.banner} visual={<span className={styles.art} dangerouslySetInnerHTML={{ __html: BANNER_ART }} />} />
         </div>
       )}
-      {d.upcoming.length > 0 && <Events list={d.upcoming} now={now} />}
+      <Events list={d.upcoming} past={d.latestPast} now={now} />
       <Membership />
       {d.courses.length > 0 && <Courses list={d.courses} />}
       <Election list={d.elections} now={now} />
@@ -60,28 +57,8 @@ export default async function Home() {
 
 /* ------------------------------------------------------------------ hero */
 
-function Hero({
-  d,
-  now,
-  founded,
-  members,
-  events,
-  awards,
-}: {
-  d: Awaited<ReturnType<typeof homeData>>;
-  now: number;
-  founded: string;
-  members: number;
-  events: number;
-  awards: number;
-}) {
+function Hero({ d, now, founded, members }: { d: Awaited<ReturnType<typeof homeData>>; now: number; founded: string; members: number }) {
   const next = d.upcoming.find((e) => new Date(e.startsAt).getTime() > now) ?? d.upcoming[0];
-  const stats = [
-    founded && { v: faDigits(founded), l: 'سال تأسیس' },
-    members > 0 && { v: `${faDigits(members)}+`, l: 'عضو فعال' },
-    events > 0 && { v: faDigits(events), l: 'رویداد برگزارشده' },
-    awards > 0 && { v: faDigits(awards), l: 'افتخار ملی و بین‌المللی' },
-  ].filter(Boolean) as { v: string; l: string }[];
 
   return (
     <section className={`navy ${styles.hero}`}>
@@ -104,16 +81,6 @@ function Hero({
                 دربارهٔ شاخه
               </ButtonLink>
             </div>
-            {stats.length > 0 && (
-              <dl className={`${styles.stats} ${styles.enter}`} style={{ ['--d' as string]: '.35s' }}>
-                {stats.map((x) => (
-                  <div key={x.l}>
-                    <dt>{x.l}</dt>
-                    <dd>{x.v}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
           </div>
           <div className={`${styles.board} ${styles.enter}`} style={{ ['--d' as string]: '.1s' }}>
             <svg
@@ -180,36 +147,67 @@ function Head({ title, lead, href, more }: { title: string; lead?: string; href?
   );
 }
 
-function Events({ list, now }: { list: Ev[]; now: number }) {
-  const feature = list.find((e) => phaseOf(e, now) === 'ongoing') ?? list.find((e) => e.isFeatured) ?? list[0];
+/**
+ * What to go to next. The API orders by the next session (a series waiting for the date of its next part goes last).
+ * The big card goes to something running right now, else a featured event, else the soonest. When there's room, the
+ * latest event held closes the list so its report and photos are one click away; with nothing coming up it's the
+ * only one shown.
+ */
+function Events({ list, past, now }: { list: Ev[]; past: Ev | null; now: number }) {
+  const active = list.filter((e) => e.status !== 'cancelled'); // a cancelled event never takes the big card
+  const feature = active.find((e) => liveNow(e, now)) ?? active.find((e) => e.isFeatured) ?? active[0] ?? list[0] ?? past;
+  if (!feature) return null;
   const rest = list.filter((e) => e !== feature).slice(0, 3);
+  const recent = past && past !== feature && rest.length < 3 ? past : null;
   const phase = phaseOf(feature, now);
+  const series = seriesLine(feature);
+  const nothingAhead = list.length === 0;
   return (
     <section className={styles.sec}>
       <div className="wrap">
-        <Head title="این ماه کجا باشی؟" lead="کارگاه، همایش و مسابقه‌هایی که ثبت‌نامشون بازه؛ خیلی‌هاشون برای اعضا رایگانن." href="/events" more="همهٔ رویدادها" />
+        <Head
+          title={nothingAhead ? 'آخرین رویداد' : 'این ماه کجا باشی؟'}
+          lead={
+            nothingAhead ? 'فعلاً رویداد پیش‌رویی نداریم؛ گزارش و عکس‌های آخرین رویداد رو ببین.' : 'کارگاه، همایش و مسابقه‌هایی که ثبت‌نامشون بازه؛ خیلی‌هاشون برای اعضا رایگانن.'
+          }
+          href="/events"
+          more="همهٔ رویدادها"
+        />
         <div className={styles.evGrid}>
           <Link href={eventHref(feature.slug)} className={`${styles.panel} ${styles.lift} ${styles.feature}`}>
             <Cover src={feature.coverUrl} label="عکس رویداد" className={styles.featureCover} />
             <div className={styles.featureBody}>
               <span className={`${styles.tag} ${phase === 'ongoing' ? styles.tagOk : ''}`}>
                 <span className={styles.dot} />
-                {phase === 'ongoing' ? `${PHASE_LABEL.ongoing} · ` : ''}
+                {phase === 'ongoing' || phase === 'past' || phase === 'cancelled' ? `${PHASE_LABEL[phase]} · ` : ''}
+                {feature.registration.state === 'walk_in' ? 'ورود آزاد · ' : ''}
                 {typeLine(feature)}
               </span>
               <h3>{feature.titleFa}</h3>
               <span className={styles.meta}>
                 <Icon name="calendar" size={16} />
-                {dateRange(feature.startsAt, feature.endsAt)}
+                {whenLine(feature)}
               </span>
+              {series && (
+                <span className={styles.meta}>
+                  <Icon name="layers" size={16} />
+                  {series}
+                </span>
+              )}
               <span className={styles.meta}>
                 <Icon name={feature.isOnline ? 'online' : 'pin'} size={16} />
                 {feature.isOnline ? 'آنلاین' : feature.venueFa}
               </span>
               <div className={styles.featureFoot}>
-                <span className={isFree(feature.price) ? styles.free : styles.price}>{priceLabel(feature)}</span>
+                {phase === 'past' ? <span /> : <span className={isFree(feature.price) ? styles.free : styles.price}>{priceLabel(feature)}</span>}
                 <span className={styles.more}>
-                  {phase === 'ongoing' && feature.eventType === 'competition' ? 'نتایج زنده' : 'جزئیات و ثبت‌نام'}
+                  {phase === 'past'
+                    ? 'گزارش و عکس‌ها'
+                    : phase === 'ongoing' && feature.eventType === 'competition'
+                      ? 'نتایج زنده'
+                      : feature.registration.state === 'walk_in'
+                        ? 'جزئیات'
+                        : 'جزئیات و ثبت‌نام'}
                   <Icon name="arrowNext" size={16} />
                 </span>
               </div>
@@ -217,27 +215,9 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
           </Link>
           <div className={styles.evList}>
             {rest.map((e) => (
-              <Link key={e.id} href={eventHref(e.slug)} className={`${styles.panel} ${styles.lift} ${styles.evRow}`}>
-                <span className={styles.date} aria-hidden="true">
-                  <b>{dayNum(e.startsAt)}</b>
-                  <i>{monthName(e.startsAt)}</i>
-                </span>
-                <span className={styles.evText}>
-                  <span className={`${styles.tag} ${styles.tagBrand}`}>
-                    <span className={styles.dot} />
-                    {e.registration.state === 'open' ? 'ثبت‌نام باز · ' : e.registration.state === 'walk_in' ? 'ورود آزاد · ' : ''}
-                    {typeLine(e)}
-                  </span>
-                  <strong>{e.titleFa}</strong>
-                  <span className={styles.meta}>
-                    <Icon name={e.isOnline ? 'online' : 'pin'} size={15} />
-                    {e.isOnline ? 'آنلاین' : e.venueFa}
-                    <span className="sr-only"> · {dateShort(e.startsAt)}</span>
-                  </span>
-                  <span className={isFree(e.price) ? styles.free : styles.price}>{priceLabel(e)}</span>
-                </span>
-              </Link>
+              <EventRow key={e.id} e={e} />
             ))}
+            {recent && <EventRow e={recent} held />}
             <ButtonLink href="/events" variant="secondary" className={styles.calBtn}>
               تقویم کامل رویدادها
             </ButtonLink>
@@ -245,6 +225,41 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function EventRow({ e, held = false }: { e: Ev; held?: boolean }) {
+  const date = cardDate(e);
+  const undated = e.seriesOpen && !e.nextSessionAt; // a series whose next part has no date yet
+  return (
+    <Link href={eventHref(e.slug)} className={`${styles.panel} ${styles.lift} ${styles.evRow}`}>
+      <span className={styles.date} aria-hidden="true">
+        <b>{undated ? '؟' : dayNum(date)}</b>
+        <i>{undated ? 'به‌زودی' : monthName(date)}</i>
+      </span>
+      <span className={styles.evText}>
+        <span className={`${styles.tag} ${held ? '' : styles.tagBrand}`}>
+          <span className={styles.dot} />
+          {held
+            ? 'برگزار شد · '
+            : e.status === 'cancelled'
+              ? 'لغو شد · '
+              : e.registration.state === 'open'
+                ? 'ثبت‌نام باز · '
+                : e.registration.state === 'walk_in'
+                  ? 'ورود آزاد · '
+                  : ''}
+          {(!held && seriesLine(e)) || typeLine(e)}
+        </span>
+        <strong>{e.titleFa}</strong>
+        <span className={styles.meta}>
+          <Icon name={e.isOnline ? 'online' : 'pin'} size={15} />
+          {e.isOnline ? 'آنلاین' : e.venueFa}
+          <span className="sr-only"> · {undated ? whenLine(e) : dateShort(date)}</span>
+        </span>
+        {held ? <span className={styles.more}>گزارش و عکس‌ها</span> : <span className={isFree(e.price) ? styles.free : styles.price}>{priceLabel(e)}</span>}
+      </span>
+    </Link>
   );
 }
 
