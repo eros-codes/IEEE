@@ -4,7 +4,7 @@ WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY backend/package.json backend/
 COPY frontend/package.json frontend/
-COPY admin/package.json admin/
+COPY e2e/package.json e2e/
 COPY backend/prisma backend/prisma
 COPY backend/prisma.config.ts backend/
 RUN npm ci -w backend --include-workspace-root

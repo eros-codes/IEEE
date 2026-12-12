@@ -10,9 +10,30 @@
   line-height: 1;
   white-space: nowrap;
 }
-.dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
-.brand { background: var(--brand-soft); color: var(--brand-ink); }
-.ok { background: var(--ok-soft); color: var(--ok); }
-.copper { background: var(--copper-soft); color: var(--copper); }
-.muted { background: var(--sunk); color: var(--muted); }
-.danger { background: var(--danger-soft); color: var(--danger); }
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+.brand {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.copper {
+  background: var(--copper-soft);
+  color: var(--copper);
+}
+.muted {
+  background: var(--sunk);
+  color: var(--muted);
+}
+.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

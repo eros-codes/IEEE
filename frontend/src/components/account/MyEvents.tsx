@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import QRCode from 'qrcode';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import type { EventDetail, MyRegistration } from '@/lib/content-types';
 import { REG_STATUS_LABEL, eventHref } from '@/lib/events';
 import { dateRange, faDigits, isFree, toman } from '@/lib/fa';
-import { copyText, mmss, useCountdown } from '@/lib/hooks';
+import { copyText, mmss, useCountdown, useNow } from '@/lib/hooks';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
@@ -16,6 +16,8 @@ import { Pill, type Tone } from '@/components/ui/Pill';
 import { Loading } from '@/components/ui/Spinner';
 import { PageHead } from './AccountShell';
 import styles from './MyEvents.module.css';
+import { useApi } from '@/lib/query';
+import { useQuery } from '@tanstack/react-query';
 
 const STATUS_TONE: Record<string, Tone> = { confirmed: 'ok', pending_payment: 'copper', waitlisted: 'brand', cancelled: 'muted' };
 
@@ -28,21 +30,11 @@ interface TeamInfo {
 
 /** «رویدادهای من»: one ticket per registration, with its QR, calendar file, payment and cancel actions. */
 export function MyEvents() {
-  const [list, setList] = useState<MyRegistration[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming');
   // fixed at load so the split between tabs doesn't move while the page is open
   const [now] = useState(() => Date.now());
 
-  const load = useCallback(async () => {
-    try {
-      setList(await api<MyRegistration[]>('/me/registrations'));
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: list, failed, reload: load } = useApi<MyRegistration[]>('/me/registrations');
 
   const { upcoming, past } = useMemo(() => {
     const up: MyRegistration[] = [];
@@ -101,32 +93,25 @@ export function MyEvents() {
 function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onChange: () => void }) {
   const toast = useToast();
   const e = r.event;
-  const [qr, setQr] = useState<string | null>(null);
-  const [team, setTeam] = useState<TeamInfo | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState<'pay' | 'cancel' | 'ics' | null>(null);
   const holdLeft = useCountdown(r.status === 'pending_payment' && r.holdExpiresAt ? new Date(r.holdExpiresAt).getTime() : null);
-  const started = new Date(e.startsAt).getTime() <= Date.now();
+  const now = useNow(60_000);
+  const started = now === null || new Date(e.startsAt).getTime() <= now; // unknown yet (hydrating): no cancel button
   const paidConfirmed = r.status === 'confirmed' && !isFree(r.amount);
   const canCancel = !past && !started && !paidConfirmed && r.status !== 'cancelled';
 
-  useEffect(() => {
-    if (!r.checkinCode) return setQr(null);
-    let off = false;
-    QRCode.toString(r.checkinCode, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B1B2E', light: '#FFFFFF' } })
-      .then((svg) => !off && setQr(svg))
-      .catch(() => !off && setQr(null));
-    return () => {
-      off = true;
-    };
-  }, [r.checkinCode]);
-
-  useEffect(() => {
-    if (!r.team) return;
-    api<TeamInfo>(`/me/registrations/${r.id}/team`)
-      .then(setTeam)
-      .catch(() => setTeam(null));
-  }, [r.id, r.team]);
+  // the ticket's QR, drawn once per code (cached like data; a failure just leaves the placeholder)
+  const code = r.checkinCode;
+  const qr =
+    useQuery({
+      queryKey: ['qr', code],
+      queryFn: () => QRCode.toString(code!, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0B1B2E', light: '#FFFFFF' } }),
+      enabled: !!code,
+      staleTime: Infinity,
+      retry: false,
+    }).data ?? null;
+  const team = useApi<TeamInfo>(r.team ? `/me/registrations/${r.id}/team` : null).data ?? null;
 
   const pay = async () => {
     setBusy('pay');
@@ -220,7 +205,9 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
         {r.status === 'pending_payment' && (
           <p className={styles.hold}>
             <Icon name="clock" size={16} />
-            {holdLeft > 0 ? `جات تا ${faDigits(mmss(holdLeft))} دیگه نگه داشته شده؛ برای قطعی شدن پرداخت کن.` : 'مهلت پرداخت تموم شده؛ اگه هنوز جا باشه با پرداخت دوباره رزرو می‌شه.'}
+            {holdLeft > 0
+              ? `جات تا ${faDigits(mmss(holdLeft))} دیگه نگه داشته شده؛ برای قطعی شدن پرداخت کن.`
+              : 'مهلت پرداخت تموم شده؛ اگه هنوز جا باشه با پرداخت دوباره رزرو می‌شه.'}
           </p>
         )}
         {r.status === 'waitlisted' && <p className={styles.hold}>اگه جایی خالی شد پیامک می‌گیری و تا ۲۴ ساعت جات نگه داشته می‌شه.</p>}
@@ -293,8 +280,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
         >
           <p>
             ثبت‌نامت در «<bdi>{e.titleFa}</bdi>» لغو می‌شه و جات به نفر بعدی می‌رسه.
-            {team && team.members.length > 1 && ' بقیهٔ اعضای تیم ثبت‌نامشون می‌مونه.'}
-            {' '}اگه بعداً پشیمون شدی، تا وقتی ظرفیت باشه دوباره می‌تونی ثبت‌نام کنی.
+            {team && team.members.length > 1 && ' بقیهٔ اعضای تیم ثبت‌نامشون می‌مونه.'} اگه بعداً پشیمون شدی، تا وقتی ظرفیت باشه دوباره می‌تونی ثبت‌نام کنی.
           </p>
         </Modal>
       )}
@@ -304,8 +290,16 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
 
 /* ---------------------------------------------------------------- calendar (.ics) */
 
-const icsDate = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/[,;]/g, (m) => `\\${m}`);
+const icsDate = (iso: string) =>
+  new Date(iso)
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
+const icsText = (s: string) =>
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/\n/g, '\\n')
+    .replace(/[,;]/g, (m) => `\\${m}`);
 /** Lines longer than 75 bytes are folded (RFC 5545), counting UTF-8 bytes so Persian text isn't cut mid-letter. */
 function fold(line: string): string {
   const enc = new TextEncoder();
@@ -325,7 +319,9 @@ function downloadIcs(r: MyRegistration, detail: EventDetail | null) {
   const e = r.event;
   const url = `${window.location.origin}${eventHref(e.slug)}`;
   const where = e.isOnline ? (e.onlineLink ?? 'آنلاین') : (e.venueFa ?? 'دانشگاه تبریز');
-  const parts = detail?.sessions.length ? detail.sessions.map((s) => ({ id: s.id, start: s.startsAt, end: s.endsAt, title: s.titleFa ? `${e.titleFa} — ${s.titleFa}` : e.titleFa, where: s.venueFa ?? where })) : [{ id: 'all', start: e.startsAt, end: e.endsAt, title: e.titleFa, where }];
+  const parts = detail?.sessions.length
+    ? detail.sessions.map((s) => ({ id: s.id, start: s.startsAt, end: s.endsAt, title: s.titleFa ? `${e.titleFa} — ${s.titleFa}` : e.titleFa, where: s.venueFa ?? where }))
+    : [{ id: 'all', start: e.startsAt, end: e.endsAt, title: e.titleFa, where }];
   const stamp = icsDate(new Date().toISOString());
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//IEEE Student Branch - University of Tabriz//FA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const p of parts) {

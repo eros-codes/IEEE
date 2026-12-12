@@ -20,7 +20,14 @@ export class AuditService {
   async log(e: AuditEntry, tx: Prisma.TransactionClient = this.prisma) {
     try {
       await tx.auditLog.create({
-        data: { actorId: e.actorId ?? null, action: e.action, entityType: e.entityType, entityId: e.entityId ?? null, details: (e.details as Prisma.InputJsonValue) ?? undefined, ip: e.ip?.slice(0, 45) ?? null },
+        data: {
+          actorId: e.actorId ?? null,
+          action: e.action,
+          entityType: e.entityType,
+          entityId: e.entityId ?? null,
+          details: (e.details as Prisma.InputJsonValue) ?? undefined,
+          ip: e.ip?.slice(0, 45) ?? null,
+        },
       });
     } catch (err) {
       if (tx !== this.prisma) throw err;

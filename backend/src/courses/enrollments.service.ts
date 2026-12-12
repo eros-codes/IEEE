@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { AppConfig } from '../config/app-config';
+import { AfterCommit } from '../common/after-commit';
 import { applyDiscount, discountHasRoom, takeDiscountUse } from '../events/registrations.service';
 import { CertificatesService } from '../events/certificates.service';
 import { Prisma } from '../generated/prisma/client';
@@ -22,14 +23,20 @@ const OPEN = ['published', 'archived']; // archived courses stay available to en
 export class EnrollmentsService implements OnModuleInit {
   private readonly log = new Logger('Enrollments');
   constructor(
-    private prisma: PrismaService, private payments: PaymentsService, private certs: CertificatesService, private vod: VodService,
-    private audit: AuditService, private sms: SmsService, private cfg: AppConfig, private access: CourseAccess,
+    private prisma: PrismaService,
+    private payments: PaymentsService,
+    private certs: CertificatesService,
+    private vod: VodService,
+    private audit: AuditService,
+    private sms: SmsService,
+    private cfg: AppConfig,
+    private access: CourseAccess,
   ) {}
 
   onModuleInit() {
     this.payments.register('course', {
       canAccept: (tx, id) => this.canAccept(tx, id),
-      onPaid: (tx, id) => this.onPaid(tx, id),
+      onPaid: (tx, id, after) => this.onPaid(tx, id, after),
       onFailed: async (id) => {
         const e = await this.prisma.enrollment.findFirst({ where: { paymentId: id }, select: { course: { select: { slug: true } } } });
         return { redirectPath: e ? `/courses/${e.course.slug}` : '/payments/result' };
@@ -55,7 +62,15 @@ export class EnrollmentsService implements OnModuleInit {
     const member = await this.isMember(u.id);
     const base = this.base(c, member);
     const r = await applyDiscount(this.prisma, code, { userId: u.id, isMember: member, base, courseId: c.id });
-    return { price: c.price, listPrice: c.listPrice, memberPrice: c.memberPrice, isMember: member, base, discount: r.discount ? { code: r.discount.code, off: r.discount.off } : null, amount: r.amount };
+    return {
+      price: c.price,
+      listPrice: c.listPrice,
+      memberPrice: c.memberPrice,
+      isMember: member,
+      base,
+      discount: r.discount ? { code: r.discount.code, off: r.discount.off } : null,
+      amount: r.amount,
+    };
   }
 
   /** Free → active right away. Paid → pending_payment + gateway link (no seat limit, so no hold). */
@@ -66,7 +81,15 @@ export class EnrollmentsService implements OnModuleInit {
     const member = await this.isMember(u.id);
     const priced = await applyDiscount(this.prisma, code, { userId: u.id, isMember: member, base: this.base(c, member), courseId: c.id });
     const status = priced.amount > 0n ? 'pending_payment' : 'active';
-    const data = { status, amount: priced.amount, discountCodeId: priced.discount?.id ?? null, paymentId: null, enrolledAt: new Date(), videosCompletedAt: null, completedAt: null };
+    const data = {
+      status,
+      amount: priced.amount,
+      discountCodeId: priced.discount?.id ?? null,
+      paymentId: null,
+      enrolledAt: new Date(),
+      videosCompletedAt: null,
+      completedAt: null,
+    };
     const e = await this.prisma.$transaction(async (tx) => {
       const row = existing ? await tx.enrollment.update({ where: { id: existing.id }, data }) : await tx.enrollment.create({ data: { ...data, courseId: c.id, userId: u.id } });
       // free enrollments use their code now; paid ones when the payment settles
@@ -89,7 +112,8 @@ export class EnrollmentsService implements OnModuleInit {
       const d = await this.prisma.discountCode.findUnique({ where: { id: e.discountCodeId }, select: { maxUses: true, usedCount: true } });
       if (d && d.maxUses !== null && d.usedCount >= d.maxUses) throw badRequest('discount_used_up', 'ظرفیت کد تخفیفِ این ثبت‌نام پر شده؛ دوباره ثبت‌نام کنید');
     }
-    if (e.paymentId) await this.prisma.payment.updateMany({ where: { id: e.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
+    if (e.paymentId)
+      await this.prisma.payment.updateMany({ where: { id: e.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
     const p = await this.payments.start(u.id, e.amount, 'course', `دوره: ${e.course.titleFa}`.slice(0, 250));
     await this.prisma.enrollment.update({ where: { id: e.id }, data: { paymentId: p.paymentId } });
     return p;
@@ -104,18 +128,23 @@ export class EnrollmentsService implements OnModuleInit {
     const e = await tx.enrollment.findFirst({ where: { paymentId }, select: { status: true, discountCodeId: true } });
     if (!e) return { ok: false as const, reason: 'no_enrollment', message: 'ثبت‌نام پیدا نشد' };
     if (e.status === 'active' || !e.discountCodeId) return { ok: true as const };
-    if (!(await discountHasRoom(tx, e.discountCodeId))) return { ok: false as const, reason: 'discount_used_up', message: 'ظرفیت کد تخفیف پیش از پرداخت شما پر شد؛ مبلغ به حسابتان برمی‌گردد' };
+    if (!(await discountHasRoom(tx, e.discountCodeId)))
+      return { ok: false as const, reason: 'discount_used_up', message: 'ظرفیت کد تخفیف پیش از پرداخت شما پر شد؛ مبلغ به حسابتان برمی‌گردد' };
     return { ok: true as const };
   }
 
-  private async onPaid(tx: Tx, paymentId: bigint) {
-    const e = await tx.enrollment.findFirst({ where: { paymentId }, include: { course: { select: { slug: true, titleFa: true } }, user: { select: { phone: true } }, payment: true } });
+  private async onPaid(tx: Tx, paymentId: bigint, after: AfterCommit) {
+    const e = await tx.enrollment.findFirst({
+      where: { paymentId },
+      include: { course: { select: { slug: true, titleFa: true } }, user: { select: { phone: true } }, payment: true },
+    });
     if (!e) throw new Error(`payment ${paymentId} has no enrollment`);
     if (e.status !== 'active') {
       await tx.enrollment.update({ where: { id: e.id }, data: { status: 'active', enrolledAt: new Date() } });
       if (e.discountCodeId) await tx.$executeRaw`UPDATE discount_codes SET used_count = LEAST(used_count + 1, COALESCE(max_uses, used_count + 1)) WHERE id = ${e.discountCodeId}`;
       await this.createEarnings(tx, e.id, e.courseId, paymentId, e.amount, e.payment!.paidAt ?? new Date());
-      await this.sms.sendText(e.user.phone, `ثبت‌نام شما در دورهٔ «${e.course.titleFa}» انجام شد. از پنل کاربری › دوره‌ها شروع کنید.`);
+      const phone = e.user.phone;
+      after.add(() => this.sms.notify(phone, `ثبت‌نام شما در دورهٔ «${e.course.titleFa}» انجام شد. از پنل کاربری › دوره‌ها شروع کنید.`));
     }
     return { redirectPath: `/courses/${e.course.slug}` };
   }
@@ -127,7 +156,16 @@ export class EnrollmentsService implements OnModuleInit {
     for (const i of ins) {
       await tx.instructorEarning.upsert({
         where: { enrollmentId_speakerId_kind: { enrollmentId, speakerId: i.speakerId, kind: 'sale' } },
-        create: { speakerId: i.speakerId, courseId, enrollmentId, paymentId, saleAmount: sale, sharePercent: i.revenueSharePercent!, amount: (sale * BigInt(i.revenueSharePercent!)) / 100n, availableAt },
+        create: {
+          speakerId: i.speakerId,
+          courseId,
+          enrollmentId,
+          paymentId,
+          saleAmount: sale,
+          sharePercent: i.revenueSharePercent!,
+          amount: (sale * BigInt(i.revenueSharePercent!)) / 100n,
+          availableAt,
+        },
         update: {},
       });
     }
@@ -137,14 +175,26 @@ export class EnrollmentsService implements OnModuleInit {
     const e = await tx.enrollment.findFirst({ where: { paymentId } });
     if (!e) return;
     await tx.enrollment.update({ where: { id: e.id }, data: { status: 'refunded' } });
-    // not yet paid → simply reversed (also drops off a draft payout when it is marked paid)
+    // not yet paid → reversed. One sitting on a draft payout turns into a clawback if that payout is then marked
+    // paid (the money went out anyway), and simply leaves it if the draft is cancelled.
     const r = await tx.instructorEarning.updateMany({ where: { enrollmentId: e.id, kind: 'sale', status: { in: ['pending', 'available'] } }, data: { status: 'reversed' } });
     // already paid out → a negative "clawback" line, netted against the instructor's next payout
     const paid = await tx.instructorEarning.findMany({ where: { enrollmentId: e.id, kind: 'sale', status: 'paid' } });
     for (const x of paid) {
       await tx.instructorEarning.upsert({
         where: { enrollmentId_speakerId_kind: { enrollmentId: e.id, speakerId: x.speakerId, kind: 'clawback' } },
-        create: { speakerId: x.speakerId, courseId: x.courseId, enrollmentId: e.id, paymentId: x.paymentId, kind: 'clawback', saleAmount: x.saleAmount, sharePercent: x.sharePercent, amount: -x.amount, status: 'available', availableAt: new Date() },
+        create: {
+          speakerId: x.speakerId,
+          courseId: x.courseId,
+          enrollmentId: e.id,
+          paymentId: x.paymentId,
+          kind: 'clawback',
+          saleAmount: x.saleAmount,
+          sharePercent: x.sharePercent,
+          amount: -x.amount,
+          status: 'available',
+          availableAt: new Date(),
+        },
         update: {},
       });
     }
@@ -160,16 +210,45 @@ export class EnrollmentsService implements OnModuleInit {
   }
 
   async summary(enrollmentId: bigint) {
-    return this.prisma.enrollment.findUniqueOrThrow({ where: { id: enrollmentId }, select: { id: true, status: true, amount: true, enrolledAt: true, videosCompletedAt: true, completedAt: true, course: { select: { id: true, slug: true, titleFa: true, titleEn: true, coverUrl: true } }, payment: { select: { id: true, status: true, refId: true } } } });
+    return this.prisma.enrollment.findUniqueOrThrow({
+      where: { id: enrollmentId },
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        enrolledAt: true,
+        videosCompletedAt: true,
+        completedAt: true,
+        course: { select: { id: true, slug: true, titleFa: true, titleEn: true, coverUrl: true } },
+        payment: { select: { id: true, status: true, refId: true } },
+      },
+    });
   }
 
   /** My courses with progress %. */
   async listMine(userId: bigint) {
     const rows = await this.prisma.enrollment.findMany({
-      where: { userId, status: { in: ['active', 'pending_payment'] } }, orderBy: { enrolledAt: 'desc' },
+      where: { userId, status: { in: ['active', 'pending_payment'] } },
+      orderBy: { enrolledAt: 'desc' },
       select: {
-        id: true, status: true, amount: true, enrolledAt: true, completedAt: true, videosCompletedAt: true,
-        course: { select: { id: true, slug: true, titleFa: true, titleEn: true, coverUrl: true, status: true, hasCertificate: true, exam: { select: { isActive: true, maxAttempts: true } } } },
+        id: true,
+        status: true,
+        amount: true,
+        enrolledAt: true,
+        completedAt: true,
+        videosCompletedAt: true,
+        course: {
+          select: {
+            id: true,
+            slug: true,
+            titleFa: true,
+            titleEn: true,
+            coverUrl: true,
+            status: true,
+            hasCertificate: true,
+            exam: { select: { isActive: true, maxAttempts: true } },
+          },
+        },
         payment: { select: { id: true, status: true, refId: true, paidAt: true } },
         examAttempts: { select: { submittedAt: true, passed: true } },
         lessonProgresses: { where: { completedAt: { not: null } }, select: { lessonId: true } },
@@ -192,11 +271,19 @@ export class EnrollmentsService implements OnModuleInit {
       const next = mine.find((l) => !done.has(l.id.toString()));
       const used = examAttempts.length;
       return {
-        ...r, course,
-        lessonsDone: doneCount, lessonsTotal: total, progressPercent: total ? Math.min(100, Math.floor((doneCount * 100) / total)) : 0,
+        ...r,
+        course,
+        lessonsDone: doneCount,
+        lessonsTotal: total,
+        progressPercent: total ? Math.min(100, Math.floor((doneCount * 100) / total)) : 0,
         nextLesson: next ? { id: next.id, titleFa: next.titleFa } : null,
         exam: exam?.isActive
-          ? { passed: examAttempts.some((a) => a.passed), open: examAttempts.some((a) => !a.submittedAt), attemptsLeft: Math.max(0, exam.maxAttempts - used), maxAttempts: exam.maxAttempts }
+          ? {
+              passed: examAttempts.some((a) => a.passed),
+              open: examAttempts.some((a) => !a.submittedAt),
+              attemptsLeft: Math.max(0, exam.maxAttempts - used),
+              maxAttempts: exam.maxAttempts,
+            }
           : null,
         certificate: certs.find((c) => c.courseId === course.id) ?? null,
       };
@@ -208,27 +295,69 @@ export class EnrollmentsService implements OnModuleInit {
     const e = await this.active(userId, slug);
     const [sections, progress, exam, cert] = await Promise.all([
       this.prisma.courseSection.findMany({
-        where: { courseId: e.courseId }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-        select: { id: true, titleFa: true, titleEn: true, courseLessons: { where: { videoStatus: 'ready' }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, titleFa: true, titleEn: true, descriptionFa: true, descriptionEn: true, durationSeconds: true, lessonAttachments: { select: { id: true, title: true, fileUrl: true } } } } },
+        where: { courseId: e.courseId },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        select: {
+          id: true,
+          titleFa: true,
+          titleEn: true,
+          courseLessons: {
+            where: { videoStatus: 'ready' },
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            select: {
+              id: true,
+              titleFa: true,
+              titleEn: true,
+              descriptionFa: true,
+              descriptionEn: true,
+              durationSeconds: true,
+              lessonAttachments: { select: { id: true, title: true, fileUrl: true } },
+            },
+          },
+        },
       }),
       this.prisma.lessonProgress.findMany({ where: { enrollmentId: e.id }, select: { lessonId: true, lastPositionSeconds: true, watchedSeconds: true, completedAt: true } }),
-      this.prisma.exam.findFirst({ where: { courseId: e.courseId, isActive: true }, select: { id: true, titleFa: true, titleEn: true, instructionsFa: true, passingScore: true, timeLimitMinutes: true, maxAttempts: true } }),
+      this.prisma.exam.findFirst({
+        where: { courseId: e.courseId, isActive: true },
+        select: { id: true, titleFa: true, titleEn: true, instructionsFa: true, passingScore: true, timeLimitMinutes: true, maxAttempts: true },
+      }),
       this.prisma.certificate.findFirst({ where: { courseId: e.courseId, userId, revokedAt: null }, select: { code: true, pdfUrl: true, scorePercent: true } }),
     ]);
-    const attempts = exam ? await this.prisma.examAttempt.findMany({ where: { examId: exam.id, enrollmentId: e.id }, orderBy: { attemptNumber: 'asc' }, select: { id: true, attemptNumber: true, startedAt: true, deadlineAt: true, submittedAt: true, scorePercent: true, passed: true } }) : [];
+    const attempts = exam
+      ? await this.prisma.examAttempt.findMany({
+          where: { examId: exam.id, enrollmentId: e.id },
+          orderBy: { attemptNumber: 'asc' },
+          select: { id: true, attemptNumber: true, startedAt: true, deadlineAt: true, submittedAt: true, scorePercent: true, passed: true },
+        })
+      : [];
     const byLesson = new Map(progress.map((p) => [p.lessonId.toString(), p]));
     return {
       enrollment: { id: e.id, enrolledAt: e.enrolledAt, videosCompletedAt: e.videosCompletedAt, completedAt: e.completedAt },
       course: { id: e.course.id, slug: e.course.slug, titleFa: e.course.titleFa, titleEn: e.course.titleEn, coverUrl: e.course.coverUrl, hasCertificate: e.course.hasCertificate },
-      sections: sections.map((s) => ({ id: s.id, titleFa: s.titleFa, titleEn: s.titleEn, lessons: s.courseLessons.map((l) => ({ ...l, progress: byLesson.get(l.id.toString()) ?? null })) })),
-      exam: exam ? { ...exam, attempts, attemptsLeft: Math.max(0, exam.maxAttempts - attempts.length), canStart: !!e.videosCompletedAt && !attempts.some((a) => a.passed) && attempts.length < exam.maxAttempts } : null,
+      sections: sections.map((s) => ({
+        id: s.id,
+        titleFa: s.titleFa,
+        titleEn: s.titleEn,
+        lessons: s.courseLessons.map((l) => ({ ...l, progress: byLesson.get(l.id.toString()) ?? null })),
+      })),
+      exam: exam
+        ? {
+            ...exam,
+            attempts,
+            attemptsLeft: Math.max(0, exam.maxAttempts - attempts.length),
+            canStart: !!e.videosCompletedAt && !attempts.some((a) => a.passed) && attempts.length < exam.maxAttempts,
+          }
+        : null,
       certificate: cert,
     };
   }
 
   /** Signed playback link. Free-preview lessons: anyone (even logged out). Others: active enrollment. */
   async play(viewer: AuthUser | undefined, lessonId: bigint, ip: string | null) {
-    const l = await this.prisma.courseLesson.findUnique({ where: { id: lessonId }, include: { section: { select: { course: { select: { id: true, slug: true, status: true } } } } } });
+    const l = await this.prisma.courseLesson.findUnique({
+      where: { id: lessonId },
+      include: { section: { select: { course: { select: { id: true, slug: true, status: true } } } } },
+    });
     if (!l || l.videoStatus !== 'ready' || !l.videoAssetId) throw notFound('lesson_not_found', 'درس پیدا نشد');
     const c = l.section.course;
     let resume = 0;
@@ -238,7 +367,9 @@ export class EnrollmentsService implements OnModuleInit {
       if (!viewer) throw forbidden('not_enrolled', 'برای دیدن این درس در دوره ثبت‌نام کنید');
       const e = await this.prisma.enrollment.findFirst({ where: { courseId: c.id, userId: viewer.id, status: 'active' } });
       if (!e || !OPEN.includes(c.status)) throw forbidden('not_enrolled', 'برای دیدن این درس در دوره ثبت‌نام کنید');
-      resume = (await this.prisma.lessonProgress.findUnique({ where: { enrollmentId_lessonId: { enrollmentId: e.id, lessonId } }, select: { lastPositionSeconds: true } }))?.lastPositionSeconds ?? 0;
+      resume =
+        (await this.prisma.lessonProgress.findUnique({ where: { enrollmentId_lessonId: { enrollmentId: e.id, lessonId } }, select: { lastPositionSeconds: true } }))
+          ?.lastPositionSeconds ?? 0;
     }
     const p = await this.vod.playback(l.videoAssetId, viewer?.id ?? 0n, ip);
     return { ...p, durationSeconds: l.durationSeconds, resumeAt: resume };
@@ -287,6 +418,6 @@ export class EnrollmentsService implements OnModuleInit {
     if (e.completedAt) return;
     await this.prisma.enrollment.update({ where: { id: enrollmentId }, data: { completedAt: new Date() } });
     if (e.course.hasCertificate) await this.certs.issueForCourse(e.userId, e.course, attemptId, score);
-    await this.sms.sendText(e.user.phone, `تبریک! دورهٔ «${e.course.titleFa}» را به پایان رساندید.${e.course.hasCertificate ? ' گواهی شما در پنل کاربری است.' : ''}`);
+    await this.sms.notify(e.user.phone, `تبریک! دورهٔ «${e.course.titleFa}» را به پایان رساندید.${e.course.hasCertificate ? ' گواهی شما در پنل کاربری است.' : ''}`);
   }
 }

@@ -27,8 +27,6 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
 
   useEffect(() => {
     const d = ref.current;
@@ -50,11 +48,11 @@ export function Modal({
       aria-labelledby={`${id}-t`}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busyRef.current) onClose();
+        if (!busy) onClose();
       }}
       onMouseDown={(e) => {
         // a press on the backdrop (the dialog element itself, outside the box) closes it
-        if (e.target === ref.current && !busyRef.current) onClose();
+        if (e.target === ref.current && !busy) onClose();
       }}
     >
       {open && (

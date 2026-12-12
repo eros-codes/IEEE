@@ -97,7 +97,15 @@ export interface AdminRegistration {
   createdAt: string;
   holdExpiresAt: string | null;
   checkinCode: string | null;
-  user: { id: string; firstNameFa: string; lastNameFa: string; avatarUrl: string | null; phone: string; email: string | null; userEducation: { studentId: string | null; major: { nameFa: string } | null } | null };
+  user: {
+    id: string;
+    firstNameFa: string;
+    lastNameFa: string;
+    avatarUrl: string | null;
+    phone: string;
+    email: string | null;
+    userEducation: { studentId: string | null; major: { nameFa: string } | null } | null;
+  };
   team: { id: string; name: string } | null;
   payment: { id: string; status: string; refId: string | null } | null;
   discountCode: { code: string } | null;
@@ -177,7 +185,15 @@ export function eventPill(e: Pick<AdminEventRow, 'status' | 'startsAt' | 'endsAt
 export const REG_TONE: Record<RegStatus, 'ok' | 'copper' | 'brand' | 'muted'> = { confirmed: 'ok', pending_payment: 'copper', waitlisted: 'brand', cancelled: 'muted' };
 export const SUBMISSION_LABEL: Record<SubmissionStatus, string> = { submitted: 'در انتظار داوری', accepted: 'پذیرفته‌شده', rejected: 'رد شده', withdrawn: 'پس‌گرفته' };
 export const SUBMISSION_TONE: Record<SubmissionStatus, 'copper' | 'ok' | 'danger' | 'muted'> = { submitted: 'copper', accepted: 'ok', rejected: 'danger', withdrawn: 'muted' };
-export const FIELD_LABEL: Record<FieldType, string> = { text: 'متن کوتاه', textarea: 'متن بلند', select: 'انتخابی', multiselect: 'چندانتخابی', checkbox: 'بله/خیر', number: 'عدد', file: 'فایل' };
+export const FIELD_LABEL: Record<FieldType, string> = {
+  text: 'متن کوتاه',
+  textarea: 'متن بلند',
+  select: 'انتخابی',
+  multiselect: 'چندانتخابی',
+  checkbox: 'بله/خیر',
+  number: 'عدد',
+  file: 'فایل',
+};
 
 /** Confirmed + pending holds take a seat (the backend's rule). */
 export const taken = (r: Partial<Record<RegStatus, number>>) => (r.confirmed ?? 0) + (r.pending_payment ?? 0);

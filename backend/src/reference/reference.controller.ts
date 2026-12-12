@@ -7,7 +7,7 @@ import { toBigInt } from '../common/dto/common.dto';
 import { badRequest } from '../common/errors';
 import { ParseBigIntPipe } from '../common/pipes';
 import { PrismaService } from '../prisma/prisma.service';
-import { ActiveSortedDto, CityDto, FacultyMajorsDto, MajorDto, NamedDto, PatchNamedDto, SortedDto, SpecializationDto } from './reference.dto';
+import { ActiveSortedDto, CityDto, FacultyMajorsDto, MajorDto, PatchNamedDto, SortedDto, SpecializationDto } from './reference.dto';
 
 const nameOrder = [{ sortOrder: 'asc' as const }, { nameFa: 'asc' as const }];
 
@@ -48,7 +48,10 @@ export class ReferenceController {
 @RequirePermission('settings.manage')
 @Controller('admin/reference')
 export class AdminReferenceController {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   private log(me: AuthUser, action: string, entityType: string, entityId?: bigint, details?: Record<string, unknown>) {
     return this.audit.log({ actorId: me.id, action: `reference.${action}`, entityType, entityId, details });
@@ -66,7 +69,11 @@ export class AdminReferenceController {
   }
   @Delete('provinces/:id') async delProvince(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
     const [cities, people] = await Promise.all([this.prisma.city.count({ where: { provinceId: id } }), this.prisma.userResidence.count({ where: { provinceId: id } })]);
-    if (cities || people) throw badRequest('in_use', cities ? `این استان ${cities.toLocaleString('fa-IR')} شهر دارد؛ اول شهرهایش را حذف کنید` : `${people.toLocaleString('fa-IR')} کاربر این استان را در پروفایل دارند`);
+    if (cities || people)
+      throw badRequest(
+        'in_use',
+        cities ? `این استان ${cities.toLocaleString('fa-IR')} شهر دارد؛ اول شهرهایش را حذف کنید` : `${people.toLocaleString('fa-IR')} کاربر این استان را در پروفایل دارند`,
+      );
     await this.prisma.province.delete({ where: { id } });
     await this.log(me, 'delete', 'provinces', id);
     return { ok: true };

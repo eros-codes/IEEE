@@ -1,9 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
-import { api, errorText } from '@/lib/api';
 import { dateLong, faDigits } from '@/lib/fa';
 import { copyText } from '@/lib/hooks';
 import { Button, ButtonLink } from '@/components/ui/Button';
@@ -12,6 +10,7 @@ import { Pill } from '@/components/ui/Pill';
 import { Loading } from '@/components/ui/Spinner';
 import { PageHead } from './AccountShell';
 import styles from './MyCertificates.module.css';
+import { useApi } from '@/lib/query';
 
 interface MyCertificate {
   id: string;
@@ -29,18 +28,8 @@ const KIND: Record<MyCertificate['certType'], string> = { attendance: 'گواه�
 /** «گواهی‌ها»: every certificate of mine, with its PDF and the public link anyone can check it on. */
 export function MyCertificates() {
   const toast = useToast();
-  const [list, setList] = useState<MyCertificate[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setList(await api<MyCertificate[]>('/me/certificates'));
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: list, failed, reload: load } = useApi<MyCertificate[]>('/me/certificates');
 
   const copy = async (code: string) => ((await copyText(`${window.location.origin}/certificates/${code}`)) ? toast.ok('لینک استعلام کپی شد') : toast.error('کپی نشد'));
 

@@ -18,7 +18,13 @@ import { AdminUsersQuery, SetActiveDto } from './users.dto';
 @ApiTags('admin · users')
 @Controller('admin/users')
 export class AdminUsersController {
-  constructor(private prisma: PrismaService, private pii: PiiService, private profile: ProfileService, private audit: AuditService, private rbac: RbacService) {}
+  constructor(
+    private prisma: PrismaService,
+    private pii: PiiService,
+    private profile: ProfileService,
+    private audit: AuditService,
+    private rbac: RbacService,
+  ) {}
 
   @Get()
   @RequirePermission('members.view')
@@ -27,7 +33,17 @@ export class AdminUsersController {
     if (q.q) {
       const s = toLatinDigits(q.q.trim());
       const phone = normalizeIranMobile(s);
-      and.push({ OR: [{ firstNameFa: { contains: s } }, { lastNameFa: { contains: s } }, { email: { contains: s, mode: 'insensitive' } }, { phone: { contains: phone ?? s } }, ...(/^\d{10}$/.test(s) ? [{ nationalCodeHash: this.pii.blindIndex('national_code', s) }] : []), { foreignIdHash: this.pii.blindIndex('foreign_id', s.toUpperCase()) }, { userEducation: { studentId: s } }] });
+      and.push({
+        OR: [
+          { firstNameFa: { contains: s } },
+          { lastNameFa: { contains: s } },
+          { email: { contains: s, mode: 'insensitive' } },
+          { phone: { contains: phone ?? s } },
+          ...(/^\d{10}$/.test(s) ? [{ nationalCodeHash: this.pii.blindIndex('national_code', s) }] : []),
+          { foreignIdHash: this.pii.blindIndex('foreign_id', s.toUpperCase()) },
+          { userEducation: { studentId: s } },
+        ],
+      });
     }
     if (q.role) and.push({ userRoles: { some: { role: { roleKey: q.role }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } } });
     if (q.membership === 'none') and.push({ membership: { is: null } });
@@ -37,8 +53,16 @@ export class AdminUsersController {
     const where: Prisma.UserWhereInput = { AND: and };
     const [items, total] = await Promise.all([
       this.prisma.user.findMany({
-        where, orderBy: { createdAt: 'desc' }, ...pageArgs(q),
-        select: { ...PUBLIC_USER, lastLoginAt: true, membership: { select: { status: true } }, userRoles: { select: { expiresAt: true, role: { select: { roleKey: true, nameFa: true } } } }, userEducation: { select: { studentStatus: true, studentId: true, major: { select: { nameFa: true } } } } },
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        select: {
+          ...PUBLIC_USER,
+          lastLoginAt: true,
+          membership: { select: { status: true } },
+          userRoles: { select: { expiresAt: true, role: { select: { roleKey: true, nameFa: true } } } },
+          userEducation: { select: { studentStatus: true, studentId: true, major: { select: { nameFa: true } } } },
+        },
       }),
       this.prisma.user.count({ where }),
     ]);

@@ -480,6 +480,7 @@ proxy_set_header Host $host;
 proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $remote_addr;   # فقط IP واقعی؛ مقدار کاربر رو جلو نفرست
 proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Request-Id $request_id;       # همون شناسه در لاگ nginx و لاگ API (OPERATIONS.md)
 ```
 
 `/etc/nginx/ieee-site-headers.conf` (سایت Next؛ اسکریپت‌های inline خود Next، مثل تم بدون پرش، به `'unsafe-inline'` نیاز دارن):

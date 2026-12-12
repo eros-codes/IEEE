@@ -7,3 +7,10 @@
 **/private
 **/*.log
 .git
+**/.next
+**/.next-*
+e2e/.run
+e2e/test-results
+e2e/playwright-report
+**/coverage
+**/*.tsbuildinfo

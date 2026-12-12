@@ -25,8 +25,31 @@ async function broken(req: APIRequestContext, hrefs: string[]) {
 
 test('public pages: no broken internal links', async ({ browser }) => {
   const { ctx, pg } = await guest(browser);
-  const pages = ['/', '/en', '/about', '/events', '/courses', '/news', '/publications', '/elections', '/gallery', '/achievements', '/partnership', '/contact', '/terms', '/search?q=IEEE', '/login', '/signup', '/certificates',
-    '/news/ieee-day-2026-report', '/publications/voltage/voltage-12', '/publications/jaryan/jaryan-7', '/elections/council-6', '/gallery/ieee-day-2026', '/courses/python-for-electrical-engineers'];
+  const pages = [
+    '/',
+    '/en',
+    '/about',
+    '/events',
+    '/courses',
+    '/news',
+    '/publications',
+    '/elections',
+    '/gallery',
+    '/achievements',
+    '/partnership',
+    '/contact',
+    '/terms',
+    '/search?q=IEEE',
+    '/login',
+    '/signup',
+    '/certificates',
+    '/news/ieee-day-2026-report',
+    '/publications/voltage/voltage-12',
+    '/publications/jaryan/jaryan-7',
+    '/elections/council-6',
+    '/gallery/ieee-day-2026',
+    '/courses/python-for-electrical-engineers',
+  ];
   const hrefs = await collect(pg, pages, 'a[href]');
   expect(hrefs.length).toBeGreaterThan(50);
   expect(await broken(ctx.request, hrefs)).toEqual([]);
@@ -36,7 +59,11 @@ test('public pages: no broken internal links', async ({ browser }) => {
 test('instructor panel: no broken links', async ({ browser }) => {
   const { ctx, pg } = await session(browser, '09351112255');
   const c = await courseId('python-for-electrical-engineers');
-  const hrefs = await collect(pg, ['/teach', '/teach/courses', `/teach/courses/${c}`, `/teach/students?course=${c}`, `/teach/exam?course=${c}`, '/teach/earnings', '/teach/profile', '/account'], 'main a[href], aside a[href]');
+  const hrefs = await collect(
+    pg,
+    ['/teach', '/teach/courses', `/teach/courses/${c}`, `/teach/students?course=${c}`, `/teach/exam?course=${c}`, '/teach/earnings', '/teach/profile', '/account'],
+    'main a[href], aside a[href]',
+  );
   expect(hrefs.length).toBeGreaterThan(5);
   expect(await broken(ctx.request, hrefs)).toEqual([]);
   await ctx.close();

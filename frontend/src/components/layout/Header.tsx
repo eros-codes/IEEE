@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { fullName, useAuth } from '@/contexts/AuthContext';
 import { ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
@@ -11,9 +11,30 @@ import { ThemeToggle } from './ThemeToggle';
 import { ACCOUNT_NAV, MAIN_NAV, MAIN_NAV_EN, isActive } from './nav';
 import { Avatar } from './Avatar';
 import styles from './Header.module.css';
+import { usePageToggle } from '@/lib/hooks';
 
-const FA = { menu: 'منوی اصلی', open: 'باز کردن منو', close: 'بستن منو', dialog: 'منو', login: 'ورود', join: 'عضو شو', account: 'حساب کاربری من', logout: 'خروج', home: 'صفحهٔ اصلی' };
-const EN: typeof FA = { menu: 'Main menu', open: 'Open menu', close: 'Close menu', dialog: 'Menu', login: 'Log in', join: 'Join', account: 'My account', logout: 'Log out', home: 'IEEE Student Branch, University of Tabriz — home' };
+const FA = {
+  menu: 'منوی اصلی',
+  open: 'باز کردن منو',
+  close: 'بستن منو',
+  dialog: 'منو',
+  login: 'ورود',
+  join: 'عضو شو',
+  account: 'حساب کاربری من',
+  logout: 'خروج',
+  home: 'صفحهٔ اصلی',
+};
+const EN: typeof FA = {
+  menu: 'Main menu',
+  open: 'Open menu',
+  close: 'Close menu',
+  dialog: 'Menu',
+  login: 'Log in',
+  join: 'Join',
+  account: 'My account',
+  logout: 'Log out',
+  home: 'IEEE Student Branch, University of Tabriz — home',
+};
 type T = typeof FA;
 
 /** The site header. `en` is the English landing's version: English menu (to the Persian sections), no search. */
@@ -21,10 +42,9 @@ export function Header({ en }: { en?: boolean }) {
   const t = en ? EN : FA;
   const nav = en ? MAIN_NAV_EN : MAIN_NAV;
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePageToggle(); // closes on navigation
 
   // close the mobile menu on navigation
-  useEffect(() => setOpen(false), [pathname]);
 
   return (
     <header className={styles.header}>
@@ -71,11 +91,9 @@ function AuthSlot({ t, en }: { t: T; en?: boolean }) {
 
 function UserMenu({ t, en }: { t: T; en?: boolean }) {
   const { user, logout } = useAuth();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePageToggle(); // closes on navigation
   const box = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
 
-  useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -88,7 +106,7 @@ function UserMenu({ t, en }: { t: T; en?: boolean }) {
       document.removeEventListener('mousedown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, setOpen]);
 
   if (!user) return null;
   return (

@@ -1,44 +1,193 @@
-.page { padding-top: 16px; padding-bottom: 96px; }
-.empty { padding: 32px 0; color: var(--muted); }
-.sec { padding-top: 48px; }
-.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
-.head h2 { font-size: 30px; }
-.more { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--brand); }
-.feature { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 28px; padding: 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.featureCover { display: block; }
-.featureBody { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.kicker { font-size: 13px; font-weight: 600; color: var(--copper); }
-.featureBody h3, .podFeature h3 { font-size: 21px; line-height: 1.6; }
-.featureBody h3 a:hover, .podFeature h3 a:hover { color: var(--brand); }
-.featureBody p, .podFeature p { font-size: 14.5px; line-height: 1.95; color: var(--ink2); }
-.facts { font-size: 13px; color: var(--muted); }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 6px; }
-.primary, .secondary { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 16px; border-radius: var(--radius); font-size: 14px; font-weight: 600; }
-.primary { background: var(--brand); color: var(--on-brand); }
-.primary:hover { filter: brightness(1.08); }
-.secondary { border: 1px solid var(--line2); background: var(--surface); color: var(--ink); }
-.secondary:hover { border-color: var(--brand); color: var(--brand); }
-.issues { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
-.issue { display: flex; flex-direction: column; gap: 6px; }
-.issue strong { margin-top: 4px; font-size: 14px; line-height: 1.6; color: var(--ink); }
-.issue:hover strong { color: var(--brand); }
-.issue span { font-size: 12.5px; color: var(--muted); }
-.podGrid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.podFeature { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); }
-.guest { color: var(--muted) !important; font-size: 13.5px !important; }
-.eps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.page {
+  padding-top: 16px;
+  padding-bottom: 96px;
+}
+.empty {
+  padding: 32px 0;
+  color: var(--muted);
+}
+.sec {
+  padding-top: 48px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.head h2 {
+  font-size: 30px;
+}
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+}
+.feature {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 28px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.featureCover {
+  display: block;
+}
+.featureBody {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.kicker {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--copper);
+}
+.featureBody h3,
+.podFeature h3 {
+  font-size: 21px;
+  line-height: 1.6;
+}
+.featureBody h3 a:hover,
+.podFeature h3 a:hover {
+  color: var(--brand);
+}
+.featureBody p,
+.podFeature p {
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--ink2);
+}
+.facts {
+  font-size: 13px;
+  color: var(--muted);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+}
+.primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.primary:hover {
+  filter: brightness(1.08);
+}
+.secondary {
+  border: 1px solid var(--line2);
+  background: var(--surface);
+  color: var(--ink);
+}
+.secondary:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.issues {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.issue strong {
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.issue:hover strong {
+  color: var(--brand);
+}
+.issue span {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.podGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.podFeature {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.guest {
+  color: var(--muted) !important;
+  font-size: 13.5px !important;
+}
+.eps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 @media (max-width: 1199px) {
-  .issues { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .podGrid { grid-template-columns: minmax(0, 1fr); }
+  .issues {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .podGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 767px) {
-  .head h2 { font-size: 23px; }
-  .feature { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; padding: 16px; }
-  .featureBody h3 { font-size: 17px; }
-  .issues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .podFeature { padding: 18px; }
+  .head h2 {
+    font-size: 23px;
+  }
+  .feature {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+  }
+  .featureBody h3 {
+    font-size: 17px;
+  }
+  .issues {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .podFeature {
+    padding: 18px;
+  }
 }
 @media (max-width: 480px) {
-  .feature { grid-template-columns: minmax(0, 1fr); }
-  .featureCover { width: 150px; }
+  .feature {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .featureCover {
+    width: 150px;
+  }
 }

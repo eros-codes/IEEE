@@ -55,11 +55,15 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
               پنل مدرس
             </Link>
           )}
-          <button type="button" className={`${styles.item} ${styles.logout}`} onClick={() => {
+          <button
+            type="button"
+            className={`${styles.item} ${styles.logout}`}
+            onClick={() => {
               leaving.current = true;
               router.replace('/');
               void logout();
-            }}>
+            }}
+          >
             <Icon name="logout" size={18} />
             خروج
           </button>

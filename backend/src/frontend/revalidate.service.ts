@@ -41,7 +41,8 @@ export class RevalidateService implements OnModuleInit, OnModuleDestroy {
     if (!this.enabled || !tags.length) return;
     for (const t of tags) this.pending.add(t);
     this.timer ??= setTimeout(() => void this.flush(), DEBOUNCE_MS);
-    if (at) void this.jobs.add(JOB, { tags }, { attempts: 5, delay: Math.max(0, at - Date.now()) + 2_000 }).catch((e) => this.log.error(`schedule failed: ${(e as Error).message}`));
+    if (at)
+      void this.jobs.add(JOB, { tags }, { attempts: 5, delay: Math.max(0, at - Date.now()) + 2_000 }).catch((e) => this.log.error(`schedule failed: ${(e as Error).message}`));
   }
 
   async flush() {

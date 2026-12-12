@@ -58,7 +58,10 @@ test('course review, course price and shares, payments with a refund, instructor
     await L(box, 'قیمت اعضا').fill('700000');
     await box.getByRole('button', { name: 'ذخیرهٔ قیمت' }).click();
     await expect(pg.getByText('قیمت دوره ذخیره شد').first()).toBeVisible();
-    await expectSql(`select price, list_price, member_price, md5(coalesce(description_fa,'')), summary_en is not null from courses where id=${PY}`, `9500000|15000000|7000000|${desc0}|t`);
+    await expectSql(
+      `select price, list_price, member_price, md5(coalesce(description_fa,'')), summary_en is not null from courses where id=${PY}`,
+      `9500000|15000000|7000000|${desc0}|t`,
+    );
     const ins = pg.locator('section[aria-labelledby="in-t"]');
     const share = ins.getByLabel(/^سهم مهندس سارا محمدی/);
     await expect(share).toHaveValue('40');
@@ -88,10 +91,16 @@ test('course review, course price and shares, payments with a refund, instructor
     await pg.getByLabel('بابت').selectOption('');
     await expect(pg).not.toHaveURL(/purpose=/);
     const ev = await eventId('ai-in-power-systems-1405');
-    const pid = await sql("insert into payments (user_id, amount, purpose, gateway, status, ref_id, paid_at, authority) select id, 1200000, 'event', 'mock', 'paid', 'PANELREFUND1', now(), 'AUTHPANELREFUND1' from users where phone='09900000008' returning id");
-    await sql(`insert into event_registrations (event_id, user_id, status, amount, payment_id, checkin_code) select ${ev}, id, 'confirmed', 1200000, ${pid}, 'PANELREF01' from users where phone='09900000008'`);
+    const pid = await sql(
+      "insert into payments (user_id, amount, purpose, gateway, status, ref_id, paid_at, authority) select id, 1200000, 'event', 'mock', 'paid', 'PANELREFUND1', now(), 'AUTHPANELREFUND1' from users where phone='09900000008' returning id",
+    );
+    await sql(
+      `insert into event_registrations (event_id, user_id, status, amount, payment_id, checkin_code) select ${ev}, id, 'confirmed', 1200000, ${pid}, 'PANELREF01' from users where phone='09900000008'`,
+    );
     // and one cancelled at the bank, newest of its kind
-    await sql("insert into payments (user_id, amount, purpose, gateway, status, failure_reason, authority) select id, 450000, 'event', 'mock', 'failed', 'cancelled by user', 'AUTHPANELFAIL1' from users where phone='09900000008'");
+    await sql(
+      "insert into payments (user_id, amount, purpose, gateway, status, failure_reason, authority) select id, 450000, 'event', 'mock', 'failed', 'cancelled by user', 'AUTHPANELFAIL1' from users where phone='09900000008'",
+    );
     const total = Number(await sql('select count(*) from payments'));
     await pg.goto('/admin/payments');
     await expect(pg.getByText(`${fa(total)} پرداخت`).first()).toBeVisible();

@@ -7,6 +7,7 @@ import { randomInt } from 'node:crypto';
 import { AppConfig } from '../config/app-config';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
+import { AfterCommit } from '../common/after-commit';
 import { ProtectedFiles } from '../storage/protected-files';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -40,7 +41,22 @@ export async function discountHasRoom(tx: Tx, id: bigint) {
   return !!d?.room;
 }
 
-export async function applyDiscount(db: Tx | PrismaService, code: string | undefined, ctx: { userId: bigint; isMember: boolean; base: bigint; eventId?: bigint; courseId?: bigint }) {
+/**
+ * What's left to pay after a code: a percentage (the discount rounded down to the rial) or a fixed amount, never below
+ * zero. Zarinpal can't charge less than MIN_PAYMENT_RIALS, so a tiny remainder is raised to that minimum; 100% off
+ * stays free.
+ */
+export function priceAfterDiscount(base: bigint, d: { percentOff: number | null; amountOff: bigint | null }): bigint {
+  const off = d.percentOff !== null ? (base * BigInt(d.percentOff)) / 100n : (d.amountOff ?? 0n);
+  const amount = base > off ? base - off : 0n;
+  return amount > 0n && amount < MIN_PAYMENT_RIALS ? MIN_PAYMENT_RIALS : amount;
+}
+
+export async function applyDiscount(
+  db: Tx | PrismaService,
+  code: string | undefined,
+  ctx: { userId: bigint; isMember: boolean; base: bigint; eventId?: bigint; courseId?: bigint },
+) {
   if (!code) return { amount: ctx.base, discount: null as null | { id: bigint; code: string; off: bigint } };
   const d = await db.discountCode.findUnique({ where: { code: code.trim().toUpperCase() } });
   const now = new Date();
@@ -49,17 +65,18 @@ export async function applyDiscount(db: Tx | PrismaService, code: string | undef
   if ((d.validFrom && d.validFrom > now) || (d.validUntil && d.validUntil <= now)) throw bad('مهلت این کد تخفیف تمام شده یا هنوز شروع نشده');
   if (d.maxUses !== null && d.usedCount >= d.maxUses) throw bad('ظرفیت این کد تخفیف پر شده');
   const forEvent = ctx.eventId !== undefined;
-  const scopeOk = d.appliesTo === 'all' || (forEvent ? d.appliesTo === 'events' || (d.appliesTo === 'one_event' && d.eventId === ctx.eventId) : d.appliesTo === 'courses' || (d.appliesTo === 'one_course' && d.courseId === ctx.courseId));
+  const scopeOk =
+    d.appliesTo === 'all' ||
+    (forEvent
+      ? d.appliesTo === 'events' || (d.appliesTo === 'one_event' && d.eventId === ctx.eventId)
+      : d.appliesTo === 'courses' || (d.appliesTo === 'one_course' && d.courseId === ctx.courseId));
   if (!scopeOk) throw bad('این کد برای این مورد نیست');
   if (d.membersOnly && !ctx.isMember) throw bad('این کد فقط برای اعضای شاخه است');
   const usedByMe = forEvent
     ? await db.eventRegistration.count({ where: { userId: ctx.userId, discountCodeId: d.id, status: { not: 'cancelled' } } })
     : await db.enrollment.count({ where: { userId: ctx.userId, discountCodeId: d.id } });
   if (usedByMe) throw bad('این کد را قبلاً استفاده کرده‌اید');
-  const off = d.percentOff !== null ? (ctx.base * BigInt(d.percentOff)) / 100n : (d.amountOff as bigint);
-  let amount = ctx.base > off ? ctx.base - off : 0n;
-  // Zarinpal can't charge less than MIN_PAYMENT_RIALS: a tiny remainder is raised to the minimum (100% off stays free)
-  if (amount > 0n && amount < MIN_PAYMENT_RIALS) amount = MIN_PAYMENT_RIALS;
+  const amount = priceAfterDiscount(ctx.base, d);
   return { amount, discount: { id: d.id, code: d.code, off: ctx.base - amount } };
 }
 
@@ -68,20 +85,28 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Registrations');
   private timer?: NodeJS.Timeout;
 
-  constructor(private prisma: PrismaService, private payments: PaymentsService, private sms: SmsService, private audit: AuditService, private cfg: AppConfig, private files: ProtectedFiles) {}
+  constructor(
+    private prisma: PrismaService,
+    private payments: PaymentsService,
+    private sms: SmsService,
+    private audit: AuditService,
+    private cfg: AppConfig,
+    private files: ProtectedFiles,
+  ) {}
 
   onModuleInit() {
     this.payments.register('event', {
       canAccept: (tx, paymentId) => this.canAccept(tx, paymentId),
-      onPaid: (tx, paymentId) => this.onPaid(tx, paymentId),
+      onPaid: (tx, paymentId, after) => this.onPaid(tx, paymentId, after),
       onFailed: async (paymentId) => {
         const r = await this.prisma.eventRegistration.findFirst({ where: { paymentId }, select: { event: { select: { slug: true } } } });
         return { redirectPath: r ? `/events/${r.event.slug}` : '/payments/result' };
       },
-      onRefunded: (tx, paymentId, actorId) => this.onRefunded(tx, paymentId, actorId),
+      onRefunded: (tx, paymentId, actorId, after) => this.onRefunded(tx, paymentId, actorId, after),
     });
     // expired payment holds give their seat back (and promote the waitlist) once a minute
-    if (this.cfg.get('NODE_ENV') !== 'test' && this.cfg.get('QUEUE_WORKER')) this.timer = setInterval(() => this.releaseExpired().catch((e) => this.log.warn(e.message)), 60_000);
+    if (this.cfg.get('NODE_ENV') !== 'test' && this.cfg.get('QUEUE_WORKER'))
+      this.timer = setInterval(() => void this.releaseExpired().catch((e: Error) => this.log.warn(e.message)), 60_000);
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
@@ -176,16 +201,24 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const member = await this.isMember(u.id);
     const holdMin = this.cfg.get('PAYMENT_HOLD_MIN');
 
+    const after = new AfterCommit();
     const res = await this.prisma.$transaction(
       async (tx) => {
         await this.lock(tx, e.id);
-        await this.releaseExpiredTx(tx, e.id);
+        await this.releaseExpiredTx(tx, e.id, after);
         const existing = await tx.eventRegistration.findUnique({ where: { eventId_userId: { eventId: e.id, userId: u.id } } });
-        if (existing && existing.status !== 'cancelled') throw conflict('already_registered', existing.status === 'pending_payment' ? 'ثبت‌نام شما منتظر پرداخت است' : 'قبلاً ثبت‌نام کرده‌اید');
+        if (existing && existing.status !== 'cancelled')
+          throw conflict('already_registered', existing.status === 'pending_payment' ? 'ثبت‌نام شما منتظر پرداخت است' : 'قبلاً ثبت‌نام کرده‌اید');
         const taken = (await occupied(tx, [e.id])).get(e.id) ?? 0;
         const st = regState(e, taken);
         if (!['open', 'waitlist'].includes(st.state)) {
-          const msg: Record<string, string> = { cancelled: 'رویداد لغو شده', ended: 'رویداد تمام شده', not_open: 'ثبت‌نام هنوز شروع نشده', closed: 'مهلت ثبت‌نام تمام شده', full: 'ظرفیت تکمیل است' };
+          const msg: Record<string, string> = {
+            cancelled: 'رویداد لغو شده',
+            ended: 'رویداد تمام شده',
+            not_open: 'ثبت‌نام هنوز شروع نشده',
+            closed: 'مهلت ثبت‌نام تمام شده',
+            full: 'ظرفیت تکمیل است',
+          };
           throw conflict(`registration_${st.state}`, msg[st.state] ?? 'ثبت‌نام ممکن نیست');
         }
         const waitlisted = st.state === 'waitlist';
@@ -198,7 +231,10 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         if (d.team?.mode === 'create') {
           if (!d.team.name) throw badRequest('team_name', 'نام تیم را وارد کنید');
           if (await tx.eventTeam.findUnique({ where: { eventId_name: { eventId: e.id, name: d.team.name } } })) throw conflict('team_name_taken', 'این نام تیم قبلاً گرفته شده');
-          team = await tx.eventTeam.create({ data: { eventId: e.id, name: d.team.name, leaderUserId: u.id, inviteCode: teamCode() }, select: { id: true, name: true, inviteCode: true } });
+          team = await tx.eventTeam.create({
+            data: { eventId: e.id, name: d.team.name, leaderUserId: u.id, inviteCode: teamCode() },
+            select: { id: true, name: true, inviteCode: true },
+          });
           teamId = team.id;
         } else if (d.team?.mode === 'join') {
           const t = await tx.eventTeam.findFirst({ where: { eventId: e.id, inviteCode: (d.team.code ?? '').toUpperCase() } });
@@ -211,11 +247,19 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
 
         const status = waitlisted ? 'waitlisted' : priced.amount > 0n ? 'pending_payment' : 'confirmed';
         const data = {
-          status, teamId, amount: priced.amount, discountCodeId: priced.discount?.id ?? null, paymentId: null, cancelledAt: null, createdAt: new Date(),
+          status,
+          teamId,
+          amount: priced.amount,
+          discountCodeId: priced.discount?.id ?? null,
+          paymentId: null,
+          cancelledAt: null,
+          createdAt: new Date(),
           holdExpiresAt: status === 'pending_payment' ? new Date(Date.now() + holdMin * 60_000) : null,
           checkinCode: status === 'confirmed' ? ticketCode() : null,
         };
-        const reg = existing ? await tx.eventRegistration.update({ where: { id: existing.id }, data }) : await tx.eventRegistration.create({ data: { ...data, eventId: e.id, userId: u.id } });
+        const reg = existing
+          ? await tx.eventRegistration.update({ where: { id: existing.id }, data })
+          : await tx.eventRegistration.create({ data: { ...data, eventId: e.id, userId: u.id } });
         await tx.registrationAnswer.deleteMany({ where: { registrationId: reg.id } });
         if (answers.length) await tx.registrationAnswer.createMany({ data: answers.map((a) => ({ ...a, registrationId: reg.id })) });
         if (priced.discount) await takeDiscountUse(tx, priced.discount.id);
@@ -224,9 +268,10 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
       { timeout: 20_000 },
     );
 
+    await after.run(); // people promoted from the waitlist while expired holds were released
     const { reg } = res;
-    if (reg.status === 'confirmed') await this.sms.sendText((await this.phone(u.id))!, `ثبت‌نام شما در «${e.titleFa}» قطعی شد. بلیت: پنل کاربری › رویدادها`);
-    if (reg.status === 'waitlisted') await this.sms.sendText((await this.phone(u.id))!, `در فهرست انتظار «${e.titleFa}» قرار گرفتید؛ اگر جایی خالی شد خبرتان می‌کنیم.`);
+    if (reg.status === 'confirmed') await this.sms.notify((await this.phone(u.id))!, `ثبت‌نام شما در «${e.titleFa}» قطعی شد. بلیت: پنل کاربری › رویدادها`);
+    if (reg.status === 'waitlisted') await this.sms.notify((await this.phone(u.id))!, `در فهرست انتظار «${e.titleFa}» قرار گرفتید؛ اگر جایی خالی شد خبرتان می‌کنیم.`);
     if (reg.status !== 'pending_payment') return { registration: await this.mine(u.id, reg.id), team: res.team };
     const pay = await this.startPayment(u.id, reg.id, e.titleFa);
     return { registration: await this.mine(u.id, reg.id), team: res.team, payUrl: pay.payUrl };
@@ -238,7 +283,8 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
 
   private async startPayment(userId: bigint, regId: bigint, title: string) {
     const reg = await this.prisma.eventRegistration.findUniqueOrThrow({ where: { id: regId } });
-    if (reg.paymentId) await this.prisma.payment.updateMany({ where: { id: reg.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
+    if (reg.paymentId)
+      await this.prisma.payment.updateMany({ where: { id: reg.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
     try {
       const p = await this.payments.start(userId, reg.amount, 'event', `ثبت‌نام: ${title}`.slice(0, 250));
       await this.prisma.eventRegistration.update({ where: { id: regId }, data: { paymentId: p.paymentId } });
@@ -259,7 +305,8 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
       await this.prisma.$transaction(async (tx) => {
         await this.lock(tx, reg.eventId);
         const taken = (await occupied(tx, [reg.eventId])).get(reg.eventId) ?? 0;
-        if (!['open', 'waitlist'].includes(regState(reg.event, taken).state) || (reg.event.capacity !== null && taken >= reg.event.capacity)) throw conflict('registration_full', 'مهلت پرداخت تمام شد و ظرفیت پر شده است');
+        if (!['open', 'waitlist'].includes(regState(reg.event, taken).state) || (reg.event.capacity !== null && taken >= reg.event.capacity))
+          throw conflict('registration_full', 'مهلت پرداخت تمام شد و ظرفیت پر شده است');
         await tx.eventRegistration.update({ where: { id: regId }, data: { holdExpiresAt: new Date(Date.now() + this.cfg.get('PAYMENT_HOLD_MIN') * 60_000) } });
       });
     }
@@ -283,30 +330,39 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     if (reg.event.status !== 'published' || ended) return { ok: false as const, reason: 'event_closed', message: 'رویداد دیگر ثبت‌نام نمی‌پذیرد' };
     if (reg.event.capacity !== null && taken >= reg.event.capacity) return { ok: false as const, reason: 'registration_full', message: 'مهلت پرداخت تمام شد و ظرفیت پر شده است' };
     // its discount use was given back when the hold ran out; the code may have been used up since
-    if (cur.status === 'cancelled' && cur.discountCodeId && !(await discountHasRoom(tx, cur.discountCodeId))) return { ok: false as const, reason: 'discount_used_up', message: 'ظرفیت کد تخفیف پیش از پرداخت شما پر شد' };
+    if (cur.status === 'cancelled' && cur.discountCodeId && !(await discountHasRoom(tx, cur.discountCodeId)))
+      return { ok: false as const, reason: 'discount_used_up', message: 'ظرفیت کد تخفیف پیش از پرداخت شما پر شد' };
     return { ok: true as const };
   }
 
   /** Payment verified (inside the payment's transaction, after canAccept). */
-  private async onPaid(tx: Tx, paymentId: bigint) {
-    const reg = await tx.eventRegistration.findFirst({ where: { paymentId }, include: { event: { select: { slug: true, titleFa: true, capacity: true } }, user: { select: { phone: true } } } });
+  private async onPaid(tx: Tx, paymentId: bigint, after: AfterCommit) {
+    const reg = await tx.eventRegistration.findFirst({
+      where: { paymentId },
+      include: { event: { select: { slug: true, titleFa: true, capacity: true } }, user: { select: { phone: true } } },
+    });
     if (!reg) throw new Error(`payment ${paymentId} has no registration`);
     if (reg.status !== 'confirmed') {
       const late = reg.status === 'cancelled';
-      await tx.eventRegistration.update({ where: { id: reg.id }, data: { status: 'confirmed', holdExpiresAt: null, cancelledAt: null, checkinCode: reg.checkinCode ?? ticketCode() } });
-      if (late && reg.discountCodeId) await tx.$executeRaw`UPDATE discount_codes SET used_count = LEAST(used_count + 1, COALESCE(max_uses, used_count + 1)) WHERE id = ${reg.discountCodeId}`;
+      await tx.eventRegistration.update({
+        where: { id: reg.id },
+        data: { status: 'confirmed', holdExpiresAt: null, cancelledAt: null, checkinCode: reg.checkinCode ?? ticketCode() },
+      });
+      if (late && reg.discountCodeId)
+        await tx.$executeRaw`UPDATE discount_codes SET used_count = LEAST(used_count + 1, COALESCE(max_uses, used_count + 1)) WHERE id = ${reg.discountCodeId}`;
       if (late) this.log.log(`registration ${reg.id}: paid after its hold expired — a seat was still free`);
-      await this.sms.sendText(reg.user.phone, `پرداخت انجام شد؛ ثبت‌نام شما در «${reg.event.titleFa}» قطعی است.`);
+      const phone = reg.user.phone;
+      after.add(() => this.sms.notify(phone, `پرداخت انجام شد؛ ثبت‌نام شما در «${reg.event.titleFa}» قطعی است.`));
     }
     return { redirectPath: `/events/${reg.event.slug}` };
   }
 
-  private async onRefunded(tx: Tx, paymentId: bigint, actorId: bigint) {
+  private async onRefunded(tx: Tx, paymentId: bigint, actorId: bigint, after: AfterCommit) {
     const reg = await tx.eventRegistration.findFirst({ where: { paymentId } });
     if (!reg || reg.status === 'cancelled') return;
     await tx.eventRegistration.update({ where: { id: reg.id }, data: { status: 'cancelled', cancelledAt: new Date(), checkinCode: null } });
     await this.audit.log({ actorId, action: 'registration.cancel_refund', entityType: 'event_registrations', entityId: reg.id }, tx);
-    await this.promoteTx(tx, reg.eventId);
+    await this.promoteTx(tx, reg.eventId, after);
   }
 
   /** User cancels. Paid & confirmed registrations go through a refund (contact the branch) instead. */
@@ -321,44 +377,64 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
 
   /** Cancels a registration (gives back its discount use if it never paid) and promotes the waitlist. */
   private async release(regId: bigint, why: string) {
+    const after = new AfterCommit();
     await this.prisma.$transaction(async (tx) => {
       const reg = await tx.eventRegistration.findUniqueOrThrow({ where: { id: regId } });
       await this.lock(tx, reg.eventId);
-      const r = await tx.eventRegistration.updateMany({ where: { id: regId, status: { not: 'cancelled' } }, data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null, checkinCode: null } });
+      const r = await tx.eventRegistration.updateMany({
+        where: { id: regId, status: { not: 'cancelled' } },
+        data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null, checkinCode: null },
+      });
       if (!r.count) return;
-      if (reg.discountCodeId && reg.status === 'pending_payment') await tx.$executeRaw`UPDATE discount_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = ${reg.discountCodeId}`;
-      if (reg.status !== 'waitlisted') await this.promoteTx(tx, reg.eventId);
+      if (reg.discountCodeId && reg.status === 'pending_payment')
+        await tx.$executeRaw`UPDATE discount_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = ${reg.discountCodeId}`;
+      if (reg.status !== 'waitlisted') await this.promoteTx(tx, reg.eventId, after);
       this.log.debug(`registration ${regId} released (${why})`);
     });
+    await after.run();
   }
 
   /** Expired payment holds → cancelled. Called before seat decisions and once a minute. */
   async releaseExpired() {
-    const events = await this.prisma.eventRegistration.findMany({ where: { status: 'pending_payment', holdExpiresAt: { lte: new Date() } }, select: { eventId: true }, distinct: ['eventId'] });
+    const events = await this.prisma.eventRegistration.findMany({
+      where: { status: 'pending_payment', holdExpiresAt: { lte: new Date() } },
+      select: { eventId: true },
+      distinct: ['eventId'],
+    });
     for (const { eventId } of events) {
+      const after = new AfterCommit();
       await this.prisma.$transaction(async (tx) => {
         await this.lock(tx, eventId);
-        await this.releaseExpiredTx(tx, eventId);
+        await this.releaseExpiredTx(tx, eventId, after);
       });
+      await after.run();
     }
     return events.length;
   }
 
-  private async releaseExpiredTx(tx: Tx, eventId: bigint) {
-    const expired = await tx.eventRegistration.findMany({ where: { eventId, status: 'pending_payment', holdExpiresAt: { lte: new Date() } }, select: { id: true, discountCodeId: true } });
+  private async releaseExpiredTx(tx: Tx, eventId: bigint, after: AfterCommit) {
+    const expired = await tx.eventRegistration.findMany({
+      where: { eventId, status: 'pending_payment', holdExpiresAt: { lte: new Date() } },
+      select: { id: true, discountCodeId: true },
+    });
     if (!expired.length) return;
     await tx.eventRegistration.updateMany({ where: { id: { in: expired.map((r) => r.id) } }, data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null } });
     for (const r of expired) if (r.discountCodeId) await tx.$executeRaw`UPDATE discount_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = ${r.discountCodeId}`;
-    await this.promoteTx(tx, eventId);
+    await this.promoteTx(tx, eventId, after);
   }
 
   /** Fills free seats from the waitlist, oldest first. Free events confirm; paid ones get a 24h payment hold. */
-  private async promoteTx(tx: Tx, eventId: bigint) {
+  private async promoteTx(tx: Tx, eventId: bigint, after: AfterCommit) {
     const e = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
     if (!e.hasWaitlist || e.status !== 'published' || e.startsAt <= new Date()) return;
     let free = e.capacity === null ? Infinity : e.capacity - ((await occupied(tx, [eventId])).get(eventId) ?? 0);
     if (free <= 0) return;
-    const next = await tx.eventRegistration.findMany({ where: { eventId, status: 'waitlisted' }, orderBy: { createdAt: 'asc' }, take: Number.isFinite(free) ? free : 1000, include: { user: { select: { id: true, phone: true } } } });
+    const next = await tx.eventRegistration.findMany({
+      where: { eventId, status: 'waitlisted' },
+      orderBy: { createdAt: 'asc' },
+      take: Number.isFinite(free) ? free : 1000,
+      include: { user: { select: { id: true, phone: true } } },
+    });
     const app = this.cfg.get('APP_URL').replace(/\/$/, '');
     for (const r of next) {
       if (free-- <= 0) break;
@@ -366,18 +442,39 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
       const amount = this.basePrice(e, member);
       if (amount === 0n) {
         await tx.eventRegistration.update({ where: { id: r.id }, data: { status: 'confirmed', amount, checkinCode: ticketCode() } });
-        await this.sms.sendText(r.user.phone, `از فهرست انتظار «${e.titleFa}» جا باز شد؛ ثبت‌نام شما قطعی است.`);
+        after.add(() => this.sms.notify(r.user.phone, `از فهرست انتظار «${e.titleFa}» جا باز شد؛ ثبت‌نام شما قطعی است.`));
       } else {
         await tx.eventRegistration.update({ where: { id: r.id }, data: { status: 'pending_payment', amount, holdExpiresAt: new Date(Date.now() + WAITLIST_HOLD_H * 3_600_000) } });
-        await this.sms.sendText(r.user.phone, `از فهرست انتظار «${e.titleFa}» جا باز شد. تا ${WAITLIST_HOLD_H} ساعت برای پرداخت فرصت دارید: ${app}/events/${e.slug}`);
+        after.add(() => this.sms.notify(r.user.phone, `از فهرست انتظار «${e.titleFa}» جا باز شد. تا ${WAITLIST_HOLD_H} ساعت برای پرداخت فرصت دارید: ${app}/events/${e.slug}`));
       }
     }
   }
 
   // ───────── reads ─────────
   private readonly MINE = {
-    id: true, status: true, amount: true, holdExpiresAt: true, checkinCode: true, createdAt: true, cancelledAt: true,
-    event: { select: { id: true, slug: true, titleFa: true, titleEn: true, coverUrl: true, startsAt: true, endsAt: true, venueFa: true, isOnline: true, onlineLink: true, status: true, hasCertificate: true } },
+    id: true,
+    status: true,
+    amount: true,
+    holdExpiresAt: true,
+    checkinCode: true,
+    createdAt: true,
+    cancelledAt: true,
+    event: {
+      select: {
+        id: true,
+        slug: true,
+        titleFa: true,
+        titleEn: true,
+        coverUrl: true,
+        startsAt: true,
+        endsAt: true,
+        venueFa: true,
+        isOnline: true,
+        onlineLink: true,
+        status: true,
+        hasCertificate: true,
+      },
+    },
     team: { select: { id: true, name: true, inviteCode: true, leaderUserId: true } },
     payment: { select: { id: true, status: true, refId: true, paidAt: true } },
     discountCode: { select: { code: true } },
@@ -409,8 +506,21 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const reg = await this.prisma.eventRegistration.findFirst({ where: { id: regId, userId: u.id }, select: { teamId: true } });
     if (!reg) throw notFound();
     if (!reg.teamId) throw badRequest('no_team', 'این ثبت‌نام تیمی نیست');
-    const t = await this.prisma.eventTeam.findUniqueOrThrow({ where: { id: reg.teamId }, include: { eventRegistrations: { where: { status: { not: 'cancelled' } }, select: { status: true, user: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true } } } } } });
-    return { id: t.id, name: t.name, inviteCode: t.leaderUserId === u.id ? t.inviteCode : null, members: t.eventRegistrations.map((r) => ({ ...r.user, status: r.status, isLeader: r.user.id === t.leaderUserId })) };
+    const t = await this.prisma.eventTeam.findUniqueOrThrow({
+      where: { id: reg.teamId },
+      include: {
+        eventRegistrations: {
+          where: { status: { not: 'cancelled' } },
+          select: { status: true, user: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true } } },
+        },
+      },
+    });
+    return {
+      id: t.id,
+      name: t.name,
+      inviteCode: t.leaderUserId === u.id ? t.inviteCode : null,
+      members: t.eventRegistrations.map((r) => ({ ...r.user, status: r.status, isLeader: r.user.id === t.leaderUserId })),
+    };
   }
 
   /** Admin: manual confirm (paid offline) or cancel. */
@@ -418,11 +528,15 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const reg = await this.prisma.eventRegistration.findUnique({ where: { id: regId } });
     if (!reg) throw notFound();
     if (status === 'cancelled') {
-      if (reg.paymentId && (await this.prisma.payment.findUnique({ where: { id: reg.paymentId } }))?.status === 'paid') throw badRequest('paid_registration', 'این ثبت‌نام پرداخت شده؛ از بخش پرداخت‌ها بازگشت وجه بزنید');
+      if (reg.paymentId && (await this.prisma.payment.findUnique({ where: { id: reg.paymentId } }))?.status === 'paid')
+        throw badRequest('paid_registration', 'این ثبت‌نام پرداخت شده؛ از بخش پرداخت‌ها بازگشت وجه بزنید');
       await this.release(regId, 'admin');
     } else {
       if (reg.status === 'confirmed') return { ok: true };
-      await this.prisma.eventRegistration.update({ where: { id: regId }, data: { status: 'confirmed', holdExpiresAt: null, cancelledAt: null, checkinCode: reg.checkinCode ?? ticketCode() } });
+      await this.prisma.eventRegistration.update({
+        where: { id: regId },
+        data: { status: 'confirmed', holdExpiresAt: null, cancelledAt: null, checkinCode: reg.checkinCode ?? ticketCode() },
+      });
     }
     await this.audit.log({ actorId: actor.id, action: `registration.${status}`, entityType: 'event_registrations', entityId: regId, details: note ? { note } : undefined });
     return { ok: true };

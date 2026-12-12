@@ -130,11 +130,28 @@ export function RichEditor({
             {t.text}
           </button>
         ))}
-        <button type="button" className={styles.tool} aria-label="پیوند" title="پیوند" aria-expanded={link !== null} aria-controls={linkId} onMouseDown={(e) => (e.preventDefault(), keep())} onClick={() => setLink(link === null ? '' : null)}>
+        <button
+          type="button"
+          className={styles.tool}
+          aria-label="پیوند"
+          title="پیوند"
+          aria-expanded={link !== null}
+          aria-controls={linkId}
+          onMouseDown={(e) => (e.preventDefault(), keep())}
+          onClick={() => setLink(link === null ? '' : null)}
+        >
           <Icon name="link" size={15} />
         </button>
         {images && (
-          <button type="button" className={styles.tool} aria-label="عکس" title="عکس" disabled={busy} onMouseDown={(e) => (e.preventDefault(), keep())} onClick={() => file.current?.click()}>
+          <button
+            type="button"
+            className={styles.tool}
+            aria-label="عکس"
+            title="عکس"
+            disabled={busy}
+            onMouseDown={(e) => (e.preventDefault(), keep())}
+            onClick={() => file.current?.click()}
+          >
             <Icon name="image" size={15} />
           </button>
         )}
@@ -156,8 +173,15 @@ export function RichEditor({
             autoFocus
             onChange={(e) => setLink(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') (e.preventDefault(), addLink());
-              if (e.key === 'Escape') (e.preventDefault(), setLink(null), restore());
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addLink();
+              }
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setLink(null);
+                restore();
+              }
             }}
           />
           <button type="button" className={styles.linkBtn} onClick={addLink}>

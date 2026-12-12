@@ -1,7 +1,16 @@
 import type { PublicationLinks } from '@/lib/content-types';
 import styles from './Links.module.css';
 
-const LABEL: Record<keyof PublicationLinks, string> = { castbox: 'Castbox', spotify: 'Spotify', apple: 'Apple Podcasts', telegram: 'Telegram', instagram: 'Instagram', youtube: 'YouTube', aparat: 'آپارات', website: 'وب‌سایت' };
+const LABEL: Record<keyof PublicationLinks, string> = {
+  castbox: 'Castbox',
+  spotify: 'Spotify',
+  apple: 'Apple Podcasts',
+  telegram: 'Telegram',
+  instagram: 'Instagram',
+  youtube: 'YouTube',
+  aparat: 'آپارات',
+  website: 'وب‌سایت',
+};
 
 /** Where else the podcast / magazine is published (only https links from the admin panel). */
 export function PubLinks({ links, extra }: { links: PublicationLinks; extra?: React.ReactNode }) {

@@ -23,7 +23,11 @@ export interface ProtectedRef {
  */
 @Injectable()
 export class ProtectedFiles {
-  constructor(private priv: PrivateStorage, private storage: StorageService, private cfg: AppConfig) {}
+  constructor(
+    private priv: PrivateStorage,
+    private storage: StorageService,
+    private cfg: AppConfig,
+  ) {}
 
   /** Absolute, on the site's own origin: that's where the login cookies are. */
   base() {
@@ -46,7 +50,10 @@ export class ProtectedFiles {
   /** The parts of a URL this service issued (or of a legacy public URL of the same folders); null = not ours. */
   parse(url: string | null | undefined): ProtectedRef | null {
     if (!url) return null;
-    for (const [prefix, legacy] of [[this.base(), false], [this.storage.url(''), true]] as const) {
+    for (const [prefix, legacy] of [
+      [this.base(), false],
+      [this.storage.url(''), true],
+    ] as const) {
       if (!url.startsWith(prefix)) continue;
       const parts = url.slice(prefix.length).split('/');
       const kind = FOLDERS[parts[0]];

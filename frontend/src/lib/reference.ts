@@ -1,49 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
-import type { City, Dormitory, Faculty, Major, Province, Specialization } from './types';
+import { apiKey } from './query';
 
-/** Lists for the sign-up / profile forms. They rarely change, so each is fetched once per page load. */
-const cache = new Map<string, Promise<unknown>>();
+/** Lists for the sign-up / profile forms (paths of GET /reference/…). */
+export const REF = {
+  provinces: '/reference/provinces',
+  cities: (provinceId: string) => `/reference/provinces/${provinceId}/cities`,
+  faculties: '/reference/faculties',
+  facultyMajors: (facultyId: string) => `/reference/faculties/${facultyId}/majors`,
+  majors: '/reference/majors',
+  specializations: (majorId: string) => `/reference/majors/${majorId}/specializations`,
+  dormitories: '/reference/dormitories',
+} as const;
 
-function load<T>(path: string): Promise<T> {
-  let p = cache.get(path) as Promise<T> | undefined;
-  if (!p) {
-    p = api<T>(path);
-    cache.set(path, p);
-    p.catch(() => cache.delete(path)); // a failed request may be retried
-  }
-  return p;
-}
-
-export const ref = {
-  provinces: () => load<Province[]>('/reference/provinces'),
-  cities: (provinceId: string) => load<City[]>(`/reference/provinces/${provinceId}/cities`),
-  faculties: () => load<Faculty[]>('/reference/faculties'),
-  facultyMajors: (facultyId: string) => load<Major[]>(`/reference/faculties/${facultyId}/majors`),
-  majors: () => load<Major[]>('/reference/majors'),
-  specializations: (majorId: string) => load<Specialization[]>(`/reference/majors/${majorId}/specializations`),
-  dormitories: () => load<Dormitory[]>('/reference/dormitories'),
-};
-
-/** `useList(() => ref.cities(id), [id])` → the list, [] while loading or when the key is missing. */
-export function useList<T>(get: (() => Promise<T[]>) | null, deps: unknown[]): { items: T[]; loading: boolean; failed: boolean } {
-  const [state, setState] = useState<{ items: T[]; loading: boolean; failed: boolean }>({ items: [], loading: !!get, failed: false });
-  useEffect(() => {
-    if (!get) {
-      setState({ items: [], loading: false, failed: false });
-      return;
-    }
-    let live = true;
-    setState((s) => ({ ...s, loading: true, failed: false }));
-    get()
-      .then((items) => live && setState({ items, loading: false, failed: false }))
-      .catch(() => live && setState({ items: [], loading: false, failed: true }));
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
-  return state;
+/**
+ * `useList<City>(provinceId ? REF.cities(provinceId) : null)` → the list, [] while loading or when there is no path.
+ * They rarely change, so each is fetched once per page load and shared by every form that asks.
+ */
+export function useList<T>(path: string | null): { items: T[]; loading: boolean; failed: boolean } {
+  const q = useQuery({ queryKey: apiKey(path ?? ''), queryFn: ({ signal }) => api<T[]>(path!, { signal }), enabled: path !== null, staleTime: Infinity });
+  return { items: q.data ?? [], loading: path !== null && q.isPending, failed: q.isError };
 }

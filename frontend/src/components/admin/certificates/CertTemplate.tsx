@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import { faDigits } from '@/lib/fa';
@@ -14,6 +14,7 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { UploadField } from '../fields';
 import styles from './Certificates.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 type Settings = Record<string, { fa: string | null; en: string | null }>;
 const COLOR_KEYS = [
@@ -60,29 +61,23 @@ export function CertTemplate() {
   const toast = useToast();
   const [f, setF] = useState<Form | null>(null);
   const [saved, setSaved] = useState<string>('');
-  const [failed, setFailed] = useState<string | null>(null);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [previews, setPreviews] = useState<{ attendance?: string; completion?: string }>({});
   const [ver, setVer] = useState(0);
   const [redo, setRedo] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const form = toForm(await api<Settings>('/admin/settings'));
-      setF(form);
-      setSaved(JSON.stringify(form));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: settings, failed, reload: load } = useApi<Settings>('/admin/settings', { manual: true });
+  useAdopt(settings, (st) => {
+    const form = toForm(st);
+    setF(form);
+    setSaved(JSON.stringify(form));
+  });
   // the preview is drawn by the API from the saved settings; fetched as a blob so an expired session refreshes first
   useEffect(() => {
     let urls: string[] = [];
     let live = true;
-    (async () => {
+    void (async () => {
       await api('/admin/certificates/stats').catch(() => undefined);
       const out: { attendance?: string; completion?: string } = {};
       for (const kind of ['attendance', 'completion'] as const) {
@@ -161,16 +156,22 @@ export function CertTemplate() {
               {({ id, invalid }) => <Input id={id} value={f.signerNameFa} maxLength={200} invalid={invalid} onChange={(e) => set('signerNameFa', e.target.value)} />}
             </Field>
             <Field label="Signer name (English)" hint="روی گواهی‌ها انگلیسی چاپ می‌شه">
-              {({ id, describedBy }) => <Input id={id} dir="ltr" value={f.signerNameEn} maxLength={200} aria-describedby={describedBy} onChange={(e) => set('signerNameEn', e.target.value)} />}
+              {({ id, describedBy }) => (
+                <Input id={id} dir="ltr" value={f.signerNameEn} maxLength={200} aria-describedby={describedBy} onChange={(e) => set('signerNameEn', e.target.value)} />
+              )}
             </Field>
-            <Field label="سمت">
-              {({ id }) => <Input id={id} value={f.signerTitleFa} maxLength={200} onChange={(e) => set('signerTitleFa', e.target.value)} />}
-            </Field>
+            <Field label="سمت">{({ id }) => <Input id={id} value={f.signerTitleFa} maxLength={200} onChange={(e) => set('signerTitleFa', e.target.value)} />}</Field>
             <Field label="Title (English)">
               {({ id }) => <Input id={id} dir="ltr" value={f.signerTitleEn} maxLength={200} onChange={(e) => set('signerTitleEn', e.target.value)} />}
             </Field>
             <UploadField kind="image" label="تصویر امضا" hint="PNG شفاف؛ روی زمینهٔ گواهی دیده بشه" value={f.signatureUrl} onChange={(v) => set('signatureUrl', v)} />
-            <UploadField kind="image" label="تصویر زمینه" hint="افقی A4 (مثلاً ۳۵۰۸×۲۴۸۰)؛ خالی = طرح ساده با رنگ‌های زیر" value={f.backgroundUrl} onChange={(v) => set('backgroundUrl', v)} />
+            <UploadField
+              kind="image"
+              label="تصویر زمینه"
+              hint="افقی A4 (مثلاً ۳۵۰۸×۲۴۸۰)؛ خالی = طرح ساده با رنگ‌های زیر"
+              value={f.backgroundUrl}
+              onChange={(v) => set('backgroundUrl', v)}
+            />
             <fieldset className={styles.colors}>
               <legend className={a.small}>رنگ‌ها</legend>
               {COLOR_KEYS.map(([k, label]) => (
@@ -181,7 +182,9 @@ export function CertTemplate() {
               ))}
             </fieldset>
             <Field label="پیشوند کد" required hint="کد گواهی‌ها: پیشوند + شماره، مثل TBZ_000123" error={errs.prefix || null}>
-              {({ id, describedBy, invalid }) => <Input id={id} ltr value={f.prefix} maxLength={11} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set('prefix', e.target.value.toUpperCase())} />}
+              {({ id, describedBy, invalid }) => (
+                <Input id={id} ltr value={f.prefix} maxLength={11} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set('prefix', e.target.value.toUpperCase())} />
+              )}
             </Field>
             <div className={a.note}>
               <Icon name="award" size={18} />
@@ -208,7 +211,6 @@ export function CertTemplate() {
                   <span className={a.small}>{dirty ? 'پیش‌نمایش بعد از ذخیره به‌روز می‌شه' : 'با داده‌های نمونه'}</span>
                 </div>
                 {previews[k] ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={previews[k]} alt={`پیش‌نمایش ${k === 'attendance' ? 'گواهی حضور' : 'گواهی پایان دوره'}`} className={styles.preview} />
                 ) : (
                   <div className={styles.preview} aria-hidden="true" />

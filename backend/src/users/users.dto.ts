@@ -12,10 +12,32 @@ const EN_NAME = /^[A-Za-z][A-Za-z\s.'-]*$/;
 export class UpdateProfileDto {
   @ApiPropertyOptional() @IsOptional() @trim() @Length(2, 100) @Matches(FA_NAME, { message: 'نام را فارسی بنویسید' }) firstNameFa?: string;
   @ApiPropertyOptional() @IsOptional() @trim() @Length(2, 100) @Matches(FA_NAME, { message: 'نام خانوادگی را فارسی بنویسید' }) lastNameFa?: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @trim() @ValidateIf((_, v) => v !== null) @Length(2, 100) @Matches(EN_NAME, { message: 'نام انگلیسی فقط حروف لاتین' }) firstNameEn?: string | null;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @trim() @ValidateIf((_, v) => v !== null) @Length(2, 100) @Matches(EN_NAME, { message: 'نام انگلیسی فقط حروف لاتین' }) lastNameEn?: string | null;
-  @ApiPropertyOptional({ description: 'کد ملی (Iranian)', nullable: true }) @IsOptional() @digits() @ValidateIf((_, v) => v !== null) @IsNationalCode() nationalCode?: string | null;
-  @ApiPropertyOptional({ description: 'non-Iranian students: شماره اتباع / passport', nullable: true }) @IsOptional() @trim() @ValidateIf((_, v) => v !== null) @Length(5, 30) foreignId?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @trim()
+  @ValidateIf((_, v) => v !== null)
+  @Length(2, 100)
+  @Matches(EN_NAME, { message: 'نام انگلیسی فقط حروف لاتین' })
+  firstNameEn?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @trim()
+  @ValidateIf((_, v) => v !== null)
+  @Length(2, 100)
+  @Matches(EN_NAME, { message: 'نام انگلیسی فقط حروف لاتین' })
+  lastNameEn?: string | null;
+  @ApiPropertyOptional({ type: String, description: 'کد ملی (Iranian)', nullable: true })
+  @IsOptional()
+  @digits()
+  @ValidateIf((_, v) => v !== null)
+  @IsNationalCode()
+  nationalCode?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'non-Iranian students: شماره اتباع / passport' })
+  @IsOptional()
+  @trim()
+  @ValidateIf((_, v) => v !== null)
+  @Length(5, 30)
+  foreignId?: string | null;
   @ApiPropertyOptional({ type: String, format: 'date', nullable: true }) @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Date) @IsDate() birthDate?: Date | null;
   @ApiPropertyOptional({ enum: ['fa', 'en'] }) @IsOptional() @IsIn(['fa', 'en']) preferredLang?: 'fa' | 'en';
 }
@@ -34,7 +56,10 @@ export class EducationDto {
   @ApiPropertyOptional({ enum: DEGREE_LEVELS }) @IsOptional() @IsIn(DEGREE_LEVELS) degreeLevel?: (typeof DEGREE_LEVELS)[number];
   @ApiPropertyOptional() @IsOptional() @digits() @Matches(/^[0-9A-Za-z-]{4,30}$/, { message: 'کد دانشجویی معتبر نیست' }) studentId?: string;
   @ApiPropertyOptional({ description: 'Jalali year, e.g. 1403' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1360) @Max(1500) entryYear?: number;
-  @ApiPropertyOptional({ enum: LAST_DEGREES, description: 'not_student only; for them major/faculty/student id are not stored' }) @IsOptional() @IsIn(LAST_DEGREES) lastDegree?: (typeof LAST_DEGREES)[number];
+  @ApiPropertyOptional({ enum: LAST_DEGREES, description: 'not_student only; for them major/faculty/student id are not stored' })
+  @IsOptional()
+  @IsIn(LAST_DEGREES)
+  lastDegree?: (typeof LAST_DEGREES)[number];
 }
 
 export class ResidenceDto {

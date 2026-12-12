@@ -62,18 +62,34 @@ function tokenHeader(): Record<string, string> {
   return t ? { 'X-CSRF-Token': t } : {};
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * One refresh round. 409 refresh_raced = another tab of this browser refreshed the same session a moment ago:
+ * the browser already holds (or is about to hold) its new cookie, so try again shortly instead of logging out.
+ */
+async function refreshOnce(tries = 0): Promise<boolean> {
+  let r: Response;
+  try {
+    r = await fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'same-origin', headers: tokenHeader() });
+  } catch {
+    return false; // offline: keep the session, the next request tries again
+  }
+  if (r.ok) {
+    remember(await r.json().catch(() => null));
+    return true;
+  }
+  if (r.status === 409 && tries < 3 && (await r.json().catch(() => null))?.code === 'refresh_raced') {
+    await sleep(300 * (tries + 1));
+    return refreshOnce(tries + 1);
+  }
+  forgetSession();
+  listeners.forEach((fn) => fn());
+  return false;
+}
+
 async function refresh(): Promise<boolean> {
-  refreshing ??= fetch(`${BASE}/auth/refresh`, { method: 'POST', credentials: 'same-origin', headers: tokenHeader() })
-    .then(async (r) => {
-      if (r.ok) remember(await r.json().catch(() => null));
-      else {
-        forgetSession();
-        listeners.forEach((fn) => fn());
-      }
-      return r.ok;
-    })
-    .catch(() => false)
-    .finally(() => setTimeout(() => (refreshing = null), 0));
+  refreshing ??= refreshOnce().finally(() => setTimeout(() => (refreshing = null), 0));
   return refreshing;
 }
 
@@ -113,7 +129,9 @@ export async function api<T>(path: string, init: Init = {}, retry = true): Promi
 
   // token lost (new tab, cleared memory): fetch it once and try again
   if (res.status === 403 && body?.code === 'csrf_failed' && retry) {
-    const me = await fetch(`${BASE}/auth/me`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const me = await fetch(`${BASE}/auth/me`, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
     remember(me);
     if (csrf) return api<T>(path, init, false);
   }

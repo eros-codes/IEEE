@@ -4,8 +4,8 @@ import { BASE, guest, session, takeErrors } from '../support/helpers';
 
 const SLUG = 'python-for-electrical-engineers';
 const BUYER = '09900000006';
-const RIGHT: Record<string, string> = { 'print(2 ** 3)': '8', 'ولتاژ': 'float', 'range(3)': '۳ بار' };
-const WRONG: Record<string, string> = { 'print(2 ** 3)': '6', 'ولتاژ': 'int', 'range(3)': '۲ بار' };
+const RIGHT: Record<string, string> = { 'print(2 ** 3)': '8', ولتاژ: 'float', 'range(3)': '۳ بار' };
+const WRONG: Record<string, string> = { 'print(2 ** 3)': '6', ولتاژ: 'int', 'range(3)': '۲ بار' };
 
 /** Plays the lesson on screen to the end (8 s clips) and waits for the 'seen' message. */
 async function watchLesson(pg: Page, title: string) {
@@ -102,7 +102,7 @@ test('buy, watch every lesson, fail the exam, retry, pass, certificate', async (
     await expect(pg.getByRole('link', { name: /شرکت در آزمون|شروع آزمون/ })).toBeVisible({ timeout: 10_000 });
   });
 
-  await test.step('exam: wrong answers kept over a reload → fail with review → retry → pass', async () => {
+  await test.step('exam: wrong answers kept over a reload → fail (no answer key yet) → retry → pass with review', async () => {
     await pg.getByRole('link', { name: /شرکت در آزمون|شروع آزمون/ }).click();
     await pg.waitForURL(/\/exam$/);
     await pg.getByRole('button', { name: 'شروع آزمون' }).click();
@@ -117,7 +117,9 @@ test('buy, watch every lesson, fail the exam, retry, pass, certificate', async (
     await dlg.getByRole('button', { name: 'ثبت نهایی' }).click();
     await expect(pg.getByRole('heading', { name: 'این بار قبول نشدی' })).toBeVisible();
     await expect(pg.getByText('۰٪').first()).toBeVisible();
-    await expect(pg.getByText('جواب تو')).toHaveCount(3);
+    // a failed attempt with tries left must not show the answer key (it would make the retry trivial)
+    await expect(pg.getByText('جواب تو')).toHaveCount(0);
+    await expect(pg.getByText('جواب‌های درست بعد از قبولی یا بعد از آخرین فرصت نشون داده می‌شن.')).toBeVisible();
     await pg.getByRole('button', { name: 'تلاش دوباره' }).click();
     await expect(pg.getByRole('timer')).toBeVisible();
     await answerAll(pg, RIGHT);
@@ -125,6 +127,7 @@ test('buy, watch every lesson, fail the exam, retry, pass, certificate', async (
     await pg.getByRole('dialog').getByRole('button', { name: 'ثبت نهایی' }).click();
     await expect(pg.getByRole('heading', { name: 'قبول شدی!' })).toBeVisible();
     await expect(pg.getByText('۱۰۰٪').first()).toBeVisible();
+    await expect(pg.getByText('جواب تو')).toHaveCount(3); // passed: the review opens
     // the certificate is made by a background job
     await expect(async () => {
       await pg.reload();

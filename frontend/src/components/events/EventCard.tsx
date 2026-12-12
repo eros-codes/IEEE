@@ -10,16 +10,21 @@ import styles from './EventCard.module.css';
 const PHASE_TONE: Record<string, Tone> = { upcoming: 'brand', ongoing: 'ok', past: 'muted', cancelled: 'danger' };
 
 /** One event in a grid: cover, status, type, date, place, seats, price and the next step. Rendered on the server. */
-export function EventCard({ e, now = Date.now() }: { e: Ev; now?: number }) {
+export function EventCard({ e, now }: { e: Ev; now: number }) {
   const phase = phaseOf(e, now);
   const s = seats(e);
   const action =
-    phase === 'past' ? 'جزئیات'
-    : phase === 'cancelled' ? 'جزئیات'
-    : phase === 'ongoing' && e.eventType === 'competition' ? 'نتایج زنده'
-    : e.registration.state === 'open' ? 'ثبت‌نام'
-    : e.registration.state === 'waitlist' ? 'لیست انتظار'
-    : 'جزئیات';
+    phase === 'past'
+      ? 'جزئیات'
+      : phase === 'cancelled'
+        ? 'جزئیات'
+        : phase === 'ongoing' && e.eventType === 'competition'
+          ? 'نتایج زنده'
+          : e.registration.state === 'open'
+            ? 'ثبت‌نام'
+            : e.registration.state === 'waitlist'
+              ? 'لیست انتظار'
+              : 'جزئیات';
   return (
     <Link href={eventHref(e.slug)} className={styles.card}>
       <div className={styles.media}>

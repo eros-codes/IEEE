@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import { dateShort, faDigits, formatDateTime, jalaliText, parseJalali, tehranParts, tehranToIso, toLatinDigits, toman } from '@/lib/fa';
@@ -13,6 +13,8 @@ import { AdminHead } from './AdminShell';
 import { Failed } from './Failed';
 import a from './admin.module.css';
 import styles from './Discounts.module.css';
+import { useAll, useApi } from '@/lib/query';
+import { type Body } from '@/lib/api-contract';
 
 type Scope = 'all' | 'events' | 'courses' | 'one_event' | 'one_course';
 interface Code {
@@ -38,7 +40,18 @@ interface Targets {
 }
 const SCOPE_LABEL: Record<Scope, string> = { all: 'همهٔ رویدادها و دوره‌ها', events: 'همهٔ رویدادها', courses: 'همهٔ دوره‌ها', one_event: 'یک رویداد', one_course: 'یک دوره' };
 
-const blank = () => ({ code: '', kind: 'percent' as 'percent' | 'amount', value: '', appliesTo: 'all' as Scope, target: '', maxUses: '', from: '', until: '', membersOnly: false, isActive: true });
+const blank = () => ({
+  code: '',
+  kind: 'percent' as 'percent' | 'amount',
+  value: '',
+  appliesTo: 'all' as Scope,
+  target: '',
+  maxUses: '',
+  from: '',
+  until: '',
+  membersOnly: false,
+  isActive: true,
+});
 type Draft = ReturnType<typeof blank>;
 const fromCode = (c: Code): Draft => ({
   code: c.code,
@@ -67,22 +80,13 @@ const state = (c: Code, now = Date.now()): [string, 'ok' | 'muted' | 'copper' | 
 
 /** «کدهای تخفیف»: every code with its use count and state, and a form to make or edit one (with a preview of the price a buyer would see). */
 export function Discounts() {
-  const [list, setList] = useState<Code[] | null>(null);
-  const [targets, setTargets] = useState<Targets | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Code | 'new' | null>(null);
-  const load = useCallback(async () => {
-    try {
-      const [l, t] = await Promise.all([api<Code[]>('/admin/discounts'), api<Targets>('/admin/discounts/targets')]);
-      setList(l);
-      setTargets(t);
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const listQ = useApi<Code[]>('/admin/discounts');
+  const targetsQ = useApi<Targets>('/admin/discounts/targets');
+  const { failed, reload: load } = useAll(listQ, targetsQ);
+  const list = listQ.data;
+  const targets = targetsQ.data;
   const courseName = (id: string | null) => targets?.courses.find((c) => c.id === id)?.titleFa ?? 'یک دوره';
   const shown = (list ?? []).filter((c) => !q.trim() || c.code.includes(toLatinDigits(q.trim()).toUpperCase()));
 
@@ -145,7 +149,9 @@ export function Discounts() {
                               {faDigits(c.usedCount)}
                               {c.maxUses !== null ? ` از ${faDigits(c.maxUses)}` : ''}
                             </td>
-                            <td className={a.nowrap}>{c.validFrom || c.validUntil ? `${c.validFrom ? dateShort(c.validFrom) : '…'} تا ${c.validUntil ? dateShort(c.validUntil) : '…'}` : 'بدون محدودیت'}</td>
+                            <td className={a.nowrap}>
+                              {c.validFrom || c.validUntil ? `${c.validFrom ? dateShort(c.validFrom) : '…'} تا ${c.validUntil ? dateShort(c.validUntil) : '…'}` : 'بدون محدودیت'}
+                            </td>
                             <td>
                               <Pill tone={tone}>{label}</Pill>
                             </td>
@@ -193,7 +199,7 @@ function Editor({ code, targets, onClose, onSaved }: { code: Code | null; target
     setErr((e) => ({ ...e, [k]: '' }));
     setFormErr(null);
   };
-  const options = f.appliesTo === 'one_event' ? targets.events : f.appliesTo === 'one_course' ? targets.courses : [];
+  const options = useMemo(() => (f.appliesTo === 'one_event' ? targets.events : f.appliesTo === 'one_course' ? targets.courses : []), [f.appliesTo, targets]);
 
   // what a buyer would see, for the chosen event/course or a sample price
   const preview = useMemo(() => {
@@ -240,7 +246,7 @@ function Editor({ code, targets, onClose, onSaved }: { code: Code | null; target
           validFrom: fromIso,
           validUntil: untilIso,
           isActive: f.isActive,
-        },
+        } satisfies Body<'DiscountDto'>,
       });
       toast.ok(code ? `کد ${c} ذخیره شد` : `کد ${c} ساخته شد`);
       await onSaved();
@@ -259,11 +265,22 @@ function Editor({ code, targets, onClose, onSaved }: { code: Code | null; target
           <Icon name="close" size={16} />
         </button>
       </div>
-      {used && <p className={a.small}>این کد {faDigits(code!.usedCount)} بار استفاده شده؛ خود کد و مقدار تخفیف دیگه عوض نمی‌شن، ولی مهلت، سقف و فعال بودنش رو می‌تونی تغییر بدی.</p>}
+      {used && (
+        <p className={a.small}>این کد {faDigits(code!.usedCount)} بار استفاده شده؛ خود کد و مقدار تخفیف دیگه عوض نمی‌شن، ولی مهلت، سقف و فعال بودنش رو می‌تونی تغییر بدی.</p>
+      )}
       <Field label="کد" required error={err.code || null}>
         {({ id, invalid }) => (
           <div className={styles.codeRow}>
-            <Input id={id} ltr value={f.code} maxLength={40} readOnly={used} invalid={invalid} placeholder="YALDA1405" onChange={(e) => set('code', e.target.value.toUpperCase())} />
+            <Input
+              id={id}
+              ltr
+              value={f.code}
+              maxLength={40}
+              readOnly={used}
+              invalid={invalid}
+              placeholder="YALDA1405"
+              onChange={(e) => set('code', e.target.value.toUpperCase())}
+            />
             {!used && (
               <Button variant="secondary" size="sm" onClick={() => set('code', randomCode())}>
                 ساخت تصادفی
@@ -284,7 +301,19 @@ function Editor({ code, targets, onClose, onSaved }: { code: Code | null; target
         />
       </FieldSet>
       <Field label={f.kind === 'percent' ? 'درصد تخفیف' : 'مبلغ تخفیف (تومان)'} required hint={f.kind === 'percent' ? '۱ تا ۱۰۰' : undefined} error={err.value || null}>
-        {({ id, describedBy, invalid }) => <Input id={id} ltr inputMode="numeric" value={f.value} maxLength={13} readOnly={used} aria-describedby={describedBy} invalid={invalid} onChange={(e) => set('value', e.target.value)} />}
+        {({ id, describedBy, invalid }) => (
+          <Input
+            id={id}
+            ltr
+            inputMode="numeric"
+            value={f.value}
+            maxLength={13}
+            readOnly={used}
+            aria-describedby={describedBy}
+            invalid={invalid}
+            onChange={(e) => set('value', e.target.value)}
+          />
+        )}
       </Field>
       <Field label="محدوده" required>
         {({ id }) => (
@@ -298,7 +327,12 @@ function Editor({ code, targets, onClose, onSaved }: { code: Code | null; target
         )}
       </Field>
       {(f.appliesTo === 'one_event' || f.appliesTo === 'one_course') && (
-        <Field label={f.appliesTo === 'one_event' ? 'رویداد' : 'دوره'} required error={err.target || null} hint={f.appliesTo === 'one_event' ? 'رویدادهای پیش‌رو (منتشرشده یا پیش‌نویس)' : 'دوره‌های منتشرشده'}>
+        <Field
+          label={f.appliesTo === 'one_event' ? 'رویداد' : 'دوره'}
+          required
+          error={err.target || null}
+          hint={f.appliesTo === 'one_event' ? 'رویدادهای پیش‌رو (منتشرشده یا پیش‌نویس)' : 'دوره‌های منتشرشده'}
+        >
           {({ id, describedBy, invalid }) => (
             <Select id={id} value={f.target} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set('target', e.target.value)}>
               <option value="">انتخاب کن…</option>
@@ -315,13 +349,35 @@ function Editor({ code, targets, onClose, onSaved }: { code: Code | null; target
       )}
       <div className={styles.grid3}>
         <Field label="سقف استفاده" hint="خالی = نامحدود" error={err.maxUses || null}>
-          {({ id, describedBy, invalid }) => <Input id={id} ltr inputMode="numeric" value={f.maxUses} maxLength={7} aria-describedby={describedBy} invalid={invalid} onChange={(e) => set('maxUses', e.target.value)} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              ltr
+              inputMode="numeric"
+              value={f.maxUses}
+              maxLength={7}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              onChange={(e) => set('maxUses', e.target.value)}
+            />
+          )}
         </Field>
         <Field label="از تاریخ" error={err.from || null}>
           {({ id, invalid }) => <Input id={id} ltr placeholder="۱۴۰۵/۰۹/۲۵" value={f.from} maxLength={12} invalid={invalid} onChange={(e) => set('from', e.target.value)} />}
         </Field>
         <Field label="تا تاریخ" hint="تا آخر همین روز" error={err.until || null}>
-          {({ id, describedBy, invalid }) => <Input id={id} ltr placeholder="۱۴۰۵/۱۰/۰۱" value={f.until} maxLength={12} aria-describedby={describedBy} invalid={invalid} onChange={(e) => set('until', e.target.value)} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              ltr
+              placeholder="۱۴۰۵/۱۰/۰۱"
+              value={f.until}
+              maxLength={12}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              onChange={(e) => set('until', e.target.value)}
+            />
+          )}
         </Field>
       </div>
       <Switch checked={f.membersOnly} onChange={(v) => set('membersOnly', v)}>

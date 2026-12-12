@@ -67,7 +67,18 @@ export function Categories({ list, onClose, onChanged }: { list: AdminCategory[]
   };
 
   return (
-    <Modal open wide onClose={onClose} busy={busy} title="دسته‌بندی‌های مطالب" footer={<Button variant="secondary" onClick={onClose} disabled={busy}>بستن</Button>}>
+    <Modal
+      open
+      wide
+      onClose={onClose}
+      busy={busy}
+      title="دسته‌بندی‌های مطالب"
+      footer={
+        <Button variant="secondary" onClick={onClose} disabled={busy}>
+          بستن
+        </Button>
+      }
+    >
       {del ? (
         <div className={styles.confirm} role="alert">
           <p>
@@ -100,7 +111,12 @@ export function Categories({ list, onClose, onChanged }: { list: AdminCategory[]
                     </span>
                     <span className={a.small}>{faDigits(c._count.posts)} مطلب</span>
                     <span className={a.actions}>
-                      <button type="button" className={a.iconBtn} aria-label={`ویرایش ${c.nameFa}`} onClick={() => setD({ id: c.id, postType: c.postType, nameFa: c.nameFa, nameEn: c.nameEn ?? '', slug: c.slug })}>
+                      <button
+                        type="button"
+                        className={a.iconBtn}
+                        aria-label={`ویرایش ${c.nameFa}`}
+                        onClick={() => setD({ id: c.id, postType: c.postType, nameFa: c.nameFa, nameEn: c.nameEn ?? '', slug: c.slug })}
+                      >
                         <Icon name="edit" size={15} />
                       </button>
                       <button type="button" className={`${a.iconBtn} ${a.bad}`} aria-label={`حذف ${c.nameFa}`} onClick={() => setDel(c)}>
@@ -127,9 +143,7 @@ export function Categories({ list, onClose, onChanged }: { list: AdminCategory[]
             </Select>
           )}
         </Field>
-        <Field label="نام انگلیسی">
-          {({ id }) => <Input id={id} dir="ltr" value={d.nameEn} maxLength={100} onChange={(e) => set('nameEn', e.target.value)} />}
-        </Field>
+        <Field label="نام انگلیسی">{({ id }) => <Input id={id} dir="ltr" value={d.nameEn} maxLength={100} onChange={(e) => set('nameEn', e.target.value)} />}</Field>
         <Field label="نامک (slug)" hint="خالی بذاری خودش ساخته می‌شه">
           {({ id, describedBy }) => <Input id={id} ltr value={d.slug} maxLength={120} aria-describedby={describedBy} onChange={(e) => set('slug', e.target.value.toLowerCase())} />}
         </Field>

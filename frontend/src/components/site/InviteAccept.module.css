@@ -1,5 +1,28 @@
-.card { max-width: 560px; margin: 64px auto 96px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); line-height: 1.9; }
-.card > svg { color: var(--brand); }
-.card h1 { font-size: 23px; line-height: 1.5; }
-.muted { font-size: 13.5px; color: var(--muted); }
-.muted a { color: var(--brand); }
+.card {
+  max-width: 560px;
+  margin: 64px auto 96px;
+  padding: 36px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  line-height: 1.9;
+}
+.card > svg {
+  color: var(--brand);
+}
+.card h1 {
+  font-size: 23px;
+  line-height: 1.5;
+}
+.muted {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.muted a {
+  color: var(--brand);
+}

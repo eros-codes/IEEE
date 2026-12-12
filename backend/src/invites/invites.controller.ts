@@ -31,7 +31,13 @@ class InviteQuery extends PageQuery {
 @ApiTags('staff invites')
 @Controller()
 export class InvitesController {
-  constructor(private prisma: PrismaService, private cfg: AppConfig, private sms: SmsService, private audit: AuditService, private rbac: RbacService) {}
+  constructor(
+    private prisma: PrismaService,
+    private cfg: AppConfig,
+    private sms: SmsService,
+    private audit: AuditService,
+    private rbac: RbacService,
+  ) {}
 
   private hash(token: string) {
     return hmac(this.cfg.get('OTP_SECRET'), `invite:${token}`);
@@ -42,12 +48,31 @@ export class InvitesController {
   async list(@Query() q: InviteQuery) {
     const now = new Date();
     const where: Prisma.StaffInviteWhereInput =
-      q.status === 'accepted' ? { acceptedAt: { not: null } } : q.status === 'expired' ? { acceptedAt: null, expiresAt: { lte: now } } : q.status === 'pending' ? { acceptedAt: null, expiresAt: { gt: now } } : {};
+      q.status === 'accepted'
+        ? { acceptedAt: { not: null } }
+        : q.status === 'expired'
+          ? { acceptedAt: null, expiresAt: { lte: now } }
+          : q.status === 'pending'
+            ? { acceptedAt: null, expiresAt: { gt: now } }
+            : {};
     if (q.q) where.OR = [{ fullNameFa: { contains: q.q } }, { phone: { contains: q.q } }];
     const [items, total] = await Promise.all([
       this.prisma.staffInvite.findMany({
-        where, orderBy: { createdAt: 'desc' }, ...pageArgs(q),
-        select: { id: true, phone: true, fullNameFa: true, expiresAt: true, acceptedAt: true, createdAt: true, role: { select: { roleKey: true, nameFa: true } }, speaker: { select: { id: true, fullNameFa: true } }, invitedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } }, acceptedUser: { select: { id: true, firstNameFa: true, lastNameFa: true } } },
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        select: {
+          id: true,
+          phone: true,
+          fullNameFa: true,
+          expiresAt: true,
+          acceptedAt: true,
+          createdAt: true,
+          role: { select: { roleKey: true, nameFa: true } },
+          speaker: { select: { id: true, fullNameFa: true } },
+          invitedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } },
+          acceptedUser: { select: { id: true, firstNameFa: true, lastNameFa: true } },
+        },
       }),
       this.prisma.staffInvite.count({ where }),
     ]);
@@ -68,10 +93,18 @@ export class InvitesController {
     }
     const token = randomToken(24);
     const inv = await this.prisma.staffInvite.create({
-      data: { phone: dto.phone, fullNameFa: dto.fullNameFa, roleId: role.id, speakerId: dto.speakerId ?? null, tokenHash: this.hash(token), invitedBy: me.id, expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000) },
+      data: {
+        phone: dto.phone,
+        fullNameFa: dto.fullNameFa,
+        roleId: role.id,
+        speakerId: dto.speakerId ?? null,
+        tokenHash: this.hash(token),
+        invitedBy: me.id,
+        expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000),
+      },
     });
     const link = `${this.cfg.get('APP_URL').replace(/\/$/, '')}/invite/${token}`;
-    await this.sms.sendText(dto.phone, `${dto.fullNameFa} عزیز، به‌عنوان «${role.nameFa}» در سایت IEEE دانشگاه تبریز دعوت شده‌اید:\n${link}`);
+    await this.sms.notify(dto.phone, `${dto.fullNameFa} عزیز، به‌عنوان «${role.nameFa}» در سایت IEEE دانشگاه تبریز دعوت شده‌اید:\n${link}`);
     await this.audit.log({ actorId: me.id, action: 'invite.create', entityType: 'staff_invites', entityId: inv.id, details: { phone: dto.phone, roleKey: role.roleKey } });
     // the link is returned once so the admin can also send it by hand
     return { id: inv.id, link, expiresAt: inv.expiresAt };
@@ -90,9 +123,18 @@ export class InvitesController {
   @Public()
   @Get('invites/:token')
   async preview(@Param('token') token: string) {
-    const inv = await this.prisma.staffInvite.findUnique({ where: { tokenHash: this.hash(token) }, select: { fullNameFa: true, phone: true, expiresAt: true, acceptedAt: true, role: { select: { roleKey: true, nameFa: true, nameEn: true } } } });
+    const inv = await this.prisma.staffInvite.findUnique({
+      where: { tokenHash: this.hash(token) },
+      select: { fullNameFa: true, phone: true, expiresAt: true, acceptedAt: true, role: { select: { roleKey: true, nameFa: true, nameEn: true } } },
+    });
     if (!inv) throw notFound('invite_not_found', 'دعوت‌نامه پیدا نشد');
-    return { fullNameFa: inv.fullNameFa, phoneHint: `${inv.phone.slice(0, 4)}***${inv.phone.slice(-4)}`, role: inv.role, expired: inv.expiresAt <= new Date(), accepted: !!inv.acceptedAt };
+    return {
+      fullNameFa: inv.fullNameFa,
+      phoneHint: `${inv.phone.slice(0, 4)}***${inv.phone.slice(-4)}`,
+      role: inv.role,
+      expired: inv.expiresAt <= new Date(),
+      accepted: !!inv.acceptedAt,
+    };
   }
 
   /** The invited person logs in (or signs up) with the invited phone, then accepts. */

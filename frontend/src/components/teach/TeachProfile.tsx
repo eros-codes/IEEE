@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { ApiError, api, errorText, upload } from '@/lib/api';
@@ -14,6 +14,7 @@ import { Failed } from './TeachDashboard';
 import { PayoutAccount } from './TeachEarnings';
 import t from './teach.module.css';
 import styles from './TeachProfile.module.css';
+import { useApi } from '@/lib/query';
 
 interface Speaker {
   id: string;
@@ -26,23 +27,21 @@ interface Speaker {
   isActive: boolean;
 }
 type Form = { fullNameFa: string; fullNameEn: string; headlineFa: string; bioFa: string; linkedinUrl: string; photoUrl: string | null };
-const toForm = (s: Speaker): Form => ({ fullNameFa: s.fullNameFa, fullNameEn: s.fullNameEn ?? '', headlineFa: s.headlineFa ?? '', bioFa: s.bioFa ?? '', linkedinUrl: s.linkedinUrl ?? '', photoUrl: s.photoUrl });
+const toForm = (s: Speaker): Form => ({
+  fullNameFa: s.fullNameFa,
+  fullNameEn: s.fullNameEn ?? '',
+  headlineFa: s.headlineFa ?? '',
+  bioFa: s.bioFa ?? '',
+  linkedinUrl: s.linkedinUrl ?? '',
+  photoUrl: s.photoUrl,
+});
 const LINKEDIN = /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i;
 
 /** «پروفایل مدرس»: the public card shown on my course and event pages, and the account payouts go to. */
 export function TeachProfile() {
   const { user } = useAuth();
-  const [sp, setSp] = useState<Speaker | null | undefined>(undefined);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setSp(await api<Speaker | null>('/me/speaker'));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  // null = no instructor profile yet; the editor's save puts the new copy in place (set)
+  const { data: sp, failed, reload: load, set: setSp } = useApi<Speaker | null>('/me/speaker');
 
   if (failed) return <Failed text={failed} retry={load} />;
   if (sp === undefined || !user) return <Loading />;
@@ -108,7 +107,14 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
     try {
       const s = await api<Speaker>('/me/speaker', {
         method: 'PUT',
-        json: { fullNameFa: f.fullNameFa.trim(), fullNameEn: f.fullNameEn.trim() || null, headlineFa: f.headlineFa.trim() || null, bioFa: f.bioFa.trim() || null, linkedinUrl: f.linkedinUrl.trim() || null, photoUrl: f.photoUrl },
+        json: {
+          fullNameFa: f.fullNameFa.trim(),
+          fullNameEn: f.fullNameEn.trim() || null,
+          headlineFa: f.headlineFa.trim() || null,
+          bioFa: f.bioFa.trim() || null,
+          linkedinUrl: f.linkedinUrl.trim() || null,
+          photoUrl: f.photoUrl,
+        },
       });
       onSaved(s);
       setF(toForm(s));
@@ -122,7 +128,10 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
     }
   };
 
-  const initial = f.fullNameFa.replace(/^(مهندس|دکتر|استاد)\s+/, '').trim().slice(0, 1);
+  const initial = f.fullNameFa
+    .replace(/^(مهندس|دکتر|استاد)\s+/, '')
+    .trim()
+    .slice(0, 1);
   return (
     <>
       <PageHead title="پروفایل مدرس">
@@ -142,14 +151,7 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
           <form className={styles.box} onSubmit={save} noValidate aria-labelledby="pub-t">
             <h2 id="pub-t">پروفایل عمومی</h2>
             <div className={styles.photoRow}>
-              <span className={styles.avatar}>
-                {f.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.photoUrl} alt="عکس پروفایل" />
-                ) : (
-                  <span aria-hidden="true">{initial}</span>
-                )}
-              </span>
+              <span className={styles.avatar}>{f.photoUrl ? <img src={f.photoUrl} alt="عکس پروفایل" /> : <span aria-hidden="true">{initial}</span>}</span>
               <span className={styles.photoActions}>
                 <Button variant="secondary" size="sm" onClick={() => photo.current?.click()} loading={photoBusy}>
                   <Icon name="upload" size={14} />
@@ -166,20 +168,38 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
             </div>
             <div className={styles.two}>
               <Field label="نام نمایشی" required error={bad.fullNameFa} hint="مثلاً «مهندس سارا محمدی»">
-                {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={f.fullNameFa} maxLength={200} onChange={(e) => set('fullNameFa', e.target.value)} />}
+                {({ id, describedBy, invalid }) => (
+                  <Input id={id} aria-describedby={describedBy} invalid={invalid} value={f.fullNameFa} maxLength={200} onChange={(e) => set('fullNameFa', e.target.value)} />
+                )}
               </Field>
               <Field label="Name (English)" error={bad.fullNameEn}>
-                {({ id, describedBy, invalid }) => <Input id={id} ltr aria-describedby={describedBy} invalid={invalid} value={f.fullNameEn} maxLength={200} onChange={(e) => set('fullNameEn', e.target.value)} />}
+                {({ id, describedBy, invalid }) => (
+                  <Input id={id} ltr aria-describedby={describedBy} invalid={invalid} value={f.fullNameEn} maxLength={200} onChange={(e) => set('fullNameEn', e.target.value)} />
+                )}
               </Field>
             </div>
             <Field label="عنوان" hint="یک خط زیر اسم؛ مثلاً سابقه یا تخصص">
               {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} value={f.headlineFa} maxLength={200} onChange={(e) => set('headlineFa', e.target.value)} />}
             </Field>
             <Field label="بیوگرافی" hint="چند جمله دربارهٔ سابقه و کارهات">
-              {({ id, describedBy }) => <Textarea id={id} rows={5} aria-describedby={describedBy} value={f.bioFa} maxLength={5000} onChange={(e) => set('bioFa', e.target.value)} />}
+              {({ id, describedBy }) => (
+                <Textarea id={id} rows={5} aria-describedby={describedBy} value={f.bioFa} maxLength={5000} onChange={(e) => set('bioFa', e.target.value)} />
+              )}
             </Field>
             <Field label="لینکدین" error={bad.linkedinUrl}>
-              {({ id, describedBy, invalid }) => <Input id={id} ltr type="url" placeholder="https://linkedin.com/in/…" aria-describedby={describedBy} invalid={invalid} value={f.linkedinUrl} maxLength={500} onChange={(e) => set('linkedinUrl', e.target.value)} />}
+              {({ id, describedBy, invalid }) => (
+                <Input
+                  id={id}
+                  ltr
+                  type="url"
+                  placeholder="https://linkedin.com/in/…"
+                  aria-describedby={describedBy}
+                  invalid={invalid}
+                  value={f.linkedinUrl}
+                  maxLength={500}
+                  onChange={(e) => set('linkedinUrl', e.target.value)}
+                />
+              )}
             </Field>
             <div className={styles.foot}>
               <FormError>{err}</FormError>
@@ -194,14 +214,7 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
         <aside className={styles.preview} aria-label="پیش‌نمایش کارت مدرس">
           <div className={styles.card}>
             <div className={styles.cardHead}>
-              <span className={styles.avatarSm}>
-                {f.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={f.photoUrl} alt="" />
-                ) : (
-                  <span aria-hidden="true">{initial}</span>
-                )}
-              </span>
+              <span className={styles.avatarSm}>{f.photoUrl ? <img src={f.photoUrl} alt="" /> : <span aria-hidden="true">{initial}</span>}</span>
               <span>
                 <strong>{f.fullNameFa || 'نام نمایشی'}</strong>
                 {f.headlineFa && <small>{f.headlineFa}</small>}

@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import { faDigits, formatDateTime, isEmail, toLatinDigits } from '@/lib/fa';
@@ -16,6 +16,7 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { Crud, type CrudConfig, type Row } from '../crud/Crud';
 import styles from './Settings.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 type Stored = Record<string, { fa: string | null; en: string | null; updatedAt?: string; updatedBy?: string | null }>;
 type Lang = 'fa' | 'en';
@@ -33,7 +34,14 @@ const GROUPS: { title: string; note?: string; fields: SettingField[] }[] = [
     title: 'تماس',
     fields: [
       { key: 'site.email', lang: 'fa', label: 'ایمیل شاخه', kind: 'email', both: true },
-      { key: 'contact.notify_email', lang: 'fa', label: 'ایمیل اطلاع از پیام تازه', kind: 'email', both: true, hint: 'روی سایت نمایش داده نمی‌شه؛ برای هر پیام فرم تماس یه ایمیل اینجا می‌ره' },
+      {
+        key: 'contact.notify_email',
+        lang: 'fa',
+        label: 'ایمیل اطلاع از پیام تازه',
+        kind: 'email',
+        both: true,
+        hint: 'روی سایت نمایش داده نمی‌شه؛ برای هر پیام فرم تماس یه ایمیل اینجا می‌ره',
+      },
       { key: 'site.address', lang: 'fa', label: 'نشانی', kind: 'textarea' },
       { key: 'site.address', lang: 'en', label: 'Address (English)', kind: 'textarea' },
       { key: 'site.office_hours', lang: 'fa', label: 'ساعت حضور در دفتر' },
@@ -101,25 +109,14 @@ export function SiteSettings() {
 
 function SiteInfo() {
   const toast = useToast();
-  const [stored, setStored] = useState<Stored | null>(null);
   const [vals, setVals] = useState<Record<string, string>>({});
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
   const fields = useMemo(() => GROUPS.flatMap((g) => g.fields), []);
   const fromStored = useCallback((s: Stored) => Object.fromEntries(fields.map((f) => [id(f), s[f.key]?.[f.lang] ?? ''])), [fields]);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = await api<Stored>('/admin/settings');
-      setStored(s);
-      setVals(fromStored(s));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [fromStored]);
-  useEffect(() => void load(), [load]);
+  const { data: stored, failed, reload: load, set: setStored } = useApi<Stored>('/admin/settings', { manual: true });
+  useAdopt(stored, (s) => setVals(fromStored(s))); // the form shows what's stored: on load and after each save
   if (failed) return <Failed text={failed} retry={load} />;
   if (!stored) return <Loading />;
   const initial = fromStored(stored);
@@ -150,9 +147,7 @@ function SiteInfo() {
     setBusy(true);
     setFormErr(null);
     try {
-      const s = await api<Stored>('/admin/settings', { method: 'PUT', json: { items } });
-      setStored(s);
-      setVals(fromStored(s));
+      setStored(await api<Stored>('/admin/settings', { method: 'PUT', json: { items } }));
       toast.ok('تنظیمات ذخیره شد');
     } catch (e) {
       setFormErr(errorText(e));
@@ -178,7 +173,16 @@ function SiteInfo() {
                 <Field key={id(f)} label={f.label} hint={f.hint} error={errs[id(f)] || null} className={f.kind === 'textarea' ? styles.wide : undefined}>
                   {({ id: fid, describedBy, invalid }) =>
                     f.kind === 'textarea' ? (
-                      <Textarea id={fid} rows={2} dir={f.lang === 'en' ? 'ltr' : undefined} maxLength={1000} value={vals[id(f)] ?? ''} invalid={invalid} aria-describedby={describedBy} onChange={(e) => (setVals({ ...vals, [id(f)]: e.target.value }), setErrs({}))} />
+                      <Textarea
+                        id={fid}
+                        rows={2}
+                        dir={f.lang === 'en' ? 'ltr' : undefined}
+                        maxLength={1000}
+                        value={vals[id(f)] ?? ''}
+                        invalid={invalid}
+                        aria-describedby={describedBy}
+                        onChange={(e) => (setVals({ ...vals, [id(f)]: e.target.value }), setErrs({}))}
+                      />
                     ) : (
                       <Input
                         id={fid}
@@ -210,7 +214,12 @@ function SiteInfo() {
           </Button>
         )}
         <FormError>{formErr}</FormError>
-        {last && <span className={a.small}>آخرین تغییر: {formatDateTime(last.updatedAt!)}{last.updatedBy ? ` · ${last.updatedBy}` : ''}</span>}
+        {last && (
+          <span className={a.small}>
+            آخرین تغییر: {formatDateTime(last.updatedAt!)}
+            {last.updatedBy ? ` · ${last.updatedBy}` : ''}
+          </span>
+        )}
       </div>
     </>
   );
@@ -239,7 +248,17 @@ const LINKS: CrudConfig = {
   ],
   fields: [
     { key: 'titleFa', label: 'عنوان', type: 'text', required: true, max: 200 },
-    { key: 'linkGroup', label: 'دسته', type: 'select', required: true, options: [{ value: 'university', label: 'دانشگاه' }, { value: 'ieee', label: 'IEEE' }, { value: 'other', label: 'سایر' }] },
+    {
+      key: 'linkGroup',
+      label: 'دسته',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'university', label: 'دانشگاه' },
+        { value: 'ieee', label: 'IEEE' },
+        { value: 'other', label: 'سایر' },
+      ],
+    },
     { key: 'url', label: 'نشانی', type: 'url', required: true, wide: true },
     { key: 'titleEn', label: 'Title', type: 'text', en: true, max: 200 },
   ],
@@ -396,14 +415,12 @@ function Reference() {
 
 function FacultyMajors({ faculty, onClose, onSaved }: { faculty: Row; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
-  const [majors, setMajors] = useState<{ id: string; nameFa: string; isActive: boolean }[] | null>(null);
+  const majorsQ = useApi<{ id: string; nameFa: string; isActive: boolean }[]>('/admin/reference/majors');
+  const majors = majorsQ.data ?? null;
   const [picked, setPicked] = useState<Set<string>>(() => new Set(((faculty.facultyMajors as { majorId: string }[] | undefined) ?? []).map((m) => m.majorId)));
   const [filter, setFilter] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    api<{ id: string; nameFa: string; isActive: boolean }[]>('/admin/reference/majors').then(setMajors, (e) => setErr(errorText(e)));
-  }, []);
   const save = async () => {
     setBusy(true);
     try {
@@ -435,9 +452,7 @@ function FacultyMajors({ faculty, onClose, onSaved }: { faculty: Row; onClose: (
       }
     >
       <p className={a.small}>دانشجوی این دانشکده موقع ثبت‌نام فقط بین این رشته‌ها انتخاب می‌کنه.</p>
-      <Field label="جستجو">
-        {({ id: fid }) => <Input id={fid} type="search" value={filter} maxLength={60} onChange={(e) => setFilter(e.target.value)} />}
-      </Field>
+      <Field label="جستجو">{({ id: fid }) => <Input id={fid} type="search" value={filter} maxLength={60} onChange={(e) => setFilter(e.target.value)} />}</Field>
       {!majors ? (
         <Loading />
       ) : (
@@ -450,7 +465,7 @@ function FacultyMajors({ faculty, onClose, onSaved }: { faculty: Row; onClose: (
           ))}
         </div>
       )}
-      <FormError>{err}</FormError>
+      <FormError>{err ?? majorsQ.failed}</FormError>
     </Modal>
   );
 }

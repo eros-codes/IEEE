@@ -1,6 +1,17 @@
 .btn {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px;
-  border: 1px solid var(--line2); border-radius: var(--radius); background: var(--surface); color: var(--ink2);
-  font: 600 13.5px var(--font); cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink2);
+  font: 600 13.5px var(--font);
+  cursor: pointer;
 }
-.btn:hover { border-color: var(--brand); color: var(--brand); }
+.btn:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}

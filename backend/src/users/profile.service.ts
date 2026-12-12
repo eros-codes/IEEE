@@ -11,7 +11,10 @@ const named = { select: { id: true, nameFa: true, nameEn: true } };
 @Injectable()
 export class ProfileService {
   private log = new Logger('Profile');
-  constructor(private prisma: PrismaService, private pii: PiiService) {}
+  constructor(
+    private prisma: PrismaService,
+    private pii: PiiService,
+  ) {}
 
   /**
    * A value that no longer decrypts (PII_KEY changed, or the row was edited by hand) shows as empty instead of
@@ -30,7 +33,10 @@ export class ProfileService {
     const u = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
-        ...PUBLIC_USER, nationalCodeEnc: true, foreignIdEnc: true, birthDate: true,
+        ...PUBLIC_USER,
+        nationalCodeEnc: true,
+        foreignIdEnc: true,
+        birthDate: true,
         userEducation: { include: { faculty: named, major: named, specialization: named } },
         userResidence: { include: { province: named, city: named, dormitory: named } },
       },
@@ -78,17 +84,50 @@ export class ProfileService {
       need(d.studentId, 'studentId', 'کد دانشجویی را وارد کنید');
       const fm = await this.prisma.facultyMajor.findUnique({ where: { facultyId_majorId: { facultyId: d.facultyId!, majorId: d.majorId! } } });
       if (!fm) throw badRequest('education_invalid', 'این رشته در این دانشکده نیست', { field: 'majorId' });
-      data = { studentStatus: d.studentStatus, facultyId: d.facultyId!, majorId: d.majorId!, specializationId: d.specializationId ?? null, degreeLevel: d.degreeLevel!, studentId: d.studentId!, entryYear: d.entryYear ?? null, universityName: null, facultyName: null, lastDegree: null };
+      data = {
+        studentStatus: d.studentStatus,
+        facultyId: d.facultyId!,
+        majorId: d.majorId!,
+        specializationId: d.specializationId ?? null,
+        degreeLevel: d.degreeLevel!,
+        studentId: d.studentId!,
+        entryYear: d.entryYear ?? null,
+        universityName: null,
+        facultyName: null,
+        lastDegree: null,
+      };
     } else if (d.studentStatus === 'other_university') {
       need(d.universityName, 'universityName', 'نام دانشگاه را وارد کنید');
       need(d.facultyName, 'facultyName', 'نام دانشکده را وارد کنید');
       need(d.majorId, 'majorId', 'رشته را انتخاب کنید');
       need(d.degreeLevel, 'degreeLevel', 'مقطع را انتخاب کنید');
       need(d.studentId, 'studentId', 'کد دانشجویی را وارد کنید');
-      data = { studentStatus: d.studentStatus, universityName: d.universityName!, facultyName: d.facultyName!, majorId: d.majorId!, specializationId: d.specializationId ?? null, degreeLevel: d.degreeLevel!, studentId: d.studentId!, entryYear: d.entryYear ?? null, facultyId: null, lastDegree: null };
+      data = {
+        studentStatus: d.studentStatus,
+        universityName: d.universityName!,
+        facultyName: d.facultyName!,
+        majorId: d.majorId!,
+        specializationId: d.specializationId ?? null,
+        degreeLevel: d.degreeLevel!,
+        studentId: d.studentId!,
+        entryYear: d.entryYear ?? null,
+        facultyId: null,
+        lastDegree: null,
+      };
     } else {
       need(d.lastDegree, 'lastDegree', 'آخرین مدرک تحصیلی را انتخاب کنید');
-      data = { studentStatus: d.studentStatus, lastDegree: d.lastDegree!, majorId: null, specializationId: null, universityName: null, facultyId: null, facultyName: null, degreeLevel: null, studentId: null, entryYear: null };
+      data = {
+        studentStatus: d.studentStatus,
+        lastDegree: d.lastDegree!,
+        majorId: null,
+        specializationId: null,
+        universityName: null,
+        facultyId: null,
+        facultyName: null,
+        degreeLevel: null,
+        studentId: null,
+        entryYear: null,
+      };
     }
     if (data.majorId) {
       const m = await this.prisma.major.findUnique({ where: { id: data.majorId as bigint }, select: { isActive: true } });
@@ -135,7 +174,15 @@ export class ProfileService {
         }
         // DB check: a dormitory, plus a postal code or a PO box
         if (!d.postalCode && !d.poBox) throw bad('poBox', 'کد صندوق پستی یا کد پستی را وارد کنید');
-        data = { ...base, residency: 'non_native', dormitoryId: d.dormitoryId ?? null, dormitoryOther: d.dormitoryId ? null : d.dormitoryOther!, poBox: d.poBox ?? null, postalCode: d.postalCode ?? null, address: null };
+        data = {
+          ...base,
+          residency: 'non_native',
+          dormitoryId: d.dormitoryId ?? null,
+          dormitoryOther: d.dormitoryId ? null : d.dormitoryOther!,
+          poBox: d.poBox ?? null,
+          postalCode: d.postalCode ?? null,
+          address: null,
+        };
       }
     }
     await this.prisma.userResidence.upsert({ where: { userId }, create: { userId, ...data }, update: { ...data, updatedAt: new Date() } });
@@ -145,7 +192,10 @@ export class ProfileService {
 
   /** profile_completed_at: set once education + residence exist, cleared if one goes missing. */
   async refreshCompleted(userId: bigint) {
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { profileCompletedAt: true, userEducation: { select: { id: true } }, userResidence: { select: { id: true } } } });
+    const u = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { profileCompletedAt: true, userEducation: { select: { id: true } }, userResidence: { select: { id: true } } },
+    });
     const complete = !!u.userEducation && !!u.userResidence;
     if (complete && !u.profileCompletedAt) await this.prisma.user.update({ where: { id: userId }, data: { profileCompletedAt: new Date() } });
     if (!complete && u.profileCompletedAt) await this.prisma.user.update({ where: { id: userId }, data: { profileCompletedAt: null } });

@@ -2,10 +2,25 @@
 
 import { useEffect } from 'react';
 import { FA_NAME, EN_NAME, faDigits, isValidNationalCode, isValidPostalCode, isoToJalali, jalaliToIso, jalaliYearNow, toLatinDigits, type JDate } from '@/lib/fa';
-import { ref, useList } from '@/lib/reference';
+import { REF, useList } from '@/lib/reference';
 import {
-  DEGREE_LABEL, LAST_DEGREE_LABEL, RESIDENCY_LABEL, STUDENT_STATUS_LABEL,
-  type DegreeLevel, type Education, type LastDegree, type Profile, type Residence, type Residency, type StudentStatus,
+  DEGREE_LABEL,
+  LAST_DEGREE_LABEL,
+  RESIDENCY_LABEL,
+  STUDENT_STATUS_LABEL,
+  type DegreeLevel,
+  type Education,
+  type LastDegree,
+  type Profile,
+  type Residence,
+  type Residency,
+  type StudentStatus,
+  type City,
+  type Dormitory,
+  type Faculty,
+  type Major,
+  type Province,
+  type Specialization,
 } from '@/lib/types';
 import { Checkbox, Choices, Field, FieldSet, Input, JalaliDateSelect, Select, Textarea } from '../ui/Form';
 import styles from './ProfileFields.module.css';
@@ -54,7 +69,19 @@ export function personalDto(p: PersonalState, opts: { identity: boolean; english
   };
 }
 
-export function PersonalFields({ value: p, onChange, errors, identityLocked, english }: { value: PersonalState; onChange: (p: PersonalState) => void; errors: PersonalErrors; identityLocked?: boolean; english?: boolean }) {
+export function PersonalFields({
+  value: p,
+  onChange,
+  errors,
+  identityLocked,
+  english,
+}: {
+  value: PersonalState;
+  onChange: (p: PersonalState) => void;
+  errors: PersonalErrors;
+  identityLocked?: boolean;
+  english?: boolean;
+}) {
   const set = (patch: Partial<PersonalState>) => onChange({ ...p, ...patch });
   const year = jalaliYearNow();
   return (
@@ -70,22 +97,71 @@ export function PersonalFields({ value: p, onChange, errors, identityLocked, eng
       {english && (
         <div className={styles.grid2}>
           <Field label="نام (انگلیسی)" error={errors.firstNameEn} hint="برای گواهی‌های انگلیسی لازمه">
-            {({ id, invalid, describedBy }) => <Input id={id} ltr lang="en" autoComplete="off" placeholder="First name" value={p.firstNameEn} onChange={(e) => set({ firstNameEn: e.target.value })} invalid={invalid} aria-describedby={describedBy} />}
+            {({ id, invalid, describedBy }) => (
+              <Input
+                id={id}
+                ltr
+                lang="en"
+                autoComplete="off"
+                placeholder="First name"
+                value={p.firstNameEn}
+                onChange={(e) => set({ firstNameEn: e.target.value })}
+                invalid={invalid}
+                aria-describedby={describedBy}
+              />
+            )}
           </Field>
           <Field label="نام خانوادگی (انگلیسی)" error={errors.lastNameEn}>
-            {({ id, invalid }) => <Input id={id} ltr lang="en" autoComplete="off" placeholder="Last name" value={p.lastNameEn} onChange={(e) => set({ lastNameEn: e.target.value })} invalid={invalid} />}
+            {({ id, invalid }) => (
+              <Input
+                id={id}
+                ltr
+                lang="en"
+                autoComplete="off"
+                placeholder="Last name"
+                value={p.lastNameEn}
+                onChange={(e) => set({ lastNameEn: e.target.value })}
+                invalid={invalid}
+              />
+            )}
           </Field>
         </div>
       )}
       <div className={styles.grid2}>
         {p.foreign ? (
           <Field label="شماره اتباع یا گذرنامه" required error={errors.foreignId} hint={identityLocked ? 'قابل تغییر نیست · برای اصلاح به ادمین پیام بده' : undefined}>
-            {({ id, invalid, describedBy }) => <Input id={id} ltr value={p.foreignId} onChange={(e) => set({ foreignId: e.target.value })} invalid={invalid} aria-describedby={describedBy} readOnly={identityLocked} />}
+            {({ id, invalid, describedBy }) => (
+              <Input
+                id={id}
+                ltr
+                value={p.foreignId}
+                onChange={(e) => set({ foreignId: e.target.value })}
+                invalid={invalid}
+                aria-describedby={describedBy}
+                readOnly={identityLocked}
+              />
+            )}
           </Field>
         ) : (
-          <Field label="کد ملی" required error={errors.nationalCode} hint={identityLocked ? 'قابل تغییر نیست · برای اصلاح به ادمین پیام بده' : 'بدون خط تیره · رقم کنترلی چک می‌شه'}>
+          <Field
+            label="کد ملی"
+            required
+            error={errors.nationalCode}
+            hint={identityLocked ? 'قابل تغییر نیست · برای اصلاح به ادمین پیام بده' : 'بدون خط تیره · رقم کنترلی چک می‌شه'}
+          >
             {({ id, invalid, describedBy }) => (
-              <Input id={id} ltr inputMode="numeric" maxLength={10} placeholder="۱۰ رقم" value={p.nationalCode} onChange={(e) => set({ nationalCode: toLatinDigits(e.target.value).replace(/\D/g, '') })} invalid={invalid} aria-describedby={describedBy} readOnly={identityLocked} />
+              <Input
+                id={id}
+                ltr
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="۱۰ رقم"
+                value={p.nationalCode}
+                onChange={(e) => set({ nationalCode: toLatinDigits(e.target.value).replace(/\D/g, '') })}
+                invalid={invalid}
+                aria-describedby={describedBy}
+                readOnly={identityLocked}
+              />
             )}
           </Field>
         )}
@@ -132,7 +208,18 @@ export interface EduState {
 }
 export type EduErrors = Partial<Record<keyof EduState, string>>;
 
-export const emptyEdu: EduState = { studentStatus: null, facultyId: '', majorId: '', specializationId: '', degreeLevel: '', studentId: '', entryYear: '', universityName: '', facultyName: '', lastDegree: '' };
+export const emptyEdu: EduState = {
+  studentStatus: null,
+  facultyId: '',
+  majorId: '',
+  specializationId: '',
+  degreeLevel: '',
+  studentId: '',
+  entryYear: '',
+  universityName: '',
+  facultyName: '',
+  lastDegree: '',
+};
 
 export function eduFrom(e: Education | null): EduState {
   if (!e) return emptyEdu;
@@ -195,15 +282,27 @@ function specOptions(items: { id: string; nameFa: string }[]) {
 const STATUS_OPTIONS = (Object.keys(STUDENT_STATUS_LABEL) as StudentStatus[]).map((v) => ({ value: v, label: STUDENT_STATUS_LABEL[v] }));
 
 /** Returns whether the chosen major has specializations (the caller needs it for validation). */
-export function EducationFields({ value: e, onChange, errors, onSpecsKnown, entryYear }: { value: EduState; onChange: (e: EduState) => void; errors: EduErrors; onSpecsKnown?: (exist: boolean) => void; entryYear?: boolean }) {
+export function EducationFields({
+  value: e,
+  onChange,
+  errors,
+  onSpecsKnown,
+  entryYear,
+}: {
+  value: EduState;
+  onChange: (e: EduState) => void;
+  errors: EduErrors;
+  onSpecsKnown?: (exist: boolean) => void;
+  entryYear?: boolean;
+}) {
   const set = (patch: Partial<EduState>) => onChange({ ...e, ...patch });
   const tabriz = e.studentStatus === 'tabriz';
   const other = e.studentStatus === 'other_university';
   const student = tabriz || other;
 
-  const faculties = useList(tabriz ? ref.faculties : null, [tabriz]);
-  const majors = useList(tabriz ? (e.facultyId ? () => ref.facultyMajors(e.facultyId) : null) : other ? ref.majors : null, [tabriz, other, e.facultyId]);
-  const specs = useList(student && e.majorId ? () => ref.specializations(e.majorId) : null, [student, e.majorId]);
+  const faculties = useList<Faculty>(tabriz ? REF.faculties : null);
+  const majors = useList<Major>(tabriz ? (e.facultyId ? REF.facultyMajors(e.facultyId) : null) : other ? REF.majors : null);
+  const specs = useList<Specialization>(student && e.majorId ? REF.specializations(e.majorId) : null);
 
   useEffect(() => {
     if (!specs.loading) onSpecsKnown?.(specs.items.length > 0);
@@ -219,7 +318,9 @@ export function EducationFields({ value: e, onChange, errors, onSpecsKnown, entr
           value={e.studentStatus}
           options={STATUS_OPTIONS}
           invalid={!!errors.studentStatus}
-          onChange={(studentStatus) => onChange({ ...emptyEdu, studentStatus, lastDegree: e.lastDegree, degreeLevel: e.degreeLevel, studentId: e.studentId, entryYear: e.entryYear })}
+          onChange={(studentStatus) =>
+            onChange({ ...emptyEdu, studentStatus, lastDegree: e.lastDegree, degreeLevel: e.degreeLevel, studentId: e.studentId, entryYear: e.entryYear })
+          }
         />
       </FieldSet>
 
@@ -239,7 +340,14 @@ export function EducationFields({ value: e, onChange, errors, onSpecsKnown, entr
           </Field>
           <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="رشته‌های همین دانشکده">
             {({ id, invalid, describedBy }) => (
-              <Select id={id} value={e.majorId} invalid={invalid} disabled={!e.facultyId} aria-describedby={describedBy} onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}>
+              <Select
+                id={id}
+                value={e.majorId}
+                invalid={invalid}
+                disabled={!e.facultyId}
+                aria-describedby={describedBy}
+                onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}
+              >
                 <option value="">{!e.facultyId ? 'اول دانشکده رو انتخاب کن' : majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
                 {majors.items.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -256,7 +364,9 @@ export function EducationFields({ value: e, onChange, errors, onSpecsKnown, entr
         <>
           <div className={styles.grid2}>
             <Field label="نام دانشگاه" required error={errors.universityName}>
-              {({ id, invalid }) => <Input id={id} placeholder="مثلاً دانشگاه صنعتی سهند" value={e.universityName} onChange={(ev) => set({ universityName: ev.target.value })} invalid={invalid} />}
+              {({ id, invalid }) => (
+                <Input id={id} placeholder="مثلاً دانشگاه صنعتی سهند" value={e.universityName} onChange={(ev) => set({ universityName: ev.target.value })} invalid={invalid} />
+              )}
             </Field>
             <Field label="دانشکده" required error={errors.facultyName}>
               {({ id, invalid }) => <Input id={id} placeholder="نام دانشکده" value={e.facultyName} onChange={(ev) => set({ facultyName: ev.target.value })} invalid={invalid} />}
@@ -279,7 +389,13 @@ export function EducationFields({ value: e, onChange, errors, onSpecsKnown, entr
 
       {student && specs.items.length > 0 && (
         <FieldSet label="گرایش" required error={errors.specializationId}>
-          <Choices name="گرایش" value={e.specializationId || null} invalid={!!errors.specializationId} options={specOptions(specs.items)} onChange={(specializationId) => set({ specializationId })} />
+          <Choices
+            name="گرایش"
+            value={e.specializationId || null}
+            invalid={!!errors.specializationId}
+            options={specOptions(specs.items)}
+            onChange={(specializationId) => set({ specializationId })}
+          />
         </FieldSet>
       )}
 
@@ -402,11 +518,11 @@ const RES_OPTIONS = (Object.keys(RESIDENCY_LABEL) as Residency[]).map((v) => ({ 
 
 export function ResidenceFields({ value: r, onChange, errors, status }: { value: ResState; onChange: (r: ResState) => void; errors: ResErrors; status: StudentStatus | null }) {
   const set = (patch: Partial<ResState>) => onChange({ ...r, ...patch });
-  const provinces = useList(ref.provinces, []);
-  const cities = useList(r.provinceId ? () => ref.cities(r.provinceId) : null, [r.provinceId]);
+  const provinces = useList<Province>(REF.provinces);
+  const cities = useList<City>(r.provinceId ? REF.cities(r.provinceId) : null);
   const student = status !== 'not_student';
   const nonNative = student && r.residency === 'non_native';
-  const dorms = useList(nonNative && status === 'tabriz' ? ref.dormitories : null, [nonNative, status]);
+  const dorms = useList<Dormitory>(nonNative && status === 'tabriz' ? REF.dormitories : null);
 
   return (
     <div className={styles.stack}>
@@ -446,11 +562,33 @@ export function ResidenceFields({ value: r, onChange, errors, status }: { value:
       {needsAddress(r, status) && (student ? !!r.residency : true) && (
         <>
           <Field label="آدرس محل سکونت" required error={errors.address}>
-            {({ id, invalid }) => <Textarea id={id} rows={3} autoComplete="street-address" placeholder="خیابان، کوچه، پلاک، واحد" value={r.address} onChange={(e) => set({ address: e.target.value })} invalid={invalid} />}
+            {({ id, invalid }) => (
+              <Textarea
+                id={id}
+                rows={3}
+                autoComplete="street-address"
+                placeholder="خیابان، کوچه، پلاک، واحد"
+                value={r.address}
+                onChange={(e) => set({ address: e.target.value })}
+                invalid={invalid}
+              />
+            )}
           </Field>
           <div className={styles.grid2}>
             <Field label="کد پستی" required error={errors.postalCode}>
-              {({ id, invalid }) => <Input id={id} ltr inputMode="numeric" autoComplete="postal-code" maxLength={11} placeholder="۱۰ رقم" value={r.postalCode} onChange={(e) => set({ postalCode: e.target.value })} invalid={invalid} />}
+              {({ id, invalid }) => (
+                <Input
+                  id={id}
+                  ltr
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  maxLength={11}
+                  placeholder="۱۰ رقم"
+                  value={r.postalCode}
+                  onChange={(e) => set({ postalCode: e.target.value })}
+                  invalid={invalid}
+                />
+              )}
             </Field>
           </div>
         </>
@@ -460,17 +598,33 @@ export function ResidenceFields({ value: r, onChange, errors, status }: { value:
         <>
           {status === 'tabriz' ? (
             <FieldSet label="خوابگاه" required error={errors.dormitoryId}>
-              <Choices name="خوابگاه" value={r.dormitoryId || null} invalid={!!errors.dormitoryId} options={[...dorms.items.map((d) => ({ value: d.id, label: d.nameFa })), { value: 'other', label: 'سایر' }]} onChange={(dormitoryId) => set({ dormitoryId })} />
+              <Choices
+                name="خوابگاه"
+                value={r.dormitoryId || null}
+                invalid={!!errors.dormitoryId}
+                options={[...dorms.items.map((d) => ({ value: d.id, label: d.nameFa })), { value: 'other', label: 'سایر' }]}
+                onChange={(dormitoryId) => set({ dormitoryId })}
+              />
             </FieldSet>
           ) : null}
           {(status !== 'tabriz' || r.dormitoryId === 'other') && (
             <Field label={status === 'tabriz' ? 'نام خوابگاه' : 'خوابگاه'} required error={errors.dormitoryOther}>
-              {({ id, invalid }) => <Input id={id} placeholder={status === 'tabriz' ? 'نام خوابگاه رو بنویس' : 'نام خوابگاه دانشگاهت'} value={r.dormitoryOther} onChange={(e) => set({ dormitoryOther: e.target.value })} invalid={invalid} />}
+              {({ id, invalid }) => (
+                <Input
+                  id={id}
+                  placeholder={status === 'tabriz' ? 'نام خوابگاه رو بنویس' : 'نام خوابگاه دانشگاهت'}
+                  value={r.dormitoryOther}
+                  onChange={(e) => set({ dormitoryOther: e.target.value })}
+                  invalid={invalid}
+                />
+              )}
             </Field>
           )}
           <div className={styles.grid2}>
             <Field label="کد پستی یا کد صندوق پستی" required error={errors.postOrBox} hint="هر کدوم رو داری">
-              {({ id, invalid, describedBy }) => <Input id={id} ltr inputMode="numeric" value={r.postOrBox} onChange={(e) => set({ postOrBox: e.target.value })} invalid={invalid} aria-describedby={describedBy} />}
+              {({ id, invalid, describedBy }) => (
+                <Input id={id} ltr inputMode="numeric" value={r.postOrBox} onChange={(e) => set({ postOrBox: e.target.value })} invalid={invalid} aria-describedby={describedBy} />
+              )}
             </Field>
           </div>
         </>

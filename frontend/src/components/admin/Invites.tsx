@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { has } from '@/lib/admin';
@@ -17,6 +17,7 @@ import { AdminHead } from './AdminShell';
 import { Failed } from './Failed';
 import { UsersTabs, type RoleRow } from './Users';
 import a from './admin.module.css';
+import { useAll, useApi } from '@/lib/query';
 
 interface Invite {
   id: string;
@@ -46,25 +47,16 @@ const state = (i: Invite): ['accepted' | 'pending' | 'expired', string, 'ok' | '
  */
 export function Invites() {
   const toast = useToast();
-  const [data, setData] = useState<Page | null>(null);
-  const [roles, setRoles] = useState<RoleRow[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [cancel, setCancel] = useState<Invite | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const [inv, r] = await Promise.all([api<Page>(`/admin/invites?page=${page}&pageSize=20`), api<RoleRow[]>('/admin/roles')]);
-      setData(inv);
-      setRoles(r);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page]);
-  useEffect(() => void load(), [load]);
+  const invitesQ = useApi<Page>(`/admin/invites?page=${page}&pageSize=20`, { keep: true });
+  const rolesQ = useApi<RoleRow[]>('/admin/roles');
+  const { failed, reload: load } = useAll(invitesQ, rolesQ);
+  const data = invitesQ.data;
+  const roles = rolesQ.data;
 
   const doCancel = async () => {
     if (!cancel) return;
@@ -136,7 +128,11 @@ export function Invites() {
                         </td>
                         <td className={a.num} title={formatDateTime(i.createdAt)}>
                           {timeAgo(i.createdAt)}
-                          {i.invitedBy2 && <div className={a.small}>توسط {i.invitedBy2.firstNameFa} {i.invitedBy2.lastNameFa}</div>}
+                          {i.invitedBy2 && (
+                            <div className={a.small}>
+                              توسط {i.invitedBy2.firstNameFa} {i.invitedBy2.lastNameFa}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <Pill tone={tone}>{label}</Pill>
@@ -204,7 +200,6 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
   const [phone, setPhone] = useState('');
   const [headline, setHeadline] = useState('');
   const [bio, setBio] = useState('');
-  const [courses, setCourses] = useState<{ id: string; titleFa: string }[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [bad, setBad] = useState<{ name?: string; phone?: string; headline?: string }>({});
   const [err, setErr] = useState<string | null>(null);
@@ -214,10 +209,9 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
   const canSpeaker = has(user, 'events.manage', 'courses.manage', 'content.manage');
   const canCourses = has(user, 'courses.manage');
 
-  useEffect(() => {
-    if (!instructor || !canCourses || courses) return;
-    api<{ items: { id: string; titleFa: string }[] }>('/admin/courses?pageSize=100').then((r) => setCourses(r.items), () => setCourses([]));
-  }, [instructor, canCourses, courses]);
+  // the courses an invited instructor can be put on (only for someone who manages courses); none if it fails
+  const coursesQ = useApi<{ items: { id: string; titleFa: string }[] }>(instructor && canCourses ? '/admin/courses?pageSize=100' : null);
+  const courses = coursesQ.failed ? [] : (coursesQ.data?.items ?? null);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -255,12 +249,7 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
 
   if (link)
     return (
-      <Modal
-        open
-        onClose={onClose}
-        title="دعوت‌نامه فرستاده شد"
-        footer={<Button onClick={onClose}>باشه</Button>}
-      >
+      <Modal open onClose={onClose} title="دعوت‌نامه فرستاده شد" footer={<Button onClick={onClose}>باشه</Button>}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <p>لینک با پیامک به {name} رسید. اگه پیامک نرسید، همین لینک رو خودت براش بفرست؛ فقط همین یک بار نشون داده می‌شه و ۷ روز اعتبار داره.</p>
           <div style={{ display: 'flex', gap: 8 }}>
@@ -268,7 +257,10 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
             <Button
               variant="secondary"
               onClick={() => {
-                void navigator.clipboard?.writeText(link).then(() => toast.ok('لینک کپی شد'), () => {});
+                void navigator.clipboard?.writeText(link).then(
+                  () => toast.ok('لینک کپی شد'),
+                  () => {},
+                );
               }}
             >
               <Icon name="copy" size={15} />
@@ -304,7 +296,19 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
             {({ id, invalid }) => <Input id={id} invalid={invalid} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}
           </Field>
           <Field label="شمارهٔ موبایل" required error={bad.phone} hint="لینک دعوت با پیامک ارسال می‌شه">
-            {({ id, describedBy, invalid }) => <Input id={id} ltr inputMode="tel" placeholder="0912 000 0000" aria-describedby={describedBy} invalid={invalid} value={phone} maxLength={14} onChange={(e) => setPhone(e.target.value)} />}
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                ltr
+                inputMode="tel"
+                placeholder="0912 000 0000"
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={phone}
+                maxLength={14}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            )}
           </Field>
         </div>
         <Field label="نقش" required>
@@ -323,9 +327,7 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
             <Field label="عنوان نمایشی" hint="زیر اسم مدرس توی صفحهٔ دوره؛ مثلاً «عضو هیئت علمی دانشکدهٔ برق»" error={bad.headline}>
               {({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} value={headline} maxLength={200} onChange={(e) => setHeadline(e.target.value)} />}
             </Field>
-            <Field label="بیوگرافی کوتاه">
-              {({ id }) => <Textarea id={id} rows={3} maxLength={5000} value={bio} onChange={(e) => setBio(e.target.value)} />}
-            </Field>
+            <Field label="بیوگرافی کوتاه">{({ id }) => <Textarea id={id} rows={3} maxLength={5000} value={bio} onChange={(e) => setBio(e.target.value)} />}</Field>
             {canCourses && (
               <FieldSet label="دوره‌هایی که می‌تونه ویرایش کنه" hint="بعداً از صفحهٔ هر دوره هم قابل تغییره">
                 {!courses ? (
@@ -335,7 +337,18 @@ function InviteModal({ roles, onClose, onSent }: { roles: RoleRow[]; onClose: ()
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 180, overflowY: 'auto' }}>
                     {courses.map((c) => (
-                      <Checkbox key={c.id} checked={picked.has(c.id)} onChange={(v) => setPicked((s) => { const n = new Set(s); if (v) n.add(c.id); else n.delete(c.id); return n; })}>
+                      <Checkbox
+                        key={c.id}
+                        checked={picked.has(c.id)}
+                        onChange={(v) =>
+                          setPicked((s) => {
+                            const n = new Set(s);
+                            if (v) n.add(c.id);
+                            else n.delete(c.id);
+                            return n;
+                          })
+                        }
+                      >
                         {c.titleFa}
                       </Checkbox>
                     ))}

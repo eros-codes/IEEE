@@ -13,14 +13,39 @@ import { AdminEventsQuery, EventDto, EventSpeakersDto, EventSponsorsDto, EventSt
 import { occupied } from './seats';
 
 const LIST = {
-  id: true, slug: true, eventType: true, titleFa: true, titleEn: true, summaryFa: true, summaryEn: true, level: true, coverUrl: true,
-  venueFa: true, venueEn: true, isOnline: true, startsAt: true, endsAt: true, registrationOpensAt: true, registrationClosesAt: true,
-  capacity: true, hasWaitlist: true, price: true, memberPrice: true, isTeamBased: true, hasCertificate: true, isFeatured: true, status: true,
+  id: true,
+  slug: true,
+  eventType: true,
+  titleFa: true,
+  titleEn: true,
+  summaryFa: true,
+  summaryEn: true,
+  level: true,
+  coverUrl: true,
+  venueFa: true,
+  venueEn: true,
+  isOnline: true,
+  startsAt: true,
+  endsAt: true,
+  registrationOpensAt: true,
+  registrationClosesAt: true,
+  capacity: true,
+  hasWaitlist: true,
+  price: true,
+  memberPrice: true,
+  isTeamBased: true,
+  hasCertificate: true,
+  isFeatured: true,
+  status: true,
 } satisfies Prisma.EventSelect;
 type Row = Prisma.EventGetPayload<{ select: typeof LIST }>;
 
 /** Registration state shown on cards and the event page. */
-export function regState(e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist'>, taken: number, now = new Date()) {
+export function regState(
+  e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist'>,
+  taken: number,
+  now = new Date(),
+) {
   const closesAt = e.registrationClosesAt ?? e.startsAt;
   const seatsLeft = e.capacity === null ? null : Math.max(0, e.capacity - taken);
   let state: 'cancelled' | 'ended' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open' = 'open';
@@ -34,7 +59,12 @@ export function regState(e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'regist
 
 @Injectable()
 export class EventsService {
-  constructor(private prisma: PrismaService, private access: EventAccess, private audit: AuditService, private sms: SmsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private access: EventAccess,
+    private audit: AuditService,
+    private sms: SmsService,
+  ) {}
 
   // ───────── public ─────────
   async listPublic(q: PublicEventsQuery) {
@@ -52,18 +82,39 @@ export class EventsService {
       this.prisma.event.findMany({ where, select: LIST, orderBy: { startsAt: when === 'past' ? 'desc' : 'asc' }, ...pageArgs(q) }),
       this.prisma.event.count({ where }),
     ]);
-    const taken = await occupied(this.prisma, rows.map((r) => r.id));
-    return paged(rows.map((r) => ({ ...r, registration: regState(r, taken.get(r.id) ?? 0, now) })), total, q);
+    const taken = await occupied(
+      this.prisma,
+      rows.map((r) => r.id),
+    );
+    return paged(
+      rows.map((r) => ({ ...r, registration: regState(r, taken.get(r.id) ?? 0, now) })),
+      total,
+      q,
+    );
   }
 
   async getPublic(slug: string, viewer?: AuthUser) {
     const e = await this.prisma.event.findFirst({
       where: { slug, status: { in: ['published', 'cancelled'] } },
       select: {
-        ...LIST, outcomesFa: true, outcomesEn: true, descriptionFa: true, descriptionEn: true, onlineLink: true, submissionsCloseAt: true,
-        minTeamSize: true, maxTeamSize: true, certificateMinAttendance: true,
-        eventSessions: { orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }], select: { id: true, titleFa: true, titleEn: true, sessionType: true, startsAt: true, endsAt: true, venueFa: true, venueEn: true, onlineLink: true } },
-        eventSpeakers: { orderBy: { sortOrder: 'asc' }, select: { role: true, sessionId: true, speaker: { select: { id: true, fullNameFa: true, fullNameEn: true, headlineFa: true, headlineEn: true, photoUrl: true } } } },
+        ...LIST,
+        outcomesFa: true,
+        outcomesEn: true,
+        descriptionFa: true,
+        descriptionEn: true,
+        onlineLink: true,
+        submissionsCloseAt: true,
+        minTeamSize: true,
+        maxTeamSize: true,
+        certificateMinAttendance: true,
+        eventSessions: {
+          orderBy: [{ startsAt: 'asc' }, { sortOrder: 'asc' }],
+          select: { id: true, titleFa: true, titleEn: true, sessionType: true, startsAt: true, endsAt: true, venueFa: true, venueEn: true, onlineLink: true },
+        },
+        eventSpeakers: {
+          orderBy: { sortOrder: 'asc' },
+          select: { role: true, sessionId: true, speaker: { select: { id: true, fullNameFa: true, fullNameEn: true, headlineFa: true, headlineEn: true, photoUrl: true } } },
+        },
         eventSponsors: { select: { tier: true, sponsor: { select: { id: true, nameFa: true, nameEn: true, logoUrl: true, website: true } } } },
         eventFormFields: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, labelFa: true, labelEn: true, fieldType: true, options: true, isRequired: true } },
       },
@@ -71,7 +122,10 @@ export class EventsService {
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     const taken = (await occupied(this.prisma, [e.id])).get(e.id) ?? 0;
     const mine = viewer
-      ? await this.prisma.eventRegistration.findUnique({ where: { eventId_userId: { eventId: e.id, userId: viewer.id } }, select: { id: true, status: true, holdExpiresAt: true, amount: true, teamId: true } })
+      ? await this.prisma.eventRegistration.findUnique({
+          where: { eventId_userId: { eventId: e.id, userId: viewer.id } },
+          select: { id: true, status: true, holdExpiresAt: true, amount: true, teamId: true },
+        })
       : null;
     const confirmed = mine?.status === 'confirmed';
     const { onlineLink, eventSessions, eventFormFields, eventSpeakers, eventSponsors, ...rest } = e;
@@ -89,14 +143,20 @@ export class EventsService {
 
   // ───────── admin ─────────
   async listAdmin(u: AuthUser, q: AdminEventsQuery) {
-    const where: Prisma.EventWhereInput = { AND: [this.access.manageableWhere(u), { status: q.status, eventType: q.type }, q.q ? { titleFa: { contains: q.q, mode: 'insensitive' } } : {}] };
+    const where: Prisma.EventWhereInput = {
+      AND: [this.access.manageableWhere(u), { status: q.status, eventType: q.type }, q.q ? { titleFa: { contains: q.q, mode: 'insensitive' } } : {}],
+    };
     const [rows, total] = await Promise.all([
       this.prisma.event.findMany({ where, select: { ...LIST, createdAt: true }, orderBy: { startsAt: 'desc' }, ...pageArgs(q) }),
       this.prisma.event.count({ where }),
     ]);
     const ids = rows.map((r) => r.id);
     const counts = await this.prisma.eventRegistration.groupBy({ by: ['eventId', 'status'], where: { eventId: { in: ids } }, _count: { _all: true } });
-    return paged(rows.map((r) => ({ ...r, registrations: Object.fromEntries(counts.filter((c) => c.eventId === r.id).map((c) => [c.status, c._count._all])) })), total, q);
+    return paged(
+      rows.map((r) => ({ ...r, registrations: Object.fromEntries(counts.filter((c) => c.eventId === r.id).map((c) => [c.status, c._count._all])) })),
+      total,
+      q,
+    );
   }
 
   async getAdmin(u: AuthUser, id: bigint) {
@@ -137,19 +197,51 @@ export class EventsService {
     const starts = new Date(Math.min(...d.sessions.map((s) => s.startsAt.getTime())));
     const ends = new Date(Math.max(...d.sessions.map((s) => s.endsAt.getTime())));
     return {
-      eventType: d.eventType, titleFa: d.titleFa, titleEn: d.titleEn ?? null, summaryFa: d.summaryFa ?? null, summaryEn: d.summaryEn ?? null, level: d.level ?? null,
-      outcomesFa: d.outcomesFa ?? null, outcomesEn: d.outcomesEn ?? null,
-      descriptionFa: d.descriptionFa ? sanitizeBody(d.descriptionFa) : null, descriptionEn: d.descriptionEn ? sanitizeBody(d.descriptionEn) : null,
-      coverUrl: d.coverUrl ?? null, venueFa: d.venueFa ?? null, venueEn: d.venueEn ?? null, isOnline: d.isOnline ?? false, onlineLink: d.onlineLink ?? null,
-      startsAt: starts, endsAt: ends, registrationOpensAt: d.registrationOpensAt ?? null, registrationClosesAt: d.registrationClosesAt ?? null, submissionsCloseAt: d.submissionsCloseAt ?? null,
-      capacity: d.capacity ?? null, hasWaitlist: d.hasWaitlist ?? false, price: d.price ?? 0n, memberPrice: d.memberPrice ?? null,
-      isTeamBased: d.isTeamBased ?? false, minTeamSize: d.isTeamBased ? d.minTeamSize! : null, maxTeamSize: d.isTeamBased ? d.maxTeamSize! : null,
-      hasCertificate: d.hasCertificate ?? false, certificateMinAttendance: d.certificateMinAttendance ?? null, isFeatured: d.isFeatured ?? false,
+      eventType: d.eventType,
+      titleFa: d.titleFa,
+      titleEn: d.titleEn ?? null,
+      summaryFa: d.summaryFa ?? null,
+      summaryEn: d.summaryEn ?? null,
+      level: d.level ?? null,
+      outcomesFa: d.outcomesFa ?? null,
+      outcomesEn: d.outcomesEn ?? null,
+      descriptionFa: d.descriptionFa ? sanitizeBody(d.descriptionFa) : null,
+      descriptionEn: d.descriptionEn ? sanitizeBody(d.descriptionEn) : null,
+      coverUrl: d.coverUrl ?? null,
+      venueFa: d.venueFa ?? null,
+      venueEn: d.venueEn ?? null,
+      isOnline: d.isOnline ?? false,
+      onlineLink: d.onlineLink ?? null,
+      startsAt: starts,
+      endsAt: ends,
+      registrationOpensAt: d.registrationOpensAt ?? null,
+      registrationClosesAt: d.registrationClosesAt ?? null,
+      submissionsCloseAt: d.submissionsCloseAt ?? null,
+      capacity: d.capacity ?? null,
+      hasWaitlist: d.hasWaitlist ?? false,
+      price: d.price ?? 0n,
+      memberPrice: d.memberPrice ?? null,
+      isTeamBased: d.isTeamBased ?? false,
+      minTeamSize: d.isTeamBased ? d.minTeamSize! : null,
+      maxTeamSize: d.isTeamBased ? d.maxTeamSize! : null,
+      hasCertificate: d.hasCertificate ?? false,
+      certificateMinAttendance: d.certificateMinAttendance ?? null,
+      isFeatured: d.isFeatured ?? false,
     };
   }
 
   private sessionData(s: EventDto['sessions'][number], i: number) {
-    return { titleFa: s.titleFa ?? null, titleEn: s.titleEn ?? null, sessionType: s.sessionType ?? 'session', startsAt: s.startsAt, endsAt: s.endsAt, venueFa: s.venueFa ?? null, venueEn: s.venueEn ?? null, onlineLink: s.onlineLink ?? null, sortOrder: i };
+    return {
+      titleFa: s.titleFa ?? null,
+      titleEn: s.titleEn ?? null,
+      sessionType: s.sessionType ?? 'session',
+      startsAt: s.startsAt,
+      endsAt: s.endsAt,
+      venueFa: s.venueFa ?? null,
+      venueEn: s.venueEn ?? null,
+      onlineLink: s.onlineLink ?? null,
+      sortOrder: i,
+    };
   }
 
   /** events.manage_own creators become the event's manager. */
@@ -158,7 +250,13 @@ export class EventsService {
     const slug = d.slug ?? (await uniqueSlug(d.titleEn || d.titleFa, async (s) => !!(await this.prisma.event.findUnique({ where: { slug: s } })), 'event'));
     if (d.slug && (await this.prisma.event.findUnique({ where: { slug } }))) throw badRequest('slug_taken', 'این نامک قبلاً استفاده شده است');
     const e = await this.prisma.event.create({
-      data: { ...this.eventData(d), slug, createdBy: u.id, eventSessions: { create: d.sessions.map((s, i) => this.sessionData(s, i)) }, eventStaffs: { create: [{ userId: u.id, staffRole: 'manager' }] } },
+      data: {
+        ...this.eventData(d),
+        slug,
+        createdBy: u.id,
+        eventSessions: { create: d.sessions.map((s, i) => this.sessionData(s, i)) },
+        eventStaffs: { create: [{ userId: u.id, staffRole: 'manager' }] },
+      },
     });
     await this.audit.log({ actorId: u.id, action: 'event.create', entityType: 'events', entityId: e.id });
     return this.getAdmin(u, e.id);
@@ -174,7 +272,8 @@ export class EventsService {
     for (const s of d.sessions) if (s.id && !cur.eventSessions.some((c) => c.id === s.id)) throw badRequest('bad_session', 'جلسه متعلق به این رویداد نیست');
     const drop = cur.eventSessions.filter((c) => !keep.has(c.id.toString()));
     if (drop.some((c) => c._count.sessionAttendances > 0)) throw badRequest('session_has_attendance', 'جلسه‌ای که حضور و غیاب دارد حذف نمی‌شود');
-    if (cur.isTeamBased !== (d.isTeamBased ?? false) && (await this.prisma.eventRegistration.count({ where: { eventId: id } }))) throw badRequest('has_registrations', 'بعد از ثبت‌نام، تیمی‌بودن رویداد عوض نمی‌شود');
+    if (cur.isTeamBased !== (d.isTeamBased ?? false) && (await this.prisma.eventRegistration.count({ where: { eventId: id } })))
+      throw badRequest('has_registrations', 'بعد از ثبت‌نام، تیمی‌بودن رویداد عوض نمی‌شود');
     await this.prisma.$transaction(async (tx) => {
       await tx.eventSpeaker.updateMany({ where: { sessionId: { in: drop.map((s) => s.id) } }, data: { sessionId: null } });
       await tx.eventSession.deleteMany({ where: { id: { in: drop.map((s) => s.id) } } });
@@ -194,14 +293,19 @@ export class EventsService {
     const cur = await this.prisma.event.findUniqueOrThrow({ where: { id } });
     if (cur.status === d.status) return { ok: true };
     if (cur.status === 'cancelled') throw badRequest('event_cancelled', 'رویداد لغوشده دوباره فعال نمی‌شود؛ رویداد جدید بسازید');
-    if (d.status === 'draft' && (await this.prisma.eventRegistration.count({ where: { eventId: id, status: { not: 'cancelled' } } }))) throw badRequest('has_registrations', 'رویداد ثبت‌نامی دارد؛ به پیش‌نویس برنمی‌گردد');
+    if (d.status === 'draft' && (await this.prisma.eventRegistration.count({ where: { eventId: id, status: { not: 'cancelled' } } })))
+      throw badRequest('has_registrations', 'رویداد ثبت‌نامی دارد؛ به پیش‌نویس برنمی‌گردد');
     await this.prisma.event.update({ where: { id }, data: { status: d.status, updatedAt: new Date() } });
     if (d.status === 'cancelled') {
       const regs = await this.prisma.eventRegistration.findMany({ where: { eventId: id, status: { not: 'cancelled' } }, select: { user: { select: { phone: true } } } });
       const text = d.message ?? `رویداد «${cur.titleFa}» لغو شد. ${cur.price > 0n ? 'برای بازگشت وجه با ما در تماس باشید.' : ''}`;
-      for (const r of regs) await this.sms.sendText(r.user.phone, text);
+      // one by one would keep the organizer waiting for hundreds of SMS: with Redis these are only queued
+      for (const r of regs) await this.sms.notify(r.user.phone, text);
       // paid registrations stay confirmed until finance refunds them (refund cancels the seat)
-      await this.prisma.eventRegistration.updateMany({ where: { eventId: id, status: { in: ['waitlisted', 'pending_payment'] } }, data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null } });
+      await this.prisma.eventRegistration.updateMany({
+        where: { eventId: id, status: { in: ['waitlisted', 'pending_payment'] } },
+        data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null },
+      });
     }
     await this.audit.log({ actorId: u.id, action: `event.${d.status}`, entityType: 'events', entityId: id });
     return { ok: true };
@@ -219,7 +323,9 @@ export class EventsService {
     }
     await this.prisma.$transaction([
       this.prisma.eventSpeaker.deleteMany({ where: { eventId: id } }),
-      this.prisma.eventSpeaker.createMany({ data: d.items.map((it, i) => ({ eventId: id, speakerId: it.speakerId, role: it.role ?? 'speaker', sessionId: it.sessionId ?? null, sortOrder: i })) }),
+      this.prisma.eventSpeaker.createMany({
+        data: d.items.map((it, i) => ({ eventId: id, speakerId: it.speakerId, role: it.role ?? 'speaker', sessionId: it.sessionId ?? null, sortOrder: i })),
+      }),
     ]);
     return { ok: true };
   }
@@ -229,14 +335,20 @@ export class EventsService {
     const ids = [...new Set(d.items.map((i) => i.userId.toString()))];
     if (ids.length !== d.items.length) throw badRequest('duplicate_staff', 'یک نفر دو بار آمده');
     if ((await this.prisma.user.count({ where: { id: { in: ids.map(BigInt) } } })) !== ids.length) throw badRequest('unknown_user', 'کاربر پیدا نشد');
-    await this.prisma.$transaction([this.prisma.eventStaff.deleteMany({ where: { eventId: id } }), this.prisma.eventStaff.createMany({ data: d.items.map((i) => ({ eventId: id, userId: i.userId, staffRole: i.staffRole })) })]);
+    await this.prisma.$transaction([
+      this.prisma.eventStaff.deleteMany({ where: { eventId: id } }),
+      this.prisma.eventStaff.createMany({ data: d.items.map((i) => ({ eventId: id, userId: i.userId, staffRole: i.staffRole })) }),
+    ]);
     await this.audit.log({ actorId: u.id, action: 'event.staff', entityType: 'event_staff', entityId: id, details: { staff: d.items.map((i) => `${i.userId}:${i.staffRole}`) } });
     return { ok: true };
   }
 
   async setSponsors(u: AuthUser, id: bigint, d: EventSponsorsDto) {
     await this.access.assertManage(u, id);
-    await this.prisma.$transaction([this.prisma.eventSponsor.deleteMany({ where: { eventId: id } }), this.prisma.eventSponsor.createMany({ data: d.items.map((i) => ({ eventId: id, sponsorId: i.sponsorId, tier: i.tier ?? null })) })]);
+    await this.prisma.$transaction([
+      this.prisma.eventSponsor.deleteMany({ where: { eventId: id } }),
+      this.prisma.eventSponsor.createMany({ data: d.items.map((i) => ({ eventId: id, sponsorId: i.sponsorId, tier: i.tier ?? null })) }),
+    ]);
     return { ok: true };
   }
 
@@ -254,7 +366,14 @@ export class EventsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.eventFormField.deleteMany({ where: { id: { in: drop.map((c) => c.id) } } });
       for (const [i, f] of d.items.entries()) {
-        const data = { labelFa: f.labelFa, labelEn: f.labelEn ?? null, fieldType: f.fieldType, options: f.options?.length ? JSON.stringify(f.options) : null, isRequired: f.isRequired ?? false, sortOrder: i };
+        const data = {
+          labelFa: f.labelFa,
+          labelEn: f.labelEn ?? null,
+          fieldType: f.fieldType,
+          options: f.options?.length ? JSON.stringify(f.options) : null,
+          isRequired: f.isRequired ?? false,
+          sortOrder: i,
+        };
         if (f.id) await tx.eventFormField.update({ where: { id: f.id }, data });
         else await tx.eventFormField.create({ data: { ...data, eventId: id } });
       }

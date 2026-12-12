@@ -1,9 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { api } from '@/lib/api';
 import type { MyCourse, MyRegistration } from '@/lib/content-types';
 import { learnHref } from '@/lib/courses';
 import { REG_STATUS_LABEL, eventHref } from '@/lib/events';
@@ -13,6 +11,8 @@ import { Icon } from '../ui/Icon';
 import { ProgressRing } from '../courses/ProgressRing';
 import { PageHead, Panel } from './AccountShell';
 import styles from './Dashboard.module.css';
+import { useApi } from '@/lib/query';
+import { useNow } from '@/lib/hooks';
 
 /**
  * The dashboard: the next events this person is registered for, the courses they are in the middle of,
@@ -20,33 +20,45 @@ import styles from './Dashboard.module.css';
  */
 export function Dashboard() {
   const { user } = useAuth();
-  const [next, setNext] = useState<MyRegistration[] | null>(null);
-  const [learning, setLearning] = useState<MyCourse[] | null>(null);
-  useEffect(() => {
-    if (!user) return;
-    api<MyRegistration[]>('/me/registrations')
-      .then((list) => {
-        const now = Date.now();
-        setNext(
-          list
-            .filter((r) => r.status !== 'cancelled' && new Date(r.event.endsAt).getTime() > now)
-            .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt))
-            .slice(0, 3),
-        );
-      })
-      .catch(() => setNext([]));
-    api<MyCourse[]>('/me/courses')
-      .then((list) => setLearning(list.filter((c) => c.status === 'active' && !c.completedAt && c.lessonsTotal > 0).slice(0, 3)))
-      .catch(() => setLearning([]));
-  }, [user]);
+  // the same cached lists as «رویدادهای من» and «دوره‌های من»; a failure just hides the section
+  const regs = useApi<MyRegistration[]>(user ? '/me/registrations' : null);
+  const mine = useApi<MyCourse[]>(user ? '/me/courses' : null);
+  const now = useNow(60_000);
+  const next = regs.failed
+    ? []
+    : regs.data && now !== null
+      ? regs.data
+          .filter((r) => r.status !== 'cancelled' && new Date(r.event.endsAt).getTime() > now)
+          .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt))
+          .slice(0, 3)
+      : null;
+  const learning = mine.failed ? [] : (mine.data?.filter((c) => c.status === 'active' && !c.completedAt && c.lessonsTotal > 0).slice(0, 3) ?? null);
   if (!user) return null;
   const todo: { icon: 'user' | 'mail' | 'users' | 'shield'; title: string; text: string; href: string; cta: string }[] = [];
   if (!user.profileCompletedAt)
-    todo.push({ icon: 'user', title: 'پروفایلت کامل نیست', text: 'برای ثبت‌نام در رویدادها و درخواست عضویت، اطلاعات تحصیلی و محل سکونت لازمه.', href: '/signup', cta: 'تکمیل پروفایل' });
+    todo.push({
+      icon: 'user',
+      title: 'پروفایلت کامل نیست',
+      text: 'برای ثبت‌نام در رویدادها و درخواست عضویت، اطلاعات تحصیلی و محل سکونت لازمه.',
+      href: '/signup',
+      cta: 'تکمیل پروفایل',
+    });
   if (user.email && !user.emailVerifiedAt)
-    todo.push({ icon: 'mail', title: 'ایمیلت هنوز تأیید نشده', text: 'گواهی‌ها و اطلاعیه‌ها به ایمیل میاد؛ با یه کد تأییدش کن.', href: '/account/profile#security', cta: 'تأیید ایمیل' });
+    todo.push({
+      icon: 'mail',
+      title: 'ایمیلت هنوز تأیید نشده',
+      text: 'گواهی‌ها و اطلاعیه‌ها به ایمیل میاد؛ با یه کد تأییدش کن.',
+      href: '/account/profile#security',
+      cta: 'تأیید ایمیل',
+    });
   if (!user.membership || user.membership.status === 'rejected')
-    todo.push({ icon: 'users', title: 'عضو شاخه شو', text: 'عضویت رایگانه: تخفیف دوره‌ها، ثبت‌نام زودتر در رویدادها و حق رأی در انتخابات.', href: '/account/membership', cta: 'درخواست عضویت' });
+    todo.push({
+      icon: 'users',
+      title: 'عضو شاخه شو',
+      text: 'عضویت رایگانه: تخفیف دوره‌ها، ثبت‌نام زودتر در رویدادها و حق رأی در انتخابات.',
+      href: '/account/membership',
+      cta: 'درخواست عضویت',
+    });
   if (!user.hasPassword)
     todo.push({ icon: 'shield', title: 'رمز عبور نداری', text: 'اختیاریه؛ با رمز عبور بدون پیامک هم می‌تونی وارد بشی.', href: '/account/profile#security', cta: 'گذاشتن رمز' });
 
@@ -125,7 +137,8 @@ export function Dashboard() {
       ) : (
         <Panel>
           <p>
-            همه‌چیز آماده‌ست. <Link href="/events">رویدادهای این ترم</Link> و <Link href="/courses">دوره‌های ویدیویی</Link> رو ببین؛ گواهی‌هات توی <Link href="/account/certificates">گواهی‌ها</Link> جمع می‌شن.
+            همه‌چیز آماده‌ست. <Link href="/events">رویدادهای این ترم</Link> و <Link href="/courses">دوره‌های ویدیویی</Link> رو ببین؛ گواهی‌هات توی{' '}
+            <Link href="/account/certificates">گواهی‌ها</Link> جمع می‌شن.
           </p>
         </Panel>
       )}

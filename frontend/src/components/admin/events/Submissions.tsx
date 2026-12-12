@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv } from '@/lib/admin';
 import { SUBMISSION_LABEL, SUBMISSION_TONE, type AdminEvent, type AdminSubmission, type SubmissionStatus } from '@/lib/admin-events';
@@ -15,6 +15,7 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { EventFrame } from './EventFrame';
 import styles from './Submissions.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 const TABS: { value: SubmissionStatus | ''; label: string }[] = [
   { value: '', label: 'همه' },
@@ -23,8 +24,11 @@ const TABS: { value: SubmissionStatus | ''; label: string }[] = [
   { value: 'rejected', label: 'رد شده' },
 ];
 
+const submissionsPath = (eventId: string) => `/admin/events/${eventId}/submissions`;
+
 export function Submissions({ id }: { id: string }) {
-  const [list, setList] = useState<AdminSubmission[] | null>(null);
+  // the same cached list the review below shows (one request), for the CSV button in the header
+  const list = useApi<AdminSubmission[]>(submissionsPath(id)).data;
   return (
     <EventFrame
       id={id}
@@ -39,7 +43,17 @@ export function Submissions({ id }: { id: string }) {
             list &&
             downloadCsv(`submissions-${e.slug}`, [
               ['عنوان', 'نویسنده‌ها', 'ارسال‌کننده', 'موبایل', 'ایمیل', 'تاریخ ارسال', 'وضعیت', 'یادداشت داوری', 'فایل'],
-              ...list.map((s) => [s.title, s.authors, `${s.user.firstNameFa} ${s.user.lastNameFa}`, s.user.phone, s.user.email, toLatinDigits(formatJalali(s.createdAt)), SUBMISSION_LABEL[s.status], s.reviewNote, s.fileUrl]),
+              ...list.map((s) => [
+                s.title,
+                s.authors,
+                `${s.user.firstNameFa} ${s.user.lastNameFa}`,
+                s.user.phone,
+                s.user.email,
+                toLatinDigits(formatJalali(s.createdAt)),
+                SUBMISSION_LABEL[s.status],
+                s.reviewNote,
+                s.fileUrl,
+              ]),
             ])
           }
         >
@@ -48,40 +62,30 @@ export function Submissions({ id }: { id: string }) {
         </Button>
       )}
     >
-      {(e) => <Review event={e} onList={setList} />}
+      {(e) => <Review event={e} />}
     </EventFrame>
   );
 }
 
 /** Abstracts and posters sent through the event's call: read each one, accept or reject it (the author gets an SMS). */
-function Review({ event, onList }: { event: AdminEvent; onList: (l: AdminSubmission[]) => void }) {
+function Review({ event }: { event: AdminEvent }) {
   const toast = useToast();
-  const [all, setAll] = useState<AdminSubmission[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [tab, setTab] = useState<SubmissionStatus | ''>('submitted');
   const [sel, setSel] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<'accepted' | 'rejected' | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const r = await api<AdminSubmission[]>(`/admin/events/${event.id}/submissions`);
-      setAll(r);
-      onList(r);
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [event.id, onList]);
-  useEffect(() => void load(), [load]);
+  const { data: all, failed, reload: load } = useApi<AdminSubmission[]>(submissionsPath(event.id));
 
   const visible = (all ?? []).filter((s) => (tab ? s.status === tab : s.status !== 'withdrawn'));
   const current = visible.find((s) => s.id === sel) ?? visible[0] ?? null;
-  useEffect(() => {
+  // the note box shows the chosen submission's saved note: again when another one is chosen or the note changed
+  // (a string key: it changes exactly when the chosen id or its saved note does)
+  useAdopt(JSON.stringify([current?.id ?? null, current?.reviewNote ?? null]), () => {
     setNote(current?.reviewNote ?? '');
     setErr(null);
-  }, [current?.id, current?.reviewNote]);
+  });
 
   const decide = async (status: 'accepted' | 'rejected') => {
     if (!current) return;
@@ -152,7 +156,8 @@ function Review({ event, onList }: { event: AdminEvent; onList: (l: AdminSubmiss
                 <div>
                   <h2 id="sub-t">{current.title}</h2>
                   <p className={a.small}>
-                    {current.authors ? `${current.authors} · ` : ''}ارسال {current.user.firstNameFa} {current.user.lastNameFa} (<span className="ltr">{current.user.phone}</span>) · {formatDateTime(current.createdAt)}
+                    {current.authors ? `${current.authors} · ` : ''}ارسال {current.user.firstNameFa} {current.user.lastNameFa} (<span className="ltr">{current.user.phone}</span>) ·{' '}
+                    {formatDateTime(current.createdAt)}
                   </p>
                 </div>
                 <Pill tone={SUBMISSION_TONE[current.status]}>{SUBMISSION_LABEL[current.status]}</Pill>
@@ -175,7 +180,8 @@ function Review({ event, onList }: { event: AdminEvent; onList: (l: AdminSubmiss
                   {current.reviewedAt && (
                     <p className={a.small}>
                       {current.status === 'accepted' ? 'پذیرفته' : 'رد'} شده
-                      {current.reviewedBy2 ? ` توسط ${current.reviewedBy2.firstNameFa} ${current.reviewedBy2.lastNameFa}` : ''} — {formatDateTime(current.reviewedAt)}. می‌تونی تصمیم رو عوض کنی؛ پیامک دوباره فرستاده می‌شه.
+                      {current.reviewedBy2 ? ` توسط ${current.reviewedBy2.firstNameFa} ${current.reviewedBy2.lastNameFa}` : ''} — {formatDateTime(current.reviewedAt)}. می‌تونی
+                      تصمیم رو عوض کنی؛ پیامک دوباره فرستاده می‌شه.
                     </p>
                   )}
                   <Field label="یادداشت داوری" hint="برای نویسنده توی پنل کاربریش نشون داده می‌شه (اختیاری)">

@@ -99,7 +99,16 @@ export interface EventDetail extends EventCard {
 
 export interface Leaderboard {
   rounds: { roundNo: number; roundLabelFa: string | null }[];
-  rows: { rank: number | null; key: string; teamId: string | null; name: string; total: number; bestTimeMs: number | null; rounds: Record<string, number>; disqualified: boolean }[];
+  rows: {
+    rank: number | null;
+    key: string;
+    teamId: string | null;
+    name: string;
+    total: number;
+    bestTimeMs: number | null;
+    rounds: Record<string, number>;
+    disqualified: boolean;
+  }[];
 }
 
 /** GET /me/registrations */
@@ -110,7 +119,19 @@ export interface MyRegistration {
   holdExpiresAt: string | null;
   checkinCode: string | null;
   createdAt: string;
-  event: { id: string; slug: string; titleFa: string; coverUrl: string | null; startsAt: string; endsAt: string; venueFa: string | null; isOnline: boolean; onlineLink: string | null; status: string; hasCertificate: boolean };
+  event: {
+    id: string;
+    slug: string;
+    titleFa: string;
+    coverUrl: string | null;
+    startsAt: string;
+    endsAt: string;
+    venueFa: string | null;
+    isOnline: boolean;
+    onlineLink: string | null;
+    status: string;
+    hasCertificate: boolean;
+  };
   team: { id: string; name: string; isLeader: boolean; inviteCode: string | null } | null;
   payment: { id: string; status: 'pending' | 'paid' | 'failed' | 'refunded'; refId: string | null; paidAt: string | null } | null;
   discountCode: { code: string } | null;
@@ -371,7 +392,14 @@ export interface LearnData {
   sections: {
     id: string;
     titleFa: string;
-    lessons: { id: string; titleFa: string; descriptionFa: string | null; durationSeconds: number | null; lessonAttachments: { id: string; title: string; fileUrl: string }[]; progress: LessonProgress | null }[];
+    lessons: {
+      id: string;
+      titleFa: string;
+      descriptionFa: string | null;
+      durationSeconds: number | null;
+      lessonAttachments: { id: string; title: string; fileUrl: string }[];
+      progress: LessonProgress | null;
+    }[];
   }[];
   exam: {
     id: string;
@@ -404,6 +432,8 @@ export interface ExamAttempt {
   scorePercent: number | null;
   passed: boolean | null;
   passingScore: number;
+  /** The answer key is shown only once the exam is over for this student (passed, or no attempts left). */
+  reviewAvailable?: boolean;
   questions: {
     id: string;
     bodyFa: string;

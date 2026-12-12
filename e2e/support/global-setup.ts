@@ -31,7 +31,9 @@ async function freshDatabase() {
   const db = new Client(cfg);
   await db.connect();
   const dir = join(BACKEND, 'prisma', 'migrations');
-  for (const m of readdirSync(dir).filter((d) => /^\d+_/.test(d)).sort((a, b) => parseInt(a) - parseInt(b))) {
+  for (const m of readdirSync(dir)
+    .filter((d) => /^\d+_/.test(d))
+    .sort((a, b) => parseInt(a) - parseInt(b))) {
     await db.query(readFileSync(join(dir, m, 'migration.sql'), 'utf8'));
   }
   await db.end();

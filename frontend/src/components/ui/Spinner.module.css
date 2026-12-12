@@ -4,10 +4,14 @@
   border-radius: 50%;
   border: 2px solid currentColor;
   border-inline-end-color: transparent;
-  opacity: .8;
-  animation: spin .7s linear infinite;
+  opacity: 0.8;
+  animation: spin 0.7s linear infinite;
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 .block {
   display: flex;

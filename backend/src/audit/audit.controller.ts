@@ -47,6 +47,9 @@ export class AuditController {
         SELECT u.id, u.first_name_fa, u.last_name_fa, count(*) AS n FROM audit_logs a JOIN users u ON u.id = a.actor_id GROUP BY u.id ORDER BY n DESC LIMIT 100`,
       this.prisma.auditLog.groupBy({ by: ['entityType'], _count: { _all: true }, orderBy: { entityType: 'asc' } }),
     ]);
-    return { actors: actors.map((a) => ({ id: a.id, name: `${a.first_name_fa} ${a.last_name_fa}`, count: Number(a.n) })), entityTypes: types.map((t) => ({ entityType: t.entityType, count: t._count._all })) };
+    return {
+      actors: actors.map((a) => ({ id: a.id, name: `${a.first_name_fa} ${a.last_name_fa}`, count: Number(a.n) })),
+      entityTypes: types.map((t) => ({ entityType: t.entityType, count: t._count._all })),
+    };
   }
 }

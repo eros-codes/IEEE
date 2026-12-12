@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { AUDIT_ICON, AUDIT_LABEL, has } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
-import { JALALI_MONTHS, dateShort, faDigits, jalaliMonthOf, timeAgo, tomanShort } from '@/lib/fa';
+import { JALALI_MONTHS, dateShort, faDigits, jalaliMonthOf, lastJalaliMonths, timeAgo, tomanShort } from '@/lib/fa';
 import { Avatar } from '../layout/Avatar';
 import { ButtonLink } from '../ui/Button';
 import { Icon, type IconName } from '../ui/Icon';
@@ -16,40 +16,60 @@ import { AdminHead, useBadges } from './AdminShell';
 import { Failed } from './Failed';
 import a from './admin.module.css';
 import styles from './Dashboard.module.css';
+import { useNow } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
-interface Person { id: string; firstNameFa: string; lastNameFa: string; avatarUrl: string | null }
+interface Person {
+  id: string;
+  firstNameFa: string;
+  lastNameFa: string;
+  avatarUrl: string | null;
+}
 interface Data {
-  members: { approved: number; approvedRecent: number; pending: number; oldestPendingAt: string | null; queue: { id: string; createdAt: string; user: Person & { userEducation: { universityName: string | null; major: { nameFa: string } | null } | null; userResidence: { city: { nameFa: string } } | null } }[] } | null;
+  members: {
+    approved: number;
+    approvedRecent: number;
+    pending: number;
+    oldestPendingAt: string | null;
+    queue: {
+      id: string;
+      createdAt: string;
+      user: Person & { userEducation: { universityName: string | null; major: { nameFa: string } | null } | null; userResidence: { city: { nameFa: string } } | null };
+    }[];
+  } | null;
   registrations: { last30: number; previous30: number } | null;
   income: { events: string; courses: string } | null;
   unreadMessages: number | null;
-  upcoming: { id: string; slug: string; titleFa: string; startsAt: string; endsAt: string; status: string; capacity: number | null; isTeamBased: boolean; registrationOpensAt: string | null; registrationClosesAt: string | null; registered: number; teams: number | null }[] | null;
+  upcoming:
+    | {
+        id: string;
+        slug: string;
+        titleFa: string;
+        startsAt: string;
+        endsAt: string;
+        status: string;
+        capacity: number | null;
+        isTeamBased: boolean;
+        registrationOpensAt: string | null;
+        registrationClosesAt: string | null;
+        registered: number;
+        teams: number | null;
+      }[]
+    | null;
   chart: { day: string; events: number; courses: number }[] | null;
   recent: { id: string; action: string; entityType: string; createdAt: string; actor: { firstNameFa: string; lastNameFa: string } | null }[] | null;
 }
 
 /** The panel's home: the numbers that matter, what is waiting for a decision, and what is coming up. */
 export function Dashboard() {
-  const [d, setD] = useState<Data | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setD(await api<Data>('/admin/dashboard'));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: d, failed, reload: load } = useApi<Data>('/admin/dashboard');
 
   return (
     <>
       <AdminHead title="پیشخوان">
         <NewEvent />
       </AdminHead>
-      <div className={a.page}>
-        {failed ? <Failed text={failed} retry={load} /> : !d ? <Loading /> : <Body d={d} reload={load} />}
-      </div>
+      <div className={a.page}>{failed ? <Failed text={failed} retry={load} /> : !d ? <Loading /> : <Body d={d} reload={load} />}</div>
     </>
   );
 }
@@ -66,23 +86,48 @@ function NewEvent() {
 }
 
 function Body({ d, reload }: { d: Data; reload: () => Promise<void> }) {
+  const now = useNow(60_000);
   const stats: { label: string; icon: IconName; value: string; note: string; tone?: 'warn' | 'bad' | 'muted' }[] = [];
   if (d.members) {
-    stats.push({ label: 'اعضای تأییدشده', icon: 'users', value: faDigits(d.members.approved.toLocaleString('en-US')), note: d.members.approvedRecent ? `+${faDigits(d.members.approvedRecent)} در ۳۰ روز اخیر` : 'در ۳۰ روز اخیر عضو تازه‌ای نیومده', tone: d.members.approvedRecent ? undefined : 'muted' });
-    const days = d.members.oldestPendingAt ? Math.floor((Date.now() - new Date(d.members.oldestPendingAt).getTime()) / 86_400_000) : 0;
-    stats.push({ label: 'درخواست عضویت در انتظار', icon: 'shield', value: faDigits(d.members.pending), note: d.members.pending ? `قدیمی‌ترین: ${d.members.oldestPendingAt ? timeAgo(d.members.oldestPendingAt) : ''}` : 'همه بررسی شدن', tone: !d.members.pending ? 'muted' : days >= 2 ? 'bad' : 'warn' });
+    stats.push({
+      label: 'اعضای تأییدشده',
+      icon: 'users',
+      value: faDigits(d.members.approved.toLocaleString('en-US')),
+      note: d.members.approvedRecent ? `+${faDigits(d.members.approvedRecent)} در ۳۰ روز اخیر` : 'در ۳۰ روز اخیر عضو تازه‌ای نیومده',
+      tone: d.members.approvedRecent ? undefined : 'muted',
+    });
+    const days = d.members.oldestPendingAt && now !== null ? Math.floor((now - new Date(d.members.oldestPendingAt).getTime()) / 86_400_000) : 0;
+    stats.push({
+      label: 'درخواست عضویت در انتظار',
+      icon: 'shield',
+      value: faDigits(d.members.pending),
+      note: d.members.pending ? `قدیمی‌ترین: ${d.members.oldestPendingAt ? timeAgo(d.members.oldestPendingAt) : ''}` : 'همه بررسی شدن',
+      tone: !d.members.pending ? 'muted' : days >= 2 ? 'bad' : 'warn',
+    });
   }
   if (d.registrations) {
     const { last30, previous30 } = d.registrations;
     const change = previous30 ? Math.round(((last30 - previous30) * 100) / previous30) : null;
-    stats.push({ label: 'ثبت‌نام رویدادها (۳۰ روز)', icon: 'ticket', value: faDigits(last30), note: change === null ? 'نسبت به ۳۰ روز قبل: —' : `${change >= 0 ? '+' : '−'}${faDigits(Math.abs(change))}٪ نسبت به ۳۰ روز قبل`, tone: change !== null && change < 0 ? 'bad' : change === null ? 'muted' : undefined });
+    stats.push({
+      label: 'ثبت‌نام رویدادها (۳۰ روز)',
+      icon: 'ticket',
+      value: faDigits(last30),
+      note: change === null ? 'نسبت به ۳۰ روز قبل: —' : `${change >= 0 ? '+' : '−'}${faDigits(Math.abs(change))}٪ نسبت به ۳۰ روز قبل`,
+      tone: change !== null && change < 0 ? 'bad' : change === null ? 'muted' : undefined,
+    });
   }
   if (d.income) {
     const ev = BigInt(d.income.events);
     const co = BigInt(d.income.courses);
     const all = ev + co;
     const pct = (x: bigint) => (all ? faDigits(Number((x * 100n) / all)) : '۰');
-    stats.push({ label: 'درآمد این ماه (تومان)', icon: 'card', value: tomanShort(all.toString()), note: all ? `دوره‌ها ${pct(co)}٪ · رویدادها ${pct(ev)}٪` : 'هنوز پرداختی ثبت نشده', tone: all ? undefined : 'muted' });
+    stats.push({
+      label: 'درآمد این ماه (تومان)',
+      icon: 'card',
+      value: tomanShort(all.toString()),
+      note: all ? `دوره‌ها ${pct(co)}٪ · رویدادها ${pct(ev)}٪` : 'هنوز پرداختی ثبت نشده',
+      tone: all ? undefined : 'muted',
+    });
   }
 
   return (
@@ -115,18 +160,14 @@ function Body({ d, reload }: { d: Data; reload: () => Promise<void> }) {
 function Chart({ days }: { days: NonNullable<Data['chart']> }) {
   const [kind, setKind] = useState<'all' | 'events' | 'courses'>('all');
   const months = useMemo(() => {
-    const now = jalaliMonthOf(new Date());
-    const out: { y: number; m: number; events: number; courses: number }[] = [];
-    for (let i = 11; i >= 0; i--) {
-      let m = now.m - i;
-      let y = now.y;
-      while (m < 1) (m += 12), y--;
-      out.push({ y, m, events: 0, courses: 0 });
-    }
+    const out = lastJalaliMonths(12).map((x) => ({ ...x, events: 0, courses: 0 }));
     for (const x of days) {
       const at = jalaliMonthOf(`${x.day}T12:00:00+03:30`);
       const slot = out.find((o) => o.y === at.y && o.m === at.m);
-      if (slot) (slot.events += x.events), (slot.courses += x.courses);
+      if (slot) {
+        slot.events += x.events;
+        slot.courses += x.courses;
+      }
     }
     return out;
   }, [days]);
@@ -207,7 +248,9 @@ function Queue({ queue, pending, reload }: { queue: NonNullable<Data['members']>
         <ul className={styles.queue}>
           {queue.map((m) => {
             const name = `${m.user.firstNameFa} ${m.user.lastNameFa}`;
-            const line = [m.user.userEducation?.major?.nameFa, m.user.userEducation?.universityName, m.user.userResidence?.city.nameFa, timeAgo(m.createdAt)].filter(Boolean).join(' · ');
+            const line = [m.user.userEducation?.major?.nameFa, m.user.userEducation?.universityName, m.user.userResidence?.city.nameFa, timeAgo(m.createdAt)]
+              .filter(Boolean)
+              .join(' · ');
             return (
               <li key={m.id}>
                 <Link href={`/admin/members?id=${m.id}`} className={a.person}>
@@ -219,7 +262,14 @@ function Queue({ queue, pending, reload }: { queue: NonNullable<Data['members']>
                 </Link>
                 {review && (
                   <span className={a.actions}>
-                    <button type="button" className={`${a.iconBtn} ${a.ok}`} aria-label={`تأیید عضویت ${name}`} title="تأیید" disabled={busy !== null} onClick={() => void approve(m.id, name)}>
+                    <button
+                      type="button"
+                      className={`${a.iconBtn} ${a.ok}`}
+                      aria-label={`تأیید عضویت ${name}`}
+                      title="تأیید"
+                      disabled={busy !== null}
+                      onClick={() => void approve(m.id, name)}
+                    >
                       <Icon name="check" size={16} />
                     </button>
                     <Link href={`/admin/members?id=${m.id}&reject=1`} className={`${a.iconBtn} ${a.bad}`} aria-label={`رد درخواست ${name}`} title="رد (با نوشتن دلیل)">
@@ -322,4 +372,3 @@ function Recent({ list }: { list: NonNullable<Data['recent']> }) {
     </section>
   );
 }
-

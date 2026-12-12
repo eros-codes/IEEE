@@ -12,7 +12,11 @@ import { RbacService } from './rbac.service';
 @ApiTags('admin · roles')
 @Controller('admin')
 export class RbacController {
-  constructor(private prisma: PrismaService, private rbac: RbacService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private rbac: RbacService,
+    private audit: AuditService,
+  ) {}
 
   @Get('permissions')
   @RequirePermission('users.manage_roles')
@@ -33,7 +37,9 @@ export class RbacController {
   @Post('roles')
   @RequirePermission('users.manage_roles')
   async createRole(@CurrentUser() me: AuthUser, @Body() dto: CreateRoleDto) {
-    const r = await this.prisma.role.create({ data: { roleKey: dto.roleKey, nameFa: dto.nameFa, nameEn: dto.nameEn ?? null, descriptionFa: dto.descriptionFa ?? null, isSystem: false } });
+    const r = await this.prisma.role.create({
+      data: { roleKey: dto.roleKey, nameFa: dto.nameFa, nameEn: dto.nameEn ?? null, descriptionFa: dto.descriptionFa ?? null, isSystem: false },
+    });
     await this.audit.log({ actorId: me.id, action: 'role.create', entityType: 'roles', entityId: r.id, details: { roleKey: r.roleKey } });
     return r;
   }
@@ -71,7 +77,10 @@ export class RbacController {
     if (unknown.length) throw badRequest('unknown_permission', 'دسترسی ناشناخته', { unknown });
     // only permissions being added need to be held; removing ones you don't have is fine
     const before = await this.rbac.rolePermissionKeys(id);
-    this.rbac.assertCanHandOut(me, dto.permissions.filter((k) => !before.includes(k)));
+    this.rbac.assertCanHandOut(
+      me,
+      dto.permissions.filter((k) => !before.includes(k)),
+    );
     await this.prisma.$transaction([
       this.prisma.rolePermission.deleteMany({ where: { roleId: id } }),
       this.prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: id, permissionId: p.id })) }),
@@ -84,7 +93,11 @@ export class RbacController {
   @Get('users/:id/roles')
   @RequirePermission('users.manage_roles')
   userRoles(@Param('id', ParseBigIntPipe) id: bigint) {
-    return this.prisma.userRole.findMany({ where: { userId: id }, include: { role: true, grantedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } } }, orderBy: { grantedAt: 'asc' } });
+    return this.prisma.userRole.findMany({
+      where: { userId: id },
+      include: { role: true, grantedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } } },
+      orderBy: { grantedAt: 'asc' },
+    });
   }
 
   @Post('users/:id/roles')
@@ -102,7 +115,13 @@ export class RbacController {
       create: { userId, roleId: role.id, grantedBy: me.id, expiresAt: dto.expiresAt ?? null },
       update: { grantedBy: me.id, grantedAt: new Date(), expiresAt: dto.expiresAt ?? null },
     });
-    await this.audit.log({ actorId: me.id, action: 'role.grant', entityType: 'user_roles', entityId: ur.id, details: { userId: userId.toString(), roleKey: role.roleKey, expiresAt: dto.expiresAt ?? null } });
+    await this.audit.log({
+      actorId: me.id,
+      action: 'role.grant',
+      entityType: 'user_roles',
+      entityId: ur.id,
+      details: { userId: userId.toString(), roleKey: role.roleKey, expiresAt: dto.expiresAt ?? null },
+    });
     this.rbac.invalidate(userId);
     return ur;
   }

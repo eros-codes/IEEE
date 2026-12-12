@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import { faDigits, toLatinDigits } from '@/lib/fa';
@@ -13,6 +13,7 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateField, DateTimeField, UploadField, dayToText, fromDateTime, textToDay, toDateTime, type DateTime, type UploadKind } from '../fields';
 import styles from './Crud.module.css';
+import { useApi } from '@/lib/query';
 
 export type Row = { id: string } & Record<string, unknown>;
 type Value = string | boolean | DateTime | null;
@@ -130,28 +131,23 @@ function toBody(fields: FieldDef[], d: Draft): { body?: Record<string, unknown>;
  */
 export function Crud({ config, title, actions }: { config: CrudConfig; title?: React.ReactNode; actions?: React.ReactNode }) {
   const toast = useToast();
-  const [rows, setRows] = useState<Row[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState<Row | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      const r = await api<Row[] | { items: Row[] }>(config.list);
-      setRows(Array.isArray(r) ? r : r.items);
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [config.list]);
-  useEffect(() => void load(), [load]);
+  const { data, failed, reload: load, set: setRows } = useApi<Row[] | { items: Row[] }>(config.list);
+  const rows = data === undefined ? null : Array.isArray(data) ? data : data.items;
 
   const move = async (list: Row[], i: number, d: -1 | 1) => {
     if (!config.reorder || !rows) return;
     const next = [...list];
     [next[i], next[i + d]] = [next[i + d], next[i]];
     // keep the other groups' order as it was
-    const ids = config.groupBy ? rows.filter((r) => !list.includes(r)).concat(next).map((r) => r.id) : next.map((r) => r.id);
+    const ids = config.groupBy
+      ? rows
+          .filter((r) => !list.includes(r))
+          .concat(next)
+          .map((r) => r.id)
+      : next.map((r) => r.id);
     const order = config.groupBy ? [...rows.filter((r) => !list.includes(r)), ...next] : next;
     setRows(order);
     try {
@@ -205,7 +201,11 @@ export function Crud({ config, title, actions }: { config: CrudConfig; title?: R
       ) : (
         groups.map(([g, list]) => (
           <div key={g ?? 'all'} className={styles.group}>
-            {g && <h3 className={styles.groupTitle}>{config.groupBy!.labels[g]} ({faDigits(list.length)})</h3>}
+            {g && (
+              <h3 className={styles.groupTitle}>
+                {config.groupBy!.labels[g]} ({faDigits(list.length)})
+              </h3>
+            )}
             {list.length === 0 ? (
               <p className={a.small}>موردی نیست.</p>
             ) : (
@@ -239,7 +239,14 @@ export function Crud({ config, title, actions }: { config: CrudConfig; title?: R
                                 <button type="button" className={a.iconBtn} aria-label="بالاتر" title="بالاتر" disabled={i === 0} onClick={() => void move(list, i, -1)}>
                                   <Icon name="arrowUp" size={15} />
                                 </button>
-                                <button type="button" className={`${a.iconBtn} ${styles.down}`} aria-label="پایین‌تر" title="پایین‌تر" disabled={i === list.length - 1} onClick={() => void move(list, i, 1)}>
+                                <button
+                                  type="button"
+                                  className={`${a.iconBtn} ${styles.down}`}
+                                  aria-label="پایین‌تر"
+                                  title="پایین‌تر"
+                                  disabled={i === list.length - 1}
+                                  onClick={() => void move(list, i, 1)}
+                                >
                                   <Icon name="arrowUp" size={15} />
                                 </button>
                               </>
@@ -250,7 +257,14 @@ export function Crud({ config, title, actions }: { config: CrudConfig; title?: R
                             {(() => {
                               const ok = config.locked ? config.locked : config.canDelete ? config.canDelete(r) : true;
                               return (
-                                <button type="button" className={`${a.iconBtn} ${a.bad}`} aria-label={`حذف ${config.noun}`} title={ok === true ? 'حذف' : ok} disabled={ok !== true} onClick={() => setDeleting(r)}>
+                                <button
+                                  type="button"
+                                  className={`${a.iconBtn} ${a.bad}`}
+                                  aria-label={`حذف ${config.noun}`}
+                                  title={ok === true ? 'حذف' : ok}
+                                  disabled={ok !== true}
+                                  onClick={() => setDeleting(r)}
+                                >
                                   <Icon name="trash" size={15} />
                                 </button>
                               );
@@ -350,7 +364,20 @@ export function CrudForm({ config, row, onClose, onSaved }: { config: CrudConfig
       case 'image':
       case 'pdf':
       case 'audio':
-        return <UploadField key={f.key} kind={f.type} label={f.label} hint={f.hint} required={f.required} value={v as string | null} error={err} wide onChange={(x) => set(f.key, x)} onFile={f.onFile ? (file) => f.onFile!(file, set) : undefined} />;
+        return (
+          <UploadField
+            key={f.key}
+            kind={f.type}
+            label={f.label}
+            hint={f.hint}
+            required={f.required}
+            value={v as string | null}
+            error={err}
+            wide
+            onChange={(x) => set(f.key, x)}
+            onFile={f.onFile ? (file) => f.onFile!(file, set) : undefined}
+          />
+        );
       case 'select':
         return (
           <Field key={f.key} label={f.label} hint={f.hint} required={f.required} error={err} className={cls}>
@@ -369,7 +396,18 @@ export function CrudForm({ config, row, onClose, onSaved }: { config: CrudConfig
       case 'textarea':
         return (
           <Field key={f.key} label={f.label} hint={f.hint} required={f.required} error={err} className={cls}>
-            {({ id, describedBy, invalid }) => <Textarea id={id} dir={dir} rows={4} maxLength={f.max ?? 5000} value={v as string} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set(f.key, e.target.value)} />}
+            {({ id, describedBy, invalid }) => (
+              <Textarea
+                id={id}
+                dir={dir}
+                rows={4}
+                maxLength={f.max ?? 5000}
+                value={v as string}
+                invalid={invalid}
+                aria-describedby={describedBy}
+                onChange={(e) => set(f.key, e.target.value)}
+              />
+            )}
           </Field>
         );
       default:

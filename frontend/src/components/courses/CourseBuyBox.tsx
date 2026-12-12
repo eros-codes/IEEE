@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -13,8 +13,11 @@ import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
 import { VideoPlayer } from './VideoPlayer';
 import styles from './CourseBuyBox.module.css';
+import { useApi } from '@/lib/query';
 
-type BoxCourse = Pick<CourseDetail, 'id' | 'slug' | 'titleFa' | 'price' | 'listPrice' | 'memberPrice' | 'lessons' | 'seconds' | 'hasCertificate' | 'exam' | 'coverUrl'> & { sections: number };
+type BoxCourse = Pick<CourseDetail, 'id' | 'slug' | 'titleFa' | 'price' | 'listPrice' | 'memberPrice' | 'lessons' | 'seconds' | 'hasCertificate' | 'exam' | 'coverUrl'> & {
+  sections: number;
+};
 
 /**
  * Price and the next step for this visitor. The page is cached for everyone, so whether this person is already
@@ -23,19 +26,15 @@ type BoxCourse = Pick<CourseDetail, 'id' | 'slug' | 'titleFa' | 'price' | 'listP
 export function CourseBuyBox({ course: c, preview }: { course: BoxCourse; preview: { id: string; titleFa: string } | null }) {
   const { status } = useAuth();
   const toast = useToast();
-  const [mine, setMine] = useState<CourseDetail['myEnrollment'] | undefined>(undefined);
   const [playing, setPlaying] = useState(false);
   const [paying, setPaying] = useState(false);
   const p = coursePrice(c);
   const checkout = `/courses/${encodeURIComponent(c.slug)}/checkout`;
 
-  useEffect(() => {
-    if (status === 'loading') return;
-    if (status === 'guest') return setMine(null);
-    api<CourseDetail>(`/courses/${encodeURIComponent(c.slug)}`)
-      .then((d) => setMine(d.myEnrollment))
-      .catch(() => setMine(null));
-  }, [status, c.slug]);
+  // the page itself is cached HTML for everyone; my enrollment is asked for in the browser.
+  // undefined = not known yet, null = none (or a guest, or the lookup failed)
+  const detail = useApi<CourseDetail>(status === 'user' ? `/courses/${encodeURIComponent(c.slug)}` : null);
+  const mine: CourseDetail['myEnrollment'] | undefined = status === 'guest' || detail.failed ? null : detail.data?.myEnrollment;
 
   const pay = async () => {
     if (!mine) return;

@@ -18,7 +18,12 @@ interface ProcessJob {
 @Injectable()
 export class GalleryService implements OnModuleInit {
   private readonly log = new Logger('Gallery');
-  constructor(private prisma: PrismaService, private storage: StorageService, private images: ImagesService, private jobs: JobsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+    private images: ImagesService,
+    private jobs: JobsService,
+  ) {}
 
   onModuleInit() {
     this.jobs.handle<ProcessJob>('gallery.process', (d, attempt) => this.process(d, attempt));
@@ -65,7 +70,10 @@ export class GalleryService implements OnModuleInit {
     try {
       const raw = await this.storage.get(tmpKey);
       const v = await this.images.gallery(raw);
-      await this.prisma.galleryPhoto.update({ where: { id }, data: { urlOriginal: v.original.url, urlMedium: v.medium.url, urlThumb: v.thumb.url, width: v.original.width, height: v.original.height, status: 'ready', error: null } });
+      await this.prisma.galleryPhoto.update({
+        where: { id },
+        data: { urlOriginal: v.original.url, urlMedium: v.medium.url, urlThumb: v.thumb.url, width: v.original.width, height: v.original.height, status: 'ready', error: null },
+      });
       await this.storage.remove(tmpKey).catch(() => undefined);
     } catch (e) {
       const msg = (e as Error).message.slice(0, 300);
@@ -97,7 +105,8 @@ export class GalleryService implements OnModuleInit {
     if (!p) throw notFound();
     await this.prisma.galleryPhoto.delete({ where: { id: photoId } });
     const album = await this.prisma.galleryAlbum.findUnique({ where: { id: p.albumId }, select: { coverUrl: true } });
-    if (album?.coverUrl && [p.urlThumb, p.urlMedium, p.urlOriginal].includes(album.coverUrl)) await this.prisma.galleryAlbum.update({ where: { id: p.albumId }, data: { coverUrl: null } });
+    if (album?.coverUrl && [p.urlThumb, p.urlMedium, p.urlOriginal].includes(album.coverUrl))
+      await this.prisma.galleryAlbum.update({ where: { id: p.albumId }, data: { coverUrl: null } });
     for (const u of [p.urlOriginal, p.urlMedium, p.urlThumb]) {
       const k = this.storage.keyFromUrl(u);
       if (k) await this.storage.remove(k).catch(() => undefined);

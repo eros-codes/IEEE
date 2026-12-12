@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { has } from '@/lib/admin';
@@ -18,6 +18,8 @@ import { AdminHead, useBadges } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Inbox.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useAdopt, useApi } from '@/lib/query';
 
 type Status = 'new' | 'in_progress' | 'closed';
 type Kind = 'contact' | 'partnership';
@@ -59,7 +61,6 @@ export function Inbox() {
   const { user } = useAuth();
   const manager = has(user, 'messages.manage');
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const status = (['new', 'in_progress', 'closed'].includes(params.get('status') ?? '') ? params.get('status') : '') as Status | '';
   const type = (['contact', 'partnership'].includes(params.get('type') ?? '') ? params.get('type') : '') as Kind | '';
@@ -67,42 +68,19 @@ export function Inbox() {
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
   const open = params.get('id');
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const [staff, setStaff] = useState<Staff[]>([]);
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-      if (status) s.set('status', status);
-      if (type) s.set('type', type);
-      if (mine) s.set('assigned', 'me');
-      if (q) s.set('q', q);
-      setData(await api<Page>(`/admin/messages?${s}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page, status, type, mine, q]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => {
-    if (manager) api<Staff[]>('/admin/messages/staff').then(setStaff, () => undefined);
-  }, [manager]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null, id: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (status) s.set('status', status);
+  if (type) s.set('type', type);
+  if (mine) s.set('assigned', 'me');
+  if (q) s.set('q', q);
+  const { data, failed, reload: load } = useApi<Page>(`/admin/messages?${s}`, { keep: true });
+  // who a message can be referred to: only managers refer; without it the inbox still works
+  const staffQ = useApi<Staff[]>(manager ? '/admin/messages/staff' : null);
+  const staff = useMemo(() => staffQ.data ?? [], [staffQ.data]);
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null, id: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
     s.delete('id');
@@ -119,7 +97,14 @@ export function Inbox() {
       <div className={a.page}>
         <div className={a.toolbar}>
           <div className={a.tabs} role="group" aria-label="وضعیت">
-            {([['', 'همه'], ['new', 'تازه'], ['in_progress', 'در حال رسیدگی'], ['closed', 'بسته']] as const).map(([v, l]) => {
+            {(
+              [
+                ['', 'همه'],
+                ['new', 'تازه'],
+                ['in_progress', 'در حال رسیدگی'],
+                ['closed', 'بسته'],
+              ] as const
+            ).map(([v, l]) => {
               const n = v ? data?.counts[v] : all;
               return (
                 <button key={v} type="button" aria-pressed={status === v} onClick={() => setQuery({ status: v || null, page: null, id: null })}>
@@ -225,23 +210,19 @@ function MessageView({ id, manager, staff, onBack, onChanged }: { id: string; ma
   const toast = useToast();
   const { refresh } = useBadges();
   const users = has(useAuth().user, 'members.view');
-  const [m, setM] = useState<Detail | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [kind, setKind] = useState<'reply' | 'note'>('reply');
   const [body, setBody] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const d = await api<Detail>(`/admin/messages/${id}`);
-      setM(d);
-      if (!d.email) setKind('note');
-    } catch (e) {
-      setFailed(e instanceof ApiError && e.status === 404 ? 'این پیام پیدا نشد یا به تو ارجاع نشده.' : errorText(e));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
+  const {
+    data: m,
+    failed,
+    reload: load,
+  } = useApi<Detail>(`/admin/messages/${id}`, { why: (e) => (e instanceof ApiError && e.status === 404 ? 'این پیام پیدا نشد یا به تو ارجاع نشده.' : null) });
+  // no e-mail to answer: only an internal note is possible
+  useAdopt(m, (d) => {
+    if (!d.email) setKind('note');
+  });
 
   const patch = async (json: Record<string, unknown>, ok: string) => {
     setBusy(true);
@@ -349,7 +330,12 @@ function MessageView({ id, manager, staff, onBack, onChanged }: { id: string; ma
               <label htmlFor="assign">ارجاع به</label>
             </dt>
             <dd>
-              <Select id="assign" value={m.assignedTo2?.id ?? ''} disabled={busy} onChange={(e) => void patch({ assignedTo: e.target.value || null }, e.target.value ? 'پیام ارجاع شد' : 'ارجاع برداشته شد')}>
+              <Select
+                id="assign"
+                value={m.assignedTo2?.id ?? ''}
+                disabled={busy}
+                onChange={(e) => void patch({ assignedTo: e.target.value || null }, e.target.value ? 'پیام ارجاع شد' : 'ارجاع برداشته شد')}
+              >
                 <option value="">هیچ‌کس</option>
                 {m.assignedTo2 && !staff.some((s) => s.id === m.assignedTo2!.id) && <option value={m.assignedTo2.id}>{name(m.assignedTo2)}</option>}
                 {staff.map((s) => (
@@ -407,11 +393,7 @@ function MessageView({ id, manager, staff, onBack, onChanged }: { id: string; ma
           placeholder={kind === 'reply' ? `به ${m.email} ایمیل می‌شه، با سلام و امضای شاخه…` : 'فقط کادر شاخه می‌بینه؛ برای فرستنده فرستاده نمی‌شه…'}
           onChange={(e) => (setBody(e.target.value), setErr(null))}
         />
-        {!m.email && (
-          <p className={a.small}>
-            فرستنده ایمیل نداده؛ {m.phone ? `با ${faDigits(m.phone)} تماس بگیر و نتیجه رو یادداشت کن.` : 'فقط یادداشت داخلی ممکنه.'}
-          </p>
-        )}
+        {!m.email && <p className={a.small}>فرستنده ایمیل نداده؛ {m.phone ? `با ${faDigits(m.phone)} تماس بگیر و نتیجه رو یادداشت کن.` : 'فقط یادداشت داخلی ممکنه.'}</p>}
         <FormError>{err}</FormError>
         <div className={a.actions}>
           <Button onClick={() => void send()} loading={busy}>

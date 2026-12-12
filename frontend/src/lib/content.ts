@@ -1,18 +1,49 @@
 import 'server-only';
 import { cache } from 'react';
 import type {
-  Achievement, Banner, CourseCard, ElectionCard, Episode, EventCard, EventDetail, Issue, Leaderboard, Paged, PostCard, Publication, Settings, SponsorRow, TeamMember, UsefulLink, Certificate, CourseDetail, CourseListItem, PostCategory, PostDetail, PostListItem,
-  AlbumCard, AlbumDetail, SearchResult, ElectionDetail, EpisodeDetail, IssueDetail, PublicationDetail, PublicationFull,
+  Achievement,
+  Banner,
+  CourseCard,
+  ElectionCard,
+  Episode,
+  EventCard,
+  EventDetail,
+  Issue,
+  Leaderboard,
+  Paged,
+  PostCard,
+  Publication,
+  Settings,
+  SponsorRow,
+  TeamMember,
+  UsefulLink,
+  Certificate,
+  CourseDetail,
+  CourseListItem,
+  PostCategory,
+  PostDetail,
+  PostListItem,
+  AlbumCard,
+  AlbumDetail,
+  SearchResult,
+  ElectionDetail,
+  EpisodeDetail,
+  IssueDetail,
+  PublicationDetail,
+  PublicationFull,
 } from './content-types';
-import { findContent, getContent } from './server-api';
+import { apiDown, ContentError, findContent, getContent } from './server-api';
 
-/** Reads used by the public pages. A failing section returns its empty value so one broken list doesn't take the page down. */
+/**
+ * Reads used by the public pages. Only "not found" becomes the empty value; any other failure goes to apiDown(),
+ * so an API restart never gets cached as a page without events, courses or news.
+ */
 async function soft<T>(p: Promise<T>, empty: T): Promise<T> {
   try {
     return await p;
   } catch (e) {
-    console.error('[content]', (e as Error).message);
-    return empty;
+    if (e instanceof ContentError && e.status === 404) return empty;
+    return apiDown(e, 'content');
   }
 }
 const emptyPage = <T>(): Paged<T> => ({ items: [], total: 0, page: 1, pageSize: 0, pages: 0 });
@@ -61,10 +92,18 @@ export async function homeData() {
   const podcast = publications.find((p) => p.pubType === 'podcast');
   const [issue, episode] = await Promise.all([magazine ? latestOf<Issue>(magazine.slug) : null, podcast ? latestOf<Episode>(podcast.slug) : null]);
   return {
-    settings, achievements, banner, upcoming: upcoming.items, pastTotal: past.total, courses: courses.items, elections, news: news.items,
+    settings,
+    achievements,
+    banner,
+    upcoming: upcoming.items,
+    pastTotal: past.total,
+    courses: courses.items,
+    elections,
+    news: news.items,
     magazine: magazine && issue ? { pub: magazine, issue } : null,
     podcast: podcast && episode ? { pub: podcast, episode } : null,
-    team: team.council, sponsors,
+    team: team.council,
+    sponsors,
   };
 }
 
@@ -153,7 +192,9 @@ export const getAlbum = cache((slug: string) => findContent<AlbumDetail>(`/galle
 /* ------------------------------------------------------------------ publications */
 
 export const listPublications = cache(() => soft(getContent<PublicationFull[]>('/publications', { tags: ['publications', 'podcasts'], revalidate: 600 }), []));
-export const getPublication = cache((slug: string) => findContent<PublicationDetail>(`/publications/${encodeURIComponent(slug)}`, { tags: ['publications', 'podcasts'], revalidate: 600 }));
+export const getPublication = cache((slug: string) =>
+  findContent<PublicationDetail>(`/publications/${encodeURIComponent(slug)}`, { tags: ['publications', 'podcasts'], revalidate: 600 }),
+);
 export const getIssue = cache((slug: string) => findContent<IssueDetail>(`/issues/${encodeURIComponent(slug)}`, { tags: ['publications'], revalidate: 600 }));
 export const getEpisode = cache((slug: string) => findContent<EpisodeDetail>(`/episodes/${encodeURIComponent(slug)}`, { tags: ['podcasts', 'publications'], revalidate: 600 }));
 

@@ -15,9 +15,20 @@ import { clientIp, TokensService } from './tokens.service';
 
 /** Fields of `users` that may leave the API. password_hash and the identity numbers never do from here. */
 export const PUBLIC_USER = {
-  id: true, phone: true, phoneVerifiedAt: true, email: true, emailVerifiedAt: true,
-  firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true,
-  avatarUrl: true, preferredLang: true, profileCompletedAt: true, isActive: true, createdAt: true,
+  id: true,
+  phone: true,
+  phoneVerifiedAt: true,
+  email: true,
+  emailVerifiedAt: true,
+  firstNameFa: true,
+  lastNameFa: true,
+  firstNameEn: true,
+  lastNameEn: true,
+  avatarUrl: true,
+  preferredLang: true,
+  profileCompletedAt: true,
+  isActive: true,
+  createdAt: true,
 } as const;
 
 // a real argon2 hash, used so wrong-login timing is the same whether or not the account exists
@@ -26,8 +37,14 @@ const DUMMY_HASH = '$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$J0kD3H
 @Injectable()
 export class AuthService {
   constructor(
-    private prisma: PrismaService, private otp: OtpService, private tokens: TokensService, private audit: AuditService, private rbac: RbacService, private security: SecurityService,
-    private sms: SmsService, private mail: MailService,
+    private prisma: PrismaService,
+    private otp: OtpService,
+    private tokens: TokensService,
+    private audit: AuditService,
+    private rbac: RbacService,
+    private security: SecurityService,
+    private sms: SmsService,
+    private mail: MailService,
   ) {}
 
   async requestLoginOtp(phone: string, req: Request) {
@@ -53,7 +70,15 @@ export class AuthService {
     if (await this.prisma.user.findUnique({ where: { phone }, select: { id: true } })) throw conflict('phone_taken', 'این شماره قبلاً ثبت‌نام کرده؛ وارد شوید');
     if (await this.prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } })) throw conflict('email_taken', 'این ایمیل قبلاً استفاده شده است');
     const user = await this.prisma.user.create({
-      data: { phone, phoneVerifiedAt: new Date(), email: dto.email, firstNameFa: dto.firstNameFa, lastNameFa: dto.lastNameFa, firstNameEn: dto.firstNameEn ?? null, lastNameEn: dto.lastNameEn ?? null },
+      data: {
+        phone,
+        phoneVerifiedAt: new Date(),
+        email: dto.email,
+        firstNameFa: dto.firstNameFa,
+        lastNameFa: dto.lastNameFa,
+        firstNameEn: dto.firstNameEn ?? null,
+        lastNameEn: dto.lastNameEn ?? null,
+      },
       select: { id: true },
     });
     await this.audit.log({ actorId: user.id, action: 'user.register', entityType: 'users', entityId: user.id, ip: clientIp(req) });
@@ -132,7 +157,14 @@ export class AuthService {
     if (before.email && before.email !== email) {
       await this.security.record('email_changed', ctx, { userId, target: before.email });
       // the old address hears about it: a stolen session can't quietly move the account
-      if (before.emailVerifiedAt) await this.mail.send(before.email, 'ایمیل حساب شما در IEEE تبریز تغییر کرد', `ایمیل حساب کاربری شما در سایت شاخهٔ دانشجویی IEEE دانشگاه تبریز تغییر کرد.\nاگر این کار را خودتان نکرده‌اید، فوراً رمز عبورتان را عوض کنید و با ما تماس بگیرید.`).catch(() => undefined);
+      if (before.emailVerifiedAt)
+        await this.mail
+          .send(
+            before.email,
+            'ایمیل حساب شما در IEEE تبریز تغییر کرد',
+            `ایمیل حساب کاربری شما در سایت شاخهٔ دانشجویی IEEE دانشگاه تبریز تغییر کرد.\nاگر این کار را خودتان نکرده‌اید، فوراً رمز عبورتان را عوض کنید و با ما تماس بگیرید.`,
+          )
+          .catch(() => undefined);
     }
     return { user: await this.me(userId) };
   }
@@ -150,18 +182,20 @@ export class AuthService {
     await this.audit.log({ actorId: userId, action: 'user.phone_change', entityType: 'users', entityId: userId, details: { from: before.phone, to: phone } });
     await this.security.record('phone_changed', contextOf(req), { userId, target: before.phone, details: { to: phone } });
     // the old number hears about it: a stolen session can't quietly move the account to another phone
-    await this.sms.sendText(before.phone, 'شمارهٔ حساب شما در سایت IEEE دانشگاه تبریز عوض شد. اگر خودتان نبودید فوراً با شاخه تماس بگیرید.').catch(() => undefined);
+    await this.sms.notify(before.phone, 'شمارهٔ حساب شما در سایت IEEE دانشگاه تبریز عوض شد. اگر خودتان نبودید فوراً با شاخه تماس بگیرید.').catch(() => undefined);
     return { user: await this.me(userId) };
   }
 
   async refresh(token: string | undefined, req: Request, res: Response) {
     const r = token ? await this.tokens.rotate(token, req, res) : null;
+    // lost a race against another tab of the same browser: keep the cookies (they're the other tab's fresh ones)
+    if (r?.raced) throw conflict('refresh_raced', 'نشست همین الان در تب دیگری تازه شد؛ دوباره امتحان کنید');
     if (r?.reused) {
       // an already-replaced refresh token came back: a copy of it exists somewhere → the session was revoked
       await this.security.record('refresh_reuse', contextOf(req), { userId: r.userId, details: { sessionId: r.sessionId.toString() } });
       await this.security.alertReuse(r.userId, contextOf(req));
     } else if (!r && token) await this.security.record('refresh_invalid', contextOf(req), { details: { hint: 'unknown, revoked or expired refresh token' } });
-    if (!r || r.reused) {
+    if (!r || r.reused || !('accessToken' in r)) {
       this.tokens.clearCookies(res);
       throw unauthorized('session_expired', 'نشست شما تمام شده؛ دوباره وارد شوید');
     }

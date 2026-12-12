@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 
 export type Theme = 'light' | 'dark';
 export const THEME_KEY = 'ieee-theme';
@@ -19,23 +19,33 @@ interface ThemeValue {
 
 const ThemeContext = createContext<ThemeValue | null>(null);
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  // the server doesn't know the theme; the inline script already put it on <html>, read it after hydration
-  const [theme, setTheme] = useState<Theme>('light');
-
-  useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
-    // follow the system while the visitor hasn't picked one
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    const onChange = () => {
+// The theme lives on <html data-theme> (the inline script sets it before the first paint). React reads it from there:
+// 'light' on the server and while hydrating (so the HTML matches), the real value right after.
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+function subscribe(onChange: () => void) {
+  listeners.add(onChange);
+  // follow the system while the visitor hasn't picked one
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const onSystem = () => {
+    try {
       if (localStorage.getItem(THEME_KEY)) return;
-      const t: Theme = mq.matches ? 'dark' : 'light';
-      document.documentElement.dataset.theme = t;
-      setTheme(t);
-    };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
+    } catch {
+      /* private mode: follow the system */
+    }
+    document.documentElement.dataset.theme = mq.matches ? 'dark' : 'light';
+    notify();
+  };
+  mq.addEventListener('change', onSystem);
+  return () => {
+    listeners.delete(onChange);
+    mq.removeEventListener('change', onSystem);
+  };
+}
+const read = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const theme = useSyncExternalStore(subscribe, read, () => 'light' as Theme);
 
   const set = useCallback((t: Theme) => {
     document.documentElement.dataset.theme = t;
@@ -44,7 +54,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // private mode: works for this page only
     }
-    setTheme(t);
+    notify();
   }, []);
   const toggle = useCallback(() => set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'), [set]);
 

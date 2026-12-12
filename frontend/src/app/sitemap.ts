@@ -4,7 +4,7 @@ import { electionHref } from '@/lib/elections';
 import { eventHref } from '@/lib/events';
 import { postHref } from '@/lib/posts';
 import { itemHref } from '@/lib/publications';
-import { getContent } from '@/lib/server-api';
+import { apiDown, getContent } from '@/lib/server-api';
 import { SITE_URL } from '@/lib/site';
 
 /** Rebuilt hourly, and when the admin publishes (the same cache tags as the pages). */
@@ -49,8 +49,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let d: Listing;
   try {
     d = await getContent<Listing>('/sitemap', { tags: ['posts', 'events', 'courses', 'publications', 'podcasts', 'gallery', 'elections'], revalidate });
-  } catch {
-    return out; // the API is down: the fixed pages are still worth listing
+  } catch (e) {
+    // not a sitemap without events and news cached for 10 minutes: keep the last good one (or build it per request)
+    return apiDown(e, '/sitemap');
   }
   const at = (w: When) => (w ? new Date(w) : undefined);
   out.push(

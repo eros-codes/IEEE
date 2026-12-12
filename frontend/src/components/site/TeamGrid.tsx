@@ -9,12 +9,7 @@ export function TeamGrid({ list, cols = 5 }: { list: TeamMember[]; cols?: 5 | 6 
       {list.map((m) => (
         <li key={m.id} className={styles.card}>
           <span className={`${styles.photo} ${m.photoUrl ? '' : 'ph'}`}>
-            {m.photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={m.photoUrl} alt="" loading="lazy" decoding="async" />
-            ) : (
-              <span aria-hidden="true">{m.fullNameFa.trim().slice(0, 1)}</span>
-            )}
+            {m.photoUrl ? <img src={m.photoUrl} alt="" loading="lazy" decoding="async" /> : <span aria-hidden="true">{m.fullNameFa.trim().slice(0, 1)}</span>}
           </span>
           <strong>{m.fullNameFa}</strong>
           <span className={styles.role}>

@@ -11,7 +11,12 @@ export class MailService {
   constructor(private cfg: AppConfig) {
     if (cfg.get('MAIL_DRIVER') === 'smtp') {
       const port = cfg.get('SMTP_PORT');
-      this.tx = createTransport({ host: cfg.get('SMTP_HOST'), port, secure: port === 465, auth: cfg.get('SMTP_USER') ? { user: cfg.get('SMTP_USER'), pass: cfg.get('SMTP_PASS') } : undefined });
+      this.tx = createTransport({
+        host: cfg.get('SMTP_HOST'),
+        port,
+        secure: port === 465,
+        auth: cfg.get('SMTP_USER') ? { user: cfg.get('SMTP_USER'), pass: cfg.get('SMTP_PASS') } : undefined,
+      });
     }
   }
   async send(to: string, subject: string, text: string, html?: string) {

@@ -33,9 +33,7 @@ export interface OtpShape {
   digits: number;
 }
 
-export type VerifyOtpResult =
-  | { isNew: true; signupToken: string }
-  | { isNew: false; user: Me; csrfToken: string };
+export type VerifyOtpResult = { isNew: true; signupToken: string } | { isNew: false; user: Me; csrfToken: string };
 
 export interface Session {
   user: Me;
@@ -47,12 +45,24 @@ export interface Named {
   nameFa: string;
   nameEn: string | null;
 }
-export interface Province extends Named { sortOrder?: number }
-export interface City extends Named { provinceId: Id }
-export interface Faculty extends Named { isActive?: boolean }
-export interface Major extends Named { isActive?: boolean }
-export interface Specialization extends Named { majorId: Id }
-export interface Dormitory extends Named { isActive?: boolean }
+export interface Province extends Named {
+  sortOrder?: number;
+}
+export interface City extends Named {
+  provinceId: Id;
+}
+export interface Faculty extends Named {
+  isActive?: boolean;
+}
+export interface Major extends Named {
+  isActive?: boolean;
+}
+export interface Specialization extends Named {
+  majorId: Id;
+}
+export interface Dormitory extends Named {
+  isActive?: boolean;
+}
 
 export type StudentStatus = 'tabriz' | 'other_university' | 'not_student';
 export type DegreeLevel = 'associate' | 'bachelor' | 'master' | 'phd';

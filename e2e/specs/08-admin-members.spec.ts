@@ -13,7 +13,10 @@ test('guards: guest → login; a plain user and an instructor are denied', async
   await g.pg.goto('/admin/members');
   await g.pg.waitForURL(/\/login\?next=%2Fadmin%2Fmembers/);
   await g.ctx.close();
-  for (const [phone, teacher] of [['09900000003', false], ['09351112255', true]] as const) {
+  for (const [phone, teacher] of [
+    ['09900000003', false],
+    ['09351112255', true],
+  ] as const) {
     const { ctx, pg } = await session(browser, phone);
     await pg.goto('/admin');
     await expect(pg.getByText('حساب تو به بخش مدیریت دسترسی نداره').first()).toBeVisible();
@@ -83,7 +86,10 @@ test('members, users, roles and invites', async ({ browser }) => {
     await expect(pg.locator('tbody tr')).toHaveCount(3);
     const download = pg.waitForEvent('download');
     await pg.getByRole('button', { name: 'خروجی Excel' }).click();
-    const csv = readFileSync(await (await download).path(), 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
+    const csv = readFileSync(await (await download).path(), 'utf8')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .filter(Boolean);
     expect(csv[0].startsWith('نام,موبایل')).toBe(true);
     expect(csv).toHaveLength(4);
   });
@@ -107,7 +113,10 @@ test('members, users, roles and invites', async ({ browser }) => {
     await dlg.getByRole('button', { name: 'دادن نقش' }).click();
     await expect(pg.getByText('نقش داده شد').first()).toBeVisible();
     await expect(det.getByText('دبیر محتوا')).toBeVisible();
-    await expectSql(`select expires_at > now() from user_roles ur join roles r on r.id=ur.role_id where ur.user_id=${await userId('09900000002')} and r.role_key='content_editor'`, 't');
+    await expectSql(
+      `select expires_at > now() from user_roles ur join roles r on r.id=ur.role_id where ur.user_id=${await userId('09900000002')} and r.role_key='content_editor'`,
+      't',
+    );
     await expect(pg.locator('tbody tr').first()).toContainText('دبیر محتوا');
     await det.getByRole('button', { name: 'گرفتن نقش دبیر محتوا' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'گرفتن نقش' }).click();
@@ -140,7 +149,8 @@ test('members, users, roles and invites', async ({ browser }) => {
   });
 
   await test.step('roles: edit the matrix, create and delete a role', async () => {
-    const perm = "select count(*) from role_permissions rp join roles r on r.id=rp.role_id join permissions p on p.id=rp.permission_id where r.role_key='content_editor' and p.perm_key='members.view'";
+    const perm =
+      "select count(*) from role_permissions rp join roles r on r.id=rp.role_id join permissions p on p.id=rp.permission_id where r.role_key='content_editor' and p.perm_key='members.view'";
     await pg.getByRole('link', { name: 'نقش‌ها و دسترسی‌ها' }).click();
     await pg.waitForURL(BASE + '/admin/users/roles');
     const box = pg.getByLabel('دبیر محتوا: مشاهدهٔ اطلاعات اعضا');
@@ -166,7 +176,10 @@ test('members, users, roles and invites', async ({ browser }) => {
     await expect(pg.getByText('نقش ساخته شد').first()).toBeVisible();
     await pg.getByRole('button', { name: 'عضو شورا (تست)' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف نقش' }).click();
-    await pg.getByRole('dialog', { name: /حذف بشه/ }).getByRole('button', { name: 'حذف' }).click();
+    await pg
+      .getByRole('dialog', { name: /حذف بشه/ })
+      .getByRole('button', { name: 'حذف' })
+      .click();
     await expect(pg.getByText('نقش «عضو شورا (تست)» حذف شد').first()).toBeVisible();
     await expectSql("select count(*) from roles where role_key='council_test'", '0');
   });
@@ -190,8 +203,14 @@ test('members, users, roles and invites', async ({ browser }) => {
     await pg.getByRole('dialog').getByRole('button', { name: 'باشه' }).click();
     await expect(pg.locator('tbody tr').first()).toContainText('تست دعوت مدرس');
     await expect(pg.locator('tbody tr').first()).toContainText('پروفایل مدرس: تست دعوت مدرس');
-    await expectSql("select i.phone, r.role_key, s.headline_fa from staff_invites i join roles r on r.id=i.role_id join speakers s on s.id=i.speaker_id where i.full_name_fa='تست دعوت مدرس'", '09390000001|instructor|عضو هیئت علمی دانشکدهٔ برق');
-    await expectSql("select ci.can_edit from course_instructors ci join speakers s on s.id=ci.speaker_id join courses c on c.id=ci.course_id where s.full_name_fa='تست دعوت مدرس' and c.slug='digital-circuits-fpga-vhdl'", 't');
+    await expectSql(
+      "select i.phone, r.role_key, s.headline_fa from staff_invites i join roles r on r.id=i.role_id join speakers s on s.id=i.speaker_id where i.full_name_fa='تست دعوت مدرس'",
+      '09390000001|instructor|عضو هیئت علمی دانشکدهٔ برق',
+    );
+    await expectSql(
+      "select ci.can_edit from course_instructors ci join speakers s on s.id=ci.speaker_id join courses c on c.id=ci.course_id where s.full_name_fa='تست دعوت مدرس' and c.slug='digital-circuits-fpga-vhdl'",
+      't',
+    );
     await pg.getByRole('button', { name: 'لغو دعوت تست دعوت مدرس' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'لغو دعوت' }).click();
     await expect(pg.getByText('دعوت‌نامه لغو شد').first()).toBeVisible();

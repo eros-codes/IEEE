@@ -15,7 +15,10 @@ import { PostsService, visiblePost } from './posts.service';
 @Public()
 @Controller()
 export class PublicPostsController {
-  constructor(private posts: PostsService, private prisma: PrismaService) {}
+  constructor(
+    private posts: PostsService,
+    private prisma: PrismaService,
+  ) {}
 
   @Get('posts') list(@Query() q: PublicPostsQuery) {
     return this.posts.listPublic(q);
@@ -29,12 +32,19 @@ export class PublicPostsController {
   }
   /** Categories with how many visible posts each has. */
   @Get('post-categories') async categories(@Query('type') type?: string) {
-    const rows = await this.prisma.postCategory.findMany({ where: { postType: type === 'news' || type === 'blog' ? type : undefined }, orderBy: { nameFa: 'asc' }, include: { _count: { select: { posts: { where: visiblePost() } } } } });
+    const rows = await this.prisma.postCategory.findMany({
+      where: { postType: type === 'news' || type === 'blog' ? type : undefined },
+      orderBy: { nameFa: 'asc' },
+      include: { _count: { select: { posts: { where: visiblePost() } } } },
+    });
     return rows.map(({ _count, ...c }) => ({ ...c, postCount: _count.posts }));
   }
   @Get('tags') async tags() {
     const rows = await this.prisma.tag.findMany({ include: { _count: { select: { postTags: { where: { post: visiblePost() } } } } } });
-    return rows.map(({ _count, ...t }) => ({ ...t, postCount: _count.postTags })).filter((t) => t.postCount > 0).sort((a, b) => b.postCount - a.postCount);
+    return rows
+      .map(({ _count, ...t }) => ({ ...t, postCount: _count.postTags }))
+      .filter((t) => t.postCount > 0)
+      .sort((a, b) => b.postCount - a.postCount);
   }
 }
 
@@ -42,7 +52,11 @@ export class PublicPostsController {
 @RequirePermission('content.manage')
 @Controller('admin')
 export class AdminPostsController {
-  constructor(private posts: PostsService, private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private posts: PostsService,
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   @Get('posts') list(@Query() q: AdminPostsQuery) {
     return this.posts.listAdmin(q);

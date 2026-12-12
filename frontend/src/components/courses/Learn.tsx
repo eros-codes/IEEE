@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
-import { ApiError, api, errorText } from '@/lib/api';
+import { ApiError, errorText } from '@/lib/api';
 import type { LearnData } from '@/lib/content-types';
 import { clock, courseHref } from '@/lib/courses';
 import { faDigits } from '@/lib/fa';
@@ -15,6 +15,7 @@ import { Loading } from '@/components/ui/Spinner';
 import { ProgressRing } from './ProgressRing';
 import { VideoPlayer, type ProgressResult } from './VideoPlayer';
 import styles from './Learn.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 type Lesson = LearnData['sections'][number]['lessons'][number];
 
@@ -23,23 +24,16 @@ export function Learn({ slug }: { slug: string }) {
   const router = useRouter();
   const sp = useSearchParams();
   const toast = useToast();
-  const [data, setData] = useState<LearnData | null>(null);
-  const [error, setError] = useState<{ text: string; code?: string } | null>(null);
+  // a finished lesson is marked in the cached copy (set), without reloading the whole course
+  const { data, error: e, reload: load, set: setData } = useApi<LearnData>(`/me/courses/${encodeURIComponent(slug)}`);
+  const error = e ? { text: errorText(e), code: e instanceof ApiError ? e.code : undefined } : null;
 
   // without ?lesson= the page opens on the first unwatched lesson, and stays on it once it's watched
   const [startId, setStartId] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const d = await api<LearnData>(`/me/courses/${encodeURIComponent(slug)}`);
-      const all = d.sections.flatMap((s) => s.lessons);
-      setStartId((id) => id ?? (all.find((l) => !l.progress?.completedAt) ?? all[0])?.id ?? null);
-      setData(d);
-    } catch (e) {
-      setError({ text: errorText(e), code: e instanceof ApiError ? e.code : undefined });
-    }
-  }, [slug]);
-  useEffect(() => void load(), [load]);
+  useAdopt(data, (d) => {
+    const all = d.sections.flatMap((s) => s.lessons);
+    setStartId((id) => id ?? (all.find((l) => !l.progress?.completedAt) ?? all[0])?.id ?? null);
+  });
 
   const lessons = useMemo(() => data?.sections.flatMap((s) => s.lessons) ?? [], [data]);
   const done = lessons.filter((l) => l.progress?.completedAt).length;
@@ -49,16 +43,27 @@ export function Learn({ slug }: { slug: string }) {
 
   const onProgress = (r: ProgressResult) => {
     if (!current || !r.justCompleted) return;
-    setData((d) =>
-      d && {
-        ...d,
-        sections: d.sections.map((s) => ({
-          ...s,
-          lessons: s.lessons.map((l) =>
-            l.id === current.id ? { ...l, progress: { lessonId: l.id, lastPositionSeconds: l.progress?.lastPositionSeconds ?? 0, watchedSeconds: r.watchedSeconds, completedAt: new Date().toISOString() } } : l,
-          ),
-        })),
-      },
+    setData(
+      (d) =>
+        d && {
+          ...d,
+          sections: d.sections.map((s) => ({
+            ...s,
+            lessons: s.lessons.map((l) =>
+              l.id === current.id
+                ? {
+                    ...l,
+                    progress: {
+                      lessonId: l.id,
+                      lastPositionSeconds: l.progress?.lastPositionSeconds ?? 0,
+                      watchedSeconds: r.watchedSeconds,
+                      completedAt: new Date().toISOString(),
+                    },
+                  }
+                : l,
+            ),
+          })),
+        },
     );
     if (done + 1 >= lessons.length) {
       toast.ok(data?.exam ? 'همهٔ درس‌ها رو دیدی؛ آزمون پایانی باز شد' : 'تبریک! دوره رو تموم کردی');

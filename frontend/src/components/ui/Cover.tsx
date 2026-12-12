@@ -6,13 +6,14 @@ export function Cover({ src, alt = '', label = 'عکس', className, eager }: { s
   return (
     <div className={[styles.cover, !src && 'ph', className].filter(Boolean).join(' ')}>
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" />
       ) : (
-        label && <span className={styles.label} aria-hidden="true">
-          <Icon name="camera" size={14} />
-          {label}
-        </span>
+        label && (
+          <span className={styles.label} aria-hidden="true">
+            <Icon name="camera" size={14} />
+            {label}
+          </span>
+        )
       )}
     </div>
   );

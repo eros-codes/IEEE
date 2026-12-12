@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { ApiError, api, errorText } from '@/lib/api';
 import { courseHref } from '@/lib/courses';
-import { JALALI_MONTHS, faDigits, formatJalali, jalaliMonthOf, toLatinDigits, toman, tomanShort } from '@/lib/fa';
+import { JALALI_MONTHS, faDigits, formatJalali, jalaliMonthOf, lastJalaliMonths, toLatinDigits, toman, tomanShort } from '@/lib/fa';
 import { EARNING_LABEL, EARNING_TONE, type Earnings } from '@/lib/teaching';
 import { PageHead } from '@/components/account/AccountShell';
 import { Pagination } from '@/components/site/Pagination';
@@ -18,26 +18,18 @@ import { Loading } from '@/components/ui/Spinner';
 import { Failed } from './TeachDashboard';
 import t from './teach.module.css';
 import styles from './TeachEarnings.module.css';
+import { useApi } from '@/lib/query';
 
 const NO_SPEAKER = 'پروفایل مدرس تو هنوز به حسابت وصل نشده؛ با ادمین شاخه هماهنگ کن.';
+type PayoutInfo = { iban: string | null; holderName: string | null };
 const why = (e: unknown) => (e instanceof ApiError && e.code === 'no_speaker_profile' ? NO_SPEAKER : errorText(e));
 
 /** «درآمد و تسویه»: my share of each sale, what can be paid out now, past payouts and the account they go to. */
 export function TeachEarnings() {
   const params = useSearchParams();
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const [data, setData] = useState<Earnings | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setData(await api<Earnings>(`/me/earnings?page=${page}&pageSize=20`));
-    } catch (e) {
-      setFailed(why(e));
-    }
-  }, [page]);
-  useEffect(() => void load(), [load]);
+  const { data, failed, reload: load } = useApi<Earnings>(`/me/earnings?page=${page}&pageSize=20`, { keep: true, why });
 
   if (failed)
     return (
@@ -179,14 +171,7 @@ export function TeachEarnings() {
 
 /** Six Persian months up to this one, each the sum of that month's (not refunded) earnings. */
 function Chart({ recent }: { recent: Earnings['recent'] }) {
-  const now = jalaliMonthOf(new Date());
-  const months: { y: number; m: number; sum: bigint }[] = [];
-  for (let i = 5; i >= 0; i--) {
-    let m = now.m - i;
-    let y = now.y;
-    while (m < 1) (m += 12), y--;
-    months.push({ y, m, sum: 0n });
-  }
+  const months = lastJalaliMonths(6).map((x) => ({ ...x, sum: 0n }));
   for (const r of recent) {
     const at = jalaliMonthOf(r.createdAt);
     const slot = months.find((x) => x.y === at.y && x.m === at.m);
@@ -207,7 +192,10 @@ function Chart({ recent }: { recent: Earnings['recent'] }) {
               </span>
               <span className={styles.mon}>
                 {JALALI_MONTHS[x.m - 1]}
-                <span className="sr-only"> {faDigits(x.y)}: {toman(x.sum.toString())}</span>
+                <span className="sr-only">
+                  {' '}
+                  {faDigits(x.y)}: {toman(x.sum.toString())}
+                </span>
               </span>
             </li>
           );
@@ -220,8 +208,6 @@ function Chart({ recent }: { recent: Earnings['recent'] }) {
 /** Where payouts go. The API only ever returns the IBAN masked; changing it needs the full number again. */
 export function PayoutAccount() {
   const toast = useToast();
-  const [info, setInfo] = useState<{ iban: string | null; holderName: string | null } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [iban, setIban] = useState('');
   const [holder, setHolder] = useState('');
@@ -229,15 +215,7 @@ export function PayoutAccount() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setInfo(await api('/me/payout-info'));
-    } catch (e) {
-      setFailed(why(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: info, failed, set: setInfo } = useApi<PayoutInfo>('/me/payout-info', { why });
 
   const open = () => {
     setIban('');
@@ -258,7 +236,7 @@ export function PayoutAccount() {
     setBusy(true);
     setErr(null);
     try {
-      setInfo(await api('/me/payout-info', { method: 'PUT', json: { iban: v, holderName: holder.trim() } }));
+      setInfo(await api<PayoutInfo>('/me/payout-info', { method: 'PUT', json: { iban: v, holderName: holder.trim() } }));
       setEditing(false);
       toast.ok('حساب تسویه ذخیره شد');
     } catch (e2) {
@@ -279,10 +257,32 @@ export function PayoutAccount() {
       ) : editing ? (
         <form className={styles.accForm} onSubmit={save} noValidate>
           <Field label="شمارهٔ شبا" required hint="۲۴ رقم بعد از IR" error={bad.iban}>
-            {({ id, describedBy, invalid }) => <Input id={id} ltr inputMode="numeric" autoComplete="off" placeholder="IR000000000000000000000000" aria-describedby={describedBy} invalid={invalid} value={iban} maxLength={34} onChange={(e) => (setIban(e.target.value), setBad((x) => ({ ...x, iban: undefined })))} />}
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                ltr
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="IR000000000000000000000000"
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={iban}
+                maxLength={34}
+                onChange={(e) => (setIban(e.target.value), setBad((x) => ({ ...x, iban: undefined })))}
+              />
+            )}
           </Field>
           <Field label="نام صاحب حساب" required error={bad.holder}>
-            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={holder} maxLength={200} onChange={(e) => (setHolder(e.target.value), setBad((x) => ({ ...x, holder: undefined })))} />}
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={holder}
+                maxLength={200}
+                onChange={(e) => (setHolder(e.target.value), setBad((x) => ({ ...x, holder: undefined })))}
+              />
+            )}
           </Field>
           <FormError>{err}</FormError>
           <div className={styles.accActions}>

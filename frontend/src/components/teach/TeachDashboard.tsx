@@ -1,9 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { api, errorText } from '@/lib/api';
 import { faDigits, timeAgo } from '@/lib/fa';
 import { STATUS_LABEL, STATUS_TONE, type TeachCourse, type Teaching } from '@/lib/teaching';
 import { PageHead } from '@/components/account/AccountShell';
@@ -14,19 +12,10 @@ import { Pill } from '@/components/ui/Pill';
 import { Loading } from '@/components/ui/Spinner';
 import t from './teach.module.css';
 import styles from './TeachDashboard.module.css';
+import { useApi } from '@/lib/query';
 
 export function useTeaching() {
-  const [data, setData] = useState<Teaching | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setData(await api<Teaching>('/me/teaching'));
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data, failed, reload: load } = useApi<Teaching>('/me/teaching');
   return { data, failed, load };
 }
 
@@ -60,7 +49,12 @@ export function TeachDashboard() {
   const stats: { icon: IconName; label: string; value: string; sub?: string; warn?: boolean }[] = [
     { icon: 'users', label: 'دانشجوی دوره‌های من', value: faDigits(students), sub: fresh ? `+${faDigits(fresh)} در این هفته` : undefined },
     { icon: 'book', label: 'میانگین پیشرفت', value: pct(avg) },
-    { icon: 'award', label: 'قبولی در آزمون پایانی', value: students ? pct(Math.round((passed * 100) / students)) : '—', sub: certs ? `${faDigits(certs)} گواهی صادر شد` : undefined },
+    {
+      icon: 'award',
+      label: 'قبولی در آزمون پایانی',
+      value: students ? pct(Math.round((passed * 100) / students)) : '—',
+      sub: certs ? `${faDigits(certs)} گواهی صادر شد` : undefined,
+    },
     { icon: 'layers', label: 'دوره', value: faDigits(cs.length), sub: inReview ? `${faDigits(inReview)} منتظر بررسی ادمین` : undefined, warn: !!inReview },
   ];
 
@@ -134,12 +128,7 @@ export function TeachDashboard() {
                   <tr key={r.enrollmentId}>
                     <td>
                       <span className={t.person}>
-                        {r.avatarUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={r.avatarUrl} alt="" />
-                        ) : (
-                          <span aria-hidden="true">{r.name.slice(0, 1)}</span>
-                        )}
+                        {r.avatarUrl ? <img src={r.avatarUrl} alt="" /> : <span aria-hidden="true">{r.name.slice(0, 1)}</span>}
                         {r.name}
                       </span>
                     </td>

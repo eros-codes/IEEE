@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
 import styles from './Attendance.module.css';
@@ -19,10 +19,9 @@ export function QrScanner({ onCode, paused }: { onCode: (code: string) => void; 
   const video = useRef<HTMLVideoElement>(null);
   const [on, setOn] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const cb = useRef(onCode);
-  cb.current = onCode;
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
+  // read the latest props from inside the scanning loop without restarting the camera when they change
+  const emit = useEffectEvent((code: string) => onCode(code));
+  const isPaused = useEffectEvent(() => !!paused);
 
   useEffect(() => {
     if (!on) return;
@@ -30,7 +29,7 @@ export function QrScanner({ onCode, paused }: { onCode: (code: string) => void; 
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const last = { code: '', at: 0 };
-    (async () => {
+    void (async () => {
       try {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('nocam');
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
@@ -47,7 +46,7 @@ export function QrScanner({ onCode, paused }: { onCode: (code: string) => void; 
         const tick = async () => {
           if (stop) return;
           try {
-            if (!pausedRef.current && v.readyState >= 2 && v.videoWidth) {
+            if (!isPaused() && v.readyState >= 2 && v.videoWidth) {
               let code: string | null = null;
               if (detector) code = (await detector.detect(v))[0]?.rawValue ?? null;
               else if (jsQR && ctx) {
@@ -62,19 +61,25 @@ export function QrScanner({ onCode, paused }: { onCode: (code: string) => void; 
               if (code && (code !== last.code || now - last.at > 4000)) {
                 last.code = code;
                 last.at = now;
-                cb.current(code.trim());
+                emit(code.trim());
               }
             }
           } catch {
             /* a frame the detector couldn't read: try the next one */
           }
-          timer = setTimeout(tick, 250);
+          timer = setTimeout(() => void tick(), 250);
         };
         void tick();
       } catch (e) {
         setOn(false);
         const name = (e as Error).name;
-        setErr(name === 'NotAllowedError' ? 'اجازهٔ دوربین داده نشد؛ از تنظیمات مرورگر اجازه بده یا کد بلیت رو تایپ کن.' : name === 'NotFoundError' || (e as Error).message === 'nocam' ? 'دوربینی پیدا نشد؛ کد بلیت رو تایپ کن.' : 'دوربین روشن نشد؛ کد بلیت رو تایپ کن.');
+        setErr(
+          name === 'NotAllowedError'
+            ? 'اجازهٔ دوربین داده نشد؛ از تنظیمات مرورگر اجازه بده یا کد بلیت رو تایپ کن.'
+            : name === 'NotFoundError' || (e as Error).message === 'nocam'
+              ? 'دوربینی پیدا نشد؛ کد بلیت رو تایپ کن.'
+              : 'دوربین روشن نشد؛ کد بلیت رو تایپ کن.',
+        );
       }
     })();
     return () => {

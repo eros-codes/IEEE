@@ -15,6 +15,7 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Cover } from '@/components/ui/Cover';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import styles from './home.module.css';
+import { renderTime } from '@/lib/render-time';
 
 /** Rebuilt at most every 5 minutes, and right away when the admin publishes (cache tags). */
 export const revalidate = 300;
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   const [d, stats] = await Promise.all([homeData(), siteStats()]);
-  const now = Date.now();
+  const now = renderTime();
   const s = d.settings;
   const founded = setting(s, 'site.founded_year');
   const members = Number(setting(s, 'home.stat_members')) || 0;
@@ -59,7 +60,21 @@ export default async function Home() {
 
 /* ------------------------------------------------------------------ hero */
 
-function Hero({ d, now, founded, members, events, awards }: { d: Awaited<ReturnType<typeof homeData>>; now: number; founded: string; members: number; events: number; awards: number }) {
+function Hero({
+  d,
+  now,
+  founded,
+  members,
+  events,
+  awards,
+}: {
+  d: Awaited<ReturnType<typeof homeData>>;
+  now: number;
+  founded: string;
+  members: number;
+  events: number;
+  awards: number;
+}) {
   const next = d.upcoming.find((e) => new Date(e.startsAt).getTime() > now) ?? d.upcoming[0];
   const stats = [
     founded && { v: faDigits(founded), l: 'سال تأسیس' },
@@ -405,7 +420,8 @@ function News({ list }: { list: PostCard[] }) {
 }
 
 function Publications({ magazine, podcast }: { magazine: Awaited<ReturnType<typeof homeData>>['magazine']; podcast: Awaited<ReturnType<typeof homeData>>['podcast'] }) {
-  const title = magazine && podcast ? `${magazine.pub.nameFa} رو بخون، ${podcast.pub.nameFa} رو گوش بده` : magazine ? `نشریهٔ ${magazine.pub.nameFa}` : `پادکست ${podcast!.pub.nameFa}`;
+  const title =
+    magazine && podcast ? `${magazine.pub.nameFa} رو بخون، ${podcast.pub.nameFa} رو گوش بده` : magazine ? `نشریهٔ ${magazine.pub.nameFa}` : `پادکست ${podcast!.pub.nameFa}`;
   return (
     <section className={styles.sec}>
       <div className="wrap">
@@ -413,9 +429,12 @@ function Publications({ magazine, podcast }: { magazine: Awaited<ReturnType<type
         <div className={styles.pubGrid}>
           {magazine && (
             <article className={`${styles.panel} ${styles.mag}`}>
-              <Link href={`/publications/${encodeURIComponent(magazine.pub.slug)}/${encodeURIComponent(magazine.issue.slug)}`} className={styles.magCover} aria-label={`شمارهٔ ${faDigits(magazine.issue.issueNumber)} ${magazine.pub.nameFa}`}>
+              <Link
+                href={`/publications/${encodeURIComponent(magazine.pub.slug)}/${encodeURIComponent(magazine.issue.slug)}`}
+                className={styles.magCover}
+                aria-label={`شمارهٔ ${faDigits(magazine.issue.issueNumber)} ${magazine.pub.nameFa}`}
+              >
                 {magazine.issue.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={magazine.issue.coverUrl} alt="" loading="lazy" />
                 ) : (
                   <span className={styles.magArt} aria-hidden="true">
@@ -512,15 +531,9 @@ function Sponsors({ list }: { list: Awaited<ReturnType<typeof homeData>>['sponso
               <li key={sp.id}>
                 {sp.website ? (
                   <a href={sp.website} target="_blank" rel="noopener noreferrer sponsored" title={sp.nameFa}>
-                    {sp.logoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={sp.logoUrl} alt={sp.nameFa} loading="lazy" />
-                    ) : (
-                      sp.nameFa
-                    )}
+                    {sp.logoUrl ? <img src={sp.logoUrl} alt={sp.nameFa} loading="lazy" /> : sp.nameFa}
                   </a>
                 ) : sp.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={sp.logoUrl} alt={sp.nameFa} loading="lazy" />
                 ) : (
                   <span>{sp.nameFa}</span>

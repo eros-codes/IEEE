@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import IORedis from 'ioredis';
 import type { AuthUser } from '../auth/auth.types';
 import { forbidden } from '../common/errors';
+import { AppConfig } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface Access {
@@ -8,15 +10,40 @@ export interface Access {
   permissions: string[];
 }
 
+const CHANNEL = 'ieee:rbac:invalidate';
+
 /**
- * Roles + permissions of a user (expired user_roles ignored), cached for 60s.
- * Every change through this API calls invalidate(); a second app instance would see it within 60s.
+ * Roles + permissions of a user (expired user_roles ignored), cached for 60s per process.
+ * Every change through this API calls invalidate(). With REDIS_URL the invalidation is also published, so every
+ * other instance of the API drops its copy at once — a removed role stops working everywhere immediately, not
+ * up to a minute later on the other instances.
  */
 @Injectable()
-export class RbacService {
+export class RbacService implements OnModuleDestroy {
+  private readonly log = new Logger('Rbac');
   private cache = new Map<string, { at: number; v: Access }>();
   private readonly ttl = 60_000;
-  constructor(private prisma: PrismaService) {}
+  private pub?: IORedis;
+  private sub?: IORedis;
+
+  constructor(
+    private prisma: PrismaService,
+    cfg: AppConfig,
+  ) {
+    const url = cfg.get('REDIS_URL');
+    if (!url) return;
+    this.pub = new IORedis(url, { maxRetriesPerRequest: 2, lazyConnect: false });
+    this.sub = this.pub.duplicate();
+    this.pub.on('error', (e) => this.log.warn(`redis (publish): ${e.message}`));
+    this.sub.on('error', (e) => this.log.warn(`redis (subscribe): ${e.message}`));
+    this.sub.subscribe(CHANNEL).catch((e: Error) => this.log.error(`can't subscribe to role changes: ${e.message}`));
+    this.sub.on('message', (_ch: string, msg: string) => this.drop(msg === '*' ? undefined : msg));
+  }
+
+  async onModuleDestroy() {
+    await this.sub?.quit().catch(() => undefined);
+    await this.pub?.quit().catch(() => undefined);
+  }
 
   async access(userId: bigint): Promise<Access> {
     const k = userId.toString();
@@ -56,8 +83,14 @@ export class RbacService {
     if ((await this.access(userId)).roles.includes('super_admin')) throw forbidden('super_admin_only', 'فقط مدیر ارشد می‌تواند نقش‌های مدیر ارشد را تغییر دهد');
   }
 
+  /** Forget cached access (one user, or everyone) here and on every other instance. */
   invalidate(userId?: bigint) {
+    this.drop(userId?.toString());
+    this.pub?.publish(CHANNEL, userId === undefined ? '*' : userId.toString()).catch((e: Error) => this.log.warn(`publishing a role change failed: ${e.message}`));
+  }
+
+  private drop(userId?: string) {
     if (userId === undefined) this.cache.clear();
-    else this.cache.delete(userId.toString());
+    else this.cache.delete(userId);
   }
 }

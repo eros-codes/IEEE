@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import type { MyCourse } from '@/lib/content-types';
@@ -15,21 +15,11 @@ import { Loading } from '@/components/ui/Spinner';
 import { ProgressRing } from '@/components/courses/ProgressRing';
 import { PageHead } from './AccountShell';
 import styles from './MyCourses.module.css';
+import { useApi } from '@/lib/query';
 
 /** «دوره‌های من»: each course with its progress and the one next step (continue, exam, certificate, pay). */
 export function MyCourses() {
-  const [list, setList] = useState<MyCourse[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setList(await api<MyCourse[]>('/me/courses'));
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: list, failed, reload: load } = useApi<MyCourse[]>('/me/courses');
 
   return (
     <>
@@ -111,13 +101,16 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
       </ButtonLink>
     );
   } else if (!watched) {
-    note = m.nextLesson ? `درس بعدی: ${m.nextLesson.titleFa} · ${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس` : `${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`;
+    note = m.nextLesson
+      ? `درس بعدی: ${m.nextLesson.titleFa} · ${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`
+      : `${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`;
     action = <ButtonLink href={href}>{m.lessonsDone ? 'ادامهٔ یادگیری' : 'شروع دوره'}</ButtonLink>;
   } else if (m.exam && !m.exam.passed && (m.exam.open || m.exam.attemptsLeft > 0)) {
     note = m.exam.open ? 'همهٔ درس‌ها دیده شد · آزمونت نیمه‌کاره مونده' : `همهٔ درس‌ها دیده شد · آزمون پایانی باز است (${faDigits(m.exam.attemptsLeft)} فرصت)`;
     action = <ButtonLink href={`/courses/${encodeURIComponent(slug)}/exam`}>{m.exam.open ? 'ادامهٔ آزمون' : 'شرکت در آزمون'}</ButtonLink>;
   } else {
-    note = m.exam && !m.exam.passed ? 'همهٔ درس‌ها دیده شد · فرصت‌های آزمون تموم شده' : m.course.hasCertificate && m.exam?.passed ? 'تموم شده · گواهی در حال صدوره' : 'دوره تموم شده';
+    note =
+      m.exam && !m.exam.passed ? 'همهٔ درس‌ها دیده شد · فرصت‌های آزمون تموم شده' : m.course.hasCertificate && m.exam?.passed ? 'تموم شده · گواهی در حال صدوره' : 'دوره تموم شده';
     action = (
       <ButtonLink href={learnHref(slug)} variant="secondary">
         مرور دوره

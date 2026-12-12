@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { has } from '@/lib/admin';
@@ -21,6 +21,8 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Courses.module.css';
 import { ReviewButtons } from './Review';
+import { useAll, useApi } from '@/lib/query';
+import { useDebounced } from '@/lib/hooks';
 
 interface Stats {
   students: number;
@@ -35,20 +37,13 @@ interface Stats {
  * review and publishing, prices, who teaches it and what share of each sale they get, and how it's selling.
  */
 export function CoursePage({ id }: { id: string }) {
-  const [course, setCourse] = useState<AdminCourse | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      const [c, s] = await Promise.all([api<AdminCourse>(`/admin/courses/${id}`), api<Stats>(`/admin/courses/${id}/stats`)]);
-      setCourse(c);
-      setStats(s);
-      setFailed(null);
-    } catch (e) {
-      setFailed(e instanceof ApiError && e.status === 404 ? 'این دوره پیدا نشد.' : e instanceof ApiError && e.status === 403 ? 'به این دوره دسترسی نداری.' : errorText(e));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
+  const why = (e: unknown) => (e instanceof ApiError && e.status === 404 ? 'این دوره پیدا نشد.' : e instanceof ApiError && e.status === 403 ? 'به این دوره دسترسی نداری.' : null);
+  const courseQ = useApi<AdminCourse>(`/admin/courses/${id}`, { why });
+  const statsQ = useApi<Stats>(`/admin/courses/${id}/stats`, { why });
+  const { failed, reload: load } = useAll(courseQ, statsQ);
+  const course = courseQ.data;
+  const stats = statsQ.data;
+  const setCourse = courseQ.set;
 
   // a video still being processed by the video service: look again every 10 seconds
   const processing = course?.courseSections.some((s) => s.courseLessons.some((l) => l.videoStatus === 'processing'));
@@ -180,7 +175,11 @@ function StatusBox({ course, reload }: { course: AdminCourse; reload: () => Prom
       </dl>
       {canPublish && course.status !== 'published' && (
         <div className={styles.actions}>
-          <ReviewButtons course={course} onDone={reload} publishLabel={course.status === 'in_review' ? 'تأیید و انتشار' : course.status === 'archived' ? 'انتشار دوباره' : 'انتشار مستقیم'} />
+          <ReviewButtons
+            course={course}
+            onDone={reload}
+            publishLabel={course.status === 'in_review' ? 'تأیید و انتشار' : course.status === 'archived' ? 'انتشار دوباره' : 'انتشار مستقیم'}
+          />
         </div>
       )}
       {canPublish && course.status !== 'published' && !ready && <p className={a.small}>برای انتشار حداقل یه درس با ویدیوی آماده لازمه.</p>}
@@ -261,14 +260,20 @@ function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: Admin
       </h2>
       <div className={styles.grid2}>
         <Field label="قیمت (تومان)" required hint={p && p !== 'bad' ? (BigInt(p) === 0n ? 'رایگان' : toman(p)) : undefined}>
-          {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" value={f.price} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('price', e.target.value)} />}
+          {({ id, describedBy }) => (
+            <Input id={id} ltr inputMode="numeric" value={f.price} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('price', e.target.value)} />
+          )}
         </Field>
         <Field label="قیمت اعضا" hint="خالی = همون قیمت">
-          {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" value={f.memberPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('memberPrice', e.target.value)} />}
+          {({ id, describedBy }) => (
+            <Input id={id} ltr inputMode="numeric" value={f.memberPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('memberPrice', e.target.value)} />
+          )}
         </Field>
       </div>
       <Field label="قیمت قبل از تخفیف" hint="اختیاری؛ خط‌خورده کنار قیمت نشون داده می‌شه و باید بیشتر از قیمت باشه">
-        {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" value={f.listPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('listPrice', e.target.value)} />}
+        {({ id, describedBy }) => (
+          <Input id={id} ltr inputMode="numeric" value={f.listPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('listPrice', e.target.value)} />
+        )}
       </Field>
       <Switch checked={f.isFeatured} onChange={(v) => set('isFeatured', v)} hint="کارت دوره توی صفحهٔ اول سایت">
         نمایش در صفحهٔ اول
@@ -300,23 +305,24 @@ interface Row {
 /** Who teaches the course: who may edit its content, and each one's percent of every sale. */
 function Instructors({ course, onSaved }: { course: AdminCourse; onSaved: (c: AdminCourse) => void }) {
   const toast = useToast();
-  const [rows, setRows] = useState<Row[]>(() => course.courseInstructors.map((i) => ({ speakerId: i.speaker.id, name: i.speaker.fullNameFa, userId: i.speaker.userId, canEdit: i.canEdit, share: i.revenueSharePercent === null ? '' : String(i.revenueSharePercent) })));
+  const [rows, setRows] = useState<Row[]>(() =>
+    course.courseInstructors.map((i) => ({
+      speakerId: i.speaker.id,
+      name: i.speaker.fullNameFa,
+      userId: i.speaker.userId,
+      canEdit: i.canEdit,
+      share: i.revenueSharePercent === null ? '' : String(i.revenueSharePercent),
+    })),
+  );
   const [dirty, setDirty] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
-  const [hits, setHits] = useState<SpeakerHit[] | null>(null);
-  useEffect(() => {
-    if (!open) return;
-    const t = setTimeout(() => {
-      api<{ items: SpeakerHit[] }>(`/admin/speakers?active=true&pageSize=12${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`).then(
-        (r) => setHits(r.items),
-        () => setHits([]),
-      );
-    }, 250);
-    return () => clearTimeout(t);
-  }, [open, q]);
+  // search as you type (after a pause); the last results stay while the next ones load, none on failure
+  const dq = useDebounced(q.trim());
+  const search = useApi<{ items: SpeakerHit[] }>(open ? `/admin/speakers?active=true&pageSize=12${dq ? `&q=${encodeURIComponent(dq)}` : ''}` : null, { keep: true });
+  const hits = search.failed ? [] : (search.data?.items ?? null);
   const update = (id: string, p: Partial<Row>) => (setRows((l) => l.map((r) => (r.speakerId === id ? { ...r, ...p } : r))), setDirty(true), setErr(null));
   const shares = rows.map((r) => Number(toLatinDigits(r.share.trim()) || '0'));
   const total = shares.reduce((x, y) => x + (Number.isFinite(y) ? y : 0), 0);
@@ -354,12 +360,25 @@ function Instructors({ course, onSaved }: { course: AdminCourse; onSaved: (c: Ad
                   {r.name}
                   {!r.userId && <small className={a.small}> · حساب کاربری نداره</small>}
                 </span>
-                <button type="button" className={`${a.iconBtn} ${a.bad}`} aria-label={`برداشتن ${r.name}`} onClick={() => (setRows((l) => l.filter((x) => x.speakerId !== r.speakerId)), setDirty(true))}>
+                <button
+                  type="button"
+                  className={`${a.iconBtn} ${a.bad}`}
+                  aria-label={`برداشتن ${r.name}`}
+                  onClick={() => (setRows((l) => l.filter((x) => x.speakerId !== r.speakerId)), setDirty(true))}
+                >
                   <Icon name="x" size={16} />
                 </button>
               </div>
               <div className={styles.personRow}>
-                <Input aria-label={`سهم ${r.name} (درصد)`} ltr inputMode="numeric" placeholder="۰" value={r.share} maxLength={3} onChange={(e) => update(r.speakerId, { share: e.target.value })} />
+                <Input
+                  aria-label={`سهم ${r.name} (درصد)`}
+                  ltr
+                  inputMode="numeric"
+                  placeholder="۰"
+                  value={r.share}
+                  maxLength={3}
+                  onChange={(e) => update(r.speakerId, { share: e.target.value })}
+                />
                 <span>٪ از هر فروش</span>
               </div>
               <Switch checked={r.canEdit} onChange={(v) => update(r.speakerId, { canEdit: v })}>

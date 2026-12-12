@@ -10,27 +10,77 @@
   font: 600 15px/1 var(--font);
   white-space: nowrap;
   cursor: pointer;
-  transition: background .2s, border-color .2s, color .2s, transform .15s;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    transform 0.15s;
   text-decoration: none;
 }
-.btn:active:not(:disabled) { transform: translateY(1px); }
-.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
-.sm { min-height: 38px; padding: 0 14px; font-size: 13.5px; gap: 6px; }
-.md { min-height: 48px; }
-.lg { min-height: 52px; padding: 0 28px; font-size: 16px; }
-.icon { min-height: 44px; width: 44px; padding: 0; }
+.sm {
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+  gap: 6px;
+}
+.md {
+  min-height: 48px;
+}
+.lg {
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 16px;
+}
+.icon {
+  min-height: 44px;
+  width: 44px;
+  padding: 0;
+}
 
-.primary { background: var(--brand); color: var(--on-brand); }
-.primary:hover:not(:disabled) { background: var(--brand-ink); }
+.primary {
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.primary:hover:not(:disabled) {
+  background: var(--brand-ink);
+}
 
-.secondary { background: transparent; color: var(--ink); border-color: var(--line2); }
-.secondary:hover:not(:disabled) { border-color: var(--ink2); }
+.secondary {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line2);
+}
+.secondary:hover:not(:disabled) {
+  border-color: var(--ink2);
+}
 
-.ghost { background: transparent; color: var(--ink2); }
-.ghost:hover:not(:disabled) { background: var(--sunk); color: var(--ink); }
+.ghost {
+  background: transparent;
+  color: var(--ink2);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--sunk);
+  color: var(--ink);
+}
 
-.danger { background: transparent; color: var(--danger); border-color: var(--line2); }
-.danger:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-soft); }
+.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--line2);
+}
+.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
 
-.full { width: 100%; }
+.full {
+  width: 100%;
+}

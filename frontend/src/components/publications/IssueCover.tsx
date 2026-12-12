@@ -6,7 +6,6 @@ export function IssueCover({ issue, name, size = 'md', accent }: { issue: Pick<I
   return (
     <span className={`${styles.cover} ${styles[size]} ${issue.coverUrl ? '' : accent ? styles.art : `${styles.art} ${styles.plain}`}`}>
       {issue.coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
         <img src={issue.coverUrl} alt="" loading="lazy" decoding="async" />
       ) : (
         <>

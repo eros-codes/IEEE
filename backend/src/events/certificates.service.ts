@@ -8,7 +8,8 @@ import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
 import { type CertColors, type CertificateView, DEFAULT_COLORS, renderCertificatePdf, renderCertificatePng } from './certificate-renderer';
-import { LegacyCertificateDto } from './events.dto';
+import { pageArgs, paged } from '../common/dto/common.dto';
+import { CertificatesQuery, LegacyCertificateDto } from './events.dto';
 
 const NOT_COUNTED = ['break']; // session types that don't count toward attendance
 
@@ -25,7 +26,13 @@ function parseColors(v: string | null): Partial<CertColors> | null {
 
 @Injectable()
 export class CertificatesService implements OnModuleInit {
-  constructor(private prisma: PrismaService, private storage: StorageService, private jobs: JobsService, private cfg: AppConfig, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private storage: StorageService,
+    private jobs: JobsService,
+    private cfg: AppConfig,
+    private audit: AuditService,
+  ) {}
 
   onModuleInit() {
     this.jobs.handle<{ id: string }>('certificate.render', (d) => this.render(BigInt(d.id)));
@@ -36,8 +43,10 @@ export class CertificatesService implements OnModuleInit {
     const get = (k: string) => rows.find((r) => r.settingKey === `certificate.${k}`);
     return {
       prefix: get('code_prefix')?.valueEn || get('code_prefix')?.valueFa || 'TBZ_',
-      signerNameFa: get('signer_name')?.valueFa ?? null, signerNameEn: get('signer_name')?.valueEn ?? null,
-      signerTitleFa: get('signer_title')?.valueFa ?? null, signerTitleEn: get('signer_title')?.valueEn ?? null,
+      signerNameFa: get('signer_name')?.valueFa ?? null,
+      signerNameEn: get('signer_name')?.valueEn ?? null,
+      signerTitleFa: get('signer_title')?.valueFa ?? null,
+      signerTitleEn: get('signer_title')?.valueEn ?? null,
       signatureUrl: get('signature_url')?.valueFa || get('signature_url')?.valueEn || null,
       backgroundUrl: get('background_url')?.valueFa || get('background_url')?.valueEn || null,
       colors: parseColors(get('colors')?.valueEn ?? get('colors')?.valueFa ?? null),
@@ -56,16 +65,32 @@ export class CertificatesService implements OnModuleInit {
     const counted = e.eventSessions.filter((s) => !NOT_COUNTED.includes(s.sessionType)).map((s) => s.id);
     const regs = await this.prisma.eventRegistration.findMany({
       where: { eventId, status: 'confirmed' },
-      select: { id: true, userId: true, user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } }, sessionAttendances: { where: { sessionId: { in: counted } }, select: { sessionId: true } } },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } },
+        sessionAttendances: { where: { sessionId: { in: counted } }, select: { sessionId: true } },
+      },
     });
-    const issued = new Map((await this.prisma.certificate.findMany({ where: { eventId, revokedAt: null }, select: { userId: true, code: true } })).map((c) => [c.userId?.toString(), c.code]));
+    const issued = new Map(
+      (await this.prisma.certificate.findMany({ where: { eventId, revokedAt: null }, select: { userId: true, code: true } })).map((c) => [c.userId?.toString(), c.code]),
+    );
     return {
       event: e,
       rows: regs.map((r) => {
         const attended = r.sessionAttendances.length;
         const percent = counted.length ? Math.floor((attended * 100) / counted.length) : 0;
         const eligible = e.certificateMinAttendance === null ? attended > 0 : percent >= e.certificateMinAttendance;
-        return { registrationId: r.id, userId: r.userId, user: r.user, attended, sessions: counted.length, percent, eligible, certificateCode: issued.get(r.userId.toString()) ?? null };
+        return {
+          registrationId: r.id,
+          userId: r.userId,
+          user: r.user,
+          attended,
+          sessions: counted.length,
+          percent,
+          eligible,
+          certificateCode: issued.get(r.userId.toString()) ?? null,
+        };
       }),
     };
   }
@@ -83,10 +108,20 @@ export class CertificatesService implements OnModuleInit {
       const c = await this.prisma.$transaction(async (tx) =>
         tx.certificate.create({
           data: {
-            code: await this.nextCode(tx, s.prefix), certType: 'attendance', userId: r.userId, eventId,
-            recipientNameFa: `${r.user.firstNameFa} ${r.user.lastNameFa}`, recipientNameEn: r.user.firstNameEn && r.user.lastNameEn ? `${r.user.firstNameEn} ${r.user.lastNameEn}` : null,
-            titleFa: e.titleFa, titleEn: e.titleEn, signerNameFa: s.signerNameFa, signerNameEn: s.signerNameEn, signerTitleFa: s.signerTitleFa, signerTitleEn: s.signerTitleEn,
-            signatureUrl: s.signatureUrl, issuedBy: actor.id,
+            code: await this.nextCode(tx, s.prefix),
+            certType: 'attendance',
+            userId: r.userId,
+            eventId,
+            recipientNameFa: `${r.user.firstNameFa} ${r.user.lastNameFa}`,
+            recipientNameEn: r.user.firstNameEn && r.user.lastNameEn ? `${r.user.firstNameEn} ${r.user.lastNameEn}` : null,
+            titleFa: e.titleFa,
+            titleEn: e.titleEn,
+            signerNameFa: s.signerNameFa,
+            signerNameEn: s.signerNameEn,
+            signerTitleFa: s.signerTitleFa,
+            signerTitleEn: s.signerTitleEn,
+            signatureUrl: s.signatureUrl,
+            issuedBy: actor.id,
           },
         }),
       );
@@ -103,7 +138,10 @@ export class CertificatesService implements OnModuleInit {
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     if (!e.hasCertificate) throw badRequest('no_certificate', 'این رویداد گواهی ندارد');
     if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده');
-    const r = await this.prisma.eventRegistration.findFirst({ where: { id: registrationId, eventId }, include: { user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } } } });
+    const r = await this.prisma.eventRegistration.findFirst({
+      where: { id: registrationId, eventId },
+      include: { user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } } },
+    });
     if (!r) throw notFound('registration_not_found', 'این ثبت‌نام پیدا نشد');
     if (r.status !== 'confirmed') throw badRequest('registration_not_confirmed', 'فقط برای ثبت‌نام قطعی گواهی صادر می‌شود');
     const had = await this.prisma.certificate.findFirst({ where: { eventId, userId: r.userId, revokedAt: null }, select: { code: true } });
@@ -112,15 +150,31 @@ export class CertificatesService implements OnModuleInit {
     const c = await this.prisma.$transaction(async (tx) =>
       tx.certificate.create({
         data: {
-          code: await this.nextCode(tx, s.prefix), certType: 'attendance', userId: r.userId, eventId,
-          recipientNameFa: `${r.user.firstNameFa} ${r.user.lastNameFa}`, recipientNameEn: r.user.firstNameEn && r.user.lastNameEn ? `${r.user.firstNameEn} ${r.user.lastNameEn}` : null,
-          titleFa: e.titleFa, titleEn: e.titleEn, signerNameFa: s.signerNameFa, signerNameEn: s.signerNameEn, signerTitleFa: s.signerTitleFa, signerTitleEn: s.signerTitleEn,
-          signatureUrl: s.signatureUrl, issuedBy: actor.id,
+          code: await this.nextCode(tx, s.prefix),
+          certType: 'attendance',
+          userId: r.userId,
+          eventId,
+          recipientNameFa: `${r.user.firstNameFa} ${r.user.lastNameFa}`,
+          recipientNameEn: r.user.firstNameEn && r.user.lastNameEn ? `${r.user.firstNameEn} ${r.user.lastNameEn}` : null,
+          titleFa: e.titleFa,
+          titleEn: e.titleEn,
+          signerNameFa: s.signerNameFa,
+          signerNameEn: s.signerNameEn,
+          signerTitleFa: s.signerTitleFa,
+          signerTitleEn: s.signerTitleEn,
+          signatureUrl: s.signatureUrl,
+          issuedBy: actor.id,
         },
       }),
     );
     await this.jobs.add('certificate.render', { id: c.id.toString() });
-    await this.audit.log({ actorId: actor.id, action: 'certificate.issue_one', entityType: 'certificates', entityId: c.id, details: { code: c.code, eventId: eventId.toString() } });
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'certificate.issue_one',
+      entityType: 'certificates',
+      entityId: c.id,
+      details: { code: c.code, eventId: eventId.toString() },
+    });
     return c;
   }
 
@@ -136,21 +190,42 @@ export class CertificatesService implements OnModuleInit {
     const types = Object.fromEntries(byType.map((x) => [x.certType, x._count._all]));
     const s = await this.settings();
     return {
-      valid: byType.reduce((a, x) => a + x._count._all, 0), attendance: types.attendance ?? 0, completion: types.completion ?? 0, legacy: types.legacy ?? 0, revoked, last30Days: recent,
-      prefix: s.prefix, nextCode: `${s.prefix}${(called ? last + 1n : last).toString().padStart(6, '0')}`,
+      valid: byType.reduce((a, x) => a + x._count._all, 0),
+      attendance: types.attendance ?? 0,
+      completion: types.completion ?? 0,
+      legacy: types.legacy ?? 0,
+      revoked,
+      last30Days: recent,
+      prefix: s.prefix,
+      nextCode: `${s.prefix}${(called ? last + 1n : last).toString().padStart(6, '0')}`,
     };
   }
 
   /** Completion certificate for a finished course (called by enrollments; never twice per person/course). */
   async issueForCourse(userId: bigint, course: { id: bigint; titleFa: string; titleEn: string | null }, attemptId: bigint | null, score: number | null) {
     if (await this.prisma.certificate.findFirst({ where: { courseId: course.id, userId, revokedAt: null } })) return null;
-    const [s, u] = await Promise.all([this.settings(), this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } })]);
+    const [s, u] = await Promise.all([
+      this.settings(),
+      this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } }),
+    ]);
     const c = await this.prisma.$transaction(async (tx) =>
       tx.certificate.create({
         data: {
-          code: await this.nextCode(tx, s.prefix), certType: 'completion', userId, courseId: course.id, examAttemptId: attemptId, scorePercent: score,
-          recipientNameFa: `${u.firstNameFa} ${u.lastNameFa}`, recipientNameEn: u.firstNameEn && u.lastNameEn ? `${u.firstNameEn} ${u.lastNameEn}` : null,
-          titleFa: course.titleFa, titleEn: course.titleEn, signerNameFa: s.signerNameFa, signerNameEn: s.signerNameEn, signerTitleFa: s.signerTitleFa, signerTitleEn: s.signerTitleEn, signatureUrl: s.signatureUrl,
+          code: await this.nextCode(tx, s.prefix),
+          certType: 'completion',
+          userId,
+          courseId: course.id,
+          examAttemptId: attemptId,
+          scorePercent: score,
+          recipientNameFa: `${u.firstNameFa} ${u.lastNameFa}`,
+          recipientNameEn: u.firstNameEn && u.lastNameEn ? `${u.firstNameEn} ${u.lastNameEn}` : null,
+          titleFa: course.titleFa,
+          titleEn: course.titleEn,
+          signerNameFa: s.signerNameFa,
+          signerNameEn: s.signerNameEn,
+          signerTitleFa: s.signerTitleFa,
+          signerTitleEn: s.signerTitleEn,
+          signatureUrl: s.signatureUrl,
         },
       }),
     );
@@ -171,7 +246,21 @@ export class CertificatesService implements OnModuleInit {
         // keep the sequence ahead of imported numbers
         await tx.$executeRaw`SELECT setval('certificate_code_seq', GREATEST(${n}::bigint, (SELECT last_value FROM certificate_code_seq)))`;
       } else code = await this.nextCode(tx, s.prefix);
-      return tx.certificate.create({ data: { code, certType: 'legacy', userId: d.userId ?? null, recipientNameFa: d.recipientNameFa ?? null, recipientNameEn: d.recipientNameEn ?? null, titleFa: d.titleFa ?? null, titleEn: d.titleEn ?? null, scorePercent: d.scorePercent ?? null, issuedAt: d.issuedAt, pdfUrl: d.pdfUrl ?? null, issuedBy: actor.id } });
+      return tx.certificate.create({
+        data: {
+          code,
+          certType: 'legacy',
+          userId: d.userId ?? null,
+          recipientNameFa: d.recipientNameFa ?? null,
+          recipientNameEn: d.recipientNameEn ?? null,
+          titleFa: d.titleFa ?? null,
+          titleEn: d.titleEn ?? null,
+          scorePercent: d.scorePercent ?? null,
+          issuedAt: d.issuedAt,
+          pdfUrl: d.pdfUrl ?? null,
+          issuedBy: actor.id,
+        },
+      });
     });
     await this.audit.log({ actorId: actor.id, action: 'certificate.legacy', entityType: 'certificates', entityId: c.id, details: { code: c.code } });
     return c;
@@ -203,9 +292,21 @@ export class CertificatesService implements OnModuleInit {
   async preview(kind: 'attendance' | 'completion' = 'attendance') {
     const s = await this.settings();
     const v: CertificateView = {
-      code: `${s.prefix}000000`, certType: kind, recipientNameFa: 'نام و نام خانوادگی', recipientNameEn: 'Full Name', titleFa: kind === 'completion' ? 'نام دوره' : 'نام رویداد', titleEn: kind === 'completion' ? 'Course title' : 'Event title',
-      scorePercent: kind === 'completion' ? 92 : null, signerNameFa: s.signerNameFa, signerNameEn: s.signerNameEn, signerTitleFa: s.signerTitleFa, signerTitleEn: s.signerTitleEn,
-      issuedAt: new Date(), verifyUrl: this.verifyUrl(`${s.prefix}000000`), signature: await this.fileFromUrl(s.signatureUrl), ...(await this.template()),
+      code: `${s.prefix}000000`,
+      certType: kind,
+      recipientNameFa: 'نام و نام خانوادگی',
+      recipientNameEn: 'Full Name',
+      titleFa: kind === 'completion' ? 'نام دوره' : 'نام رویداد',
+      titleEn: kind === 'completion' ? 'Course title' : 'Event title',
+      scorePercent: kind === 'completion' ? 92 : null,
+      signerNameFa: s.signerNameFa,
+      signerNameEn: s.signerNameEn,
+      signerTitleFa: s.signerTitleFa,
+      signerTitleEn: s.signerTitleEn,
+      issuedAt: new Date(),
+      verifyUrl: this.verifyUrl(`${s.prefix}000000`),
+      signature: await this.fileFromUrl(s.signatureUrl),
+      ...(await this.template()),
     };
     return renderCertificatePng(v);
   }
@@ -226,13 +327,55 @@ export class CertificatesService implements OnModuleInit {
     const c = await this.prisma.certificate.findUnique({ where: { code: code.trim().toUpperCase() } });
     if (!c) throw notFound('certificate_not_found', 'گواهی با این کد پیدا نشد');
     return {
-      code: c.code, valid: !c.revokedAt, certType: c.certType, recipientNameFa: c.recipientNameFa, recipientNameEn: c.recipientNameEn, titleFa: c.titleFa, titleEn: c.titleEn,
-      scorePercent: c.scorePercent, issuedAt: c.issuedAt, revokedAt: c.revokedAt, pdfUrl: c.revokedAt ? null : c.pdfUrl,
+      code: c.code,
+      valid: !c.revokedAt,
+      certType: c.certType,
+      recipientNameFa: c.recipientNameFa,
+      recipientNameEn: c.recipientNameEn,
+      titleFa: c.titleFa,
+      titleEn: c.titleEn,
+      scorePercent: c.scorePercent,
+      issuedAt: c.issuedAt,
+      revokedAt: c.revokedAt,
+      pdfUrl: c.revokedAt ? null : c.pdfUrl,
     };
   }
 
+  /** Admin search: code / recipient name, type, valid or revoked, one event. */
+  async list(q: CertificatesQuery) {
+    const and: Prisma.CertificateWhereInput[] = [];
+    if (q.q)
+      and.push({
+        OR: [{ code: { contains: q.q.trim().toUpperCase() } }, { recipientNameFa: { contains: q.q.trim() } }, { recipientNameEn: { contains: q.q.trim(), mode: 'insensitive' } }],
+      });
+    if (q.type) and.push({ certType: q.type });
+    if (q.status) and.push({ revokedAt: q.status === 'valid' ? null : { not: null } });
+    if (q.eventId) and.push({ eventId: q.eventId });
+    const where: Prisma.CertificateWhereInput = { AND: and };
+    const [items, total] = await Promise.all([
+      this.prisma.certificate.findMany({
+        where,
+        orderBy: [{ issuedAt: 'desc' }, { id: 'desc' }],
+        ...pageArgs(q),
+        include: { event: { select: { id: true, titleFa: true } }, course: { select: { id: true, titleFa: true } } },
+      }),
+      this.prisma.certificate.count({ where }),
+    ]);
+    return paged(items, total, q);
+  }
+
+  /** Render one again now and return where its PDF is. */
+  async rerender(id: bigint) {
+    await this.render(id);
+    return this.prisma.certificate.findUniqueOrThrow({ where: { id }, select: { code: true, pdfUrl: true } });
+  }
+
   mine(userId: bigint) {
-    return this.prisma.certificate.findMany({ where: { userId, revokedAt: null }, orderBy: { issuedAt: 'desc' }, select: { id: true, code: true, certType: true, titleFa: true, titleEn: true, scorePercent: true, issuedAt: true, pdfUrl: true, eventId: true, courseId: true } });
+    return this.prisma.certificate.findMany({
+      where: { userId, revokedAt: null },
+      orderBy: { issuedAt: 'desc' },
+      select: { id: true, code: true, certType: true, titleFa: true, titleEn: true, scorePercent: true, issuedAt: true, pdfUrl: true, eventId: true, courseId: true },
+    });
   }
 
   async revoke(actor: AuthUser, id: bigint, reason: string) {

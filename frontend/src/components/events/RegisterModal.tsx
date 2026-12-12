@@ -15,6 +15,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Spinner } from '@/components/ui/Spinner';
 import type { BoxEvent } from './RegisterBox';
 import styles from './RegisterModal.module.css';
+import { type Body } from '@/lib/api-contract';
 
 export interface Registered {
   registration: MyRegistration;
@@ -115,10 +116,17 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
         json: {
           answers: e.formFields
             .filter((f) => answers[f.id] !== undefined && answers[f.id] !== '')
-            .map((f) => ({ fieldId: f.id, value: f.fieldType === 'number' ? toLatinDigits(String(answers[f.id])) : f.fieldType === 'checkbox' ? (answers[f.id] ? 'true' : 'false') : answers[f.id] })),
+            .map((f) => ({
+              fieldId: f.id,
+              value: f.fieldType === 'number' ? toLatinDigits(String(answers[f.id])) : f.fieldType === 'checkbox' ? (answers[f.id] ? 'true' : 'false') : answers[f.id],
+            })),
           discountCode: !waitlist && quote?.discount ? quote.discount.code : undefined,
-          team: e.isTeamBased ? (teamMode === 'create' ? { mode: 'create', name: teamName.trim() } : { mode: 'join', code: toLatinDigits(teamCode).trim().toUpperCase() }) : undefined,
-        },
+          team: e.isTeamBased
+            ? teamMode === 'create'
+              ? { mode: 'create', name: teamName.trim() }
+              : { mode: 'join', code: toLatinDigits(teamCode).trim().toUpperCase() }
+            : undefined,
+        } satisfies Body<'RegisterDto'>,
       });
       onDone(r);
       if (r.payUrl) {
@@ -200,8 +208,27 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
               />
               {teamMode === 'create' ? (
                 <>
-                  <Field label="نام تیم" required error={errors.teamName} id="rf-teamName" hint={e.minTeamSize && e.maxTeamSize ? `هر تیم ${faDigits(e.minTeamSize)} تا ${faDigits(e.maxTeamSize)} نفر` : undefined}>
-                    {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} value={teamName} maxLength={150} placeholder="مثلاً Volt Riders" onChange={(x) => { setTeamName(x.target.value); setErrors((o) => ({ ...o, teamName: '' })); }} />}
+                  <Field
+                    label="نام تیم"
+                    required
+                    error={errors.teamName}
+                    id="rf-teamName"
+                    hint={e.minTeamSize && e.maxTeamSize ? `هر تیم ${faDigits(e.minTeamSize)} تا ${faDigits(e.maxTeamSize)} نفر` : undefined}
+                  >
+                    {(p) => (
+                      <Input
+                        id={p.id}
+                        aria-describedby={p.describedBy}
+                        invalid={p.invalid}
+                        value={teamName}
+                        maxLength={150}
+                        placeholder="مثلاً Volt Riders"
+                        onChange={(x) => {
+                          setTeamName(x.target.value);
+                          setErrors((o) => ({ ...o, teamName: '' }));
+                        }}
+                      />
+                    )}
                   </Field>
                   <div className={styles.teamHint}>
                     <Icon name="users" size={20} />
@@ -210,7 +237,22 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                 </>
               ) : (
                 <Field label="کد دعوت تیم" required error={errors.teamCode} id="rf-teamCode" hint="کد رو از سرگروه تیمت بگیر.">
-                  {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} ltr value={teamCode} maxLength={20} placeholder="RT7K2Q" autoCapitalize="characters" onChange={(x) => { setTeamCode(x.target.value); setErrors((o) => ({ ...o, teamCode: '' })); }} />}
+                  {(p) => (
+                    <Input
+                      id={p.id}
+                      aria-describedby={p.describedBy}
+                      invalid={p.invalid}
+                      ltr
+                      value={teamCode}
+                      maxLength={20}
+                      placeholder="RT7K2Q"
+                      autoCapitalize="characters"
+                      onChange={(x) => {
+                        setTeamCode(x.target.value);
+                        setErrors((o) => ({ ...o, teamCode: '' }));
+                      }}
+                    />
+                  )}
                 </Field>
               )}
             </section>
@@ -357,7 +399,15 @@ function Question({ f, value, error, onChange }: { f: FormFieldRow; value: Answe
     <Field label={f.labelFa} required={f.isRequired} error={error} id={id} className={wide ? styles.wide : undefined}>
       {(p) =>
         f.fieldType === 'textarea' ? (
-          <Textarea id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} rows={4} maxLength={3000} value={typeof value === 'string' ? value : ''} onChange={(x) => onChange(x.target.value)} />
+          <Textarea
+            id={p.id}
+            aria-describedby={p.describedBy}
+            invalid={p.invalid}
+            rows={4}
+            maxLength={3000}
+            value={typeof value === 'string' ? value : ''}
+            onChange={(x) => onChange(x.target.value)}
+          />
         ) : f.fieldType === 'select' ? (
           <Select id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} value={typeof value === 'string' ? value : ''} onChange={(x) => onChange(x.target.value)}>
             <option value="" disabled>
@@ -451,7 +501,9 @@ function Done({ r, e }: { r: Registered; e: BoxEvent }) {
       </p>
       {r.team && (
         <div className={styles.invite}>
-          <span>تیم <bdi>{r.team.name}</bdi></span>
+          <span>
+            تیم <bdi>{r.team.name}</bdi>
+          </span>
           {invite && (
             <>
               <strong className="mono ltr">{invite}</strong>

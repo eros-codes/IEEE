@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ApiError, api, errorText } from '@/lib/api';
 import type { Playback } from '@/lib/content-types';
 import { Icon } from '@/components/ui/Icon';
 import { Spinner } from '@/components/ui/Spinner';
 import styles from './VideoPlayer.module.css';
+import { useApi } from '@/lib/query';
 
 const HEARTBEAT_MS = 15_000;
 
@@ -36,34 +37,38 @@ export function VideoPlayer({
   title: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [pb, setPb] = useState<Playback | null>(null);
-  const [err, setErr] = useState<{ text: string; code?: string } | null>(null);
-  const [loading, setLoading] = useState(true);
+  // the signed URL is per viewer and short-lived: a form-style entry (fetched fresh, never shared or kept)
+  const play = useApi<Playback>(`/lessons/${lessonId}/play`, { manual: true });
+  const pb = play.data ?? null;
+  const loading = play.fetching;
+  // the stream can fail after the URL was handed out (hls.js, an old browser); cleared for another lesson or a retry
+  const [streamErr, setErr] = useState<{ text: string; code?: string; lessonId: string } | null>(null);
+  const err = play.error
+    ? { text: errorText(play.error), code: play.error instanceof ApiError ? play.error.code : undefined }
+    : streamErr?.lessonId === lessonId
+      ? streamErr
+      : null;
   const watched = useRef(0); // seconds played since the last report
   const lastT = useRef<number | null>(null);
-  const reported = useRef(Date.now());
+  const reported = useRef(0); // when progress was last sent (set when tracking starts)
   const busy = useRef(false);
+  // the latest callbacks, for report() and the 'ended' listener; updated after render, never during it
   const cb = useRef({ onProgress, onEnded });
-  cb.current = { onProgress, onEnded };
+  useLayoutEffect(() => {
+    cb.current = { onProgress, onEnded };
+  });
 
+  const { reload } = play;
   const load = useCallback(async () => {
-    setLoading(true);
     setErr(null);
-    try {
-      setPb(await api<Playback>(`/lessons/${lessonId}/play`));
-    } catch (e) {
-      setErr({ text: errorText(e), code: e instanceof ApiError ? e.code : undefined });
-    } finally {
-      setLoading(false);
-    }
-  }, [lessonId]);
+    await reload();
+  }, [reload]);
 
+  // another lesson: nothing played of it yet
   useEffect(() => {
     watched.current = 0;
     lastT.current = null;
-    setPb(null);
-    void load();
-  }, [load]);
+  }, [lessonId]);
 
   const report = useCallback(
     async (final = false) => {
@@ -101,11 +106,11 @@ export function VideoPlayer({
     else
       void import('hls.js').then(({ default: Hls }) => {
         if (off) return;
-        if (!Hls.isSupported()) return setErr({ text: 'این مرورگر نمی‌تونه این ویدیو رو پخش کنه؛ مرورگر رو به‌روز کن.' });
+        if (!Hls.isSupported()) return setErr({ text: 'این مرورگر نمی‌تونه این ویدیو رو پخش کنه؛ مرورگر رو به‌روز کن.', lessonId });
         const h = new Hls({ maxBufferLength: 30 });
         h.loadSource(pb.url);
         h.attachMedia(v);
-        h.on(Hls.Events.ERROR, (_e: unknown, d: { fatal?: boolean }) => d.fatal && setErr({ text: 'پخش ویدیو قطع شد.', code: 'stream' }));
+        h.on(Hls.Events.ERROR, (_e: unknown, d: { fatal?: boolean }) => d.fatal && setErr({ text: 'پخش ویدیو قطع شد.', code: 'stream', lessonId }));
         hls = h;
       });
     return () => {
@@ -115,12 +120,13 @@ export function VideoPlayer({
       v.removeAttribute('src');
       v.load();
     };
-  }, [pb]);
+  }, [pb, lessonId]);
 
   // count only real playback (small steps of timeupdate), not jumps made by seeking
   useEffect(() => {
     const v = video.current;
     if (!v || !track) return;
+    reported.current = Date.now();
     const onTime = () => {
       const t = v.currentTime;
       if (lastT.current !== null && !v.paused) {

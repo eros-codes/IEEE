@@ -15,6 +15,7 @@ import { ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Loading } from '../ui/Spinner';
 import styles from './AdminShell.module.css';
+import { usePageToggle } from '@/lib/hooks';
 
 type Badges = Record<BadgeKey, number>;
 const BadgeCtx = createContext<{ badges: Badges | null; refresh: () => void }>({ badges: null, refresh: () => {} });
@@ -32,13 +33,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const leaving = useRef(false);
   const [badges, setBadges] = useState<Badges | null>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = usePageToggle(); // closes on navigation
   const allowed = status === 'user' && isAdmin(user);
 
   useEffect(() => {
     if (status === 'guest' && !leaving.current) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
   }, [status, pathname, router]);
-  useEffect(() => setOpen(false), [pathname]);
 
   const refresh = useCallback(() => {
     api<Badges>('/admin/badges').then(setBadges, () => {});
@@ -79,7 +79,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
           <nav aria-label="بخش‌های پنل" className={styles.nav}>
             {nav.map((n) => {
-              const count = n.badge ? badges?.[n.badge] ?? 0 : 0;
+              const count = n.badge ? (badges?.[n.badge] ?? 0) : 0;
               return (
                 <Link key={n.href} href={n.href} className={styles.item} aria-current={adminActive(pathname, n.href) ? 'page' : undefined}>
                   <Icon name={n.icon} size={18} />

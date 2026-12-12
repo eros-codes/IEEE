@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { has } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
@@ -22,6 +22,8 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Courses.module.css';
 import { ReviewButtons } from './Review';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useAll, useApi } from '@/lib/query';
 
 export interface CourseRow {
   id: string;
@@ -57,41 +59,20 @@ export function CoursesList() {
   const status = (STATUSES.includes(params.get('status') as CourseStatus) ? params.get('status') : '') as CourseStatus | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [queue, setQueue] = useState<CourseRow[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const canReview = has(user, 'courses.publish');
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-      if (status) s.set('status', status);
-      if (q) s.set('q', q);
-      const [list, review] = await Promise.all([api<Page>(`/admin/courses?${s}`), api<Page>('/admin/courses?status=in_review&pageSize=50')]);
-      setData(list);
-      setQueue(review.items);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [status, page, q]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (status) s.set('status', status);
+  if (q) s.set('q', q);
+  const listQ = useApi<Page>(`/admin/courses?${s}`, { keep: true });
+  const queueQ = useApi<Page>('/admin/courses?status=in_review&pageSize=50');
+  const { failed, reload: load } = useAll(listQ, queueQ);
+  const data = listQ.data;
+  const queue = queueQ.data?.items;
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
@@ -284,7 +265,15 @@ function NewCourse({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     >
       <Field label="اسم دوره" required hint="بعد از ساخت، سرفصل‌ها، ویدیوها، قیمت و مدرس رو اضافه کن.">
         {({ id, describedBy }) => (
-          <Input id={id} value={title} maxLength={300} autoFocus aria-describedby={describedBy} onChange={(e) => (setTitle(e.target.value), setErr(null))} onKeyDown={(e) => e.key === 'Enter' && void create()} />
+          <Input
+            id={id}
+            value={title}
+            maxLength={300}
+            autoFocus
+            aria-describedby={describedBy}
+            onChange={(e) => (setTitle(e.target.value), setErr(null))}
+            onKeyDown={(e) => e.key === 'Enter' && void create()}
+          />
         )}
       </Field>
       <FormError>{err}</FormError>

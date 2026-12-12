@@ -38,7 +38,7 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
     if (status === 'guest') router.replace(`/login?next=${encodeURIComponent(`${base}/checkout`)}`);
     if (status !== 'user') return;
     let off = false;
-    (async () => {
+    void (async () => {
       try {
         const d = await api<CourseDetail>(base);
         if (d.myEnrollment?.status === 'active') return router.replace(learnHref(c.slug));
@@ -162,7 +162,8 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
             BigInt(quote.memberPrice) < BigInt(quote.price) && (
               <p className={styles.memberNote}>
                 <Icon name="users" size={18} />
-                اعضای شاخه {isFree(quote.memberPrice) ? 'این دوره رو رایگان می‌گیرن' : `${toman(quote.memberPrice)} می‌پردازن`}. <Link href="/account/membership">درخواست عضویت رایگان</Link>
+                اعضای شاخه {isFree(quote.memberPrice) ? 'این دوره رو رایگان می‌گیرن' : `${toman(quote.memberPrice)} می‌پردازن`}.{' '}
+                <Link href="/account/membership">درخواست عضویت رایگان</Link>
               </p>
             )
           )}

@@ -16,6 +16,9 @@ import { Field, FormError, Input, OtpInput } from '../ui/Form';
 import { Icon } from '../ui/Icon';
 import styles from '@/app/(auth)/auth.module.css';
 
+/** A moment `s` seconds from now (called from event handlers, never while rendering). */
+const secondsFromNow = (s: number) => Date.now() + s * 1000;
+
 type Mode = 'phone' | 'code' | 'password' | 'reset' | 'resetCode';
 
 const TITLE: Record<Mode, string> = {
@@ -60,7 +63,7 @@ export function LoginForm() {
   };
 
   const fail = (e: unknown) => {
-    if (e instanceof ApiError && e.code === 'otp_wait' && e.retryAfter) setResendAt(Date.now() + e.retryAfter * 1000);
+    if (e instanceof ApiError && e.code === 'otp_wait' && e.retryAfter) setResendAt(secondsFromNow(e.retryAfter));
     setError(errorText(e));
   };
 
@@ -78,7 +81,7 @@ export function LoginForm() {
       setPhone(p);
       setCode('');
       submittedCode.current = '';
-      setResendAt(Date.now() + r.resendIn * 1000);
+      setResendAt(secondsFromNow(r.resendIn));
       setMode(purpose === 'login' ? 'code' : 'resetCode');
     } catch (e) {
       fail(e);
@@ -252,7 +255,15 @@ export function LoginForm() {
             <Field label="رمز عبور" required>
               {({ id }) => (
                 <div style={{ position: 'relative' }}>
-                  <Input id={id} ltr type={showPw ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} style={{ paddingLeft: 48 }} />
+                  <Input
+                    id={id}
+                    ltr
+                    type={showPw ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    style={{ paddingLeft: 48 }}
+                  />
                   <PasswordEye shown={showPw} onToggle={() => setShowPw((v) => !v)} />
                 </div>
               )}
@@ -290,7 +301,20 @@ export function LoginForm() {
           >
             <p className={styles.lead}>شمارهٔ موبایل حسابت رو بنویس تا یه کد برات بفرستیم. با اون کد رمز تازه می‌ذاری.</p>
             <Field label="شماره موبایل" required error={fieldError}>
-              {({ id, invalid }) => <Input id={id} ltr type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" value={phoneRaw} onChange={(e) => setPhoneRaw(e.target.value)} invalid={invalid} autoFocus />}
+              {({ id, invalid }) => (
+                <Input
+                  id={id}
+                  ltr
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  placeholder="09xx xxx xxxx"
+                  value={phoneRaw}
+                  onChange={(e) => setPhoneRaw(e.target.value)}
+                  invalid={invalid}
+                  autoFocus
+                />
+              )}
             </Field>
             <FormError>{error}</FormError>
             <Button type="submit" size="lg" full loading={busy}>
@@ -312,7 +336,17 @@ export function LoginForm() {
             <Field label="رمز عبور تازه" required hint="حداقل ۸ کاراکتر، با حرف انگلیسی و عدد. بعد از تغییر، از همهٔ دستگاه‌ها خارج می‌شی." error={fieldError}>
               {({ id, describedBy, invalid }) => (
                 <div style={{ position: 'relative' }}>
-                  <Input id={id} ltr type={showPw ? 'text' : 'password'} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} aria-describedby={describedBy} invalid={invalid} style={{ paddingLeft: 48 }} />
+                  <Input
+                    id={id}
+                    ltr
+                    type={showPw ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    aria-describedby={describedBy}
+                    invalid={invalid}
+                    style={{ paddingLeft: 48 }}
+                  />
                   <PasswordEye shown={showPw} onToggle={() => setShowPw((v) => !v)} />
                 </div>
               )}
@@ -339,7 +373,20 @@ export function PasswordEye({ shown, onToggle }: { shown: boolean; onToggle: () 
       onClick={onToggle}
       aria-label={shown ? 'پنهان کردن رمز' : 'نمایش رمز'}
       aria-pressed={shown}
-      style={{ position: 'absolute', left: 4, top: 2, width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', border: 0, background: 'transparent', color: 'var(--muted)', cursor: 'pointer' }}
+      style={{
+        position: 'absolute',
+        left: 4,
+        top: 2,
+        width: 44,
+        height: 44,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        border: 0,
+        background: 'transparent',
+        color: 'var(--muted)',
+        cursor: 'pointer',
+      }}
     >
       <Icon name={shown ? 'eyeOff' : 'eye'} size={18} />
     </button>

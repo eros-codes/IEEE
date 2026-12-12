@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
 import { eventPill, type AdminEvent } from '@/lib/admin-events';
-import { ApiError, api, errorText } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { eventHref } from '@/lib/events';
 import { ButtonLink } from '../../ui/Button';
 import { Icon } from '../../ui/Icon';
@@ -13,6 +12,7 @@ import { AdminHead } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Events.module.css';
+import { useApi } from '@/lib/query';
 
 export type EventTab = 'edit' | 'registrations' | 'attendance' | 'results' | 'submissions';
 
@@ -42,18 +42,26 @@ export function EventTabs({ event, tab }: { event: AdminEvent; tab: EventTab }) 
 }
 
 /** Loads one event for its sub-pages (registrations, attendance…): the page head with the event's name, its tabs, then the page. */
-export function EventFrame({ id, tab, title, children, actions }: { id: string; tab: Exclude<EventTab, 'edit'>; title: string; children: (e: AdminEvent, reload: () => Promise<void>) => React.ReactNode; actions?: (e: AdminEvent) => React.ReactNode }) {
-  const [event, setEvent] = useState<AdminEvent | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setEvent(await api<AdminEvent>(`/admin/events/${id}`));
-      setFailed(null);
-    } catch (e) {
-      setFailed(e instanceof ApiError && e.status === 404 ? 'این رویداد پیدا نشد.' : e instanceof ApiError && e.status === 403 ? 'به این رویداد دسترسی نداری.' : errorText(e));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
+export function EventFrame({
+  id,
+  tab,
+  title,
+  children,
+  actions,
+}: {
+  id: string;
+  tab: Exclude<EventTab, 'edit'>;
+  title: string;
+  children: (e: AdminEvent, reload: () => Promise<void>) => React.ReactNode;
+  actions?: (e: AdminEvent) => React.ReactNode;
+}) {
+  const {
+    data: event,
+    failed,
+    reload: load,
+  } = useApi<AdminEvent>(`/admin/events/${id}`, {
+    why: (e) => (e instanceof ApiError && e.status === 404 ? 'این رویداد پیدا نشد.' : e instanceof ApiError && e.status === 403 ? 'به این رویداد دسترسی نداری.' : null),
+  });
 
   if (failed)
     return (
@@ -68,7 +76,10 @@ export function EventFrame({ id, tab, title, children, actions }: { id: string; 
   const [label, tone] = eventPill(event);
   return (
     <>
-      <AdminHead title={`${title} — ${event.titleFa}`} crumbs={[{ href: '/admin/events', label: 'رویدادها' }, { href: `/admin/events/${event.id}`, label: event.titleFa }, { label: title }]}>
+      <AdminHead
+        title={`${title} — ${event.titleFa}`}
+        crumbs={[{ href: '/admin/events', label: 'رویدادها' }, { href: `/admin/events/${event.id}`, label: event.titleFa }, { label: title }]}
+      >
         {actions?.(event)}
         {event.status !== 'draft' && (
           <ButtonLink href={eventHref(event.slug)} variant="secondary" size="sm" target="_blank">

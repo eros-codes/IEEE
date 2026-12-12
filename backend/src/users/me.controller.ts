@@ -11,7 +11,11 @@ import { ProfileService } from './profile.service';
 @ApiTags('me · profile')
 @Controller('me')
 export class MeController {
-  constructor(private profile: ProfileService, private prisma: PrismaService, private storage: StorageService) {}
+  constructor(
+    private profile: ProfileService,
+    private prisma: PrismaService,
+    private storage: StorageService,
+  ) {}
 
   @Get('profile')
   get(@CurrentUser() u: AuthUser) {

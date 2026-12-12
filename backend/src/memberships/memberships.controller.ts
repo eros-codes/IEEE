@@ -15,8 +15,18 @@ import { PrismaService } from '../prisma/prisma.service';
 
 class ApplyDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(2000) applicantNote?: string;
-  @ApiPropertyOptional({ type: [String], example: ['robotics', 'power'] }) @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @Matches(/^[^,]{1,40}$/, { each: true, message: 'هر علاقه حداکثر ۴۰ کاراکتر و بدون ویرگول' }) interests?: string[];
-  @ApiPropertyOptional({ description: 'global IEEE member number, if any' }) @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? toLatinDigits(value).trim() : value)) @Matches(/^\d{4,30}$/, { message: 'شمارهٔ عضویت IEEE فقط عدد' }) ieeeMemberNumber?: string;
+  @ApiPropertyOptional({ type: [String], example: ['robotics', 'power'] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(15)
+  @IsString({ each: true })
+  @Matches(/^[^,]{1,40}$/, { each: true, message: 'هر علاقه حداکثر ۴۰ کاراکتر و بدون ویرگول' })
+  interests?: string[];
+  @ApiPropertyOptional({ description: 'global IEEE member number, if any' })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? toLatinDigits(value).trim() : value))
+  @Matches(/^\d{4,30}$/, { message: 'شمارهٔ عضویت IEEE فقط عدد' })
+  ieeeMemberNumber?: string;
   @ApiProperty({ description: 'must be true: statute accepted' }) @IsBoolean() @Equals(true, { message: 'پذیرش اساسنامه الزامی است' }) acceptTerms: boolean;
 }
 class ReviewDto {
@@ -29,16 +39,35 @@ class MembershipQuery extends PageQuery {
   @IsOptional() @IsIn(['pending', 'approved', 'rejected']) status?: string;
 }
 
-const APPLICANT = { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true, email: true, avatarUrl: true, userEducation: { select: { studentStatus: true, studentId: true, degreeLevel: true, universityName: true, faculty: { select: { nameFa: true } }, major: { select: { nameFa: true } } } } } };
+const APPLICANT = {
+  select: {
+    id: true,
+    firstNameFa: true,
+    lastNameFa: true,
+    phone: true,
+    email: true,
+    avatarUrl: true,
+    userEducation: {
+      select: { studentStatus: true, studentId: true, degreeLevel: true, universityName: true, faculty: { select: { nameFa: true } }, major: { select: { nameFa: true } } },
+    },
+  },
+};
 
 @ApiTags('memberships')
 @Controller()
 export class MembershipsController {
-  constructor(private prisma: PrismaService, private audit: AuditService, private sms: SmsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+    private sms: SmsService,
+  ) {}
 
   @Get('me/membership')
   async mine(@CurrentUser() u: AuthUser) {
-    const m = await this.prisma.membership.findUnique({ where: { userId: u.id }, select: { id: true, status: true, ieeeMemberNumber: true, applicantNote: true, interests: true, adminNote: true, reviewedAt: true, createdAt: true, termsAcceptedAt: true } });
+    const m = await this.prisma.membership.findUnique({
+      where: { userId: u.id },
+      select: { id: true, status: true, ieeeMemberNumber: true, applicantNote: true, interests: true, adminNote: true, reviewedAt: true, createdAt: true, termsAcceptedAt: true },
+    });
     if (!m) return null;
     // admin_note is shown to the applicant only when rejected (the reason)
     return { ...m, interests: m.interests ? m.interests.split(',') : [], adminNote: m.status === 'rejected' ? m.adminNote : null };
@@ -52,7 +81,16 @@ export class MembershipsController {
     const existing = await this.prisma.membership.findUnique({ where: { userId: u.id } });
     if (existing?.status === 'pending') throw conflict('already_pending', 'درخواست شما در حال بررسی است');
     if (existing?.status === 'approved') throw conflict('already_member', 'شما عضو شاخه هستید');
-    const data = { status: 'pending', applicantNote: dto.applicantNote ?? null, interests: dto.interests?.map((s) => s.trim()).join(',') || null, ieeeMemberNumber: dto.ieeeMemberNumber ?? null, termsAcceptedAt: new Date(), adminNote: null, reviewedBy: null, reviewedAt: null };
+    const data = {
+      status: 'pending',
+      applicantNote: dto.applicantNote ?? null,
+      interests: dto.interests?.map((s) => s.trim()).join(',') || null,
+      ieeeMemberNumber: dto.ieeeMemberNumber ?? null,
+      termsAcceptedAt: new Date(),
+      adminNote: null,
+      reviewedBy: null,
+      reviewedAt: null,
+    };
     const m = existing
       ? await this.prisma.membership.update({ where: { id: existing.id }, data: { ...data, createdAt: new Date() } })
       : await this.prisma.membership.create({ data: { userId: u.id, ...data } });
@@ -66,7 +104,12 @@ export class MembershipsController {
     const where: Prisma.MembershipWhereInput = { status: q.status };
     if (q.q) where.user = { OR: [{ firstNameFa: { contains: q.q } }, { lastNameFa: { contains: q.q } }, { phone: { contains: toLatinDigits(q.q) } }] };
     const [items, total, counts] = await Promise.all([
-      this.prisma.membership.findMany({ where, orderBy: { createdAt: q.status === 'pending' ? 'asc' : 'desc' }, ...pageArgs(q), include: { user: APPLICANT, reviewedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } } } }),
+      this.prisma.membership.findMany({
+        where,
+        orderBy: { createdAt: q.status === 'pending' ? 'asc' : 'desc' },
+        ...pageArgs(q),
+        include: { user: APPLICANT, reviewedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } } },
+      }),
       this.prisma.membership.count({ where }),
       this.prisma.membership.groupBy({ by: ['status'], _count: { _all: true } }),
     ]);
@@ -101,8 +144,19 @@ export class MembershipsController {
       throw conflict('not_pending', 'این درخواست قبلاً بررسی شده است');
     }
     const m = await this.prisma.membership.findUniqueOrThrow({ where: { id }, include: { user: { select: { phone: true, firstNameFa: true } } } });
-    await this.audit.log({ actorId: me.id, action: status === 'approved' ? 'membership.approve' : 'membership.reject', entityType: 'memberships', entityId: id, details: note ? { note } : undefined });
-    await this.sms.sendText(m.user.phone, status === 'approved' ? `${m.user.firstNameFa} عزیز، عضویت شما در شاخهٔ دانشجویی IEEE دانشگاه تبریز تأیید شد. خوش آمدید!` : `${m.user.firstNameFa} عزیز، درخواست عضویت شما تأیید نشد. دلیل را در پنل کاربری ببینید.`);
+    await this.audit.log({
+      actorId: me.id,
+      action: status === 'approved' ? 'membership.approve' : 'membership.reject',
+      entityType: 'memberships',
+      entityId: id,
+      details: note ? { note } : undefined,
+    });
+    await this.sms.notify(
+      m.user.phone,
+      status === 'approved'
+        ? `${m.user.firstNameFa} عزیز، عضویت شما در شاخهٔ دانشجویی IEEE دانشگاه تبریز تأیید شد. خوش آمدید!`
+        : `${m.user.firstNameFa} عزیز، درخواست عضویت شما تأیید نشد. دلیل را در پنل کاربری ببینید.`,
+    );
     return { id, status };
   }
 }

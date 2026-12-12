@@ -33,7 +33,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function CoursePage({ params }: Params) {
   const c = await getCourse(decodeURIComponent((await params).slug));
   if (!c) notFound();
-  const outcomes = (c.outcomesFa ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const outcomes = (c.outcomesFa ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const preview = c.sections.flatMap((s) => s.lessons).find((l) => l.isFreePreview) ?? null;
 
   return (
@@ -89,11 +92,7 @@ export default async function CoursePage({ params }: Params) {
                 </span>
               )}
             </div>
-            {c.sections.some((s) => s.lessons.length) ? (
-              <Curriculum slug={c.slug} sections={c.sections} />
-            ) : (
-              <p className={styles.muted}>ویدیوهای این دوره در حال آماده‌سازیه.</p>
-            )}
+            {c.sections.some((s) => s.lessons.length) ? <Curriculum slug={c.slug} sections={c.sections} /> : <p className={styles.muted}>ویدیوهای این دوره در حال آماده‌سازیه.</p>}
           </section>
 
           {c.hasCertificate && (
@@ -129,7 +128,6 @@ export default async function CoursePage({ params }: Params) {
                 {c.instructors.map((t) => (
                   <li key={t.id}>
                     {t.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={t.photoUrl} alt="" loading="lazy" />
                     ) : (
                       <span className={styles.avatar} aria-hidden="true">
@@ -148,7 +146,23 @@ export default async function CoursePage({ params }: Params) {
         </div>
 
         <aside className={styles.aside} aria-label="خرید دوره">
-          <CourseBuyBox course={{ id: c.id, slug: c.slug, titleFa: c.titleFa, price: c.price, listPrice: c.listPrice, memberPrice: c.memberPrice, lessons: c.lessons, seconds: c.seconds, sections: c.sections.length, hasCertificate: c.hasCertificate, exam: c.exam, coverUrl: c.coverUrl }} preview={preview} />
+          <CourseBuyBox
+            course={{
+              id: c.id,
+              slug: c.slug,
+              titleFa: c.titleFa,
+              price: c.price,
+              listPrice: c.listPrice,
+              memberPrice: c.memberPrice,
+              lessons: c.lessons,
+              seconds: c.seconds,
+              sections: c.sections.length,
+              hasCertificate: c.hasCertificate,
+              exam: c.exam,
+              coverUrl: c.coverUrl,
+            }}
+            preview={preview}
+          />
         </aside>
       </div>
     </article>

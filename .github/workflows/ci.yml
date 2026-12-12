@@ -1,0 +1,121 @@
+# Every push and pull request: static checks, the API tests in three database modes, and the browser tests.
+# A pull request can be merged only when all of them pass (set "Require status checks" on main in GitHub).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  checks:
+    name: lint · types · format · contract · secrets · audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # the secret scan looks at the whole history
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: API contract (backend/openapi.json and the frontend's generated types match the code)
+        run: npm run api:contract:check
+      - name: no secrets committed
+        run: npm run security:secrets -w backend
+      - name: dependencies with known vulnerabilities (production)
+        run: npm audit --omit=dev --audit-level=high
+      - name: commit messages follow the convention (pull requests)
+        if: github.event_name == 'pull_request'
+        run: npx commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }}
+
+  api:
+    name: API tests (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # plain: the usual setup · hardened: as the least-privilege ieee_app role · redis: queues and the RBAC
+        # cache through Redis, as in production
+        mode: [plain, hardened, redis]
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - name: schema.prisma and the migrations agree
+        run: |
+          psql -h localhost -U postgres -c 'CREATE DATABASE ieee_drift'
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ieee_drift npx -w backend prisma migrate deploy
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ieee_drift npm run db:drift -w backend
+        if: matrix.mode == 'plain'
+      - name: tests
+        run: |
+          db="localhost:5432/ieee_test"
+          case "${{ matrix.mode }}" in
+            hardened) export TEST_DB_HARDEN=1 TEST_SUPER_URL="postgresql://postgres:$PGPASSWORD@$db" TEST_DATABASE_URL="postgresql://ieee_app:$CI_APP_PASSWORD@$db" ;;
+            redis) export REDIS_URL=redis://localhost:6379 TEST_DATABASE_URL="postgresql://postgres:$PGPASSWORD@$db" ;;
+            *) export TEST_DATABASE_URL="postgresql://postgres:$PGPASSWORD@$db" ;;
+          esac
+          # every test file has its own database (test/isolate.ts), so files run in parallel — except with Redis,
+          # where they would share one queue
+          if [ "${{ matrix.mode }}" = redis ]; then npm run test:e2e -w backend; else npm run test:e2e:parallel -w backend; fi
+        env:
+          CI_APP_PASSWORD: ci-only-throwaway-app-role
+
+  ui:
+    name: browser tests (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: checks
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci
+      - run: npx -w e2e playwright install --with-deps chromium
+      - run: npm run test:ui
+        env:
+          E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ieee_e2e
+      - name: report (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e/.run/*.log
+          retention-days: 7

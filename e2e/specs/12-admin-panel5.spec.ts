@@ -15,17 +15,20 @@ async function publicPage(path: string) {
 }
 /** The API from the page, as the signed-in admin. */
 const api = (pg: Page, method: string, path: string, body?: unknown) =>
-  pg.evaluate(async ([m, p, b]) => {
-    const c = decodeURIComponent(document.cookie.match(/(?:^|; )(?:__Host-)?csrf_token=([^;]+)/)?.[1] ?? '');
-    const r = await fetch('/api' + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': c }, body: b ? JSON.stringify(b) : undefined });
-    let j: any = null;
-    try {
-      j = await r.json();
-    } catch {
-      /* empty */
-    }
-    return [r.status, j] as [number, any];
-  }, [method, path, body] as const);
+  pg.evaluate(
+    async ([m, p, b]) => {
+      const c = decodeURIComponent(document.cookie.match(/(?:^|; )(?:__Host-)?csrf_token=([^;]+)/)?.[1] ?? '');
+      const r = await fetch('/api' + p, { method: m, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': c }, body: b ? JSON.stringify(b) : undefined });
+      let j: any = null;
+      try {
+        j = await r.json();
+      } catch {
+        /* empty */
+      }
+      return [r.status, j] as [number, any];
+    },
+    [method, path, body] as const,
+  );
 
 test('inbox, certificates, template, settings, links, reference data, security, audit log', async ({ browser }) => {
   test.setTimeout(300_000);
@@ -38,7 +41,14 @@ test('inbox, certificates, template, settings, links, reference data, security, 
   await test.step('inbox: messages from the public form; type filter and search', async () => {
     await pg.goto('/contact');
     for (const body of [
-      { messageType: 'partnership', fullName: `پیام آزمون شرکت ${TAG}`, organization: 'شرکت آزمون', email: 'sponsor@example.com', subject: `حمایت آزمون ${TAG}`, message: 'سلام، می‌خوایم حامی رویداد بعدی باشیم.' },
+      {
+        messageType: 'partnership',
+        fullName: `پیام آزمون شرکت ${TAG}`,
+        organization: 'شرکت آزمون',
+        email: 'sponsor@example.com',
+        subject: `حمایت آزمون ${TAG}`,
+        message: 'سلام، می‌خوایم حامی رویداد بعدی باشیم.',
+      },
       { messageType: 'contact', fullName: `پیام آزمون بی‌ایمیل ${TAG}`, phone: '09121112233', subject: `سؤال آزمون ${TAG}`, message: 'سلام، چطور عضو بشم؟ ممنون.' },
     ]) {
       expect((await api(pg, 'POST', '/contact', body))[0]).toBe(201);
@@ -91,10 +101,17 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await toast('پیام ارجاع شد');
     await expectSql(`select assigned_to from contact_messages where id=${M1}`, staffId);
     const s = await session(browser, STAFF);
-    const sapi = (p: string) => s.pg.evaluate(async (p) => { const r = await fetch('/api' + p); return [r.status, r.ok ? await r.json() : null] as [number, any]; }, p);
+    const sapi = (p: string) =>
+      s.pg.evaluate(async (p) => {
+        const r = await fetch('/api' + p);
+        return [r.status, r.ok ? await r.json() : null] as [number, any];
+      }, p);
     const [st, d] = await sapi('/admin/messages');
     expect(st).toBe(200);
-    expect(d.items.map((x: any) => x.id), 'a referred staff member sees only theirs').toEqual([M1]);
+    expect(
+      d.items.map((x: any) => x.id),
+      'a referred staff member sees only theirs',
+    ).toEqual([M1]);
     expect((await sapi(`/admin/messages/${M2}`))[0]).toBe(404);
     expect((await sapi('/admin/messages/staff'))[0]).toBe(403);
     await s.ctx.close();
@@ -131,7 +148,12 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await expect(pg.locator('tbody tr').first()).toContainText(code);
     await expect.poll(() => sql(`select pdf_url is not null from certificates where code='${code}'`), { timeout: 15_000 }).toBe('t');
     await pg.reload();
-    await expect(pg.locator('tbody tr').filter({ hasText: code }).getByRole('link', { name: `دانلود PDF ${code}` })).toBeVisible();
+    await expect(
+      pg
+        .locator('tbody tr')
+        .filter({ hasText: code })
+        .getByRole('link', { name: `دانلود PDF ${code}` }),
+    ).toBeVisible();
     await pg.getByRole('button', { name: 'پایان دوره', exact: true }).click();
     await expect(pg).toHaveURL(/tab=completion/);
     await expect(pg.locator('tbody tr').filter({ hasText: code })).toHaveCount(0);
@@ -151,7 +173,8 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await leg.getByRole('button', { name: 'ثبت گواهی' }).click();
     await toast('گواهی قدیمی ثبت شد');
     await expectSql(`select cert_type, issued_at::date from certificates where code='TST_${TAG}1'`, 'legacy|2020-08-02');
-    const csv = '﻿code,name_fa,name_en,title_fa,title_en,date\n' +
+    const csv =
+      '\uFEFFcode,name_fa,name_en,title_fa,title_en,date\n' +
       `TST_${TAG}2,دارندهٔ آزمون دو,Test Two,"همایش، آزمون",Test Expo,1398/08/15\n` +
       ',دارندهٔ آزمون سه,,همایش سه,,2019-05-01\n' +
       `TST_${TAG}1,دارندهٔ آزمون تکراری,,تکراری,,1399/01/01\n` +
@@ -197,7 +220,9 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await pg.getByRole('link', { name: 'قالب گواهی' }).click();
     await expect(pg).toHaveURL(/\/admin\/certificates\/template$/);
     await expect(pg.locator('figure img')).toHaveCount(2, { timeout: 20_000 });
-    await expect.poll(() => pg.evaluate(() => [...document.querySelectorAll('figure img')].every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 500))).toBe(true);
+    await expect
+      .poll(() => pg.evaluate(() => [...document.querySelectorAll('figure img')].every((i) => (i as HTMLImageElement).complete && (i as HTMLImageElement).naturalWidth > 500)))
+      .toBe(true);
     await L(pg, 'پیشوند کد').fill('T1_');
     await pg.getByRole('button', { name: 'ذخیره' }).click();
     await expect(pg.getByText('دو تا ده حرف بزرگ انگلیسی').first()).toBeVisible();
@@ -250,10 +275,18 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await expect(rows.filter({ hasText: `لینک آزمون ${TAG}` })).toHaveCount(1);
     const n = await rows.count();
     await expect(rows.nth(n - 1)).toContainText(`لینک آزمون ${TAG}`);
-    await rows.nth(n - 1).getByRole('button', { name: 'بالاتر' }).click();
+    await rows
+      .nth(n - 1)
+      .getByRole('button', { name: 'بالاتر' })
+      .click();
     await expect(rows.nth(n - 2)).toContainText(`لینک آزمون ${TAG}`);
-    await expect.poll(async () => (await sql("select string_agg(title_fa, '|' order by sort_order, id) from useful_links where link_group='ieee'")).split('|').at(-2)).toBe(`لینک آزمون ${TAG}`);
-    await rows.filter({ hasText: `لینک آزمون ${TAG}` }).getByRole('button', { name: 'حذف لینک' }).click();
+    await expect
+      .poll(async () => (await sql("select string_agg(title_fa, '|' order by sort_order, id) from useful_links where link_group='ieee'")).split('|').at(-2))
+      .toBe(`لینک آزمون ${TAG}`);
+    await rows
+      .filter({ hasText: `لینک آزمون ${TAG}` })
+      .getByRole('button', { name: 'حذف لینک' })
+      .click();
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
     await toast('لینک حذف شد');
     await expectSql(`select count(*) from audit_logs where action like 'link.%' and id > ${A0}`, '2');
@@ -279,7 +312,11 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
     await toast('شهر دارد؛ اول شهرهایش را حذف کنید');
     await pg.getByRole('button', { name: 'انصراف' }).click();
-    await pg.locator('tbody tr').filter({ hasText: `شهر آزمون ${TAG}` }).getByRole('button', { name: 'حذف شهر' }).click();
+    await pg
+      .locator('tbody tr')
+      .filter({ hasText: `شهر آزمون ${TAG}` })
+      .getByRole('button', { name: 'حذف شهر' })
+      .click();
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
     await toast('شهر حذف شد');
     await prow.getByRole('button', { name: 'حذف استان' }).click();
@@ -328,7 +365,10 @@ test('inbox, certificates, template, settings, links, reference data, security, 
   });
 
   await test.step('security: a locked account and a noisy IP, unlocked from the panel', async () => {
-    for (let i = 0; i < 8; i++) await sql(`insert into security_events (event_type, target, ip, path, created_at) values ('login_failed', '09900000009', '10.9.9.9', '/api/auth/login', now() - interval '${i} minutes')`);
+    for (let i = 0; i < 8; i++)
+      await sql(
+        `insert into security_events (event_type, target, ip, path, created_at) values ('login_failed', '09900000009', '10.9.9.9', '/api/auth/login', now() - interval '${i} minutes')`,
+      );
     await sql("insert into security_events (event_type, target, ip, path) values ('account_locked', '09900000009', '10.9.9.9', '/api/auth/login')");
     await pg.goto('/admin/security');
     const locked = pg.locator('section[aria-labelledby="locked-t"]');
@@ -378,7 +418,10 @@ test('inbox, certificates, template, settings, links, reference data, security, 
     await pg.getByRole('button', { name: 'اعمال تاریخ' }).click();
     await expect(pg.getByText('«تا» باید بعد از «از» باشه').first()).toBeVisible();
     await pg.getByRole('button', { name: 'پاک کردن' }).click();
-    await items.first().getByRole('button', { name: /^[a-z_]+/ }).click();
+    await items
+      .first()
+      .getByRole('button', { name: /^[a-z_]+/ })
+      .click();
     await expect(pg.getByText(/فقط رکوردهای «/)).toBeVisible();
     await pg.goto('/admin');
     await pg.getByRole('link', { name: 'همهٔ فعالیت‌ها' }).click();
@@ -388,7 +431,16 @@ test('inbox, certificates, template, settings, links, reference data, security, 
 
   await test.step('mobile: every page of this part fits', async () => {
     const m = await session(browser, ADMIN, { viewport: { width: 390, height: 844 } });
-    for (const u of ['/admin/messages', `/admin/messages?id=${M1}`, '/admin/certificates', '/admin/certificates/template', '/admin/settings', '/admin/settings?tab=reference', '/admin/security', '/admin/security?tab=audit']) {
+    for (const u of [
+      '/admin/messages',
+      `/admin/messages?id=${M1}`,
+      '/admin/certificates',
+      '/admin/certificates/template',
+      '/admin/settings',
+      '/admin/settings?tab=reference',
+      '/admin/security',
+      '/admin/security?tab=audit',
+    ]) {
       await m.pg.goto(u);
       await m.pg.waitForLoadState('networkidle');
       expect(await m.pg.evaluate(() => document.documentElement.scrollWidth), u).toBeLessThanOrEqual(390);

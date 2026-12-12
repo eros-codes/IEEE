@@ -165,7 +165,11 @@ test('elections: a non-member is sent to membership; a member votes once', async
   const cand = await sql(`select id from election_candidates where election_id=${council6} and status='approved' order by id limit 1`);
   const again = await pg.evaluate(async (id) => {
     const csrf = document.cookie.match(/(?:^|; )(?:__Host-)?csrf_token=([^;]+)/)?.[1] ?? '';
-    const r = await fetch('/api/elections/council-6/vote', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(csrf) }, body: JSON.stringify({ candidateIds: [id] }) });
+    const r = await fetch('/api/elections/council-6/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': decodeURIComponent(csrf) },
+      body: JSON.stringify({ candidateIds: [id] }),
+    });
     return r.status;
   }, cand);
   expect([403, 409]).toContain(again);

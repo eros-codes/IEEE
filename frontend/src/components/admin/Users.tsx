@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
 import { fullName, useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { MEMBERSHIP_SHORT, MEMBERSHIP_TONE, has, isSuper } from '@/lib/admin';
@@ -20,6 +20,8 @@ import { Loading } from '../ui/Spinner';
 import { AdminHead } from './AdminShell';
 import { Failed } from './Failed';
 import a from './admin.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 export interface RoleRow {
   id: string;
@@ -83,7 +85,6 @@ export function UsersTabs() {
 export function Users() {
   const { user: me } = useAuth();
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
@@ -91,45 +92,19 @@ export function Users() {
   const role = params.get('role') ?? '';
   const staff = params.get('staff') === '1';
   const selected = params.get('id');
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [roles, setRoles] = useState<RoleRow[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const manage = has(me, 'users.manage_roles');
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>, push = false) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      const url = s.size ? `${path}?${s}` : path;
-      if (push) router.push(url, { scroll: false });
-      else router.replace(url, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-    if (q) s.set('q', q);
-    if (membership) s.set('membership', membership);
-    if (role) s.set('role', role);
-    if (staff) s.set('staff', 'true');
-    try {
-      setFailed(null);
-      setData(await api<Page>(`/admin/users?${s}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page, q, membership, role, staff]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => {
-    if (manage) api<RoleRow[]>('/admin/roles').then(setRoles, () => {});
-  }, [manage]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (q) s.set('q', q);
+  if (membership) s.set('membership', membership);
+  if (role) s.set('role', role);
+  if (staff) s.set('staff', 'true');
+  const { data, failed, reload: load } = useApi<Page>(`/admin/users?${s}`, { keep: true });
+  // the role filter and role editing are only for people who manage roles; without them the list still works
+  const roles = useApi<RoleRow[]>(manage ? '/admin/roles' : null).data ?? null;
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
@@ -147,7 +122,14 @@ export function Users() {
         <div className={a.toolbar}>
           <div className={a.search}>
             <Icon name="search" size={16} />
-            <Input type="search" aria-label="جستجو" placeholder="نام، موبایل، ایمیل، کد ملی یا کد دانشجویی" value={text} maxLength={100} onChange={(e) => setText(e.target.value)} />
+            <Input
+              type="search"
+              aria-label="جستجو"
+              placeholder="نام، موبایل، ایمیل، کد ملی یا کد دانشجویی"
+              value={text}
+              maxLength={100}
+              onChange={(e) => setText(e.target.value)}
+            />
           </div>
           <div style={{ width: 180 }}>
             <Select aria-label="عضویت" value={membership} onChange={(e) => setQuery({ membership: e.target.value || null, page: null })}>
@@ -204,7 +186,12 @@ export function Users() {
                       return (
                         <tr key={u.id} className={a.pick} aria-selected={selected === u.id} onClick={() => setQuery({ id: u.id })}>
                           <td>
-                            <button type="button" className={a.rowBtn} onClick={(e) => (e.stopPropagation(), setQuery({ id: u.id }))} aria-label={`نمایش ${u.firstNameFa} ${u.lastNameFa}`}>
+                            <button
+                              type="button"
+                              className={a.rowBtn}
+                              onClick={(e) => (e.stopPropagation(), setQuery({ id: u.id }))}
+                              aria-label={`نمایش ${u.firstNameFa} ${u.lastNameFa}`}
+                            >
                               <span className={a.person}>
                                 <Avatar user={u} size={32} />
                                 <span>
@@ -220,7 +207,9 @@ export function Users() {
                           <td className="ltr mono" style={{ textAlign: 'end', whiteSpace: 'nowrap' }}>
                             {u.phone}
                           </td>
-                          <td>{u.membership ? <Pill tone={MEMBERSHIP_TONE[u.membership.status]}>{MEMBERSHIP_SHORT[u.membership.status]}</Pill> : <span className={a.small}>—</span>}</td>
+                          <td>
+                            {u.membership ? <Pill tone={MEMBERSHIP_TONE[u.membership.status]}>{MEMBERSHIP_SHORT[u.membership.status]}</Pill> : <span className={a.small}>—</span>}
+                          </td>
                           <td>
                             {rs.length ? (
                               <span className={a.chips}>
@@ -261,22 +250,12 @@ export function Users() {
 function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleRow[] | null; onChange: () => Promise<void>; onClose: () => void }) {
   const { user: me } = useAuth();
   const toast = useToast();
-  const [d, setD] = useState<Detail | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [grant, setGrant] = useState(false);
   const [confirm, setConfirm] = useState<null | { kind: 'revoke'; roleKey: string; label: string } | { kind: 'active'; on: boolean }>(null);
   const [busy, setBusy] = useState(false);
   const manage = has(me, 'users.manage_roles');
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setD(await api<Detail>(`/admin/users/${id}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
+  const { data: d, failed, reload: load } = useApi<Detail>(`/admin/users/${id}`);
 
   const act = async () => {
     if (!confirm) return;
@@ -368,7 +347,10 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
       ) : (
         <ul className={a.dl} style={{ listStyle: 'none', padding: 0 }}>
           {current.map((r) => (
-            <li key={r.role.roleKey} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
+            <li
+              key={r.role.roleKey}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--line)' }}
+            >
               <span>
                 <strong style={{ fontWeight: 600 }}>{r.role.nameFa}</strong>
                 <span className={a.small}>
@@ -377,7 +359,13 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
                 </span>
               </span>
               {manage && (r.role.roleKey !== 'super_admin' || isSuper(me)) && (
-                <button type="button" className={`${a.iconBtn} ${a.bad}`} aria-label={`گرفتن نقش ${r.role.nameFa}`} title="گرفتن نقش" onClick={() => setConfirm({ kind: 'revoke', roleKey: r.role.roleKey, label: r.role.nameFa })}>
+                <button
+                  type="button"
+                  className={`${a.iconBtn} ${a.bad}`}
+                  aria-label={`گرفتن نقش ${r.role.nameFa}`}
+                  title="گرفتن نقش"
+                  onClick={() => setConfirm({ kind: 'revoke', roleKey: r.role.roleKey, label: r.role.nameFa })}
+                >
                   <Icon name="x" size={15} />
                 </button>
               )}
@@ -391,10 +379,17 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
           {u.isActive ? 'غیرفعال کردن حساب' : 'فعال کردن حساب'}
         </Button>
       )}
-      {grant && roles && <GrantModal userId={id} roles={roles.filter((r) => (r.roleKey !== 'super_admin' || isSuper(me)) && !current.some((c) => c.role.roleKey === r.roleKey))} onClose={() => setGrant(false)} onDone={async () => {
+      {grant && roles && (
+        <GrantModal
+          userId={id}
+          roles={roles.filter((r) => (r.roleKey !== 'super_admin' || isSuper(me)) && !current.some((c) => c.role.roleKey === r.roleKey))}
+          onClose={() => setGrant(false)}
+          onDone={async () => {
             setGrant(false);
             await Promise.all([load(), onChange()]);
-          }} />}
+          }}
+        />
+      )}
       {confirm && (
         <Modal
           open
@@ -501,4 +496,3 @@ function GrantModal({ userId, roles, onClose, onDone }: { userId: string; roles:
     </Modal>
   );
 }
-

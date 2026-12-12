@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { resolve } from 'node:path';
 
 /**
  * Where this server reaches the NestJS API (server components, and the /api proxy in development).
@@ -18,7 +19,10 @@ const security = [
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   // Baseline CSP that holds even without nginx: no plugins, no <base> hijack, no framing, forms only to us and the
   // bank. The full policy (script/img/media sources) is set by nginx (SETUP.md); browsers enforce both.
-  { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://www.zarinpal.com https://payment.zarinpal.com https://sandbox.zarinpal.com" },
+  {
+    key: 'Content-Security-Policy',
+    value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://www.zarinpal.com https://payment.zarinpal.com https://sandbox.zarinpal.com",
+  },
   // HTTPS only (production; development runs on http://localhost)
   ...(prod ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
 ];
@@ -26,6 +30,9 @@ const security = [
 const config: NextConfig = {
   // the UI tests (e2e/) build into their own folder so they never replace your build
   distDir: process.env.NEXT_DIST_DIR || '.next',
+  // the Docker image (frontend/Dockerfile) runs the self-contained server; dependencies are hoisted to the repo root,
+  // so files are traced from there. `next start` (SETUP.md, systemd) builds without it.
+  ...(process.env.NEXT_OUTPUT === 'standalone' ? { output: 'standalone' as const, outputFileTracingRoot: resolve(process.cwd(), '..') } : {}),
   poweredByHeader: false,
   reactStrictMode: true,
   async rewrites() {

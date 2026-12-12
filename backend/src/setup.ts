@@ -1,5 +1,5 @@
 import './common/bigint';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { BlockList, isIP } from 'node:net';
 import { resolve } from 'node:path';
 import { AppConfig } from './config/app-config';
+import { requestContext } from './common/request-context';
 import { isAdminPath, routePath } from './common/utils/path';
 import { contextOf, SecurityService } from './security/security.service';
 
@@ -15,7 +16,10 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 /** "1.2.3.4, 10.0.0.0/8, ::1" → BlockList (empty input → null = no restriction). */
 export function ipList(spec: string): BlockList | null {
-  const parts = spec.split(',').map((s) => s.trim()).filter(Boolean);
+  const parts = spec
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (!parts.length) return null;
   const list = new BlockList();
   for (const p of parts) {
@@ -43,13 +47,29 @@ function trustProxy(v: string): string | number | boolean {
   return v;
 }
 
+/** The OpenAPI document's header (Swagger UI in development, and scripts/export-openapi.ts). */
+export function openApiConfig() {
+  return new DocumentBuilder()
+    .setTitle('IEEE Tabriz SB API')
+    .setVersion('1.0')
+    .addBearerAuth()
+    .addCookieAuth('access_token')
+    .addApiKey({ type: 'apiKey', in: 'header', name: 'X-CSRF-Token' }, 'csrf')
+    .addSecurityRequirements('csrf')
+    .build();
+}
+
 /** Shared by main.ts and the e2e tests so both run the exact same app. */
 export function configureApp(app: INestApplication) {
   const cfg = app.get(AppConfig);
   const security = app.get(SecurityService);
   const express = app as NestExpressApplication;
   const forceHttps = cfg.get('FORCE_HTTPS') === undefined ? cfg.isProd : ['true', '1'].includes(cfg.get('FORCE_HTTPS')!);
-  const origins = cfg.get('CORS_ORIGINS').split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean);
+  const origins = cfg
+    .get('CORS_ORIGINS')
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean);
   const self = new URL(cfg.get('API_PUBLIC_URL')).origin;
   const adminIps = ipList(cfg.get('ADMIN_ALLOWED_IPS'));
 
@@ -57,6 +77,27 @@ export function configureApp(app: INestApplication) {
   express.set('trust proxy', trustProxy(cfg.get('TRUST_PROXY')));
   express.disable('x-powered-by');
   app.setGlobalPrefix('api');
+
+  // 0) a request id for every request (in the logs and the X-Request-Id header), and one access-log line per request:
+  // method, path without the query string (it can hold phone numbers or codes), status, duration. Health checks are
+  // left out (the orchestrator polls them every few seconds).
+  express.use(requestContext);
+  if (cfg.get('ACCESS_LOG')) {
+    const http = new Logger('HTTP');
+    express.use((req: Request, res: Response, next: NextFunction) => {
+      const started = process.hrtime.bigint();
+      res.on('finish', () => {
+        const path = routePath(req);
+        if (path.startsWith('/api/health')) return;
+        const ms = Number((process.hrtime.bigint() - started) / 1_000_000n);
+        const line = `${req.method} ${path} ${res.statusCode} ${ms}ms`;
+        if (res.statusCode >= 500) http.error(line);
+        else if (res.statusCode >= 400) http.warn(line);
+        else http.log(line);
+      });
+      next();
+    });
+  }
 
   // 1) HTTPS only (behind nginx this reads X-Forwarded-Proto)
   if (forceHttps) {
@@ -129,7 +170,9 @@ export function configureApp(app: INestApplication) {
     maxAge: 600,
   });
 
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: false }, stopAtFirstError: false }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true, transformOptions: { enableImplicitConversion: false }, stopAtFirstError: false }),
+  );
 
   if (cfg.get('STORAGE_DRIVER') === 'local') {
     // form files and submissions hold personal data: never served statically. Old links go to the gated route.
@@ -137,7 +180,8 @@ export function configureApp(app: INestApplication) {
     express.use((req: Request, res: Response, next: NextFunction) => {
       const m = /^\/files\/((?:forms|submissions)\/.*)$/.exec(routePath(req));
       if (!m) return next();
-      if (!/^(forms|submissions)\/\d{4}\/\d{2}\/[a-z0-9_-]{16}\.(pdf|jpg|png)$/.test(m[1])) return res.status(404).json({ statusCode: 404, code: 'not_found', message: 'پیدا نشد' });
+      if (!/^(forms|submissions)\/\d{4}\/\d{2}\/[a-z0-9_-]{16}\.(pdf|jpg|png)$/.test(m[1]))
+        return res.status(404).json({ statusCode: 404, code: 'not_found', message: 'پیدا نشد' });
       // the original case of the random name matters: take it from the raw path
       res.redirect(302, `${site}/api/files/${(req.originalUrl ?? req.url).split('?')[0].replace(/^.*?\/files\//i, '')}`);
     });
@@ -146,7 +190,7 @@ export function configureApp(app: INestApplication) {
       index: false,
       dotfiles: 'deny',
       redirect: false,
-      setHeaders: (res, path) => {
+      setHeaders: (res) => {
         // uploaded files: images / PDFs / audio only (type sniffed at upload); nothing in them may run
         res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'");
         res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -155,7 +199,6 @@ export function configureApp(app: INestApplication) {
     });
   }
   if (!cfg.isProd) {
-    const doc = new DocumentBuilder().setTitle('IEEE Tabriz SB API').setVersion('1.0').addBearerAuth().addCookieAuth('access_token').addApiKey({ type: 'apiKey', in: 'header', name: 'X-CSRF-Token' }, 'csrf').addSecurityRequirements('csrf').build();
-    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, doc));
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, openApiConfig()));
   }
 }

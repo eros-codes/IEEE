@@ -22,12 +22,28 @@ class RefundDto {
   @ApiProperty({ description: 'why; the money itself is returned from the Zarinpal panel' }) @Text(3, 250) reason: string;
 }
 
-const SAFE = { id: true, amount: true, purpose: true, gateway: true, status: true, refId: true, cardPanMasked: true, createdAt: true, paidAt: true, refundedAt: true, failureReason: true } as const;
+const SAFE = {
+  id: true,
+  amount: true,
+  purpose: true,
+  gateway: true,
+  status: true,
+  refId: true,
+  cardPanMasked: true,
+  createdAt: true,
+  paidAt: true,
+  refundedAt: true,
+  failureReason: true,
+} as const;
 
 @ApiTags('payments')
 @Controller()
 export class PaymentsController {
-  constructor(private payments: PaymentsService, private prisma: PrismaService, private cfg: AppConfig) {}
+  constructor(
+    private payments: PaymentsService,
+    private prisma: PrismaService,
+    private cfg: AppConfig,
+  ) {}
 
   /** Zarinpal sends the browser here: ?Authority=…&Status=OK|NOK. We verify, then redirect to the frontend. */
   @Public()
@@ -56,22 +72,35 @@ export class PaymentsController {
   @Get('me/payments')
   async mine(@CurrentUser() me: AuthUser, @Query() q: PageQuery) {
     const where = { userId: me.id };
-    const [items, total] = await Promise.all([this.prisma.payment.findMany({ where, select: SAFE, orderBy: { createdAt: 'desc' }, ...pageArgs(q) }), this.prisma.payment.count({ where })]);
+    const [items, total] = await Promise.all([
+      this.prisma.payment.findMany({ where, select: SAFE, orderBy: { createdAt: 'desc' }, ...pageArgs(q) }),
+      this.prisma.payment.count({ where }),
+    ]);
     return paged(items, total, q);
   }
 
   @Get('admin/payments')
   @RequirePermission('payments.view')
   async list(@Query() q: AdminPaymentsQuery) {
-    const where: Prisma.PaymentWhereInput = { status: q.status, purpose: q.purpose, userId: q.userId, ...(q.q ? { OR: [{ refId: q.q }, { authority: q.q }, { user: { phone: { contains: q.q } } }] } : {}) };
+    const where: Prisma.PaymentWhereInput = {
+      status: q.status,
+      purpose: q.purpose,
+      userId: q.userId,
+      ...(q.q ? { OR: [{ refId: q.q }, { authority: q.q }, { user: { phone: { contains: q.q } } }] } : {}),
+    };
     const [items, total, sums] = await Promise.all([
-      this.prisma.payment.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: {
+      this.prisma.payment.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        include: {
           user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true } },
           refundedBy2: { select: { firstNameFa: true, lastNameFa: true } },
           // what was bought
           eventRegistrations: { select: { id: true, status: true, event: { select: { id: true, titleFa: true } }, team: { select: { name: true } } } },
           enrollments: { select: { id: true, status: true, course: { select: { id: true, titleFa: true } } } },
-        } }),
+        },
+      }),
       this.prisma.payment.count({ where }),
       this.prisma.payment.groupBy({ by: ['status'], where: { purpose: q.purpose, userId: q.userId }, _sum: { amount: true, fee: true }, _count: { _all: true } }),
     ]);

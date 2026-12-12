@@ -36,21 +36,33 @@ export class ZarinpalGateway implements PaymentGateway {
   readonly name = 'zarinpal';
   private readonly log = new Logger('Zarinpal');
   private readonly base: string;
-  constructor(private merchantId: string, sandbox: boolean) {
+  constructor(
+    private merchantId: string,
+    sandbox: boolean,
+  ) {
     this.base = sandbox ? 'https://sandbox.zarinpal.com' : 'https://payment.zarinpal.com';
   }
 
   private async post(path: string, body: object) {
-    const res = await fetch(`${this.base}/pg/v4/payment/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) });
+    const res = await fetch(`${this.base}/pg/v4/payment/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
     const json = (await res.json().catch(() => ({}))) as { data?: Record<string, unknown> | []; errors?: { code?: number; message?: string } | [] };
-    const data = Array.isArray(json.data) ? {} : json.data ?? {};
-    const errors = Array.isArray(json.errors) ? {} : json.errors ?? {};
+    const data = Array.isArray(json.data) ? {} : (json.data ?? {});
+    const errors = Array.isArray(json.errors) ? {} : (json.errors ?? {});
     return { data, errors };
   }
 
   async request(r: GatewayRequest): Promise<GatewayStart> {
     const { data, errors } = await this.post('request.json', {
-      merchant_id: this.merchantId, amount: r.amount, currency: 'IRR', callback_url: r.callbackUrl, description: r.description,
+      merchant_id: this.merchantId,
+      amount: r.amount,
+      currency: 'IRR',
+      callback_url: r.callbackUrl,
+      description: r.description,
       metadata: { ...(r.mobile ? { mobile: r.mobile } : {}), ...(r.email ? { email: r.email } : {}), order_id: r.orderId },
     });
     if (data.code !== 100 || typeof data.authority !== 'string') {
@@ -64,7 +76,14 @@ export class ZarinpalGateway implements PaymentGateway {
     const { data, errors } = await this.post('verify.json', { merchant_id: this.merchantId, amount, authority });
     const code = Number(data.code ?? (errors as { code?: number }).code ?? -1);
     if (code === 100 || code === 101) {
-      return { ok: true, alreadyVerified: code === 101, code, refId: String(data.ref_id), cardPan: typeof data.card_pan === 'string' ? data.card_pan : undefined, fee: typeof data.fee === 'number' ? data.fee : undefined };
+      return {
+        ok: true,
+        alreadyVerified: code === 101,
+        code,
+        refId: String(data.ref_id),
+        cardPan: typeof data.card_pan === 'string' ? data.card_pan : undefined,
+        fee: typeof data.fee === 'number' ? data.fee : undefined,
+      };
     }
     return { ok: false, code, message: (errors as { message?: string }).message };
   }

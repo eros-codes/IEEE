@@ -17,7 +17,10 @@ import { MAX_UPLOAD_BYTES, sniffMime, StorageService, UPLOAD_KINDS, uploadLimits
 @ApiTags('admin · uploads')
 @Controller('admin/uploads')
 export class UploadsController {
-  constructor(private storage: StorageService, private images: ImagesService) {}
+  constructor(
+    private storage: StorageService,
+    private images: ImagesService,
+  ) {}
 
   @Post(':kind')
   @RequireAnyPermission('content.manage', 'events.manage', 'courses.manage', 'courses.manage_own', 'settings.manage')

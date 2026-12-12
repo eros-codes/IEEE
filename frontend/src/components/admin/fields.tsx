@@ -35,7 +35,21 @@ export const textToDay = (text: string): string | null | 'bad' => {
 };
 
 /** A Jalali date and a clock time, read as Tehran time. */
-export function DateTimeField({ label, hint, value, error, required, onChange }: { label: string; hint?: string; value: DateTime; error?: string | null; required?: boolean; onChange: (v: DateTime) => void }) {
+export function DateTimeField({
+  label,
+  hint,
+  value,
+  error,
+  required,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: DateTime;
+  error?: string | null;
+  required?: boolean;
+  onChange: (v: DateTime) => void;
+}) {
   return (
     <FieldSet label={label} hint={hint} error={error} required={required}>
       <div className={styles.dateTime}>
@@ -52,14 +66,38 @@ export function DateTimeField({ label, hint, value, error, required, onChange }:
             if (j) onChange({ ...value, date: jalaliText(j) });
           }}
         />
-        <Input aria-label={`${label} — ساعت`} ltr placeholder="۱۰:۰۰" inputMode="numeric" value={value.time} maxLength={5} invalid={!!error} onChange={(e) => onChange({ ...value, time: e.target.value })} className={styles.time} />
+        <Input
+          aria-label={`${label} — ساعت`}
+          ltr
+          placeholder="۱۰:۰۰"
+          inputMode="numeric"
+          value={value.time}
+          maxLength={5}
+          invalid={!!error}
+          onChange={(e) => onChange({ ...value, time: e.target.value })}
+          className={styles.time}
+        />
       </div>
     </FieldSet>
   );
 }
 
 /** A Jalali calendar day. */
-export function DateField({ label, hint, value, error, required, onChange }: { label: string; hint?: string; value: string; error?: string | null; required?: boolean; onChange: (v: string) => void }) {
+export function DateField({
+  label,
+  hint,
+  value,
+  error,
+  required,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  error?: string | null;
+  required?: boolean;
+  onChange: (v: string) => void;
+}) {
   return (
     <Field label={label} hint={hint} error={error} required={required}>
       {({ id, describedBy, invalid }) => (
@@ -95,7 +133,27 @@ const RULES: Record<UploadKind, { accept: string; types: RegExp; max: number; la
  * Upload one file to /admin/uploads/<kind> and keep its URL. Shows the picture (images) or a link (PDF, audio),
  * a progress bar for big files, and a remove button. onFile hands the chosen file to the form (e.g. to read an audio's length).
  */
-export function UploadField({ kind, label, value, onChange, required, hint, error, onFile, wide }: { kind: UploadKind; label: string; value: string | null; onChange: (url: string | null) => void; required?: boolean; hint?: string; error?: string | null; onFile?: (f: File) => void; wide?: boolean }) {
+export function UploadField({
+  kind,
+  label,
+  value,
+  onChange,
+  required,
+  hint,
+  error,
+  onFile,
+  wide,
+}: {
+  kind: UploadKind;
+  label: string;
+  value: string | null;
+  onChange: (url: string | null) => void;
+  required?: boolean;
+  hint?: string;
+  error?: string | null;
+  onFile?: (f: File) => void;
+  wide?: boolean;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<number | null>(null);

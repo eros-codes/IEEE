@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { api } from '@/lib/api';
 import type { Leaderboard as Board } from '@/lib/content-types';
 import { faDigits, time } from '@/lib/fa';
 import styles from './Leaderboard.module.css';
+import { useApi } from '@/lib/query';
 
 const POLL_MS = 30_000;
 
@@ -17,34 +16,11 @@ const runTime = (ms: number | null) => {
 
 /** The scoreboard. While the competition runs it re-reads the scores every 30 seconds (only when the tab is visible). */
 export function Leaderboard({ slug, initial, live }: { slug: string; initial: Board; live: boolean }) {
-  const [board, setBoard] = useState(initial);
-  const [at, setAt] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!live) return;
-    let stop = false;
-    const load = async () => {
-      if (document.hidden) return;
-      try {
-        const b = await api<Board>(`/events/${encodeURIComponent(slug)}/leaderboard`);
-        if (!stop) {
-          setBoard(b);
-          setAt(new Date().toISOString());
-        }
-      } catch {
-        /* keep the last board; the next poll tries again */
-      }
-    };
-    void load();
-    const t = setInterval(load, POLL_MS);
-    const onVis = () => !document.hidden && void load();
-    document.addEventListener('visibilitychange', onVis);
-    return () => {
-      stop = true;
-      clearInterval(t);
-      document.removeEventListener('visibilitychange', onVis);
-    };
-  }, [slug, live]);
+  // while live: read again every 30s and when the tab comes back (TanStack Query doesn't poll hidden tabs).
+  // The server-rendered board shows until then; a failed poll keeps the last one.
+  const q = useApi<Board>(live ? `/events/${encodeURIComponent(slug)}/leaderboard` : null, { refetchInterval: POLL_MS, refetchOnFocus: true });
+  const board = q.data ?? initial;
+  const at = q.updatedAt ? new Date(q.updatedAt).toISOString() : null;
 
   const rounds = board.rounds;
   return (

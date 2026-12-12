@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { SLUG_HINT, SLUG_RE, type AdminAlbum, type AdminAlbumRow, type AdminPhoto } from '@/lib/admin-content';
 import { ApiError, api, errorText, upload } from '@/lib/api';
@@ -20,16 +20,24 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateField, dayToText, textToDay } from '../fields';
 import styles from './Gallery.module.css';
+import { useApi, useAdopt } from '@/lib/query';
 
 type EventOption = { id: string; titleFa: string };
 function useEvents() {
-  const [events, setEvents] = useState<EventOption[]>([]);
-  useEffect(() => {
-    api<{ items: EventOption[] }>('/events?when=all&pageSize=100').then((r) => setEvents([...r.items].reverse()), () => undefined);
-  }, []);
-  return events;
+  const data = useApi<{ items: EventOption[] }>('/events?when=all&pageSize=100').data;
+  return useMemo(() => [...(data?.items ?? [])].reverse(), [data]);
 }
-function EventSelect({ value, onChange, events, current }: { value: string; onChange: (v: string) => void; events: EventOption[]; current?: { id: string; titleFa: string } | null }) {
+function EventSelect({
+  value,
+  onChange,
+  events,
+  current,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  events: EventOption[];
+  current?: { id: string; titleFa: string } | null;
+}) {
   return (
     <Field label="رویداد مرتبط" hint="آلبوم روی صفحهٔ رویداد هم نشون داده می‌شه">
       {({ id, describedBy }) => (
@@ -60,23 +68,13 @@ export function Albums() {
   const toast = useToast();
   const events = useEvents();
   const page = Math.max(1, Number(useSearchParams().get('page')) || 1);
-  const [data, setData] = useState<Page | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [title, setTitle] = useState('');
   const [eventId, setEventId] = useState('');
   const [day, setDay] = useState('');
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setData(await api<Page>(`/admin/gallery/albums?page=${page}&pageSize=24`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page]);
-  useEffect(() => void load(), [load]);
+  const { data, failed, reload: load } = useApi<Page>(`/admin/gallery/albums?page=${page}&pageSize=24`, { keep: true });
 
   const create = async () => {
     const er: Record<string, string> = {};
@@ -189,8 +187,6 @@ export function AlbumPage({ id }: { id: string }) {
   const toast = useToast();
   const router = useRouter();
   const events = useEvents();
-  const [album, setAlbum] = useState<AdminAlbum | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<{ done: number; total: number; fraction: number } | null>(null);
   const [rejected, setRejected] = useState<{ name: string; reason: string }[]>([]);
@@ -201,31 +197,25 @@ export function AlbumPage({ id }: { id: string }) {
   const input = useRef<HTMLInputElement>(null);
   const abort = useRef<AbortController | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const al = await api<AdminAlbum>(`/admin/gallery/albums/${id}`);
-      setAlbum(al);
-      setSelected((s) => new Set([...s].filter((x) => al.photos.some((p) => p.id === x))));
-    } catch (e) {
-      setFailed(e instanceof ApiError && e.status === 404 ? 'این آلبوم پیدا نشد.' : errorText(e));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
-  // resizing happens in the background: check again until every photo is done
-  const processing = album?.photos.some((p) => p.status === 'processing') ?? false;
-  useEffect(() => {
-    if (!processing) return;
-    const t = setInterval(() => void load(), 3000);
-    return () => clearInterval(t);
-  }, [processing, load]);
+  const {
+    data: album,
+    failed,
+    reload: load,
+    set: setAlbum,
+  } = useApi<AdminAlbum>(`/admin/gallery/albums/${id}`, {
+    why: (e) => (e instanceof ApiError && e.status === 404 ? 'این آلبوم پیدا نشد.' : null),
+    // resizing happens in the background: check again every 3s until every photo is done
+    refetchInterval: (d) => ((d as AdminAlbum | undefined)?.photos.some((p) => p.status === 'processing') ? 3000 : false),
+  });
+  // photos that are gone (deleted here or elsewhere) drop out of the selection
+  useAdopt(album, (al) => setSelected((s) => new Set([...s].filter((x) => al.photos.some((p) => p.id === x)))));
 
   const send = async (list: FileList | File[]) => {
     const files = [...list];
     const bad: { name: string; reason: string }[] = [];
     const ok = files.filter((f) => {
-      if (!TYPES.test(f.type)) return bad.push({ name: f.name, reason: REASON.file_type }), false;
-      if (f.size > MAX_BYTES) return bad.push({ name: f.name, reason: REASON.file_too_large }), false;
+      if (!TYPES.test(f.type)) return (bad.push({ name: f.name, reason: REASON.file_type }), false);
+      if (f.size > MAX_BYTES) return (bad.push({ name: f.name, reason: REASON.file_too_large }), false);
       return true;
     });
     setRejected(bad);
@@ -340,9 +330,7 @@ export function AlbumPage({ id }: { id: string }) {
 
         <section className={a.box} aria-labelledby="photos-t">
           <div className={a.boxHead}>
-            <h2 id="photos-t">
-              عکس‌ها · {faDigits(album.photos.length)}
-            </h2>
+            <h2 id="photos-t">عکس‌ها · {faDigits(album.photos.length)}</h2>
             <div className={a.actions}>
               <Button size="sm" variant="secondary" disabled={!one || one.status !== 'ready'} onClick={() => one && void setCover(one.id)} title="یک عکس آماده رو انتخاب کن">
                 <Icon name="image" size={15} />
@@ -387,14 +375,20 @@ export function AlbumPage({ id }: { id: string }) {
                 </Button>
               </>
             )}
-            <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden aria-label="انتخاب عکس‌ها" onChange={(e) => e.target.files?.length && void send(e.target.files)} />
+            <input
+              ref={input}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              hidden
+              aria-label="انتخاب عکس‌ها"
+              onChange={(e) => e.target.files?.length && void send(e.target.files)}
+            />
           </div>
           {rejected.length > 0 && (
             <div className={a.note} role="alert">
               <Icon name="alert" size={18} />
-              <span>
-                این‌ها آپلود نشدن: {rejected.map((r) => `${r.name} (${r.reason})`).join('، ')}
-              </span>
+              <span>این‌ها آپلود نشدن: {rejected.map((r) => `${r.name} (${r.reason})`).join('، ')}</span>
             </div>
           )}
           {album.photos.length === 0 ? (
@@ -407,7 +401,6 @@ export function AlbumPage({ id }: { id: string }) {
                 return (
                   <li key={p.id} className={styles.photo} data-selected={sel || undefined}>
                     {p.status === 'ready' ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <img src={p.urlThumb ?? p.urlMedium ?? p.urlOriginal} alt={p.captionFa ?? ''} loading="lazy" />
                     ) : p.status === 'processing' ? (
                       <span className={styles.state}>
@@ -463,7 +456,11 @@ export function AlbumPage({ id }: { id: string }) {
           </>
         }
       >
-        <p>{confirm === 'album' ? `آلبوم «${album.titleFa}» با همهٔ ${faDigits(album.photos.length)} عکسش برای همیشه حذف می‌شه.` : `${faDigits(selected.size)} عکس انتخاب‌شده برای همیشه حذف می‌شن.`}</p>
+        <p>
+          {confirm === 'album'
+            ? `آلبوم «${album.titleFa}» با همهٔ ${faDigits(album.photos.length)} عکسش برای همیشه حذف می‌شه.`
+            : `${faDigits(selected.size)} عکس انتخاب‌شده برای همیشه حذف می‌شن.`}
+        </p>
       </Modal>
     </>
   );
@@ -473,13 +470,20 @@ function AlbumInfo({ album, events, onSaved, onDelete, ready }: { album: AdminAl
   const toast = useToast();
   // only the album's own fields: the photo list reloads while photos process, and that mustn't wipe what's being typed
   const init = useMemo(
-    () => ({ titleFa: album.titleFa, titleEn: album.titleEn ?? '', eventId: album.eventId ?? '', day: dayToText(album.takenAt), slug: album.slug, published: album.status === 'published' }),
+    () => ({
+      titleFa: album.titleFa,
+      titleEn: album.titleEn ?? '',
+      eventId: album.eventId ?? '',
+      day: dayToText(album.takenAt),
+      slug: album.slug,
+      published: album.status === 'published',
+    }),
     [album.titleFa, album.titleEn, album.eventId, album.takenAt, album.slug, album.status],
   );
   const [f, setF] = useState(init);
   const [err, setErr] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => setF(init), [init]);
+  useAdopt(init, setF); // the album was saved or reloaded: the form shows what's stored
   const dirty = JSON.stringify(f) !== JSON.stringify(init);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => (setF((x) => ({ ...x, [k]: v })), setErr({}));
   const save = async () => {
@@ -493,7 +497,14 @@ function AlbumInfo({ album, events, onSaved, onDelete, ready }: { album: AdminAl
     try {
       await api(`/admin/gallery/albums/${album.id}`, {
         method: 'PATCH',
-        json: { titleFa: f.titleFa.trim(), titleEn: f.titleEn.trim() || null, eventId: f.eventId || null, takenAt, slug: f.slug.trim(), status: f.published ? 'published' : 'draft' },
+        json: {
+          titleFa: f.titleFa.trim(),
+          titleEn: f.titleEn.trim() || null,
+          eventId: f.eventId || null,
+          takenAt,
+          slug: f.slug.trim(),
+          status: f.published ? 'published' : 'draft',
+        },
       });
       toast.ok(f.published && album.status !== 'published' ? 'آلبوم منتشر شد' : 'تغییرات ذخیره شد');
       await onSaved();
@@ -515,9 +526,7 @@ function AlbumInfo({ album, events, onSaved, onDelete, ready }: { album: AdminAl
         </Field>
         <EventSelect value={f.eventId} onChange={(v) => set('eventId', v)} events={events} current={album.event} />
         <DateField label="تاریخ" value={f.day} error={err.day || null} onChange={(v) => set('day', v)} />
-        <Field label="Title (English)">
-          {({ id }) => <Input id={id} dir="ltr" value={f.titleEn} maxLength={300} onChange={(e) => set('titleEn', e.target.value)} />}
-        </Field>
+        <Field label="Title (English)">{({ id }) => <Input id={id} dir="ltr" value={f.titleEn} maxLength={300} onChange={(e) => set('titleEn', e.target.value)} />}</Field>
         <Field label="نامک (slug)" required error={err.slug || null}>
           {({ id, invalid }) => <Input id={id} ltr value={f.slug} maxLength={120} invalid={invalid} onChange={(e) => set('slug', e.target.value.toLowerCase())} />}
         </Field>
@@ -574,17 +583,12 @@ function CaptionDialog({ photo, onClose, onSaved }: { photo: AdminPhoto; onClose
         </>
       }
     >
-      {photo.urlThumb && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={photo.urlMedium ?? photo.urlThumb} alt="" className={styles.captionImg} />
-      )}
+      {photo.urlThumb && <img src={photo.urlMedium ?? photo.urlThumb} alt="" className={styles.captionImg} />}
       <div className={styles.form}>
         <Field label="توضیح" hint="زیر عکس در نمایش بزرگ؛ برای نابیناها هم خونده می‌شه">
           {({ id, describedBy }) => <Input id={id} value={fa} maxLength={300} aria-describedby={describedBy} onChange={(e) => setFa(e.target.value)} />}
         </Field>
-        <Field label="Caption (English)">
-          {({ id }) => <Input id={id} dir="ltr" value={en} maxLength={300} onChange={(e) => setEn(e.target.value)} />}
-        </Field>
+        <Field label="Caption (English)">{({ id }) => <Input id={id} dir="ltr" value={en} maxLength={300} onChange={(e) => setEn(e.target.value)} />}</Field>
       </div>
       <FormError>{err}</FormError>
     </Modal>

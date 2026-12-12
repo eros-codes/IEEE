@@ -1,13 +1,73 @@
-.dateTime { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; }
-.time { text-align: center; }
-.wide { grid-column: 1 / -1; }
-.upload { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; }
-.preview { width: 120px; aspect-ratio: 16 / 10; border-radius: var(--radius); flex: none; }
-.fileLink { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; color: var(--brand); font-size: 13.5px; text-decoration: none; }
-.fileLink span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fileLink:hover span { text-decoration: underline; }
-.none { font-size: 13px; color: var(--muted); }
-.uploadBtns { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 180px; }
-.bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
-.bar > span { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--brand); transition: width .2s; }
-.pct { font-size: 12.5px; color: var(--muted); min-width: 36px; }
+.dateTime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 8px;
+}
+.time {
+  text-align: center;
+}
+.wide {
+  grid-column: 1 / -1;
+}
+.upload {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.preview {
+  width: 120px;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
+  flex: none;
+}
+.fileLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  color: var(--brand);
+  font-size: 13.5px;
+  text-decoration: none;
+}
+.fileLink span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fileLink:hover span {
+  text-decoration: underline;
+}
+.none {
+  font-size: 13px;
+  color: var(--muted);
+}
+.uploadBtns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 180px;
+}
+.bar {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--sunk);
+  overflow: hidden;
+}
+.bar > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background: var(--brand);
+  transition: width 0.2s;
+}
+.pct {
+  font-size: 12.5px;
+  color: var(--muted);
+  min-width: 36px;
+}

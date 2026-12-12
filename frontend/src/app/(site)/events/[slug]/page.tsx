@@ -17,6 +17,7 @@ import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
 import { Pill } from '@/components/ui/Pill';
 import styles from './detail.module.css';
+import { renderTime } from '@/lib/render-time';
 
 export const revalidate = 600;
 /** Events are rendered on first visit and cached (ISR); new slugs need no rebuild. */
@@ -41,18 +42,23 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function EventPage({ params }: Params) {
   const e = await getEvent(decodeURIComponent((await params).slug));
   if (!e) notFound();
-  const now = Date.now();
+  const now = renderTime();
   const phase = phaseOf(e, now);
   const isConf = e.eventType === 'conference';
   const isComp = e.eventType === 'competition';
   const [related, board] = await Promise.all([
-    listEvents({ when: 'upcoming', pageSize: 4 }).then((r) => r.items.filter((x) => x.id !== e.id).slice(0, 3)).catch(() => []),
+    listEvents({ when: 'upcoming', pageSize: 4 })
+      .then((r) => r.items.filter((x) => x.id !== e.id).slice(0, 3))
+      .catch(() => []),
     isComp ? getLeaderboard(e.slug) : Promise.resolve(null),
   ]);
   const instructors = e.speakers.filter((s) => s.role === 'instructor' || s.role === 'mentor');
   const speakers = e.speakers.filter((s) => s.role === 'speaker' || s.role === 'host');
   const judges = e.speakers.filter((s) => s.role === 'judge');
-  const outcomes = (e.outcomesFa ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
+  const outcomes = (e.outcomesFa ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const day = phase === 'ongoing' ? ongoingDay(e, now) : null;
 
   const about = (e.descriptionFa || outcomes.length > 0) && (
@@ -138,12 +144,14 @@ export default async function EventPage({ params }: Params) {
                           body: (
                             <section className={styles.panel} aria-label="تیم‌های شرکت‌کننده">
                               <ul className={styles.teams}>
-                                {[...board.rows].sort((a, b) => a.name.localeCompare(b.name, 'fa')).map((r) => (
-                                  <li key={r.key}>
-                                    <Icon name="users" size={16} />
-                                    <bdi>{r.name}</bdi>
-                                  </li>
-                                ))}
+                                {[...board.rows]
+                                  .sort((a, b) => a.name.localeCompare(b.name, 'fa'))
+                                  .map((r) => (
+                                    <li key={r.key}>
+                                      <Icon name="users" size={16} />
+                                      <bdi>{r.name}</bdi>
+                                    </li>
+                                  ))}
                               </ul>
                             </section>
                           ),
@@ -176,7 +184,12 @@ export default async function EventPage({ params }: Params) {
                   <Icon name="pin" size={18} />
                   {e.venueFa}
                 </p>
-                <a className={styles.mapLink} href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venueFa} تبریز`)}`} target="_blank" rel="noopener noreferrer">
+                <a
+                  className={styles.mapLink}
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${e.venueFa} تبریز`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   مسیریابی روی نقشه
                 </a>
               </section>
@@ -286,7 +299,9 @@ function Agenda({ e }: { e: EventDetail }) {
         <div key={dayLabel}>
           <div className={styles.agendaHead}>
             <h2 id={di === 0 ? 'agenda' : undefined}>{di === 0 ? 'برنامهٔ همایش' : `روز ${faDigits(di + 1)}`}</h2>
-            <span className={styles.muted}>{dateShort(list[0].startsAt)} {list[0].startsAt && weekday(list[0].startsAt)}</span>
+            <span className={styles.muted}>
+              {dateShort(list[0].startsAt)} {list[0].startsAt && weekday(list[0].startsAt)}
+            </span>
           </div>
           <ol className={styles.agendaList}>
             {list.map((s) => {
@@ -342,12 +357,7 @@ function People({ title, people, grid }: { title: string; people: EventSpeakerRo
 }
 
 function SponsorMark({ s }: { s: EventDetail['sponsors'][number] }) {
-  return s.logoUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={s.logoUrl} alt={s.nameFa} loading="lazy" />
-  ) : (
-    <span>{s.nameFa}</span>
-  );
+  return s.logoUrl ? <img src={s.logoUrl} alt={s.nameFa} loading="lazy" /> : <span>{s.nameFa}</span>;
 }
 
 function JsonLd({ e }: { e: EventDetail }) {
@@ -363,9 +373,17 @@ function JsonLd({ e }: { e: EventDetail }) {
     image: e.coverUrl ? [new URL(e.coverUrl, SITE_URL).toString()] : undefined,
     eventStatus: e.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
     eventAttendanceMode: e.isOnline ? 'https://schema.org/OnlineEventAttendanceMode' : 'https://schema.org/OfflineEventAttendanceMode',
-    location: e.isOnline ? { '@type': 'VirtualLocation', url } : { '@type': 'Place', name: e.venueFa ?? 'دانشگاه تبریز', address: { '@type': 'PostalAddress', addressLocality: 'تبریز', addressCountry: 'IR' } },
+    location: e.isOnline
+      ? { '@type': 'VirtualLocation', url }
+      : { '@type': 'Place', name: e.venueFa ?? 'دانشگاه تبریز', address: { '@type': 'PostalAddress', addressLocality: 'تبریز', addressCountry: 'IR' } },
     organizer: { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
-    offers: { '@type': 'Offer', url, price: e.price, priceCurrency: 'IRR', availability: e.registration.state === 'open' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut' },
+    offers: {
+      '@type': 'Offer',
+      url,
+      price: e.price,
+      priceCurrency: 'IRR',
+      availability: e.registration.state === 'open' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+    },
   };
   // "<" is escaped so a title can never close the script tag
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;

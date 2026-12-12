@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv, has } from '@/lib/admin';
@@ -19,6 +19,8 @@ import a from '../admin.module.css';
 import styles from './Attendance.module.css';
 import { EventFrame } from './EventFrame';
 import { QrScanner } from './QrScanner';
+import { useNow } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 interface CheckinResult {
   alreadyCheckedIn: boolean;
@@ -43,25 +45,20 @@ export function Attendance({ id }: { id: string }) {
 function Board({ event }: { event: AdminEvent }) {
   const { user } = useAuth();
   const toast = useToast();
-  const [data, setData] = useState<Data | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [pending, setPending] = useState<Set<string>>(new Set());
-  const load = useCallback(async () => {
-    try {
-      setData(await api<Data>(`/admin/events/${event.id}/attendance`));
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [event.id]);
-  useEffect(() => void load(), [load]);
+  const clock = useNow(60_000);
+  // ticks update the cached copy in place (set), so the sheet doesn't reload after each one
+  const { data, failed, reload: load, set: setData } = useApi<Data>(`/admin/events/${event.id}/attendance`);
 
   const sessions = useMemo(() => (data?.sessions ?? []).filter((s) => s.sessionType !== 'break'), [data]);
   const counted = sessions.filter((s) => !NOT_COUNTED.includes(s.sessionType)).length;
   // the session running now (from an hour before it starts), else the next one, else the last
-  const now = Date.now();
-  const nowSession = sessions.find((s) => new Date(s.startsAt).getTime() - 3_600_000 <= now && now <= new Date(s.endsAt).getTime()) ?? sessions.find((s) => new Date(s.startsAt).getTime() > now) ?? sessions[sessions.length - 1];
+  const now = clock ?? 0;
+  const nowSession =
+    sessions.find((s) => new Date(s.startsAt).getTime() - 3_600_000 <= now && now <= new Date(s.endsAt).getTime()) ??
+    sessions.find((s) => new Date(s.startsAt).getTime() > now) ??
+    sessions[sessions.length - 1];
   const [sessionId, setSessionId] = useState<string>('');
   const focus = sessions.find((s) => s.id === sessionId) ?? nowSession;
 
@@ -70,12 +67,13 @@ function Board({ event }: { event: AdminEvent }) {
     setPending((p) => new Set(p).add(k));
     try {
       await api(`/admin/events/${event.id}/attendance`, { method: 'PUT', json: { registrationId, sessionId: sid, present } });
-      setData((d) =>
-        d && {
-          ...d,
-          sessions: d.sessions.map((s) => (s.id === sid ? { ...s, present: s.present + (present ? 1 : -1) } : s)),
-          people: d.people.map((p) => (p.registrationId === registrationId ? { ...p, sessionIds: present ? [...p.sessionIds, sid] : p.sessionIds.filter((x) => x !== sid) } : p)),
-        },
+      setData(
+        (d) =>
+          d && {
+            ...d,
+            sessions: d.sessions.map((s) => (s.id === sid ? { ...s, present: s.present + (present ? 1 : -1) } : s)),
+            people: d.people.map((p) => (p.registrationId === registrationId ? { ...p, sessionIds: present ? [...p.sessionIds, sid] : p.sessionIds.filter((x) => x !== sid) } : p)),
+          },
       );
     } catch (e) {
       toast.error(errorText(e));
@@ -92,7 +90,11 @@ function Board({ event }: { event: AdminEvent }) {
   if (!data) return <Loading />;
   const list = q.trim() ? data.people.filter((p) => `${p.user.firstNameFa} ${p.user.lastNameFa} ${p.user.phone} ${p.team ?? ''}`.includes(q.trim())) : data.people;
   const canCert = data.hasCertificate && has(user, 'certificates.issue');
-  const rule = data.hasCertificate ? (data.minAttendance === null ? 'شرط گواهی: حضور در دست‌کم یک جلسه' : `شرط گواهی: ${faDigits(data.minAttendance)}٪ (${faDigits(Math.ceil((data.minAttendance * counted) / 100))} از ${faDigits(counted)} جلسه)`) : 'این رویداد گواهی نداره';
+  const rule = data.hasCertificate
+    ? data.minAttendance === null
+      ? 'شرط گواهی: حضور در دست‌کم یک جلسه'
+      : `شرط گواهی: ${faDigits(data.minAttendance)}٪ (${faDigits(Math.ceil((data.minAttendance * counted) / 100))} از ${faDigits(counted)} جلسه)`
+    : 'این رویداد گواهی نداره';
 
   return (
     <div className={styles.layout}>
@@ -196,7 +198,9 @@ function Board({ event }: { event: AdminEvent }) {
                 d && {
                   ...d,
                   sessions: d.sessions.map((s) => (s.id === r.session.id && !r.alreadyCheckedIn ? { ...s, present: s.present + 1 } : s)),
-                  people: d.people.map((p) => (p.registrationId === r.registrationId && !p.sessionIds.includes(r.session.id) ? { ...p, sessionIds: [...p.sessionIds, r.session.id] } : p)),
+                  people: d.people.map((p) =>
+                    p.registrationId === r.registrationId && !p.sessionIds.includes(r.session.id) ? { ...p, sessionIds: [...p.sessionIds, r.session.id] } : p,
+                  ),
                 },
             );
           }}
@@ -225,7 +229,15 @@ function Board({ event }: { event: AdminEvent }) {
               onClick={() =>
                 downloadCsv(`attendance-${event.slug}`, [
                   ['نام', 'نام خانوادگی', 'موبایل', 'تیم', ...sessions.map((_, i) => `جلسه ${i + 1}`), 'درصد حضور', 'گواهی'],
-                  ...data.people.map((p) => [p.user.firstNameFa, p.user.lastNameFa, p.user.phone, p.team, ...sessions.map((s) => (p.sessionIds.includes(s.id) ? '✓' : '')), `${p.percent}%`, p.certificateCode ?? (p.eligible ? 'واجد شرایط' : '')]),
+                  ...data.people.map((p) => [
+                    p.user.firstNameFa,
+                    p.user.lastNameFa,
+                    p.user.phone,
+                    p.team,
+                    ...sessions.map((s) => (p.sessionIds.includes(s.id) ? '✓' : '')),
+                    `${p.percent}%`,
+                    p.certificateCode ?? (p.eligible ? 'واجد شرایط' : ''),
+                  ]),
                 ])
               }
             >
@@ -246,7 +258,17 @@ function Ring({ value }: { value: number }) {
   return (
     <svg width="76" height="76" viewBox="0 0 76 76" role="img" aria-label={`${faDigits(pct)} درصد حاضر`} className={styles.ring}>
       <circle cx="38" cy="38" r={r} fill="none" stroke="var(--line)" strokeWidth="7" />
-      <circle cx="38" cy="38" r={r} fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} transform="rotate(-90 38 38)" />
+      <circle
+        cx="38"
+        cy="38"
+        r={r}
+        fill="none"
+        stroke="var(--brand)"
+        strokeWidth="7"
+        strokeLinecap="round"
+        strokeDasharray={`${(c * pct) / 100} ${c}`}
+        transform="rotate(-90 38 38)"
+      />
       <text x="38" y="43" textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--ink)">
         {faDigits(pct)}٪
       </text>
@@ -254,7 +276,19 @@ function Ring({ value }: { value: number }) {
   );
 }
 
-function CheckinBox({ sessions, sessionId, setSessionId, onDone, people }: { sessions: Data['sessions']; sessionId: string; setSessionId: (v: string) => void; onDone: (r: CheckinResult & { registrationId: string }) => void; people: Data['people'] }) {
+function CheckinBox({
+  sessions,
+  sessionId,
+  setSessionId,
+  onDone,
+  people,
+}: {
+  sessions: Data['sessions'];
+  sessionId: string;
+  setSessionId: (v: string) => void;
+  onDone: (r: CheckinResult & { registrationId: string }) => void;
+  people: Data['people'];
+}) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<{ tone: 'ok' | 'warn' | 'bad'; text: string } | null>(null);
@@ -266,7 +300,10 @@ function CheckinBox({ sessions, sessionId, setSessionId, onDone, people }: { ses
       const r = await api<CheckinResult>('/checkin', { method: 'POST', json: { code: c, ...(sessionId ? { sessionId } : {}) } });
       const n = sessions.findIndex((s) => s.id === r.session.id);
       const who = `${r.attendee.firstNameFa} ${r.attendee.lastNameFa}`;
-      setLast({ tone: r.alreadyCheckedIn ? 'warn' : 'ok', text: r.alreadyCheckedIn ? `${who} قبلاً برای جلسهٔ ${faDigits(n + 1)} ثبت شده بود` : `${who} — جلسهٔ ${faDigits(n + 1)} ثبت شد` });
+      setLast({
+        tone: r.alreadyCheckedIn ? 'warn' : 'ok',
+        text: r.alreadyCheckedIn ? `${who} قبلاً برای جلسهٔ ${faDigits(n + 1)} ثبت شده بود` : `${who} — جلسهٔ ${faDigits(n + 1)} ثبت شد`,
+      });
       const p = people.find((x) => x.checkinCode === c);
       if (p) onDone({ ...r, registrationId: p.registrationId });
       setCode('');
@@ -322,7 +359,9 @@ function IssueButton({ event, ended, eligible, onDone }: { event: AdminEvent; en
   const run = async () => {
     setBusy(true);
     try {
-      const r = await api<{ issued: number; alreadyHad: number; notEligible: number }>(`/admin/events/${event.id}/certificates${ended ? '' : '?beforeEnd=true'}`, { method: 'POST' });
+      const r = await api<{ issued: number; alreadyHad: number; notEligible: number }>(`/admin/events/${event.id}/certificates${ended ? '' : '?beforeEnd=true'}`, {
+        method: 'POST',
+      });
       toast.ok(r.issued ? `${faDigits(r.issued)} گواهی صادر شد؛ فایل‌هاشون چند دقیقهٔ دیگه آماده می‌شه` : 'گواهی تازه‌ای برای صدور نبود');
       setOpen(false);
       await onDone();
@@ -334,7 +373,12 @@ function IssueButton({ event, ended, eligible, onDone }: { event: AdminEvent; en
   };
   return (
     <>
-      <Button full onClick={() => setOpen(true)} disabled={!eligible || event.status !== 'published'} title={event.status !== 'published' ? 'رویداد منتشرنشده یا لغوشده گواهی نداره' : !eligible ? 'کسی منتظر گواهی نیست' : undefined}>
+      <Button
+        full
+        onClick={() => setOpen(true)}
+        disabled={!eligible || event.status !== 'published'}
+        title={event.status !== 'published' ? 'رویداد منتشرنشده یا لغوشده گواهی نداره' : !eligible ? 'کسی منتظر گواهی نیست' : undefined}
+      >
         <Icon name="award" size={16} />
         صدور گواهی‌ها{eligible ? ` (${faDigits(eligible)})` : ''}
       </Button>

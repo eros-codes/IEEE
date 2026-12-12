@@ -56,13 +56,19 @@ export function takeErrors() {
 export async function login(page: Page, phone: string) {
   if (!page.url().startsWith(BASE)) await page.goto(BASE + '/login');
   const pos = logPos();
-  const status = await page.evaluate(async (phone) => (await fetch('/api/auth/otp/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })).status, phone);
+  const status = await page.evaluate(
+    async (phone) => (await fetch('/api/auth/otp/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })).status,
+    phone,
+  );
   if (status !== 200) throw new Error(`otp request for ${phone}: ${status}`);
   const code = await otpFor(phone, pos);
-  const [s, body] = await page.evaluate(async ([phone, code]) => {
-    const r = await fetch('/api/auth/otp/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code }) });
-    return [r.status, await r.text()] as const;
-  }, [phone, code] as const);
+  const [s, body] = await page.evaluate(
+    async ([phone, code]) => {
+      const r = await fetch('/api/auth/otp/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, code }) });
+      return [r.status, await r.text()] as const;
+    },
+    [phone, code] as const,
+  );
   if (s !== 200 || !body.includes('"user"')) throw new Error(`verify for ${phone}: ${s} ${body.slice(0, 200)}`);
 }
 
@@ -112,7 +118,11 @@ export async function apiAs(phone: string): Promise<Api> {
   if (!v.ok()) throw new Error(`verify ${phone}: ${v.status()} ${await v.text()}`);
   const csrf = (await v.json()).csrfToken as string;
   const raw: Api['raw'] = async (method, path, body, opts = {}) => {
-    const res = await ctx.fetch(path.replace(/^\//, ''), { method, headers: { 'X-CSRF-Token': csrf }, ...(opts.multipart ? { multipart: opts.multipart } : body !== undefined ? { data: body } : {}) });
+    const res = await ctx.fetch(path.replace(/^\//, ''), {
+      method,
+      headers: { 'X-CSRF-Token': csrf },
+      ...(opts.multipart ? { multipart: opts.multipart } : body !== undefined ? { data: body } : {}),
+    });
     const text = await res.text();
     let json: any = null;
     try {
@@ -160,27 +170,40 @@ export function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let cell = '';
   let q = false;
-  const t = text.replace(/^﻿/, '');
+  const t = text.replace(/^\uFEFF/, ''); // Excel's BOM
+  const endCell = () => {
+    row.push(cell);
+    cell = '';
+  };
+  const endRow = () => {
+    endCell();
+    rows.push(row);
+    row = [];
+  };
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (q) {
-      if (c === '"' && t[i + 1] === '"') (cell += '"'), i++;
-      else if (c === '"') q = false;
+      if (c === '"' && t[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (c === '"') q = false;
       else cell += c;
     } else if (c === '"') q = true;
-    else if (c === ',') row.push(cell), (cell = '');
+    else if (c === ',') endCell();
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && t[i + 1] === '\n') i++;
-      row.push(cell), rows.push(row), (row = []), (cell = '');
+      endRow();
     } else cell += c;
   }
-  if (cell || row.length) row.push(cell), rows.push(row);
+  if (cell || row.length) endRow();
   return rows;
 }
 
 /** Today + days as a Jalali date (yyyy/mm/dd, Latin digits) in Tehran, the way the date inputs take it. */
 export function jdate(days: number) {
-  const p = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(Date.now() + days * 864e5));
+  const p = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(
+    new Date(Date.now() + days * 864e5),
+  );
   const g = (t: string) => p.find((x) => x.type === t)!.value;
   return `${g('year')}/${g('month')}/${g('day')}`;
 }

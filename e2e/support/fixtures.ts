@@ -30,7 +30,10 @@ async function register(phone: string, firstNameFa: string, lastNameFa: string, 
  * - six students with a complete profile (education at the University of Tabriz, a dormitory) for membership review
  */
 export async function preparePeople() {
-  for (const [phone, f, l] of [['09351112255', 'آروین', 'ثقفی'], ['09351112266', 'آروین', 'ثقفی']]) {
+  for (const [phone, f, l] of [
+    ['09351112255', 'آروین', 'ثقفی'],
+    ['09351112266', 'آروین', 'ثقفی'],
+  ]) {
     const u = await register(phone, f, l, `u${phone}@example.com`);
     await u.dispose();
   }
@@ -58,7 +61,15 @@ export async function preparePeople() {
   for (const [phone, f, l] of students) {
     const u = await register(phone, f, l, `s${phone}@example.com`);
     await u.call('PATCH', 'me/profile', { nationalCode: nationalCode('0012345' + String(10 + i++)), birthDate: '2004-07-02' });
-    await u.call('PUT', 'me/education', { studentStatus: 'tabriz', facultyId: faculty, majorId: major, ...(spec ? { specializationId: spec } : {}), degreeLevel: 'bachelor', studentId: '40312345', entryYear: 1402 });
+    await u.call('PUT', 'me/education', {
+      studentStatus: 'tabriz',
+      facultyId: faculty,
+      majorId: major,
+      ...(spec ? { specializationId: spec } : {}),
+      degreeLevel: 'bachelor',
+      studentId: '40312345',
+      entryYear: 1402,
+    });
     await u.call('PUT', 'me/residence', { provinceId: province, cityId: city, residency: 'non_native', dormitoryId: dorm, postalCode: '5166612345' });
     await u.dispose();
   }
@@ -74,14 +85,20 @@ export async function prepareContent() {
   const c = (await api.call('GET', 'admin/courses?pageSize=50')).items.find((x: any) => x.slug === SLUG);
   await api.call('PUT', `admin/courses/${c.id}/curriculum`, {
     sections: [
-      { titleFa: 'آشنایی و نصب', lessons: [
-        { titleFa: 'معرفی دوره', isFreePreview: true, descriptionFa: 'این دوره برای کیه و چی یاد می‌گیری.' },
-        { titleFa: 'نصب پایتون و VS Code', isFreePreview: true },
-      ] },
-      { titleFa: 'مبانی زبان', lessons: [
-        { titleFa: 'متغیرها و انواع داده', descriptionFa: 'عدد، رشته، لیست و دیکشنری با مثال‌های مدار.' },
-        { titleFa: 'شرط و حلقه', descriptionFa: 'شبیه‌سازی یه فیوز ساده که با جریان بیش از حد قطع می‌شه.' },
-      ] },
+      {
+        titleFa: 'آشنایی و نصب',
+        lessons: [
+          { titleFa: 'معرفی دوره', isFreePreview: true, descriptionFa: 'این دوره برای کیه و چی یاد می‌گیری.' },
+          { titleFa: 'نصب پایتون و VS Code', isFreePreview: true },
+        ],
+      },
+      {
+        titleFa: 'مبانی زبان',
+        lessons: [
+          { titleFa: 'متغیرها و انواع داده', descriptionFa: 'عدد، رشته، لیست و دیکشنری با مثال‌های مدار.' },
+          { titleFa: 'شرط و حلقه', descriptionFa: 'شبیه‌سازی یه فیوز ساده که با جریان بیش از حد قطع می‌شه.' },
+        ],
+      },
     ],
   });
   const full = await api.call('GET', `admin/courses/${c.id}`);
@@ -90,9 +107,19 @@ export async function prepareContent() {
   for (const [i, l] of lessons.entries()) {
     await api.call('POST', `admin/lessons/${l.id}/video`, undefined, { multipart: { file: { name: `lesson${i + 1}.mp4`, mimeType: 'video/mp4', buffer: video } } });
   }
-  const up = await api.call('POST', 'admin/uploads/attachment', undefined, { multipart: { file: { name: 'fuse_sim.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') } } });
+  const up = await api.call('POST', 'admin/uploads/attachment', undefined, {
+    multipart: { file: { name: 'fuse_sim.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') } },
+  });
   await api.call('POST', `admin/lessons/${lessons[3].id}/attachments`, { title: 'اسلایدهای درس', fileUrl: up.url });
-  await api.call('PUT', `admin/courses/${c.id}/exam`, { titleFa: 'آزمون پایانی دوره', instructionsFa: 'به هر سؤال یک جواب بده؛ جواب‌ها خودکار ذخیره می‌شن.', passingScore: 60, timeLimitMinutes: 15, maxAttempts: 3, shuffleOptions: true, isActive: true });
+  await api.call('PUT', `admin/courses/${c.id}/exam`, {
+    titleFa: 'آزمون پایانی دوره',
+    instructionsFa: 'به هر سؤال یک جواب بده؛ جواب‌ها خودکار ذخیره می‌شن.',
+    passingScore: 60,
+    timeLimitMinutes: 15,
+    maxAttempts: 3,
+    shuffleOptions: true,
+    isActive: true,
+  });
   const exam = await api.call('GET', `admin/courses/${c.id}/exam`);
   for (const [bodyFa, opts, explanationFa] of [
     ['خروجی print(2 ** 3) چیه؟', ['8', '6', '9'], 'عملگر ** توان است.'],
@@ -105,9 +132,13 @@ export async function prepareContent() {
   // gallery: «IEEE Day 2026» tied to the IEEE Day event (9 photos) and «کارگاه آردوینو» (4 photos)
   const ev = (await api.call('GET', 'admin/events?pageSize=50')).items.find((e: any) => e.slug === 'ieee-day-2026');
   const photos = Array.from({ length: 9 }, (_, i) => `p${i + 1}.jpg`);
-  for (const [titleFa, takenAt, eventId, pics] of [['IEEE Day 2026', '2026-11-19', ev?.id, photos], ['کارگاه آردوینو', '2026-01-10', undefined, photos.slice(0, 4)]] as const) {
+  for (const [titleFa, takenAt, eventId, pics] of [
+    ['IEEE Day 2026', '2026-11-19', ev?.id, photos],
+    ['کارگاه آردوینو', '2026-01-10', undefined, photos.slice(0, 4)],
+  ] as const) {
     const a = await api.call('POST', 'admin/gallery/albums', { titleFa, takenAt, ...(eventId ? { eventId } : {}) });
-    for (const f of pics) await api.call('POST', `admin/gallery/albums/${a.id}/photos`, undefined, { multipart: { files: { name: f, mimeType: 'image/jpeg', buffer: readFileSync(media(f)) } } });
+    for (const f of pics)
+      await api.call('POST', `admin/gallery/albums/${a.id}/photos`, undefined, { multipart: { files: { name: f, mimeType: 'image/jpeg', buffer: readFileSync(media(f)) } } });
     let ph: any[] = [];
     for (let i = 0; i < 120; i++) {
       ph = (await api.call('GET', `admin/gallery/albums/${a.id}`)).photos;

@@ -7,9 +7,26 @@ import { PrismaService } from '../prisma/prisma.service';
 
 /** Every permission that opens the admin panel (the instructor-only ones open /teach instead). */
 export const ADMIN_PERMISSIONS = [
-  'members.view', 'members.review', 'users.manage_roles', 'events.manage', 'events.manage_own', 'events.checkin', 'courses.manage', 'courses.publish',
-  'content.manage', 'elections.manage', 'certificates.issue', 'certificates.revoke', 'payments.view', 'payments.refund', 'payouts.manage', 'discounts.manage',
-  'messages.manage', 'settings.manage', 'security.view', 'security.manage',
+  'members.view',
+  'members.review',
+  'users.manage_roles',
+  'events.manage',
+  'events.manage_own',
+  'events.checkin',
+  'courses.manage',
+  'courses.publish',
+  'content.manage',
+  'elections.manage',
+  'certificates.issue',
+  'certificates.revoke',
+  'payments.view',
+  'payments.refund',
+  'payouts.manage',
+  'discounts.manage',
+  'messages.manage',
+  'settings.manage',
+  'security.view',
+  'security.manage',
 ] as const;
 
 const DAY = 86_400_000;
@@ -31,7 +48,10 @@ function startOfPersianMonth(now: Date) {
 @ApiTags('admin · dashboard')
 @Controller('admin')
 export class DashboardController {
-  constructor(private prisma: PrismaService, private events: EventAccess) {}
+  constructor(
+    private prisma: PrismaService,
+    private events: EventAccess,
+  ) {}
 
   /** The sidebar's counters, polled every minute: cheap counts only. */
   @Get('badges')
@@ -66,8 +86,23 @@ export class DashboardController {
       members ? this.prisma.membership.findFirst({ where: { status: 'pending' }, orderBy: { createdAt: 'asc' }, select: { createdAt: true } }) : null,
       members
         ? this.prisma.membership.findMany({
-            where: { status: 'pending' }, orderBy: { createdAt: 'asc' }, take: 4,
-            select: { id: true, createdAt: true, user: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true, userEducation: { select: { universityName: true, major: { select: { nameFa: true } } } }, userResidence: { select: { city: { select: { nameFa: true } } } } } } },
+            where: { status: 'pending' },
+            orderBy: { createdAt: 'asc' },
+            take: 4,
+            select: {
+              id: true,
+              createdAt: true,
+              user: {
+                select: {
+                  id: true,
+                  firstNameFa: true,
+                  lastNameFa: true,
+                  avatarUrl: true,
+                  userEducation: { select: { universityName: true, major: { select: { nameFa: true } } } },
+                  userResidence: { select: { city: { select: { nameFa: true } } } },
+                },
+              },
+            },
           })
         : null,
       events ? this.prisma.eventRegistration.count({ where: { createdAt: { gte: monthAgo }, status: { in: LIVE_REG }, event: eventsWhere } }) : null,
@@ -75,8 +110,22 @@ export class DashboardController {
       has('messages.manage') ? this.prisma.contactMessage.count({ where: { status: 'new' } }) : null,
       events
         ? this.prisma.event.findMany({
-            where: { AND: [eventsWhere, { endsAt: { gte: now }, status: { in: ['draft', 'published'] } }] }, orderBy: { startsAt: 'asc' }, take: 5,
-            select: { id: true, slug: true, titleFa: true, startsAt: true, endsAt: true, status: true, capacity: true, isTeamBased: true, registrationOpensAt: true, registrationClosesAt: true, _count: { select: { eventRegistrations: { where: { status: 'confirmed' } }, eventTeams: true } } },
+            where: { AND: [eventsWhere, { endsAt: { gte: now }, status: { in: ['draft', 'published'] } }] },
+            orderBy: { startsAt: 'asc' },
+            take: 5,
+            select: {
+              id: true,
+              slug: true,
+              titleFa: true,
+              startsAt: true,
+              endsAt: true,
+              status: true,
+              capacity: true,
+              isTeamBased: true,
+              registrationOpensAt: true,
+              registrationClosesAt: true,
+              _count: { select: { eventRegistrations: { where: { status: 'confirmed' } }, eventTeams: true } },
+            },
           })
         : null,
       events || has('courses.manage', 'courses.publish')
@@ -86,18 +135,23 @@ export class DashboardController {
                    COALESCE((SELECT count(*) FROM enrollments e WHERE ${has('courses.manage', 'courses.publish')} AND e.status = 'active' AND (e.enrolled_at AT TIME ZONE 'Asia/Tehran')::date = d), 0) AS courses
             FROM generate_series((${yearAgo}::timestamptz AT TIME ZONE 'Asia/Tehran')::date, (now() AT TIME ZONE 'Asia/Tehran')::date, interval '1 day') AS d`
         : null,
-      money
-        ? this.prisma.payment.groupBy({ by: ['purpose'], where: { status: 'paid', paidAt: { gte: startOfPersianMonth(now) } }, _sum: { amount: true } })
-        : null,
+      money ? this.prisma.payment.groupBy({ by: ['purpose'], where: { status: 'paid', paidAt: { gte: startOfPersianMonth(now) } }, _sum: { amount: true } }) : null,
       has('settings.manage')
-        ? this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8, select: { id: true, action: true, entityType: true, entityId: true, details: true, createdAt: true, actor: { select: { firstNameFa: true, lastNameFa: true } } } })
+        ? this.prisma.auditLog.findMany({
+            orderBy: { createdAt: 'desc' },
+            take: 8,
+            select: { id: true, action: true, entityType: true, entityId: true, details: true, createdAt: true, actor: { select: { firstNameFa: true, lastNameFa: true } } },
+          })
         : null,
     ]);
 
     // manage_own sees only its own events in the chart: count those registrations separately
     let days = perDay?.map((r) => ({ day: r.day.slice(0, 10), events: Number(r.events), courses: Number(r.courses) })) ?? null;
     if (days && events && !has('events.manage')) {
-      const mine = await this.prisma.eventRegistration.findMany({ where: { createdAt: { gte: yearAgo }, status: { in: LIVE_REG }, event: eventsWhere }, select: { createdAt: true } });
+      const mine = await this.prisma.eventRegistration.findMany({
+        where: { createdAt: { gte: yearAgo }, status: { in: LIVE_REG }, event: eventsWhere },
+        select: { createdAt: true },
+      });
       const byDay = new Map<string, number>();
       for (const r of mine) {
         const k = new Date(r.createdAt.getTime() + TZ_MS).toISOString().slice(0, 10);

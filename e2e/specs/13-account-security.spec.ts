@@ -67,7 +67,12 @@ test('password: set, e-mail confirm, password login (wrong then right), forgot-p
     await pg.goto('/account/profile');
     await pg.waitForURL(/\/login/, { timeout: 10_000 });
     // and the old password no longer works
-    const st = await pg.evaluate(async (email) => (await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: email, password: 'Secret123x' }) })).status, EMAIL);
+    const st = await pg.evaluate(
+      async (email) =>
+        (await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: email, password: 'Secret123x' }) }))
+          .status,
+      EMAIL,
+    );
     expect(st).toBe(401);
   });
   await ctx.close();

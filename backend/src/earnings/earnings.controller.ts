@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsDate, IsIn, IsOptional, IsString, Length, Matches } from 'class-validator';
@@ -8,7 +8,7 @@ import { CurrentUser, RequirePermission } from '../common/decorators/auth.decora
 import { BigIntField, PageQuery, pageArgs, paged, toBigInt } from '../common/dto/common.dto';
 import { OptText, Text } from '../common/dto/fields';
 import { PiiService } from '../common/pii.service';
-import { badRequest, forbidden, notFound } from '../common/errors';
+import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { ParseBigIntPipe } from '../common/pipes';
 import { toLatinDigits } from '../common/validators/iran';
 import { Prisma } from '../generated/prisma/client';
@@ -27,7 +27,14 @@ export function isValidIban(iban: string) {
 
 class PayoutInfoDto {
   @ApiProperty({ example: 'IR062960000000100324200001' })
-  @Transform(({ value }) => (typeof value === 'string' ? toLatinDigits(value).replace(/[\s-]/g, '').toUpperCase().replace(/^(\d{24})$/, 'IR$1') : value))
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? toLatinDigits(value)
+          .replace(/[\s-]/g, '')
+          .toUpperCase()
+          .replace(/^(\d{24})$/, 'IR$1')
+      : value,
+  )
   @Matches(/^IR\d{24}$/, { message: 'شمارهٔ شبا: IR و ۲۴ رقم' })
   iban: string;
   @ApiProperty() @Text(3, 200) holderName: string;
@@ -43,10 +50,15 @@ class PayoutsQuery extends PageQuery {
 }
 class CreatePayoutDto {
   @ApiProperty({ type: String }) @BigIntField() speakerId: bigint;
-  @ApiPropertyOptional({ type: [String], description: 'specific earnings; empty = everything available' }) @IsOptional() @IsArray() @ArrayMaxSize(5000) @IsString({ each: true }) earningIds?: string[];
+  @ApiPropertyOptional({ type: [String], description: 'specific earnings; empty = everything available' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5000)
+  @IsString({ each: true })
+  earningIds?: string[];
   @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() periodFrom?: Date;
   @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() periodTo?: Date;
-  @ApiPropertyOptional() @OptText(300) note?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) note?: string | null;
 }
 class PaidDto {
   @ApiProperty({ description: 'bank transfer tracking number' }) @Length(3, 100) bankReference: string;
@@ -57,11 +69,25 @@ const maskIban = (v: string | null) => (v ? `IR** **** **** **** **** ${v.slice(
 @ApiTags('instructor earnings & payouts')
 @Controller()
 export class EarningsController {
-  constructor(private prisma: PrismaService, private pii: PiiService, private audit: AuditService) {}
+  private readonly log = new Logger('Earnings');
+  constructor(
+    private prisma: PrismaService,
+    private pii: PiiService,
+    private audit: AuditService,
+  ) {}
 
   /** pending earnings past their refund window become available (runs before every read). */
   private refresh() {
     return this.prisma.instructorEarning.updateMany({ where: { status: 'pending', availableAt: { lte: new Date() } }, data: { status: 'available' } });
+  }
+  /** One unreadable IBAN (wrong PII_KEY, damaged row) must not take the whole finance list down. */
+  private maskedIban(speakerId: bigint, stored: string | null) {
+    try {
+      return maskIban(this.pii.decrypt('payout_iban', stored));
+    } catch (e) {
+      this.log.error(`speaker ${speakerId}: IBAN can't be decrypted (${(e as Error).message})`);
+      return '؟ (قابل خواندن نیست)';
+    }
   }
   private async mySpeaker(u: AuthUser) {
     const s = await this.prisma.speaker.findFirst({ where: { userId: u.id } });
@@ -70,7 +96,12 @@ export class EarningsController {
   }
   private async totals(where: Prisma.InstructorEarningWhereInput) {
     const g = await this.prisma.instructorEarning.groupBy({ by: ['status'], where, _sum: { amount: true }, _count: { _all: true } });
-    return Object.fromEntries(['pending', 'available', 'paid', 'reversed'].map((s) => [s, { amount: g.find((x) => x.status === s)?._sum.amount ?? 0n, count: g.find((x) => x.status === s)?._count._all ?? 0 }]));
+    return Object.fromEntries(
+      ['pending', 'available', 'paid', 'reversed'].map((s) => [
+        s,
+        { amount: g.find((x) => x.status === s)?._sum.amount ?? 0n, count: g.find((x) => x.status === s)?._count._all ?? 0 },
+      ]),
+    );
   }
 
   // ───────── instructor ─────────
@@ -79,16 +110,43 @@ export class EarningsController {
     await this.refresh();
     const where = { speakerId: sp.id };
     const [items, total, totals, payouts] = await Promise.all([
-      this.prisma.instructorEarning.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), select: { id: true, saleAmount: true, sharePercent: true, amount: true, status: true, availableAt: true, createdAt: true, course: { select: { slug: true, titleFa: true } } } }),
+      this.prisma.instructorEarning.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        select: {
+          id: true,
+          saleAmount: true,
+          sharePercent: true,
+          amount: true,
+          status: true,
+          availableAt: true,
+          createdAt: true,
+          course: { select: { slug: true, titleFa: true } },
+        },
+      }),
       this.prisma.instructorEarning.count({ where }),
       this.totals(where),
-      this.prisma.instructorPayout.findMany({ where: { speakerId: sp.id, status: { not: 'cancelled' } }, orderBy: { createdAt: 'desc' }, take: 20, select: { id: true, amount: true, status: true, bankReference: true, paidAt: true, periodFrom: true, periodTo: true } }),
+      this.prisma.instructorPayout.findMany({
+        where: { speakerId: sp.id, status: { not: 'cancelled' } },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { id: true, amount: true, status: true, bankReference: true, paidAt: true, periodFrom: true, periodTo: true },
+      }),
     ]);
     // for the monthly chart (grouped by Persian month in the browser) and «my share of each course»
     const since = new Date(Date.now() - 200 * 86_400_000);
     const [recent, shares] = await Promise.all([
-      this.prisma.instructorEarning.findMany({ where: { ...where, createdAt: { gte: since }, status: { not: 'reversed' } }, orderBy: { createdAt: 'asc' }, select: { amount: true, createdAt: true } }),
-      this.prisma.courseInstructor.findMany({ where: { speakerId: sp.id }, orderBy: { course: { titleFa: 'asc' } }, select: { revenueSharePercent: true, course: { select: { slug: true, titleFa: true, status: true } } } }),
+      this.prisma.instructorEarning.findMany({
+        where: { ...where, createdAt: { gte: since }, status: { not: 'reversed' } },
+        orderBy: { createdAt: 'asc' },
+        select: { amount: true, createdAt: true },
+      }),
+      this.prisma.courseInstructor.findMany({
+        where: { speakerId: sp.id },
+        orderBy: { course: { titleFa: 'asc' } },
+        select: { revenueSharePercent: true, course: { select: { slug: true, titleFa: true, status: true } } },
+      }),
     ]);
     return { ...paged(items, total, q), totals, payouts, recent, shares: shares.map((s) => ({ course: s.course, sharePercent: s.revenueSharePercent ?? 0 })) };
   }
@@ -111,7 +169,12 @@ export class EarningsController {
     await this.refresh();
     const where: Prisma.InstructorEarningWhereInput = { speakerId: q.speakerId, status: q.status, payoutId: q.payoutId };
     const [items, total, totals] = await Promise.all([
-      this.prisma.instructorEarning.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { speaker: { select: { id: true, fullNameFa: true } }, course: { select: { titleFa: true } } } }),
+      this.prisma.instructorEarning.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        include: { speaker: { select: { id: true, fullNameFa: true } }, course: { select: { titleFa: true } } },
+      }),
       this.prisma.instructorEarning.count({ where }),
       this.totals(where),
     ]);
@@ -124,13 +187,23 @@ export class EarningsController {
     const g = await this.prisma.instructorEarning.groupBy({ by: ['speakerId', 'status'], _sum: { amount: true } });
     const ids = [...new Set(g.map((x) => x.speakerId))];
     const [sps, last, drafts] = await Promise.all([
-      this.prisma.speaker.findMany({ where: { id: { in: ids } }, orderBy: { fullNameFa: 'asc' }, select: { id: true, fullNameFa: true, photoUrl: true, payoutHolderName: true, payoutIbanEncrypted: true, _count: { select: { courseInstructors: true } } } }),
+      this.prisma.speaker.findMany({
+        where: { id: { in: ids } },
+        orderBy: { fullNameFa: 'asc' },
+        select: { id: true, fullNameFa: true, photoUrl: true, payoutHolderName: true, payoutIbanEncrypted: true, _count: { select: { courseInstructors: true } } },
+      }),
       this.prisma.instructorPayout.groupBy({ by: ['speakerId'], where: { speakerId: { in: ids }, status: 'paid' }, _max: { paidAt: true } }),
       this.prisma.instructorPayout.groupBy({ by: ['speakerId'], where: { speakerId: { in: ids }, status: 'draft' }, _count: { _all: true } }),
     ]);
     return sps.map((s) => ({
-      speakerId: s.id, fullNameFa: s.fullNameFa, photoUrl: s.photoUrl, courses: s._count.courseInstructors, holderName: s.payoutHolderName, iban: maskIban(this.pii.decrypt('payout_iban', s.payoutIbanEncrypted)),
-      lastPaidAt: last.find((x) => x.speakerId === s.id)?._max.paidAt ?? null, drafts: drafts.find((x) => x.speakerId === s.id)?._count._all ?? 0,
+      speakerId: s.id,
+      fullNameFa: s.fullNameFa,
+      photoUrl: s.photoUrl,
+      courses: s._count.courseInstructors,
+      holderName: s.payoutHolderName,
+      iban: this.maskedIban(s.id, s.payoutIbanEncrypted),
+      lastPaidAt: last.find((x) => x.speakerId === s.id)?._max.paidAt ?? null,
+      drafts: drafts.find((x) => x.speakerId === s.id)?._count._all ?? 0,
       ...Object.fromEntries(['pending', 'available', 'paid', 'reversed'].map((st) => [st, g.find((x) => x.speakerId === s.id && x.status === st)?._sum.amount ?? 0n])),
     }));
   }
@@ -145,7 +218,12 @@ export class EarningsController {
   @RequirePermission('payouts.manage') @Get('admin/payouts') async payouts(@Query() q: PayoutsQuery) {
     const where = { speakerId: q.speakerId, status: q.status };
     const [items, total] = await Promise.all([
-      this.prisma.instructorPayout.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { speaker: { select: { id: true, fullNameFa: true } }, _count: { select: { instructorEarnings: true } } } }),
+      this.prisma.instructorPayout.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        include: { speaker: { select: { id: true, fullNameFa: true } }, _count: { select: { instructorEarnings: true } } },
+      }),
       this.prisma.instructorPayout.count({ where }),
     ]);
     return paged(items, total, q);
@@ -160,43 +238,92 @@ export class EarningsController {
     if (!sp.payoutIbanEncrypted) throw badRequest('no_iban', 'مدرس هنوز شمارهٔ شبا ثبت نکرده');
     const ids = d.earningIds?.map((x) => toBigInt(x, 'earningIds'));
     const p = await this.prisma.$transaction(async (tx) => {
-      const sales = await tx.instructorEarning.findMany({ where: { speakerId: d.speakerId, kind: 'sale', status: 'available', payoutId: null, ...(ids ? { id: { in: ids } } : {}) } });
+      // one payout of an instructor at a time: a double click or two admins at once wait here, and the second
+      // finds nothing left to take (instead of both drafts holding the same sales → paid twice)
+      await tx.$queryRaw`SELECT id FROM speakers WHERE id = ${d.speakerId} FOR UPDATE`;
+      const sales = await tx.instructorEarning.findMany({
+        where: { speakerId: d.speakerId, kind: 'sale', status: 'available', payoutId: null, ...(ids ? { id: { in: ids } } : {}) },
+      });
       if (ids && sales.length !== ids.length) throw badRequest('bad_earnings', 'بعضی موارد قابل پرداخت نیستند (پرداخت‌شده، برگشتی یا هنوز در مهلت بازگشت)');
       if (!sales.length) throw badRequest('nothing_available', 'مبلغ قابل پرداختی نیست');
       const clawbacks = await tx.instructorEarning.findMany({ where: { speakerId: d.speakerId, kind: 'clawback', status: 'available', payoutId: null } });
       const rows = [...sales, ...clawbacks];
       const amount = rows.reduce((s, r) => s + r.amount, 0n);
       if (amount <= 0n) throw badRequest('clawback_exceeds', 'بدهی بازگشت وجه این مدرس از مبلغ قابل پرداخت بیشتر است؛ منتظر فروش بعدی بمانید');
-      const payout = await tx.instructorPayout.create({ data: { speakerId: d.speakerId, amount, periodFrom: d.periodFrom ?? null, periodTo: d.periodTo ?? null, note: d.note ?? null, createdBy: u.id } });
-      await tx.instructorEarning.updateMany({ where: { id: { in: rows.map((r) => r.id) } }, data: { payoutId: payout.id } });
+      const payout = await tx.instructorPayout.create({
+        data: { speakerId: d.speakerId, amount, periodFrom: d.periodFrom ?? null, periodTo: d.periodTo ?? null, note: d.note ?? null, createdBy: u.id },
+      });
+      // take only lines that are still free and still in the state we priced: anything else means a change
+      // in between, and the whole draft is rolled back rather than built on a different set of lines
+      const taken = await tx.instructorEarning.updateMany({ where: { id: { in: rows.map((r) => r.id) }, payoutId: null, status: 'available' }, data: { payoutId: payout.id } });
+      if (taken.count !== rows.length) throw conflict('earnings_changed', 'فهرست مبالغ همین الان تغییر کرد؛ دوباره امتحان کنید');
       return payout;
     });
     await this.audit.log({ actorId: u.id, action: 'payout.create', entityType: 'instructor_payouts', entityId: p.id, details: { amount: p.amount.toString() } });
     return p;
   }
 
-  /** After the bank transfer: record its tracking number. */
-  @RequirePermission('payouts.manage') @Post('admin/payouts/:id/paid') @HttpCode(200) async paid(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: PaidDto) {
-    const p = await this.prisma.instructorPayout.findUnique({ where: { id } });
-    if (!p) throw notFound();
-    if (p.status !== 'draft') throw badRequest('bad_status', 'این تسویه پیش‌نویس نیست');
-    await this.prisma.$transaction([
-      this.prisma.instructorPayout.update({ where: { id }, data: { status: 'paid', bankReference: d.bankReference, paidBy: u.id, paidAt: new Date() } }),
-      this.prisma.instructorEarning.updateMany({ where: { payoutId: id, status: 'available' }, data: { status: 'paid' } }),
-      // an earning reversed (refund) while on the draft leaves the payout
-      this.prisma.instructorEarning.updateMany({ where: { payoutId: id, status: 'reversed' }, data: { payoutId: null } }),
-    ]);
-    const sum = await this.prisma.instructorEarning.aggregate({ where: { payoutId: id }, _sum: { amount: true } });
-    await this.prisma.instructorPayout.update({ where: { id }, data: { amount: sum._sum.amount ?? p.amount } });
-    await this.audit.log({ actorId: u.id, action: 'payout.paid', entityType: 'instructor_payouts', entityId: id, details: { bankReference: d.bankReference } });
+  /**
+   * After the bank transfer: record its tracking number. The amount is the one shown on the draft — the sum that
+   * was transferred — and never changes here. A sale refunded while it sat on the draft was still paid to the
+   * instructor, so it becomes a clawback (netted against the next payout) instead of silently leaving the payout.
+   */
+  @RequirePermission('payouts.manage') @Post('admin/payouts/:id/paid') @HttpCode(200) async paid(
+    @CurrentUser() u: AuthUser,
+    @Param('id', ParseBigIntPipe) id: bigint,
+    @Body() d: PaidDto,
+  ) {
+    const clawbacks = await this.prisma.$transaction(async (tx) => {
+      // draft → paid exactly once; "paid" and "cancel" racing each other: only the first one wins
+      const moved = await tx.instructorPayout.updateMany({
+        where: { id, status: 'draft' },
+        data: { status: 'paid', bankReference: d.bankReference, paidBy: u.id, paidAt: new Date() },
+      });
+      if (moved.count !== 1) {
+        if (!(await tx.instructorPayout.findUnique({ where: { id }, select: { id: true } }))) throw notFound();
+        throw badRequest('bad_status', 'این تسویه پیش‌نویس نیست');
+      }
+      await tx.instructorEarning.updateMany({ where: { payoutId: id, status: 'available' }, data: { status: 'paid' } });
+      const reversed = await tx.instructorEarning.findMany({ where: { payoutId: id, kind: 'sale', status: 'reversed' } });
+      for (const x of reversed) {
+        await tx.instructorEarning.upsert({
+          where: { enrollmentId_speakerId_kind: { enrollmentId: x.enrollmentId, speakerId: x.speakerId, kind: 'clawback' } },
+          create: {
+            speakerId: x.speakerId,
+            courseId: x.courseId,
+            enrollmentId: x.enrollmentId,
+            paymentId: x.paymentId,
+            kind: 'clawback',
+            saleAmount: x.saleAmount,
+            sharePercent: x.sharePercent,
+            amount: -x.amount,
+            status: 'available',
+            availableAt: new Date(),
+          },
+          update: {},
+        });
+      }
+      return reversed.length;
+    });
+    await this.audit.log({
+      actorId: u.id,
+      action: 'payout.paid',
+      entityType: 'instructor_payouts',
+      entityId: id,
+      details: { bankReference: d.bankReference, refundedOnDraft: clawbacks },
+    });
     return this.prisma.instructorPayout.findUniqueOrThrow({ where: { id } });
   }
 
   @RequirePermission('payouts.manage') @Post('admin/payouts/:id/cancel') @HttpCode(200) async cancel(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
-    const p = await this.prisma.instructorPayout.findUnique({ where: { id } });
-    if (!p) throw notFound();
-    if (p.status !== 'draft') throw badRequest('bad_status', 'فقط تسویهٔ پیش‌نویس لغو می‌شود');
-    await this.prisma.$transaction([this.prisma.instructorEarning.updateMany({ where: { payoutId: id }, data: { payoutId: null } }), this.prisma.instructorPayout.update({ where: { id }, data: { status: 'cancelled' } })]);
+    await this.prisma.$transaction(async (tx) => {
+      const moved = await tx.instructorPayout.updateMany({ where: { id, status: 'draft' }, data: { status: 'cancelled' } });
+      if (moved.count !== 1) {
+        if (!(await tx.instructorPayout.findUnique({ where: { id }, select: { id: true } }))) throw notFound();
+        throw badRequest('bad_status', 'فقط تسویهٔ پیش‌نویس لغو می‌شود');
+      }
+      await tx.instructorEarning.updateMany({ where: { payoutId: id }, data: { payoutId: null } });
+    });
     await this.audit.log({ actorId: u.id, action: 'payout.cancel', entityType: 'instructor_payouts', entityId: id });
     return { ok: true };
   }

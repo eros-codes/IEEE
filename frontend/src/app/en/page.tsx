@@ -15,6 +15,7 @@ import { Cover } from '@/components/ui/Cover';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import styles from '../(site)/home.module.css';
 import own from './en.module.css';
+import { renderTime } from '@/lib/render-time';
 
 /** Same data and cache as the Persian home page (rebuilt every 5 minutes and when the admin publishes). */
 export const revalidate = 300;
@@ -36,7 +37,7 @@ const NEXT: IconName = 'arrowBack';
  */
 export default async function EnglishHome() {
   const [d, stats] = await Promise.all([homeData(), siteStats()]);
-  const now = Date.now();
+  const now = renderTime();
   const s = d.settings;
   const founded = setting(s, 'site.founded_year');
   const members = Number(setting(s, 'home.stat_members')) || 0;
@@ -75,7 +76,21 @@ const gregorian = (y: string) => {
   return n > 1300 && n < 1500 ? n + 621 : n || null;
 };
 
-function Hero({ d, now, founded, members, events, awards }: { d: Awaited<ReturnType<typeof homeData>>; now: number; founded: string; members: number; events: number; awards: number }) {
+function Hero({
+  d,
+  now,
+  founded,
+  members,
+  events,
+  awards,
+}: {
+  d: Awaited<ReturnType<typeof homeData>>;
+  now: number;
+  founded: string;
+  members: number;
+  events: number;
+  awards: number;
+}) {
   const next = d.upcoming.find((e) => new Date(e.startsAt).getTime() > now) ?? d.upcoming[0];
   const since = gregorian(founded);
   const stats = [
@@ -97,7 +112,8 @@ function Hero({ d, now, founded, members, events, awards }: { d: Awaited<ReturnT
               University of Tabriz
             </h1>
             <p className={`${styles.lead} ${styles.enter}`} style={{ ['--d' as string]: '.16s' }}>
-              {since ? `Since ${since}, e` : 'E'}lectrical and computer engineering students in Tabriz have run workshops, entered competitions and built their first projects here. Membership is free.
+              {since ? `Since ${since}, e` : 'E'}lectrical and computer engineering students in Tabriz have run workshops, entered competitions and built their first projects here.
+              Membership is free.
             </p>
             <div className={`${styles.cta} ${styles.enter}`} style={{ ['--d' as string]: '.24s' }}>
               <ButtonLink href="/account/membership" size="lg">
@@ -322,7 +338,9 @@ function Courses({ list }: { list: CourseCard[] }) {
         <ul className={styles.courses}>
           {list.map((c) => {
             const hours = c.seconds ? Math.max(1, Math.round(c.seconds / 3600)) : 0;
-            const facts = [c.level && LEVEL_EN[c.level], hours && `${hours} ${hours === 1 ? 'hr' : 'hrs'}`, c.lessons && `${c.lessons} ${c.lessons === 1 ? 'lesson' : 'lessons'}`].filter(Boolean).join(' · ');
+            const facts = [c.level && LEVEL_EN[c.level], hours && `${hours} ${hours === 1 ? 'hr' : 'hrs'}`, c.lessons && `${c.lessons} ${c.lessons === 1 ? 'lesson' : 'lessons'}`]
+              .filter(Boolean)
+              .join(' · ');
             const people = c.instructors.map((i) => en(i.fullNameEn)).filter(Boolean);
             return (
               <li key={c.id}>
@@ -434,8 +452,8 @@ function News({ list }: { list: PostCard[] }) {
 type Home = Awaited<ReturnType<typeof homeData>>;
 
 function Publications({ magazine, podcast }: { magazine: Home['magazine']; podcast: Home['podcast'] }) {
-  const mag = magazine ? en(magazine.pub.nameEn) ?? 'our magazine' : null;
-  const pod = podcast ? en(podcast.pub.nameEn) ?? 'our podcast' : null;
+  const mag = magazine ? (en(magazine.pub.nameEn) ?? 'our magazine') : null;
+  const pod = podcast ? (en(podcast.pub.nameEn) ?? 'our podcast') : null;
   const title = mag && pod ? `Read ${mag}, listen to ${pod}` : mag ? `Read ${mag}` : `Listen to ${pod}`;
   return (
     <section className={styles.sec}>
@@ -444,9 +462,12 @@ function Publications({ magazine, podcast }: { magazine: Home['magazine']; podca
         <div className={styles.pubGrid}>
           {magazine && (
             <article className={`${styles.panel} ${styles.mag}`}>
-              <Link href={`/publications/${encodeURIComponent(magazine.pub.slug)}/${encodeURIComponent(magazine.issue.slug)}`} className={styles.magCover} aria-label={`${mag} issue ${magazine.issue.issueNumber}`}>
+              <Link
+                href={`/publications/${encodeURIComponent(magazine.pub.slug)}/${encodeURIComponent(magazine.issue.slug)}`}
+                className={styles.magCover}
+                aria-label={`${mag} issue ${magazine.issue.issueNumber}`}
+              >
                 {magazine.issue.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={magazine.issue.coverUrl} alt="" loading="lazy" />
                 ) : (
                   <span className={styles.magArt} aria-hidden="true">
@@ -528,7 +549,9 @@ function Sponsors({ list }: { list: Home['sponsors'] }) {
             <br />
             of the best EE students
           </h2>
-          <p className={styles.lead}>Brand presence at our conferences and competitions, intern hiring and joint industry workshops with electrical and computer engineering students.</p>
+          <p className={styles.lead}>
+            Brand presence at our conferences and competitions, intern hiring and joint industry workshops with electrical and computer engineering students.
+          </p>
           <div className={styles.cta}>
             <ButtonLink href="/partnership" size="lg">
               Get the sponsorship deck
@@ -544,15 +567,9 @@ function Sponsors({ list }: { list: Home['sponsors'] }) {
               <li key={sp.id}>
                 {sp.website ? (
                   <a href={sp.website} target="_blank" rel="noopener noreferrer sponsored" title={name(sp)}>
-                    {sp.logoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={sp.logoUrl} alt={name(sp)} loading="lazy" />
-                    ) : (
-                      <span dir="auto">{name(sp)}</span>
-                    )}
+                    {sp.logoUrl ? <img src={sp.logoUrl} alt={name(sp)} loading="lazy" /> : <span dir="auto">{name(sp)}</span>}
                   </a>
                 ) : sp.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={sp.logoUrl} alt={name(sp)} loading="lazy" />
                 ) : (
                   <span dir="auto">{name(sp)}</span>

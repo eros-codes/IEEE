@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -14,25 +14,29 @@ import { Pill } from '@/components/ui/Pill';
 import { Loading } from '@/components/ui/Spinner';
 import { PageHead, Panel } from './AccountShell';
 import styles from './Membership.module.css';
+import { useApi } from '@/lib/query';
 
-const INTERESTS = ['رباتیک', 'قدرت', 'الکترونیک', 'مخابرات', 'کنترل', 'هوش مصنوعی', 'برنامه‌نویسی', 'سخت‌افزار و FPGA', 'انرژی‌های تجدیدپذیر', 'رسانه و نشریه', 'برگزاری رویداد', 'آموزش'];
+const INTERESTS = [
+  'رباتیک',
+  'قدرت',
+  'الکترونیک',
+  'مخابرات',
+  'کنترل',
+  'هوش مصنوعی',
+  'برنامه‌نویسی',
+  'سخت‌افزار و FPGA',
+  'انرژی‌های تجدیدپذیر',
+  'رسانه و نشریه',
+  'برگزاری رویداد',
+  'آموزش',
+];
 const PERKS = ['تخفیف ویژهٔ دوره‌ها و رویدادها', 'حق رأی در انتخابات شورا', 'اولویت در رویدادهای ظرفیت‌محدود', 'امکان همکاری در کمیته‌ها'];
 
 /** «عضویت»: the request form, then where the request is (pending / approved / rejected with the reason). */
 export function Membership() {
   const { user, reload: reloadMe } = useAuth();
-  const [m, setM] = useState<MyMembership | null | undefined>(undefined);
-  const [failed, setFailed] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setM(await api<MyMembership | null>('/me/membership'));
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: m, failed, reload: load } = useApi<MyMembership | null>('/me/membership');
 
   if (!user) return null;
   return (
@@ -139,7 +143,13 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
         <FieldSet label="به چه حوزه‌هایی علاقه داری؟" required error={errs.interests} hint="حداقل یکی؛ هرچندتا خواستی">
           <div className={styles.chips} role="group" aria-label="حوزه‌های علاقه">
             {INTERESTS.map((v) => (
-              <button key={v} type="button" aria-pressed={interests.includes(v)} className={`${styles.chip} ${interests.includes(v) ? styles.chipOn : ''}`} onClick={() => toggle(v)}>
+              <button
+                key={v}
+                type="button"
+                aria-pressed={interests.includes(v)}
+                className={`${styles.chip} ${interests.includes(v) ? styles.chipOn : ''}`}
+                onClick={() => toggle(v)}
+              >
                 {interests.includes(v) && <Icon name="check" size={14} strokeWidth={2.4} />}
                 {v}
               </button>
@@ -147,10 +157,32 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
           </div>
         </FieldSet>
         <Field label="چرا می‌خوای عضو بشی؟" hint="اختیاری">
-          {({ id, describedBy }) => <Textarea id={id} rows={4} maxLength={2000} aria-describedby={describedBy} value={note} placeholder="مثلاً: می‌خوام توی کمیتهٔ فنی فعالیت کنم…" onChange={(e) => setNote(e.target.value)} />}
+          {({ id, describedBy }) => (
+            <Textarea
+              id={id}
+              rows={4}
+              maxLength={2000}
+              aria-describedby={describedBy}
+              value={note}
+              placeholder="مثلاً: می‌خوام توی کمیتهٔ فنی فعالیت کنم…"
+              onChange={(e) => setNote(e.target.value)}
+            />
+          )}
         </Field>
         <Field label="شمارهٔ عضویت IEEE جهانی" hint="اختیاری؛ اگه عضو IEEE.org هستی" error={errs.ieee}>
-          {({ id, describedBy, invalid }) => <Input id={id} ltr inputMode="numeric" maxLength={30} aria-describedby={describedBy} invalid={invalid} value={ieee} placeholder="اگه داری" onChange={(e) => (setIeee(e.target.value), setErrs((x) => ({ ...x, ieee: undefined })))} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              ltr
+              inputMode="numeric"
+              maxLength={30}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={ieee}
+              placeholder="اگه داری"
+              onChange={(e) => (setIeee(e.target.value), setErrs((x) => ({ ...x, ieee: undefined })))}
+            />
+          )}
         </Field>
         <div>
           <Checkbox checked={terms} onChange={(v) => (setTerms(v), setErrs((x) => ({ ...x, terms: undefined })))} invalid={!!errs.terms}>
@@ -209,11 +241,7 @@ function Pending({ m }: { m: MyMembership }) {
           </div>
         </li>
       </ol>
-      {m.interests.length > 0 && (
-        <p className={styles.small}>
-          حوزه‌های علاقه: {m.interests.join('، ')}
-        </p>
-      )}
+      {m.interests.length > 0 && <p className={styles.small}>حوزه‌های علاقه: {m.interests.join('، ')}</p>}
     </Panel>
   );
 }
@@ -221,9 +249,7 @@ function Pending({ m }: { m: MyMembership }) {
 function Approved({ m }: { m: MyMembership }) {
   return (
     <Panel title="عضو شاخه هستی" actions={<Pill tone="ok">عضو تأییدشده</Pill>}>
-      <p className={styles.lead}>
-        {m.reviewedAt ? `عضویتت از ${formatDateTime(m.reviewedAt)} فعاله.` : 'عضویتت فعاله.'} این‌ها حالا برات فعاله:
-      </p>
+      <p className={styles.lead}>{m.reviewedAt ? `عضویتت از ${formatDateTime(m.reviewedAt)} فعاله.` : 'عضویتت فعاله.'} این‌ها حالا برات فعاله:</p>
       <Perks />
       <div className={styles.links}>
         <ButtonLink href="/events" variant="secondary">

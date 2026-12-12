@@ -49,7 +49,16 @@ const faDigits = (s: string) => s.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[N
 async function text(t: string, size: number, opts: { weight?: 'Regular' | 'Medium' | 'Bold'; color: string; width?: number }) {
   const weight = opts.weight ?? 'Regular';
   const img = sharp({
-    text: { text: `<span foreground="${opts.color}">${esc(t)}</span>`, font: `Vazirmatn ${weight === 'Regular' ? '' : weight} ${size}`.replace(/\s+/g, ' '), fontfile: join(FONTS, `Vazirmatn-${weight}.ttf`), rgba: true, dpi: 72, width: opts.width ?? W - 500, align: 'centre', wrap: 'word' },
+    text: {
+      text: `<span foreground="${opts.color}">${esc(t)}</span>`,
+      font: `Vazirmatn ${weight === 'Regular' ? '' : weight} ${size}`.replace(/\s+/g, ' '),
+      fontfile: join(FONTS, `Vazirmatn-${weight}.ttf`),
+      rgba: true,
+      dpi: 72,
+      width: opts.width ?? W - 500,
+      align: 'centre',
+      wrap: 'word',
+    },
   });
   const buf = await img.png().toBuffer();
   const m = await sharp(buf).metadata();
@@ -112,16 +121,40 @@ export async function renderCertificatePng(c: CertificateView): Promise<Buffer> 
       yy += r.h + 6;
     }
   };
-  await col([['تاریخ صدور', 32, { color: C.muted }], [dateFa, 40, { weight: 'Medium' }], [dateEn, 32, { color: C.muted }]], W - 520, 1380);
+  await col(
+    [
+      ['تاریخ صدور', 32, { color: C.muted }],
+      [dateFa, 40, { weight: 'Medium' }],
+      [dateEn, 32, { color: C.muted }],
+    ],
+    W - 520,
+    1380,
+  );
   if (c.signature) {
     const sig = await sharp(c.signature).resize({ width: 420, height: 170, fit: 'inside' }).png().toBuffer();
     const m = await sharp(sig).metadata();
     layers.push({ input: sig, left: Math.round(520 - m.width! / 2), top: 1270 + (170 - m.height!) });
   }
-  await col([[c.signerNameFa, 40, { weight: 'Bold' }], [c.signerNameEn, 32, { color: C.muted }], [c.signerTitleFa, 32, {}], [c.signerTitleEn, 28, { color: C.muted }]], 520, 1450);
+  await col(
+    [
+      [c.signerNameFa, 40, { weight: 'Bold' }],
+      [c.signerNameEn, 32, { color: C.muted }],
+      [c.signerTitleFa, 32, {}],
+      [c.signerTitleEn, 28, { color: C.muted }],
+    ],
+    520,
+    1450,
+  );
   const qr = await QRCode.toBuffer(c.verifyUrl, { margin: 1, width: 230, color: { dark: C.ink, light: C.paper } });
   layers.push({ input: qr, left: Math.round(W / 2 - 115), top: 1300 });
-  await col([[c.code, 34, { weight: 'Bold', color: C.brand }], ['استعلام با اسکن کد', 26, { color: C.muted }]], W / 2, 1540);
+  await col(
+    [
+      [c.code, 34, { weight: 'Bold', color: C.brand }],
+      ['استعلام با اسکن کد', 26, { color: C.muted }],
+    ],
+    W / 2,
+    1540,
+  );
 
   const base = c.background ? await sharp(c.background).resize(W, H, { fit: 'cover' }).flatten({ background: C.paper }).png().toBuffer() : frame(C);
   return sharp(base).composite(layers).png({ compressionLevel: 9 }).toBuffer();
@@ -132,7 +165,10 @@ export async function renderCertificatePng(c: CertificateView): Promise<Buffer> 
  * A4 landscape (842×595 pt), plus a clickable link over the QR code.
  */
 export async function renderCertificatePdf(c: CertificateView): Promise<Buffer> {
-  const jpg = await sharp(await renderCertificatePng(c)).flatten({ background: colorsOf(c).paper }).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer();
+  const jpg = await sharp(await renderCertificatePng(c))
+    .flatten({ background: colorsOf(c).paper })
+    .jpeg({ quality: 92, chromaSubsampling: '4:4:4' })
+    .toBuffer();
   const pw = 841.89;
   const ph = 595.28;
   const s = pw / W;
@@ -144,10 +180,16 @@ export async function renderCertificatePdf(c: CertificateView): Promise<Buffer> 
     ['<< /Type /Catalog /Pages 2 0 R >>'],
     ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
     [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R /Annots [6 0 R] >>`],
-    [`<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`, jpg, '\nendstream'],
+    [
+      `<< /Type /XObject /Subtype /Image /Width ${W} /Height ${H} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`,
+      jpg,
+      '\nendstream',
+    ],
     [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`],
     [`<< /Type /Annot /Subtype /Link /Rect [${qr}] /Border [0 0 0] /A << /S /URI /URI ${pdfStr(ascii(c.verifyUrl))} >> >>`],
-    [`<< /Title ${pdfStr(ascii(c.recipientNameEn ? `${c.code} - ${c.recipientNameEn}` : c.code))} /Author (IEEE Student Branch, University of Tabriz) /Subject ${pdfStr(ascii(c.verifyUrl))} >>`],
+    [
+      `<< /Title ${pdfStr(ascii(c.recipientNameEn ? `${c.code} - ${c.recipientNameEn}` : c.code))} /Author (IEEE Student Branch, University of Tabriz) /Subject ${pdfStr(ascii(c.verifyUrl))} >>`,
+    ],
   ];
   const parts: Buffer[] = [Buffer.from('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n', 'latin1')];
   let size = parts[0].length;

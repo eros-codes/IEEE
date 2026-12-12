@@ -1,9 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
 import { LINK_KEYS, LINK_LABEL, type AdminPublication } from '@/lib/admin-content';
-import { ApiError, api, errorText } from '@/lib/api';
 import { duration, faDigits, formatJalali } from '@/lib/fa';
 import { ButtonLink } from '../../ui/Button';
 import { Cover } from '../../ui/Cover';
@@ -17,6 +15,7 @@ import { Crud, type CrudConfig, type FieldDef, type Row } from '../crud/Crud';
 import c from '../crud/Crud.module.css';
 import { audioSeconds } from '../fields';
 import styles from '../Content.module.css';
+import { useApi } from '@/lib/query';
 
 const LINK_FIELDS: FieldDef[] = LINK_KEYS.map((k) => ({ key: `link_${k}`, label: LINK_LABEL[k], type: 'url' }));
 const count = (r: Row) => {
@@ -55,9 +54,22 @@ const PUBLICATIONS: CrudConfig = {
         </Link>
       ),
     },
-    { label: 'نوع', render: (r) => <Pill tone="muted" dot={false}>{r.pubType === 'magazine' ? 'نشریه' : 'پادکست'}</Pill> },
+    {
+      label: 'نوع',
+      render: (r) => (
+        <Pill tone="muted" dot={false}>
+          {r.pubType === 'magazine' ? 'نشریه' : 'پادکست'}
+        </Pill>
+      ),
+    },
     { label: 'محتوا', render: (r) => `${faDigits(count(r))} ${r.pubType === 'magazine' ? 'شماره' : 'قسمت'}`, className: a.nowrap },
-    { label: 'لینک‌ها', render: (r) => Object.keys((r.externalLinks as object) ?? {}).map((k) => LINK_LABEL[k as keyof typeof LINK_LABEL] ?? k).join('، ') || '—' },
+    {
+      label: 'لینک‌ها',
+      render: (r) =>
+        Object.keys((r.externalLinks as object) ?? {})
+          .map((k) => LINK_LABEL[k as keyof typeof LINK_LABEL] ?? k)
+          .join('، ') || '—',
+    },
     {
       label: 'مدیریت',
       render: (r) => (
@@ -69,7 +81,17 @@ const PUBLICATIONS: CrudConfig = {
   ],
   fields: [
     { key: 'nameFa', label: 'نام', type: 'text', required: true, max: 200 },
-    { key: 'pubType', label: 'نوع', type: 'select', required: true, options: [{ value: 'magazine', label: 'نشریه (PDF)' }, { value: 'podcast', label: 'پادکست (صوتی)' }], hint: 'وقتی محتوا داشته باشه دیگه عوض نمی‌شه' },
+    {
+      key: 'pubType',
+      label: 'نوع',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'magazine', label: 'نشریه (PDF)' },
+        { value: 'podcast', label: 'پادکست (صوتی)' },
+      ],
+      hint: 'وقتی محتوا داشته باشه دیگه عوض نمی‌شه',
+    },
     { key: 'descriptionFa', label: 'معرفی', type: 'textarea', max: 5000 },
     { key: 'coverUrl', label: 'کاور', type: 'image', hint: 'مربعی یا عمودی' },
     { key: 'slug', label: 'نامک (slug)', type: 'text', ltr: true, max: 120, hint: 'خالی بذاری از نام ساخته می‌شه' },
@@ -102,7 +124,13 @@ const STATUS = [
   { value: 'published', label: 'منتشرشده' },
 ];
 const statusPill = (r: Row) =>
-  r.status === 'draft' ? <Pill tone="muted">پیش‌نویس</Pill> : r.publishedAt && Date.parse(r.publishedAt as string) > Date.now() ? <Pill tone="brand">از {formatJalali(r.publishedAt as string)}</Pill> : <Pill tone="ok">منتشرشده</Pill>;
+  r.status === 'draft' ? (
+    <Pill tone="muted">پیش‌نویس</Pill>
+  ) : r.publishedAt && Date.parse(r.publishedAt as string) > Date.now() ? (
+    <Pill tone="brand">از {formatJalali(r.publishedAt as string)}</Pill>
+  ) : (
+    <Pill tone="ok">منتشرشده</Pill>
+  );
 
 const issues = (pubId: string): CrudConfig => ({
   list: `/admin/publications/${pubId}/issues`,
@@ -198,19 +226,10 @@ const episodes = (pubId: string): CrudConfig => ({
 
 /** One publication: its issues (magazine) or episodes (podcast). */
 export function PublicationItems({ id }: { id: string }) {
-  const [pub, setPub] = useState<AdminPublication | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const p = (await api<AdminPublication[]>('/admin/publications')).find((x) => x.id === id);
-      if (!p) throw new ApiError(404, 'not_found', 'این نشریه پیدا نشد.');
-      setPub(p);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
+  const all = useApi<AdminPublication[]>('/admin/publications');
+  const pub = all.data?.find((x) => x.id === id);
+  const failed = all.failed ?? (all.data && !pub ? 'این نشریه پیدا نشد.' : null);
+  const load = all.reload;
   if (failed) return <Failed text={failed} retry={load} />;
   if (!pub) return <Loading />;
   const mag = pub.pubType === 'magazine';

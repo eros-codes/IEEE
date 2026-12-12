@@ -10,8 +10,8 @@ import { PrismaService } from '../prisma/prisma.service';
 
 class SettingItem {
   @ApiProperty({ example: 'contact.email' }) @Matches(/^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$/, { message: 'کلید تنظیم معتبر نیست' }) @MaxLength(100) key: string;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(20000) valueFa?: string | null;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @IsString() @MaxLength(20000) valueEn?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsString() @MaxLength(20000) valueFa?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsString() @MaxLength(20000) valueEn?: string | null;
 }
 class PutSettingsDto {
   @ApiProperty({ type: [SettingItem] }) @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => SettingItem) items: SettingItem[];
@@ -42,7 +42,10 @@ export const PRIVATE_SETTINGS = ['contact.notify_email'];
 @ApiTags('site settings & links')
 @Controller()
 export class SettingsController {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   @Public()
   @Get('settings')
@@ -56,7 +59,12 @@ export class SettingsController {
   @RequirePermission('settings.manage')
   async adminAll() {
     const rows = await this.prisma.siteSetting.findMany({ orderBy: { settingKey: 'asc' }, include: { updatedBy2: { select: { firstNameFa: true, lastNameFa: true } } } });
-    return Object.fromEntries(rows.map((r) => [r.settingKey, { fa: r.valueFa, en: r.valueEn, updatedAt: r.updatedAt, updatedBy: r.updatedBy2 ? `${r.updatedBy2.firstNameFa} ${r.updatedBy2.lastNameFa}` : null }]));
+    return Object.fromEntries(
+      rows.map((r) => [
+        r.settingKey,
+        { fa: r.valueFa, en: r.valueEn, updatedAt: r.updatedAt, updatedBy: r.updatedBy2 ? `${r.updatedBy2.firstNameFa} ${r.updatedBy2.lastNameFa}` : null },
+      ]),
+    );
   }
 
   @Put('admin/settings')

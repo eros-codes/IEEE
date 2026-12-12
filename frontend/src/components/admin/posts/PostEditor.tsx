@@ -19,6 +19,7 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateTimeField, UploadField, fromDateTime, toDateTime, type DateTime } from '../fields';
 import styles from '../Content.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 interface Form {
   postType: PostType;
@@ -64,16 +65,16 @@ export function PostEditor({ id }: { id?: string }) {
   const toast = useToast();
   const router = useRouter();
   const [post, setPost] = useState<AdminPost | null>(null);
-  const [loading, setLoading] = useState(!!id);
-  const [failed, setFailed] = useState<string | null>(null);
   const [f, setF] = useState<Form>(() => toForm(null));
   const [dirty, setDirty] = useState(false);
   const [lang, setLang] = useState<'fa' | 'en'>('fa');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [cats, setCats] = useState<AdminCategory[]>([]);
-  const [events, setEvents] = useState<EventOption[]>([]);
+  const catsQ = useApi<AdminCategory[]>('/admin/post-categories');
+  const eventsQ = useApi<{ items: EventOption[] }>('/events?when=all&pageSize=100');
+  const cats = useMemo(() => catsQ.data ?? [], [catsQ.data]);
+  const events = useMemo(() => [...(eventsQ.data?.items ?? [])].reverse(), [eventsQ.data]);
   const [tagText, setTagText] = useState('');
   const [deleting, setDeleting] = useState(false);
 
@@ -83,22 +84,10 @@ export function PostEditor({ id }: { id?: string }) {
     setDirty(false);
     setErrors({});
   }, []);
-  const load = useCallback(async () => {
-    if (!id) return;
-    try {
-      setFailed(null);
-      reset(await api<AdminPost>(`/admin/posts/${id}`));
-    } catch (e) {
-      setFailed(e instanceof ApiError && e.status === 404 ? 'این مطلب پیدا نشد.' : errorText(e));
-    } finally {
-      setLoading(false);
-    }
-  }, [id, reset]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => {
-    api<AdminCategory[]>('/admin/post-categories').then(setCats, () => undefined);
-    api<{ items: EventOption[] }>('/events?when=all&pageSize=100').then((r) => setEvents([...r.items].reverse()), () => undefined);
-  }, []);
+  const stored = useApi<AdminPost>(id ? `/admin/posts/${id}` : null, { manual: true, why: (e) => (e instanceof ApiError && e.status === 404 ? 'این مطلب پیدا نشد.' : null) });
+  const { failed, reload: load } = stored;
+  const loading = stored.loading;
+  useAdopt(stored.data, reset); // the form starts from the stored post (and again after a reload)
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -113,7 +102,10 @@ export function PostEditor({ id }: { id?: string }) {
     setFormErr(null);
   };
   const addTag = (raw: string) => {
-    const names = raw.split(/[,،\n]/).map((t) => t.trim().replace(/^#/, '')).filter(Boolean);
+    const names = raw
+      .split(/[,،\n]/)
+      .map((t) => t.trim().replace(/^#/, ''))
+      .filter(Boolean);
     if (!names.length) return;
     const next = [...f.tags];
     for (const n of names) if (!next.includes(n) && n.length <= 100 && next.length < 15) next.push(n);
@@ -170,7 +162,15 @@ export function PostEditor({ id }: { id?: string }) {
       const saved = await api<AdminPost>(post ? `/admin/posts/${post.id}` : '/admin/posts', { method: post ? 'PATCH' : 'POST', json: body });
       if (!post) window.history.replaceState(null, '', `/admin/posts/${saved.id}`);
       reset(saved);
-      toast.ok(saved.status === 'draft' ? 'پیش‌نویس ذخیره شد' : saved.status === 'scheduled' && !postLive(saved) ? `زمان‌بندی شد برای ${formatDateTime(saved.publishedAt!)}` : post?.status === 'published' ? 'تغییرات ذخیره شد' : 'مطلب منتشر شد');
+      toast.ok(
+        saved.status === 'draft'
+          ? 'پیش‌نویس ذخیره شد'
+          : saved.status === 'scheduled' && !postLive(saved)
+            ? `زمان‌بندی شد برای ${formatDateTime(saved.publishedAt!)}`
+            : post?.status === 'published'
+              ? 'تغییرات ذخیره شد'
+              : 'مطلب منتشر شد',
+      );
     } catch (e) {
       if (e instanceof ApiError && e.code === 'slug_taken') setErrors({ slug: e.message });
       else if (e instanceof ApiError && (e.code === 'schedule_in_past' || e.code === 'publish_in_future')) setErrors({ publishedAt: e.message });
@@ -203,7 +203,13 @@ export function PostEditor({ id }: { id?: string }) {
   const saveLabel = f.status === 'draft' ? 'ذخیرهٔ پیش‌نویس' : f.status === 'scheduled' ? 'ذخیره و زمان‌بندی' : post?.status === 'published' ? 'ذخیرهٔ تغییرات' : 'انتشار';
   const err = (k: string) => errors[k] || null;
   const shareTitle = f.titleFa.trim() || 'عنوان مطلب';
-  const shareText = f.summaryFa.trim() || f.bodyFa.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const shareText =
+    f.summaryFa.trim() ||
+    f.bodyFa
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
 
   return (
     <>
@@ -233,10 +239,14 @@ export function PostEditor({ id }: { id?: string }) {
               {lang === 'fa' ? (
                 <>
                   <Field label="عنوان" required error={err('titleFa')}>
-                    {({ id: fid, invalid }) => <Input id={fid} className={styles.bigTitle} value={f.titleFa} maxLength={300} invalid={invalid} onChange={(e) => set('titleFa', e.target.value)} />}
+                    {({ id: fid, invalid }) => (
+                      <Input id={fid} className={styles.bigTitle} value={f.titleFa} maxLength={300} invalid={invalid} onChange={(e) => set('titleFa', e.target.value)} />
+                    )}
                   </Field>
                   <Field label="خلاصه" hint="زیر عنوان و روی کارت مطلب؛ حداکثر ۵۰۰ حرف">
-                    {({ id: fid, describedBy }) => <Textarea id={fid} rows={2} maxLength={500} aria-describedby={describedBy} value={f.summaryFa} onChange={(e) => set('summaryFa', e.target.value)} />}
+                    {({ id: fid, describedBy }) => (
+                      <Textarea id={fid} rows={2} maxLength={500} aria-describedby={describedBy} value={f.summaryFa} onChange={(e) => set('summaryFa', e.target.value)} />
+                    )}
                   </Field>
                   <div className={styles.fieldBlock}>
                     <span className={styles.label} id="body-fa">
@@ -320,7 +330,16 @@ export function PostEditor({ id }: { id?: string }) {
                     {f.tags.map((t) => (
                       <span key={t} className={styles.tag}>
                         #{t}
-                        <button type="button" aria-label={`حذف برچسب ${t}`} onClick={() => set('tags', f.tags.filter((x) => x !== t))}>
+                        <button
+                          type="button"
+                          aria-label={`حذف برچسب ${t}`}
+                          onClick={() =>
+                            set(
+                              'tags',
+                              f.tags.filter((x) => x !== t),
+                            )
+                          }
+                        >
                           <Icon name="close" size={12} />
                         </button>
                       </span>
@@ -391,7 +410,17 @@ export function PostEditor({ id }: { id?: string }) {
                 <span>{shareText || '—'}</span>
               </div>
               <Field label="نامک (slug)" hint={post ? 'نشانی صفحه؛ اگه عوضش کنی لینک‌های قبلی کار نمی‌کنن' : 'خالی بذاری از عنوان ساخته می‌شه'} error={err('slug')}>
-                {({ id: fid, describedBy, invalid }) => <Input id={fid} ltr value={f.slug} maxLength={120} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set('slug', e.target.value.toLowerCase().replace(/\s+/g, '-'))} />}
+                {({ id: fid, describedBy, invalid }) => (
+                  <Input
+                    id={fid}
+                    ltr
+                    value={f.slug}
+                    maxLength={120}
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    onChange={(e) => set('slug', e.target.value.toLowerCase().replace(/\s+/g, '-'))}
+                  />
+                )}
               </Field>
             </section>
 
@@ -443,7 +472,9 @@ export function PostEditor({ id }: { id?: string }) {
           </>
         }
       >
-        <p>«{post?.titleFa}» برای همیشه حذف می‌شه{live ? ' و از سایت برداشته می‌شه' : ''}. اگه فقط می‌خوای از سایت برداری، وضعیتش رو پیش‌نویس کن.</p>
+        <p>
+          «{post?.titleFa}» برای همیشه حذف می‌شه{live ? ' و از سایت برداشته می‌شه' : ''}. اگه فقط می‌خوای از سایت برداری، وضعیتش رو پیش‌نویس کن.
+        </p>
       </Modal>
     </>
   );

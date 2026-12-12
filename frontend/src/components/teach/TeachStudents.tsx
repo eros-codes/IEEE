@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSearchBox } from '@/lib/hooks';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -18,6 +19,7 @@ import { CoursePicker, useCourseParam } from './CoursePicker';
 import { Failed, Progress, useTeaching } from './TeachDashboard';
 import t from './teach.module.css';
 import styles from './TeachStudents.module.css';
+import { useApi } from '@/lib/query';
 
 interface Page {
   items: StudentRow[];
@@ -36,30 +38,17 @@ export function TeachStudents() {
   const { course, params, setQuery } = useCourseParam(data?.courses);
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  const [rows, setRows] = useState<Page | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
 
-  useEffect(() => setText(q), [q]);
   // typing searches after a short pause, from the first page
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const timer = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 400);
-    return () => clearTimeout(timer);
-  }, [text, q, setQuery]);
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
-  useEffect(() => {
-    if (!course) return;
-    let live = true;
-    setErr(null);
-    api<Page>(`/admin/courses/${course.id}/students?page=${page}&pageSize=${PAGE}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
-      .then((r) => live && setRows(r))
-      .catch((e) => live && setErr(errorText(e)));
-    return () => {
-      live = false;
-    };
-  }, [course, page, q, tick]);
+  // another page or search of the same course keeps the table on screen while it loads; another course doesn't
+  const studentsQ = useApi<Page>(course ? `/admin/courses/${course.id}/students?page=${page}&pageSize=${PAGE}${q ? `&q=${encodeURIComponent(q)}` : ''}` : null, {
+    keep: course ? `/admin/courses/${course.id}/students?` : false,
+  });
+  const rows = studentsQ.data ?? null;
+  const err = studentsQ.failed;
 
   if (failed) return <Failed text={failed} retry={load} />;
   if (!data || !user) return <Loading />;
@@ -84,7 +73,7 @@ export function TeachStudents() {
   return (
     <>
       <PageHead title="دانشجوها" />
-      <CoursePicker courses={courses} value={course.id} onChange={(id) => (setRows(null), setQuery({ course: id, page: null, q: null }, true))}>
+      <CoursePicker courses={courses} value={course.id} onChange={(id) => setQuery({ course: id, page: null, q: null }, true)}>
         <div className={styles.search}>
           <Icon name="search" size={16} />
           <Input type="search" placeholder="جستجوی نام دانشجو" aria-label="جستجوی نام دانشجو" value={text} maxLength={100} onChange={(e) => setText(e.target.value)} />
@@ -95,7 +84,7 @@ export function TeachStudents() {
       <div className={styles.grid}>
         <div className={styles.main}>
           {err ? (
-            <Failed text={err} retry={() => setTick((n) => n + 1)} />
+            <Failed text={err} retry={studentsQ.reload} />
           ) : !rows ? (
             <Loading />
           ) : rows.items.length === 0 ? (
@@ -122,12 +111,7 @@ export function TeachStudents() {
                       <tr key={r.id}>
                         <td>
                           <span className={t.person}>
-                            {r.user.avatarUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={r.user.avatarUrl} alt="" />
-                            ) : (
-                              <span aria-hidden="true">{r.user.firstNameFa.slice(0, 1)}</span>
-                            )}
+                            {r.user.avatarUrl ? <img src={r.user.avatarUrl} alt="" /> : <span aria-hidden="true">{r.user.firstNameFa.slice(0, 1)}</span>}
                             {name(r)}
                           </span>
                         </td>
@@ -209,24 +193,17 @@ function FunnelBox({ funnel, title }: { funnel: Funnel; title: string }) {
 
 /** Questions with the lowest share of right answers, once at least 3 students have answered them. */
 function Hardest({ courseId }: { courseId: string }) {
-  const [list, setList] = useState<{ id: string; body: string; rate: number }[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    api<AdminExam | null>(`/admin/courses/${courseId}/exam`)
-      .then((e) => {
-        if (!live) return;
-        const qs = (e?.examQuestions ?? [])
+  // the same cached exam as «سؤال‌های آزمون»; a failure just hides the list
+  const exam = useApi<AdminExam | null>(`/admin/courses/${courseId}/exam`);
+  const list = exam.failed
+    ? []
+    : exam.data === undefined
+      ? null
+      : (exam.data?.examQuestions ?? [])
           .filter((x) => x.stats.answered >= 3)
           .map((x) => ({ id: x.id, body: x.bodyFa, rate: Math.round((x.stats.correct * 100) / x.stats.answered) }))
           .sort((a, b) => a.rate - b.rate)
           .slice(0, 5);
-        setList(qs);
-      })
-      .catch(() => live && setList([]));
-    return () => {
-      live = false;
-    };
-  }, [courseId]);
   if (!list?.length) return null;
   return (
     <section className={styles.box} aria-labelledby="hard-t">
@@ -269,9 +246,17 @@ function CsvButton({ courseId, title, disabled }: { courseId: string; title: str
       };
       const lines = [
         ['نام', 'ثبت‌نام', 'پیشرفت ٪', 'بهترین نمره ٪', 'نتیجه', 'دفعات آزمون', 'آخرین فعالیت'],
-        ...all.map((r) => [name(r), toLatinDigits(formatJalali(r.enrolledAt)), r.progressPercent, r.bestScore ?? '', r.attempts ? (r.passed ? 'قبول' : 'رد') : '', r.attempts, r.lastActivityAt ? toLatinDigits(formatJalali(r.lastActivityAt)) : '']),
+        ...all.map((r) => [
+          name(r),
+          toLatinDigits(formatJalali(r.enrolledAt)),
+          r.progressPercent,
+          r.bestScore ?? '',
+          r.attempts ? (r.passed ? 'قبول' : 'رد') : '',
+          r.attempts,
+          r.lastActivityAt ? toLatinDigits(formatJalali(r.lastActivityAt)) : '',
+        ]),
       ];
-      const blob = new Blob(['﻿' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const blob = new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `students-${title.replace(/[\\/:*?"<>|]+/g, '').slice(0, 60)}.csv`;

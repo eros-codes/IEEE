@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv, has } from '@/lib/admin';
@@ -19,6 +19,8 @@ import { AdminHead } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Money.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 type Status = 'pending' | 'paid' | 'failed' | 'refunded';
 interface Payment {
@@ -66,26 +68,15 @@ function item(p: Payment): { label: string; href: string | null } {
 export function Payments() {
   const { user } = useAuth();
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const status = (STATUSES.includes(params.get('status') as Status) ? params.get('status') : '') as Status | '';
   const purpose = (['event', 'course'].includes(params.get('purpose') ?? '') ? params.get('purpose') : '') as 'event' | 'course' | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [refund, setRefund] = useState<Payment | null>(null);
   const canRefund = has(user, 'payments.refund');
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
+  const setQuery = useSetQuery();
   const query = useCallback(
     (p: number, size: number) => {
       const s = new URLSearchParams({ page: String(p), pageSize: String(size) });
@@ -96,21 +87,9 @@ export function Payments() {
     },
     [status, purpose, q],
   );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setData(await api<Page>(query(page, 25)));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [query, page]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 500);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const { data, failed, reload: load } = useApi<Page>(query(page, 25), { keep: true });
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch, 500);
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
     if (p > 1) s.set('page', String(p));
@@ -123,7 +102,13 @@ export function Payments() {
   const tried = paid + (t.failed?.count ?? 0) + (t.refunded?.count ?? 0);
   const tiles: { label: string; icon: IconName; value: string; note: string; tone?: string }[] = [
     { label: 'دریافتی موفق (تومان)', icon: 'card', value: tomanShort(t.paid?.amount ?? '0'), note: `${faDigits(paid)} پرداخت` },
-    { label: 'نرخ موفقیت', icon: 'check', value: tried ? `${faDigits(Math.round(((paid + (t.refunded?.count ?? 0)) * 100) / tried))}٪` : '—', note: `${faDigits(t.failed?.count ?? 0)} ناموفق`, tone: t.failed?.count ? 'bad' : 'muted' },
+    {
+      label: 'نرخ موفقیت',
+      icon: 'check',
+      value: tried ? `${faDigits(Math.round(((paid + (t.refunded?.count ?? 0)) * 100) / tried))}٪` : '—',
+      note: `${faDigits(t.failed?.count ?? 0)} ناموفق`,
+      tone: t.failed?.count ? 'bad' : 'muted',
+    },
     { label: 'بازگشت وجه', icon: 'refresh', value: tomanShort(t.refunded?.amount ?? '0'), note: `${faDigits(t.refunded?.count ?? 0)} مورد`, tone: 'warn' },
     { label: 'ناتمام', icon: 'clock', value: faDigits(t.pending?.count ?? 0), note: 'به درگاه رفتن و برنگشتن', tone: 'muted' },
   ];
@@ -221,7 +206,11 @@ export function Payments() {
                             <td className={a.num}>{toman(p.amount, false)}</td>
                             <td>
                               <Pill tone={PAY_TONE[p.status]}>{PAY_LABEL[p.status]}</Pill>
-                              {p.status === 'failed' && p.failureReason && <small className={styles.reason} title={p.failureReason}>{reasonText(p.failureReason)}</small>}
+                              {p.status === 'failed' && p.failureReason && (
+                                <small className={styles.reason} title={p.failureReason}>
+                                  {reasonText(p.failureReason)}
+                                </small>
+                              )}
                             </td>
                             <td className={a.num} title={formatDateTime(p.paidAt ?? p.createdAt)}>
                               {timeAgo(p.paidAt ?? p.createdAt)}
@@ -327,7 +316,8 @@ function RefundDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
         <Icon name="info" size={18} />
         <span>
           این کار پول رو برنمی‌گردونه؛ فقط ثبتش می‌کنه.{' '}
-          {payment.purpose === 'event' ? 'ثبت‌نام لغو می‌شه و جاش آزاد می‌شه.' : 'دسترسی به دوره بسته می‌شه و سهم مدرس برگشت می‌خوره.'} مبلغ رو از پنل درگاه (زرین‌پال) به همین کارت برگردون.
+          {payment.purpose === 'event' ? 'ثبت‌نام لغو می‌شه و جاش آزاد می‌شه.' : 'دسترسی به دوره بسته می‌شه و سهم مدرس برگشت می‌خوره.'} مبلغ رو از پنل درگاه (زرین‌پال) به همین کارت
+          برگردون.
         </span>
       </div>
       <Field label="دلیل" required>
@@ -352,7 +342,18 @@ function ExportButton({ query, disabled }: { query: (p: number, size: number) =>
       }
       downloadCsv('payments', [
         ['کد پیگیری', 'نام', 'موبایل', 'بابت', 'مبلغ (تومان)', 'کارمزد (تومان)', 'وضعیت', 'تاریخ', 'کارت', 'توضیح'],
-        ...all.map((p) => [p.refId, `${p.user.firstNameFa} ${p.user.lastNameFa}`, p.user.phone, item(p).label, (BigInt(p.amount) / 10n).toString(), p.fee ? (BigInt(p.fee) / 10n).toString() : '', PAY_LABEL[p.status], toLatinDigits(formatJalali(p.paidAt ?? p.createdAt)), p.cardPanMasked, p.failureReason]),
+        ...all.map((p) => [
+          p.refId,
+          `${p.user.firstNameFa} ${p.user.lastNameFa}`,
+          p.user.phone,
+          item(p).label,
+          (BigInt(p.amount) / 10n).toString(),
+          p.fee ? (BigInt(p.fee) / 10n).toString() : '',
+          PAY_LABEL[p.status],
+          toLatinDigits(formatJalali(p.paidAt ?? p.createdAt)),
+          p.cardPanMasked,
+          p.failureReason,
+        ]),
       ]);
     } catch (e) {
       toast.error(errorText(e));

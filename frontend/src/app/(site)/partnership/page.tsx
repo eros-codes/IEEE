@@ -81,12 +81,7 @@ export default async function PartnershipPage() {
             <h2 id="sp-t">حامی‌های قبلی</h2>
             <ul className={styles.logos}>
               {sponsors.map((s) => {
-                const inner = s.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s.logoUrl} alt={s.nameFa} loading="lazy" />
-                ) : (
-                  <span>{s.nameFa}</span>
-                );
+                const inner = s.logoUrl ? <img src={s.logoUrl} alt={s.nameFa} loading="lazy" /> : <span>{s.nameFa}</span>;
                 return (
                   <li key={s.id}>
                     {s.website ? (

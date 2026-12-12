@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -15,26 +15,19 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import { Breadcrumb } from '@/components/site/PageIntro';
 import styles from './ElectionView.module.css';
+import { useApi } from '@/lib/query';
 
 /** The election page: rules, candidates, and what this visitor can do now (vote, run, or see the result). */
 export function ElectionView({ initial }: { initial: ElectionDetail }) {
   const { status } = useAuth();
-  const [e, setE] = useState(initial);
-  const [loaded, setLoaded] = useState(false);
   const now = useNow(30_000);
 
-  const reload = useCallback(async () => {
-    try {
-      setE(await api<ElectionDetail>(`/elections/${encodeURIComponent(initial.slug)}`));
-    } catch {
-      /* keep the cached copy */
-    } finally {
-      setLoaded(true);
-    }
-  }, [initial.slug]);
-  useEffect(() => {
-    if (status !== 'loading') void reload();
-  }, [status, reload]);
+  // the page is cached HTML; this visitor's part (can I vote, have I) is read again once the session is known.
+  // A failure keeps the cached copy.
+  const live = useApi<ElectionDetail>(status !== 'loading' ? `/elections/${encodeURIComponent(initial.slug)}` : null);
+  const e = live.data ?? initial;
+  const loaded = !!live.data || !!live.failed;
+  const reload = live.reload;
 
   // a phase boundary passed while the page was open: read it again
   const milestone = nextMilestone(e);
@@ -45,8 +38,14 @@ export function ElectionView({ initial }: { initial: ElectionDetail }) {
 
   const left = milestone && now !== null ? untilText(milestone.at, now) : null;
   const rules: { icon: IconName; title: string; text: string }[] = [
-    e.membersOnly ? { icon: 'users', title: 'فقط اعضای تأییدشده', text: 'اعضایی که عضویتشون در شاخه تأیید شده می‌تونن رأی بدن و نامزد بشن.' } : { icon: 'users', title: 'همهٔ کاربرها', text: 'هر کسی که توی سایت حساب داره می‌تونه رأی بده.' },
-    { icon: 'check', title: `تا ${faDigits(e.maxChoices)} نفر`, text: `از بین نامزدها حداکثر ${faDigits(e.maxChoices)} نفر رو انتخاب کن؛ ${faDigits(e.seats)} نفر با بیشترین رأی شورا می‌شن.` },
+    e.membersOnly
+      ? { icon: 'users', title: 'فقط اعضای تأییدشده', text: 'اعضایی که عضویتشون در شاخه تأیید شده می‌تونن رأی بدن و نامزد بشن.' }
+      : { icon: 'users', title: 'همهٔ کاربرها', text: 'هر کسی که توی سایت حساب داره می‌تونه رأی بده.' },
+    {
+      icon: 'check',
+      title: `تا ${faDigits(e.maxChoices)} نفر`,
+      text: `از بین نامزدها حداکثر ${faDigits(e.maxChoices)} نفر رو انتخاب کن؛ ${faDigits(e.seats)} نفر با بیشترین رأی شورا می‌شن.`,
+    },
     { icon: 'shield', title: 'رأی مخفی', text: 'رأی‌ها جدا از اسم رأی‌دهنده ذخیره می‌شه؛ هیچ‌کس نمی‌فهمه به کی رأی دادی.' },
   ];
 
@@ -139,7 +138,11 @@ function Gate({ e, loaded, verb }: { e: ElectionDetail; loaded: boolean; verb: '
   const here = electionHref(e.slug);
   if (status === 'guest')
     return (
-      <Notice icon="lock" title={verb === 'vote' ? 'برای رأی دادن وارد شو' : 'برای نامزد شدن وارد شو'} action={<ButtonLink href={`/login?next=${encodeURIComponent(here)}`}>ورود</ButtonLink>}>
+      <Notice
+        icon="lock"
+        title={verb === 'vote' ? 'برای رأی دادن وارد شو' : 'برای نامزد شدن وارد شو'}
+        action={<ButtonLink href={`/login?next=${encodeURIComponent(here)}`}>ورود</ButtonLink>}
+      >
         {e.membersOnly ? 'فقط اعضای تأییدشدهٔ شاخه می‌تونن شرکت کنن.' : 'با حساب کاربریت وارد شو.'}
       </Notice>
     );
@@ -285,7 +288,11 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
             )
           }
         >
-          {mine.status === 'approved' ? 'اسمت توی فهرست نامزدها اومده.' : mine.status === 'rejected' ? 'برای دلیلش با شورا تماس بگیر.' : 'شورا بررسیش می‌کنه؛ بعد از تأیید، اسمت توی فهرست نامزدها میاد.'}
+          {mine.status === 'approved'
+            ? 'اسمت توی فهرست نامزدها اومده.'
+            : mine.status === 'rejected'
+              ? 'برای دلیلش با شورا تماس بگیر.'
+              : 'شورا بررسیش می‌کنه؛ بعد از تأیید، اسمت توی فهرست نامزدها میاد.'}
         </Notice>
       ) : (
         e.me?.canApply && (
@@ -293,7 +300,17 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
             <h2 id="apply-t">نامزد شو</h2>
             <p>اسم، رشته و عکس پروفایلت از حسابت برداشته می‌شه. برنامه‌هات برای شاخه رو بنویس تا رأی‌دهنده‌ها بخونن.</p>
             <Field label="برنامه‌های من" required error={err}>
-              {({ id, describedBy, invalid }) => <Textarea id={id} rows={5} maxLength={10000} aria-describedby={describedBy} invalid={invalid} value={statement} onChange={(x) => (setStatement(x.target.value), setErr(null))} />}
+              {({ id, describedBy, invalid }) => (
+                <Textarea
+                  id={id}
+                  rows={5}
+                  maxLength={10000}
+                  aria-describedby={describedBy}
+                  invalid={invalid}
+                  value={statement}
+                  onChange={(x) => (setStatement(x.target.value), setErr(null))}
+                />
+              )}
             </Field>
             <Button onClick={apply} loading={busy}>
               ثبت نامزدی
@@ -337,12 +354,7 @@ function CandidateList({ list, picked, onToggle, full }: { list: Candidate[]; pi
           const body = (
             <>
               <span className={`${styles.photo} ${c.photoUrl ? '' : 'ph'}`}>
-                {c.photoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.photoUrl} alt="" loading="lazy" />
-                ) : (
-                  <span aria-hidden="true">{c.fullNameFa.slice(0, 1)}</span>
-                )}
+                {c.photoUrl ? <img src={c.photoUrl} alt="" loading="lazy" /> : <span aria-hidden="true">{c.fullNameFa.slice(0, 1)}</span>}
               </span>
               <span className={styles.cText}>
                 <strong>{c.fullNameFa}</strong>

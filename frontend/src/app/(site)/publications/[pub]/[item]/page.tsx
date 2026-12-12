@@ -42,7 +42,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const x = d.kind === 'issue' ? d.i : d.e;
   const href = itemHref(d.p.slug, x.slug);
   const title = d.kind === 'issue' ? `${d.p.nameFa} ${faDigits(d.i.issueNumber)}: ${x.titleFa}` : `${x.titleFa} · پادکست ${d.p.nameFa}`;
-  return { title, description: x.descriptionFa ?? undefined, alternates: { canonical: href }, openGraph: { type: 'article', url: href, title, images: x.coverUrl ? [{ url: x.coverUrl }] : undefined } };
+  return {
+    title,
+    description: x.descriptionFa ?? undefined,
+    alternates: { canonical: href },
+    openGraph: { type: 'article', url: href, title, images: x.coverUrl ? [{ url: x.coverUrl }] : undefined },
+  };
 }
 
 export default async function ItemPage({ params }: Params) {
@@ -56,7 +61,15 @@ function IssuePage({ p, i }: { p: PublicationDetail; i: IssueDetail }) {
   return (
     <div className={`wrap ${styles.page}`}>
       <JsonLd
-        data={{ '@type': 'PublicationIssue', issueNumber: i.issueNumber, name: i.titleFa, description: i.descriptionFa ?? undefined, datePublished: i.publishedAt ?? undefined, isPartOf: { '@type': 'Periodical', name: p.nameFa }, url: `${SITE_URL}${itemHref(p.slug, i.slug)}` }}
+        data={{
+          '@type': 'PublicationIssue',
+          issueNumber: i.issueNumber,
+          name: i.titleFa,
+          description: i.descriptionFa ?? undefined,
+          datePublished: i.publishedAt ?? undefined,
+          isPartOf: { '@type': 'Periodical', name: p.nameFa },
+          url: `${SITE_URL}${itemHref(p.slug, i.slug)}`,
+        }}
       />
       <Breadcrumb items={[{ href: '/publications', label: 'نشریه و پادکست' }, { href: pubHref(p.slug), label: p.nameFa }, { label: `شمارهٔ ${faDigits(i.issueNumber)}` }]} />
       <article className={styles.issue}>
@@ -136,18 +149,25 @@ function EpisodePage({ p, e }: { p: PublicationDetail; e: EpisodeDetail }) {
   return (
     <div className={`wrap ${styles.page}`}>
       <JsonLd
-        data={{ '@type': 'PodcastEpisode', episodeNumber: e.episodeNumber, name: e.titleFa, description: e.descriptionFa ?? undefined, datePublished: e.publishedAt ?? undefined, timeRequired: e.durationSeconds ? `PT${Math.round(e.durationSeconds / 60)}M` : undefined, associatedMedia: { '@type': 'MediaObject', contentUrl: e.audioUrl }, partOfSeries: { '@type': 'PodcastSeries', name: p.nameFa }, url: `${SITE_URL}${itemHref(p.slug, e.slug)}` }}
+        data={{
+          '@type': 'PodcastEpisode',
+          episodeNumber: e.episodeNumber,
+          name: e.titleFa,
+          description: e.descriptionFa ?? undefined,
+          datePublished: e.publishedAt ?? undefined,
+          timeRequired: e.durationSeconds ? `PT${Math.round(e.durationSeconds / 60)}M` : undefined,
+          associatedMedia: { '@type': 'MediaObject', contentUrl: e.audioUrl },
+          partOfSeries: { '@type': 'PodcastSeries', name: p.nameFa },
+          url: `${SITE_URL}${itemHref(p.slug, e.slug)}`,
+        }}
       />
-      <Breadcrumb items={[{ href: '/publications', label: 'نشریه و پادکست' }, { href: pubHref(p.slug), label: `پادکست ${p.nameFa}` }, { label: `قسمت ${faDigits(e.episodeNumber)}` }]} />
+      <Breadcrumb
+        items={[{ href: '/publications', label: 'نشریه و پادکست' }, { href: pubHref(p.slug), label: `پادکست ${p.nameFa}` }, { label: `قسمت ${faDigits(e.episodeNumber)}` }]}
+      />
       <article className={styles.episode}>
         <div className={styles.epHead}>
           <span className={styles.epArt} aria-hidden="true">
-            {e.coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={e.coverUrl} alt="" />
-            ) : (
-              <Icon name="mic" size={40} />
-            )}
+            {e.coverUrl ? <img src={e.coverUrl} alt="" /> : <Icon name="mic" size={40} />}
           </span>
           <div>
             <span className={list.kicker}>

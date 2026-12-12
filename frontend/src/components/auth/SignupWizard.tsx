@@ -12,15 +12,33 @@ import { clearTicket, readTicket, saveTicket } from '@/lib/signup-ticket';
 import { DEGREE_LABEL, LAST_DEGREE_LABEL, RESIDENCY_LABEL, STUDENT_STATUS_LABEL, type OtpShape, type Profile, type Session, type VerifyOtpResult } from '@/lib/types';
 import { safeNext } from '@/components/layout/nav';
 import {
-  EducationFields, PersonalFields, ResidenceFields, eduDto, eduFrom, emptyEdu, emptyPersonal, emptyRes, focusFirstError, hasErrors,
-  personalDto, personalFrom, resDto, resFrom, validateEdu, validatePersonal, validateRes,
-  type EduErrors, type PersonalErrors, type ResErrors,
+  EducationFields,
+  PersonalFields,
+  ResidenceFields,
+  eduDto,
+  eduFrom,
+  emptyEdu,
+  emptyPersonal,
+  emptyRes,
+  focusFirstError,
+  hasErrors,
+  personalDto,
+  personalFrom,
+  resDto,
+  resFrom,
+  validateEdu,
+  validatePersonal,
+  validateRes,
+  type EduErrors,
+  type PersonalErrors,
+  type ResErrors,
 } from '../account/ProfileFields';
 import { Button } from '../ui/Button';
 import { Checkbox, Field, FormError, Input } from '../ui/Form';
 import { Icon } from '../ui/Icon';
 import { Loading } from '../ui/Spinner';
 import styles from './Signup.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 const STEPS = ['۱. اطلاعات شخصی', '۲. اطلاعات تحصیلی', '۳. محل سکونت', '۴. بررسی و ثبت'];
 
@@ -38,7 +56,6 @@ export function SignupWizard() {
 
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
-  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,38 +88,35 @@ export function SignupWizard() {
 
   const signedIn = status === 'user' && !!user;
 
-  // where to start: a signed-in visitor resumes at the first missing step; a new one may bring a verified phone from /login
-  const started = useRef(false);
-  useEffect(() => {
-    if (status === 'loading' || started.current) return;
-    started.current = true;
+  // where to start, decided once when the session is known (signing up later makes this visitor a user; that doesn't
+  // restart the wizard): a new visitor may bring a verified phone from /login, a signed-in one resumes at the first
+  // missing step once the profile has loaded
+  const [startedAs, setStartedAs] = useState<'guest' | 'user' | null>(null);
+  if (startedAs === null && status !== 'loading') {
+    setStartedAs(status);
     if (status === 'guest') {
       const t = readTicket();
       if (t) setTicket({ phone: t.phone, signupToken: t.signupToken });
-      setReady(true);
-      return;
     }
-    void (async () => {
-      try {
-        const pr = await api<Profile>('/me/profile');
-        if (pr.user.profileCompletedAt) {
-          router.replace(next);
-          return;
-        }
-        setPersonal(personalFrom(pr));
-        setEmail(pr.user.email ?? '');
-        setEdu(eduFrom(pr.education));
-        setRes(resFrom(pr.residence));
-        const s = !pr.user.birthDate ? 0 : !pr.education ? 1 : 2;
-        setStep(s);
-        setReached(s);
-      } catch (e) {
-        setError(errorText(e));
-      } finally {
-        setReady(true);
-      }
-    })();
-  }, [status, router, next]);
+  }
+  // a signed-in visitor: the form starts from the saved profile (a form copy, fetched once)
+  const stored = useApi<Profile>(startedAs === 'user' ? '/me/profile' : null, { manual: true });
+  const complete = !!stored.data?.user.profileCompletedAt;
+  useAdopt(stored.data, (pr) => {
+    if (pr.user.profileCompletedAt) return; // nothing to fill in: on to where they were going (below)
+    setPersonal(personalFrom(pr));
+    setEmail(pr.user.email ?? '');
+    setEdu(eduFrom(pr.education));
+    setRes(resFrom(pr.residence));
+    const s = !pr.user.birthDate ? 0 : !pr.education ? 1 : 2;
+    setStep(s);
+    setReached(s);
+  });
+  useEffect(() => {
+    if (complete) router.replace(next);
+  }, [complete, router, next]);
+  const ready = startedAs === 'guest' || (startedAs === 'user' && ((!!stored.data && !complete) || !!stored.failed));
+  const shownError = error ?? stored.failed;
 
   const goTo = (s: number) => {
     setStep(s);
@@ -309,7 +323,13 @@ export function SignupWizard() {
               const canGo = i <= reached && i !== step && (signedIn || i === 0);
               return (
                 <li key={label}>
-                  <button type="button" className={`${styles.step} ${i <= step ? styles.stepOn : ''}`} aria-current={i === step ? 'step' : undefined} disabled={!canGo} onClick={() => goTo(i)}>
+                  <button
+                    type="button"
+                    className={`${styles.step} ${i <= step ? styles.stepOn : ''}`}
+                    aria-current={i === step ? 'step' : undefined}
+                    disabled={!canGo}
+                    onClick={() => goTo(i)}
+                  >
                     <span className={styles.bar} />
                     <span className={styles.stepLabel}>{label}</span>
                   </button>
@@ -331,10 +351,31 @@ export function SignupWizard() {
           >
             {step === 0 && (
               <>
-                <PersonalFields value={personal} onChange={(p) => { setPersonal(p); setPErr({}); }} errors={pErr} />
+                <PersonalFields
+                  value={personal}
+                  onChange={(p) => {
+                    setPersonal(p);
+                    setPErr({});
+                  }}
+                  errors={pErr}
+                />
                 <Field label="ایمیل" required error={emailErr} hint="اجباریه؛ گواهی‌ها و اطلاعیه‌ها به این آدرس میاد و بعد از ثبت‌نام با یه کد تأییدش می‌کنی">
                   {({ id, invalid, describedBy }) => (
-                    <Input id={id} ltr type="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => { setEmail(e.target.value); setEmailErr(null); }} invalid={invalid} aria-describedby={describedBy} readOnly={signedIn} />
+                    <Input
+                      id={id}
+                      ltr
+                      type="email"
+                      autoComplete="email"
+                      placeholder="name@example.com"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        setEmailErr(null);
+                      }}
+                      invalid={invalid}
+                      aria-describedby={describedBy}
+                      readOnly={signedIn}
+                    />
                   )}
                 </Field>
                 {signedIn ? (
@@ -346,7 +387,22 @@ export function SignupWizard() {
                     <Field label="شماره موبایل" required error={phoneErr} hint={!phoneErr && 'با همین شماره وارد سایت می‌شی'}>
                       {({ id, invalid, describedBy }) => (
                         <div className={styles.sendRow}>
-                          <Input id={id} ltr type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxxx" value={phoneRaw} onChange={(e) => { setPhoneRaw(e.target.value); setPhoneErr(null); if (codePhone) setCodePhone(null); }} invalid={invalid} aria-describedby={describedBy} />
+                          <Input
+                            id={id}
+                            ltr
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel"
+                            placeholder="09xx xxx xxxx"
+                            value={phoneRaw}
+                            onChange={(e) => {
+                              setPhoneRaw(e.target.value);
+                              setPhoneErr(null);
+                              if (codePhone) setCodePhone(null);
+                            }}
+                            invalid={invalid}
+                            aria-describedby={describedBy}
+                          />
                           <Button variant="secondary" onClick={() => void sendCode()} disabled={busy || resendIn > 0}>
                             {resendIn > 0 ? <span className="mono ltr">{mmss(resendIn)}</span> : codePhone ? 'ارسال دوباره' : 'ارسال کد'}
                           </Button>
@@ -355,7 +411,21 @@ export function SignupWizard() {
                     </Field>
                     <Field label="کد تأیید" required error={codeErr}>
                       {({ id, invalid }) => (
-                        <Input id={id} ltr inputMode="numeric" autoComplete="one-time-code" maxLength={5} placeholder="_ _ _ _ _" value={code} disabled={!codePhone} onChange={(e) => { setCode(toLatinDigits(e.target.value).replace(/\D/g, '')); setCodeErr(null); }} invalid={invalid} />
+                        <Input
+                          id={id}
+                          ltr
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={5}
+                          placeholder="_ _ _ _ _"
+                          value={code}
+                          disabled={!codePhone}
+                          onChange={(e) => {
+                            setCode(toLatinDigits(e.target.value).replace(/\D/g, ''));
+                            setCodeErr(null);
+                          }}
+                          invalid={invalid}
+                        />
                       )}
                     </Field>
                   </div>
@@ -363,9 +433,29 @@ export function SignupWizard() {
               </>
             )}
 
-            {step === 1 && <EducationFields value={edu} onChange={(e) => { setEdu(e); setEErr({}); }} errors={eErr} onSpecsKnown={setSpecsExist} />}
+            {step === 1 && (
+              <EducationFields
+                value={edu}
+                onChange={(e) => {
+                  setEdu(e);
+                  setEErr({});
+                }}
+                errors={eErr}
+                onSpecsKnown={setSpecsExist}
+              />
+            )}
 
-            {step === 2 && <ResidenceFields value={res} onChange={(r) => { setRes(r); setRErr({}); }} errors={rErr} status={edu.studentStatus} />}
+            {step === 2 && (
+              <ResidenceFields
+                value={res}
+                onChange={(r) => {
+                  setRes(r);
+                  setRErr({});
+                }}
+                errors={rErr}
+                status={edu.studentStatus}
+              />
+            )}
 
             {step === 3 && profile && (
               <div className={styles.review}>
@@ -376,7 +466,10 @@ export function SignupWizard() {
                   <Row k="ایمیل" v={<span className="ltr">{profile.user.email}</span>} />
                   {profile.education && (
                     <>
-                      <Row k="دانشگاه" v={profile.education.studentStatus === 'other_university' ? profile.education.universityName : STUDENT_STATUS_LABEL[profile.education.studentStatus]} />
+                      <Row
+                        k="دانشگاه"
+                        v={profile.education.studentStatus === 'other_university' ? profile.education.universityName : STUDENT_STATUS_LABEL[profile.education.studentStatus]}
+                      />
                       {profile.education.studentStatus !== 'not_student' ? (
                         <>
                           <Row k="دانشکده" v={profile.education.faculty?.nameFa ?? profile.education.facultyName} />
@@ -397,7 +490,14 @@ export function SignupWizard() {
                     </>
                   )}
                 </dl>
-                <Checkbox checked={terms} onChange={(v) => { setTerms(v); setTermsErr(false); }} invalid={termsErr}>
+                <Checkbox
+                  checked={terms}
+                  onChange={(v) => {
+                    setTerms(v);
+                    setTermsErr(false);
+                  }}
+                  invalid={termsErr}
+                >
                   <span>
                     <Link href="/terms" target="_blank" className={styles.inlineLink}>
                       قوانین و حریم خصوصی
@@ -409,7 +509,7 @@ export function SignupWizard() {
               </div>
             )}
 
-            <FormError>{error}</FormError>
+            <FormError>{shownError}</FormError>
 
             <div className={styles.nav}>
               {step > 0 && signedIn ? (

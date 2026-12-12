@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
@@ -17,6 +17,7 @@ import { AdminHead } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Money.module.css';
+import { useAll, useApi } from '@/lib/query';
 
 interface Balance {
   speakerId: string;
@@ -62,28 +63,15 @@ const big = (s: string) => BigInt(s);
  */
 export function Payouts() {
   const toast = useToast();
-  const [balances, setBalances] = useState<Balance[] | null>(null);
-  const [drafts, setDrafts] = useState<Payout[] | null>(null);
-  const [history, setHistory] = useState<Payout[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [paying, setPaying] = useState<Payout | null>(null);
-  const load = useCallback(async () => {
-    try {
-      const [b, d, h] = await Promise.all([
-        api<Balance[]>('/admin/instructors/balances'),
-        api<{ items: Payout[] }>('/admin/payouts?status=draft&pageSize=50'),
-        api<{ items: Payout[] }>('/admin/payouts?status=paid&pageSize=20'),
-      ]);
-      setBalances(b);
-      setDrafts(d.items);
-      setHistory(h.items);
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const balancesQ = useApi<Balance[]>('/admin/instructors/balances');
+  const draftsQ = useApi<{ items: Payout[] }>('/admin/payouts?status=draft&pageSize=50');
+  const historyQ = useApi<{ items: Payout[] }>('/admin/payouts?status=paid&pageSize=20');
+  const { failed, reload: load } = useAll(balancesQ, draftsQ, historyQ);
+  const balances = balancesQ.data;
+  const drafts = draftsQ.data?.items;
+  const history = historyQ.data?.items;
 
   const create = async (b: Balance) => {
     setBusy(b.speakerId);
@@ -123,7 +111,14 @@ export function Payouts() {
             history &&
             downloadCsv('payouts', [
               ['مدرس', 'مبلغ (تومان)', 'کد پیگیری بانک', 'تاریخ واریز', 'تعداد فروش', 'یادداشت'],
-              ...history.map((p) => [p.speaker.fullNameFa, (big(p.amount) / 10n).toString(), p.bankReference, p.paidAt ? toLatinDigits(formatJalali(p.paidAt)) : '', p._count.instructorEarnings, p.note]),
+              ...history.map((p) => [
+                p.speaker.fullNameFa,
+                (big(p.amount) / 10n).toString(),
+                p.bankReference,
+                p.paidAt ? toLatinDigits(formatJalali(p.paidAt)) : '',
+                p._count.instructorEarnings,
+                p.note,
+              ]),
             ])
           }
         >
@@ -169,7 +164,9 @@ export function Payouts() {
                   <Icon name="file" size={18} />
                 </span>
                 <strong>{faDigits(drafts.length)}</strong>
-                <small className={drafts.length ? a.warn : a.muted}>{drafts.length ? tomanShort(drafts.reduce((s, p) => s + big(p.amount), 0n)) + ' تومان' : 'چیزی منتظر نیست'}</small>
+                <small className={drafts.length ? a.warn : a.muted}>
+                  {drafts.length ? tomanShort(drafts.reduce((s, p) => s + big(p.amount), 0n)) + ' تومان' : 'چیزی منتظر نیست'}
+                </small>
               </li>
             </ul>
 
@@ -228,7 +225,13 @@ export function Payouts() {
                           <td className={`${a.nowrap} mono`}>{b.iban ? `•••• ${b.iban.slice(-4)}` : <span className={styles.missing}>ثبت نشده</span>}</td>
                           <td>
                             {big(b.available) > 0n && b.iban ? (
-                              <Button size="sm" onClick={() => void create(b)} loading={busy === b.speakerId} disabled={!!busy || b.drafts > 0} title={b.drafts ? 'یه پیش‌نویس منتظر واریز داره' : undefined}>
+                              <Button
+                                size="sm"
+                                onClick={() => void create(b)}
+                                loading={busy === b.speakerId}
+                                disabled={!!busy || b.drafts > 0}
+                                title={b.drafts ? 'یه پیش‌نویس منتظر واریز داره' : undefined}
+                              >
                                 <Icon name="card" size={15} />
                                 ساخت تسویه
                               </Button>
@@ -286,16 +289,13 @@ export function Payouts() {
 /** One draft: the sales in it, and the full IBAN to copy into the bank (reading it is logged). */
 function Draft({ payout, busy, onPaid, onCancel }: { payout: Payout; busy: boolean; onPaid: () => void; onCancel: () => void }) {
   const toast = useToast();
-  const [rows, setRows] = useState<Earning[] | null>(null);
   const [open, setOpen] = useState(false);
   const [iban, setIban] = useState<{ iban: string | null; holderName: string | null } | null>(null);
-  useEffect(() => {
-    if (!open || rows) return;
-    api<{ items: Earning[] }>(`/admin/earnings?payoutId=${payout.id}&pageSize=100`).then(
-      (r) => setRows(r.items),
-      () => setRows([]),
-    );
-  }, [open, rows, payout.speakerId, payout.id]);
+  // the sales in it, read when the draft is first opened (then kept in the cache)
+  const [opened, setOpened] = useState(false);
+  if (open && !opened) setOpened(true);
+  const salesQ = useApi<{ items: Earning[] }>(opened ? `/admin/earnings?payoutId=${payout.id}&pageSize=100` : null);
+  const rows = salesQ.failed ? [] : (salesQ.data?.items ?? null);
   const reveal = async () => {
     try {
       setIban(await api<{ iban: string | null; holderName: string | null }>(`/admin/instructors/${payout.speakerId}/payout-info`));
@@ -417,7 +417,8 @@ function PaidDialog({ payout, onClose, onDone }: { payout: Payout; onClose: () =
       }
     >
       <p className={a.small}>
-        اول {toman(payout.amount)} رو به شبای مدرس واریز کن، بعد کد پیگیری انتقال رو اینجا بنویس. همهٔ فروش‌های این تسویه «پرداخت‌شده» می‌شن و مدرس توی پنلش می‌بینه. اگه فروشی در این فاصله برگشت خورده باشه، از مبلغ کم می‌شه.
+        اول {toman(payout.amount)} رو به شبای مدرس واریز کن، بعد کد پیگیری انتقال رو اینجا بنویس. همهٔ فروش‌های این تسویه «پرداخت‌شده» می‌شن و مدرس توی پنلش می‌بینه. مبلغ همینه که
+        واریز می‌کنی؛ اگه فروشی در این فاصله برگشت خورده باشه، سهمش به‌صورت بدهی از تسویهٔ بعدی مدرس کم می‌شه.
       </p>
       <Field label="کد پیگیری انتقال بانکی" required>
         {({ id }) => <Input id={id} ltr value={ref} maxLength={100} autoFocus onChange={(e) => (setRef(e.target.value), setErr(null))} />}

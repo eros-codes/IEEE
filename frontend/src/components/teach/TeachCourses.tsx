@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorText } from '@/lib/api';
 import { faDigits, timeAgo } from '@/lib/fa';
@@ -30,9 +30,13 @@ export function TeachCourses() {
   const { data, failed, load } = useTeaching();
   const [creating, setCreating] = useState(false);
   const mayCreate = can(user, 'courses.manage_own');
-  useEffect(() => {
-    if (sp.get('new') && mayCreate) setCreating(true);
-  }, [sp, mayCreate]);
+  // ?new=1 (from the dashboard's button) opens the new-course form
+  const wantNew = !!sp.get('new') && mayCreate;
+  const [sawNew, setSawNew] = useState(false);
+  if (wantNew !== sawNew) {
+    setSawNew(wantNew);
+    if (wantNew) setCreating(true);
+  }
 
   if (failed) return <Failed text={failed} retry={load} />;
   if (!data) return <Loading />;
@@ -50,7 +54,11 @@ export function TeachCourses() {
         <div className={t.empty}>
           <Icon name="book" size={28} />
           <h2>هنوز دوره‌ای نداری</h2>
-          {mayCreate && data.speaker ? <p>با «دورهٔ جدید» شروع کن؛ اسم دوره رو بنویس و بعد سرفصل‌ها و ویدیوها رو اضافه کن.</p> : <p>وقتی ادمین تو رو مدرس یه دوره کنه، این‌جا میاد.</p>}
+          {mayCreate && data.speaker ? (
+            <p>با «دورهٔ جدید» شروع کن؛ اسم دوره رو بنویس و بعد سرفصل‌ها و ویدیوها رو اضافه کن.</p>
+          ) : (
+            <p>وقتی ادمین تو رو مدرس یه دوره کنه، این‌جا میاد.</p>
+          )}
         </div>
       ) : (
         <div className={t.tableWrap}>
@@ -143,10 +151,22 @@ function NewCourse({ onClose }: { onClose: () => void }) {
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <Field label="اسم دوره" required error={err}>
-          {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={titleFa} maxLength={300} placeholder="مثلاً طراحی مدار چاپی با KiCad" onChange={(e) => (setTitleFa(e.target.value), setErr(null))} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={titleFa}
+              maxLength={300}
+              placeholder="مثلاً طراحی مدار چاپی با KiCad"
+              onChange={(e) => (setTitleFa(e.target.value), setErr(null))}
+            />
+          )}
         </Field>
         <Field label="اسم انگلیسی" hint="برای آدرس صفحهٔ دوره؛ اختیاری">
-          {({ id, describedBy }) => <Input id={id} ltr aria-describedby={describedBy} value={titleEn} maxLength={300} placeholder="PCB Design with KiCad" onChange={(e) => setTitleEn(e.target.value)} />}
+          {({ id, describedBy }) => (
+            <Input id={id} ltr aria-describedby={describedBy} value={titleEn} maxLength={300} placeholder="PCB Design with KiCad" onChange={(e) => setTitleEn(e.target.value)} />
+          )}
         </Field>
         <FieldSet label="سطح">
           <Choices name="سطح" value={level} onChange={setLevel} options={[...LEVELS]} />

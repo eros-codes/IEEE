@@ -12,8 +12,19 @@ import { AdminPostsQuery, PostDto, PublicPostsQuery, UpdatePostDto } from './pos
 export const visiblePost = (): Prisma.PostWhereInput => ({ status: { in: ['published', 'scheduled'] }, publishedAt: { lte: new Date() } });
 
 const LIST_SELECT = {
-  id: true, postType: true, slug: true, titleFa: true, titleEn: true, summaryFa: true, summaryEn: true, coverUrl: true,
-  isFeatured: true, readingMinutes: true, viewCount: true, status: true, publishedAt: true,
+  id: true,
+  postType: true,
+  slug: true,
+  titleFa: true,
+  titleEn: true,
+  summaryFa: true,
+  summaryEn: true,
+  coverUrl: true,
+  isFeatured: true,
+  readingMinutes: true,
+  viewCount: true,
+  status: true,
+  publishedAt: true,
   category: { select: { id: true, slug: true, nameFa: true, nameEn: true } },
   author: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true } },
   postTags: { select: { tag: { select: { slug: true, nameFa: true, nameEn: true } } } },
@@ -24,7 +35,10 @@ const shape = <T extends { postTags: { tag: unknown }[] }>({ postTags, ...p }: T
 
 @Injectable()
 export class PostsService {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   private where(q: PublicPostsQuery): Prisma.PostWhereInput {
     return {
@@ -32,7 +46,9 @@ export class PostsService {
       isFeatured: q.featured,
       category: q.category ? { slug: q.category } : undefined,
       postTags: q.tag ? { some: { tag: { slug: q.tag } } } : undefined,
-      OR: q.q ? [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }, { summaryFa: { contains: q.q, mode: 'insensitive' } }] : undefined,
+      OR: q.q
+        ? [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }, { summaryFa: { contains: q.q, mode: 'insensitive' } }]
+        : undefined,
     };
   }
 
@@ -50,10 +66,18 @@ export class PostsService {
    * Reading it doesn't count a view: the site caches this response, so the browser reports views (countView).
    */
   async getPublic(slug: string) {
-    const p = await this.prisma.post.findFirst({ where: { AND: [visiblePost(), { slug }] }, select: { ...LIST_SELECT, bodyFa: true, bodyEn: true, relatedEventId: true, updatedAt: true } });
+    const p = await this.prisma.post.findFirst({
+      where: { AND: [visiblePost(), { slug }] },
+      select: { ...LIST_SELECT, bodyFa: true, bodyEn: true, relatedEventId: true, updatedAt: true },
+    });
     if (!p) throw notFound('post_not_found', 'مطلب پیدا نشد');
     const near = (extra: Prisma.PostWhereInput, take: number, not: bigint[]) =>
-      this.prisma.post.findMany({ where: { AND: [visiblePost(), { id: { notIn: not }, postType: p.postType }, extra] }, select: LIST_SELECT, orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take });
+      this.prisma.post.findMany({
+        where: { AND: [visiblePost(), { id: { notIn: not }, postType: p.postType }, extra] },
+        select: LIST_SELECT,
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        take,
+      });
     const related = p.category ? await near({ categoryId: p.category.id }, 3, [p.id]) : [];
     if (related.length < 3) related.push(...(await near({}, 3 - related.length, [p.id, ...related.map((r) => r.id)])));
     return { ...shape(p), related: related.map(shape) };
@@ -75,14 +99,17 @@ export class PostsService {
   }
 
   async getAdmin(id: bigint) {
-    const p = await this.prisma.post.findUnique({ where: { id }, select: { ...LIST_SELECT, bodyFa: true, bodyEn: true, relatedEventId: true, categoryId: true, createdAt: true, updatedAt: true } });
+    const p = await this.prisma.post.findUnique({
+      where: { id },
+      select: { ...LIST_SELECT, bodyFa: true, bodyEn: true, relatedEventId: true, categoryId: true, createdAt: true, updatedAt: true },
+    });
     if (!p) throw notFound();
     return shape(p);
   }
 
   /** status/publishedAt rules: draft → any time or none; scheduled → a future time; published → a past time, else now. */
   private publishing(status: string, publishedAt: Date | null | undefined, current?: Date | null) {
-    if (status === 'draft') return { status, publishedAt: publishedAt === undefined ? current ?? null : publishedAt };
+    if (status === 'draft') return { status, publishedAt: publishedAt === undefined ? (current ?? null) : publishedAt };
     if (status === 'scheduled') {
       const at = publishedAt === undefined ? current : publishedAt;
       if (!at || at <= new Date()) throw badRequest('schedule_in_past', 'زمان انتشار زمان‌بندی‌شده باید در آینده باشد');
@@ -119,10 +146,22 @@ export class PostsService {
     const tagIds = d.tags ? await this.tagIds(d.tags) : [];
     const post = await this.prisma.post.create({
       data: {
-        postType: d.postType, slug, titleFa: d.titleFa, titleEn: d.titleEn ?? null, summaryFa: d.summaryFa ?? null, summaryEn: d.summaryEn ?? null,
-        bodyFa, bodyEn: d.bodyEn ? sanitizeBody(d.bodyEn) : null, coverUrl: d.coverUrl ?? null, categoryId: d.categoryId ?? null,
-        relatedEventId: d.relatedEventId ?? null, isFeatured: d.isFeatured ?? false, readingMinutes: d.readingMinutes ?? readingMinutes(bodyFa),
-        authorId: actorId, ...pub, postTags: { create: tagIds.map((tagId) => ({ tagId })) },
+        postType: d.postType,
+        slug,
+        titleFa: d.titleFa,
+        titleEn: d.titleEn ?? null,
+        summaryFa: d.summaryFa ?? null,
+        summaryEn: d.summaryEn ?? null,
+        bodyFa,
+        bodyEn: d.bodyEn ? sanitizeBody(d.bodyEn) : null,
+        coverUrl: d.coverUrl ?? null,
+        categoryId: d.categoryId ?? null,
+        relatedEventId: d.relatedEventId ?? null,
+        isFeatured: d.isFeatured ?? false,
+        readingMinutes: d.readingMinutes ?? readingMinutes(bodyFa),
+        authorId: actorId,
+        ...pub,
+        postTags: { create: tagIds.map((tagId) => ({ tagId })) },
       },
       select: { id: true },
     });
@@ -136,7 +175,8 @@ export class PostsService {
     const postType = d.postType ?? cur.postType;
     if (d.categoryId !== undefined || d.postType) await this.checkCategory(d.categoryId === undefined ? cur.categoryId : d.categoryId, postType);
     const data: Prisma.PostUncheckedUpdateInput = { updatedAt: new Date() };
-    for (const k of ['postType', 'titleFa', 'titleEn', 'summaryFa', 'summaryEn', 'coverUrl', 'categoryId', 'relatedEventId', 'isFeatured'] as const) if (d[k] !== undefined) (data as Record<string, unknown>)[k] = d[k];
+    for (const k of ['postType', 'titleFa', 'titleEn', 'summaryFa', 'summaryEn', 'coverUrl', 'categoryId', 'relatedEventId', 'isFeatured'] as const)
+      if (d[k] !== undefined) (data as Record<string, unknown>)[k] = d[k];
     if (d.slug && d.slug !== cur.slug) data.slug = await this.freeSlug(d.slug);
     if (d.bodyFa !== undefined) data.bodyFa = sanitizeBody(d.bodyFa);
     if (d.bodyEn !== undefined) data.bodyEn = d.bodyEn ? sanitizeBody(d.bodyEn) : null;

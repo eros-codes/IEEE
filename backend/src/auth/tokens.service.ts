@@ -11,7 +11,10 @@ export const CSRF_HEADER = 'x-csrf-token';
 /** An old refresh token seen again within this time is a race between tabs, not theft. */
 export const REUSE_GRACE_MS = 30_000;
 
-export type RotateResult = { reused: false; accessToken: string; userId: bigint; sessionId: bigint } | { reused: true; userId: bigint; sessionId: bigint };
+export type RotateResult =
+  | { reused?: false; raced?: false; accessToken: string; userId: bigint; sessionId: bigint }
+  | { reused: true; raced?: false; userId: bigint; sessionId: bigint }
+  | { raced: true; reused?: false; userId: bigint; sessionId: bigint };
 
 /**
  * Cookie names. With COOKIE_SECURE (production) they get the browser-enforced prefixes:
@@ -31,7 +34,11 @@ export function cookieNames(secure: boolean, domain?: string) {
 @Injectable()
 export class TokensService {
   readonly names: ReturnType<typeof cookieNames>;
-  constructor(private jwt: JwtService, private cfg: AppConfig, private prisma: PrismaService) {
+  constructor(
+    private jwt: JwtService,
+    private cfg: AppConfig,
+    private prisma: PrismaService,
+  ) {
     this.names = cookieNames(cfg.get('COOKIE_SECURE'), cfg.get('COOKIE_DOMAIN') || undefined);
   }
 
@@ -81,7 +88,13 @@ export class TokensService {
   async startSession(userId: bigint, req: Request, res: Response) {
     const refresh = randomToken(32);
     const s = await this.prisma.authSession.create({
-      data: { userId, refreshTokenHash: this.hashRefresh(refresh), userAgent: req.headers['user-agent']?.slice(0, 500) ?? null, ip: clientIp(req), expiresAt: this.refreshExpiry() },
+      data: {
+        userId,
+        refreshTokenHash: this.hashRefresh(refresh),
+        userAgent: req.headers['user-agent']?.slice(0, 500) ?? null,
+        ip: clientIp(req),
+        expiresAt: this.refreshExpiry(),
+      },
     });
     await this.prisma.user.update({ where: { id: userId }, data: { lastLoginAt: new Date() } });
     const access = this.signAccess(userId, s.id);
@@ -100,22 +113,30 @@ export class TokensService {
     const s = await this.prisma.authSession.findUnique({ where: { refreshTokenHash: hash }, include: { user: { select: { isActive: true } } } });
     if (!s) {
       const old = await this.prisma.authSession.findFirst({ where: { prevRefreshTokenHash: hash, revokedAt: null }, select: { id: true, userId: true, rotatedAt: true } });
-      if (old && (!old.rotatedAt || Date.now() - old.rotatedAt.getTime() > REUSE_GRACE_MS)) {
-        await this.prisma.authSession.updateMany({ where: { id: old.id, revokedAt: null }, data: { revokedAt: new Date() } });
-        return { reused: true, sessionId: old.id, userId: old.userId };
-      }
-      return null;
+      if (!old) return null;
+      // two tabs refreshing at the same moment: the other one already rotated. Not theft — this tab should just
+      // retry with the cookie the other tab received (the browser shares it)
+      if (old.rotatedAt && Date.now() - old.rotatedAt.getTime() <= REUSE_GRACE_MS) return { raced: true, sessionId: old.id, userId: old.userId };
+      await this.prisma.authSession.updateMany({ where: { id: old.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      return { reused: true, sessionId: old.id, userId: old.userId };
     }
     if (s.revokedAt || s.expiresAt < new Date() || !s.user.isActive) return null;
     const next = randomToken(32);
     const updated = await this.prisma.authSession.updateMany({
       where: { id: s.id, refreshTokenHash: s.refreshTokenHash, revokedAt: null },
-      data: { refreshTokenHash: this.hashRefresh(next), prevRefreshTokenHash: s.refreshTokenHash, rotatedAt: new Date(), expiresAt: this.refreshExpiry(), ip: clientIp(req), userAgent: req.headers['user-agent']?.slice(0, 500) ?? s.userAgent },
+      data: {
+        refreshTokenHash: this.hashRefresh(next),
+        prevRefreshTokenHash: s.refreshTokenHash,
+        rotatedAt: new Date(),
+        expiresAt: this.refreshExpiry(),
+        ip: clientIp(req),
+        userAgent: req.headers['user-agent']?.slice(0, 500) ?? s.userAgent,
+      },
     });
     if (updated.count !== 1) return null; // a parallel refresh won
     const access = this.signAccess(s.userId, s.id);
     this.setCookies(res, access, next, s.id);
-    return { reused: false, accessToken: access, userId: s.userId, sessionId: s.id };
+    return { accessToken: access, userId: s.userId, sessionId: s.id };
   }
 
   private base() {

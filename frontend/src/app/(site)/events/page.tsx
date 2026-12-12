@@ -9,6 +9,7 @@ import { PageIntro } from '@/components/site/PageIntro';
 import { Pagination } from '@/components/site/Pagination';
 import { Icon } from '@/components/ui/Icon';
 import styles from './events.module.css';
+import { renderTime } from '@/lib/render-time';
 
 const WHEN = [
   { value: 'upcoming', label: 'پیش‌رو' },
@@ -45,7 +46,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 export default async function EventsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const { type, when, q, page } = parse(await searchParams);
   const data = await listEvents({ type: type || undefined, when, q: q || undefined, page, pageSize: PAGE_SIZE });
-  const now = Date.now();
+  const now = renderTime();
 
   const href = (over: Partial<{ type: string; when: string; q: string; page: number }>) => {
     const v = { type, when, q, page: 1, ...over };

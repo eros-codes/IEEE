@@ -14,6 +14,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Breadcrumb } from '@/components/site/PageIntro';
 import { Loading } from '@/components/ui/Spinner';
 import styles from './Exam.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 const LETTERS = ['الف', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط', 'ی'];
 
@@ -22,44 +23,34 @@ const LETTERS = ['الف', 'ب', 'ج', 'د', 'ه', 'و', 'ز', 'ح', 'ط', 'ی']
  * has one (the server grades whatever was saved when it runs out), and the result with the right answers.
  */
 export function Exam({ slug }: { slug: string }) {
-  const [info, setInfo] = useState<LearnData | null>(null);
+  const infoQ = useApi<LearnData>(`/me/courses/${encodeURIComponent(slug)}`);
+  const info = infoQ.data;
   const [attempt, setAttempt] = useState<ExamAttempt | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [startErr, setStartErr] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const d = await api<LearnData>(`/me/courses/${encodeURIComponent(slug)}`);
-      setInfo(d);
-      const show = d.exam?.attempts.find((a) => !a.submittedAt) ?? d.exam?.attempts.find((a) => a.passed);
-      if (show) setAttempt(await api<ExamAttempt>(`/me/exam-attempts/${show.id}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [slug]);
-  useEffect(() => void load(), [load]);
+  // on arrival, open the attempt in progress (or the passed one); later, start / submit decide what's shown
+  const [openId, setOpenId] = useState<string | null | undefined>(undefined);
+  useAdopt(info, (d) => {
+    if (openId === undefined) setOpenId((d.exam?.attempts.find((a) => !a.submittedAt) ?? d.exam?.attempts.find((a) => a.passed))?.id ?? null);
+  });
+  const opened = useApi<ExamAttempt>(openId ? `/me/exam-attempts/${openId}` : null, { manual: true });
+  useAdopt(opened.data, setAttempt);
+  const failed = infoQ.failed ?? opened.failed ?? startErr;
 
   const start = async () => {
     setStarting(true);
-    setFailed(null);
+    setStartErr(null);
     try {
       setAttempt(await api<ExamAttempt>(`/me/courses/${encodeURIComponent(slug)}/exam/attempts`, { method: 'POST' }));
     } catch (e) {
-      setFailed(errorText(e));
+      setStartErr(errorText(e));
     } finally {
       setStarting(false);
     }
   };
 
-  const crumbs = (
-    <Breadcrumb
-      items={[
-        { href: '/account/courses', label: 'دوره‌های من' },
-        { href: learnHref(slug), label: info?.course.titleFa ?? 'دوره' },
-        { label: 'آزمون' },
-      ]}
-    />
-  );
+  const crumbs = <Breadcrumb items={[{ href: '/account/courses', label: 'دوره‌های من' }, { href: learnHref(slug), label: info?.course.titleFa ?? 'دوره' }, { label: 'آزمون' }]} />;
 
   if (failed && !info)
     return (
@@ -71,7 +62,8 @@ export function Exam({ slug }: { slug: string }) {
         </ButtonLink>
       </div>
     );
-  if (!info) return <Loading />;
+  // wait for the attempt to open too, so the intro doesn't flash before it
+  if (!info || openId === undefined || (openId && !attempt && !opened.failed)) return <Loading />;
   const exam = info.exam;
 
   return (
@@ -81,10 +73,16 @@ export function Exam({ slug }: { slug: string }) {
       {!exam ? (
         <p>این دوره آزمون نداره.</p>
       ) : attempt && !attempt.submittedAt ? (
-        <Taking key={attempt.id} attempt={attempt} courseTitle={info.course.titleFa} maxAttempts={exam.maxAttempts} onDone={(a) => {
-          setAttempt(a);
-          void api<LearnData>(`/me/courses/${encodeURIComponent(slug)}`).then(setInfo).catch(() => undefined);
-        }} />
+        <Taking
+          key={attempt.id}
+          attempt={attempt}
+          courseTitle={info.course.titleFa}
+          maxAttempts={exam.maxAttempts}
+          onDone={(a) => {
+            setAttempt(a);
+            void infoQ.reload(); // attempts left, passed: the course as the server now sees it
+          }}
+        />
       ) : attempt ? (
         <Result attempt={attempt} info={info} onRetry={start} retrying={starting} slug={slug} />
       ) : (
@@ -108,11 +106,7 @@ export function Exam({ slug }: { slug: string }) {
               جواب‌ها خودکار ذخیره می‌شن؛ اگه صفحه بسته شد، از همون‌جا ادامه می‌دی
             </li>
           </ul>
-          {exam.attempts.length > 0 && (
-            <p className={styles.prev}>
-              نمرهٔ آخرین تلاش: {faDigits(exam.attempts[exam.attempts.length - 1].scorePercent ?? 0)}٪
-            </p>
-          )}
+          {exam.attempts.length > 0 && <p className={styles.prev}>نمرهٔ آخرین تلاش: {faDigits(exam.attempts[exam.attempts.length - 1].scorePercent ?? 0)}٪</p>}
           <FormError>{failed}</FormError>
           {exam.canStart ? (
             <Button size="lg" onClick={start} loading={starting}>
@@ -136,7 +130,12 @@ export function Exam({ slug }: { slug: string }) {
 function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAttempt; courseTitle: string; maxAttempts: number; onDone: (a: ExamAttempt) => void }) {
   const toast = useToast();
   const [picks, setPicks] = useState<Record<string, string | null>>(() => Object.fromEntries(attempt.questions.map((q) => [q.id, q.selected])));
-  const [i, setI] = useState(() => Math.max(0, attempt.questions.findIndex((q) => !q.selected)));
+  const [i, setI] = useState(() =>
+    Math.max(
+      0,
+      attempt.questions.findIndex((q) => !q.selected),
+    ),
+  );
   const [saving, setSaving] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -220,10 +219,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
           <h2 id={`q-${q.id}`} className={styles.question}>
             {q.bodyFa}
           </h2>
-          {q.imageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={q.imageUrl} alt="" className={styles.qImg} />
-          )}
+          {q.imageUrl && <img src={q.imageUrl} alt="" className={styles.qImg} />}
           <div role="radiogroup" aria-labelledby={`q-${q.id}`} className={styles.options}>
             {q.options.map((o, k) => (
               <label key={o.id} className={`${styles.option} ${picks[q.id] === o.id ? styles.picked : ''}`}>
@@ -237,11 +233,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
             <Button variant="secondary" onClick={() => setI(i - 1)} disabled={i === 0}>
               سؤال قبلی
             </Button>
-            {i < attempt.questions.length - 1 ? (
-              <Button onClick={() => setI(i + 1)}>سؤال بعدی</Button>
-            ) : (
-              <Button onClick={() => setConfirm(true)}>ثبت نهایی</Button>
-            )}
+            {i < attempt.questions.length - 1 ? <Button onClick={() => setI(i + 1)}>سؤال بعدی</Button> : <Button onClick={() => setConfirm(true)}>ثبت نهایی</Button>}
           </div>
         </section>
 
@@ -314,7 +306,7 @@ function Result({ attempt, info, onRetry, retrying, slug }: { attempt: ExamAttem
                 : info.course.hasCertificate
                   ? 'گواهی‌ات تا چند لحظهٔ دیگه صادر می‌شه.'
                   : 'دوره رو تموم کردی.'
-              : `برای قبولی ${faDigits(attempt.passingScore)}٪ لازمه. ${left ? `${faDigits(left)} فرصت دیگه داری؛ جواب‌های درست رو پایین ببین و دوباره امتحان کن.` : 'فرصت‌هات تموم شده.'}`}
+              : `برای قبولی ${faDigits(attempt.passingScore)}٪ لازمه. ${left ? `${faDigits(left)} فرصت دیگه داری؛ درس‌ها رو مرور کن و دوباره امتحان کن.` : 'فرصت‌هات تموم شده.'}`}
           </p>
           <div className={styles.actions}>
             {passed && info.certificate && (
@@ -335,6 +327,15 @@ function Result({ attempt, info, onRetry, retrying, slug }: { attempt: ExamAttem
         </div>
       </section>
 
+      {attempt.reviewAvailable ? <Review attempt={attempt} /> : <p className={styles.reviewNote}>جواب‌های درست بعد از قبولی یا بعد از آخرین فرصت نشون داده می‌شن.</p>}
+    </>
+  );
+}
+
+/** The answer key of a finished exam (only sent by the API once the student passed or used every attempt). */
+function Review({ attempt }: { attempt: ExamAttempt }) {
+  return (
+    <>
       <h2 className={styles.reviewTitle}>مرور جواب‌ها</h2>
       <ol className={styles.review}>
         {attempt.questions.map((q, k) => {

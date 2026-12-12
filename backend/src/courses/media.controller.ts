@@ -15,7 +15,10 @@ import { VodService } from './vod.service';
 @SkipThrottle()
 @Controller('media')
 export class MediaController {
-  constructor(private vod: VodService, private priv: PrivateStorage) {}
+  constructor(
+    private vod: VodService,
+    private priv: PrivateStorage,
+  ) {}
 
   @Get('stream/:token') stream(@Param('token') token: string, @Req() req: Request, @Res() res: Response) {
     return this.send(token, req, res, 'inline');
@@ -37,7 +40,7 @@ export class MediaController {
     res.setHeader('Content-Disposition', disposition);
     res.setHeader('Cache-Control', 'private, max-age=3600');
     if (range) {
-      let start = range[1] ? Number(range[1]) : st.size - Number(range[2]);
+      const start = range[1] ? Number(range[1]) : st.size - Number(range[2]);
       let end = range[1] && range[2] ? Number(range[2]) : st.size - 1;
       if (!range[1]) end = st.size - 1;
       if (start >= st.size || start > end || start < 0) {

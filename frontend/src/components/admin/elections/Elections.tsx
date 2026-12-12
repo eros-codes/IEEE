@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { PHASE, type AdminCandidate, type AdminElection, type ElectionResults } from '@/lib/admin-content';
 import { ApiError, api, errorText } from '@/lib/api';
@@ -20,6 +20,8 @@ import a from '../admin.module.css';
 import { Crud, CrudForm, type CrudConfig, type Row } from '../crud/Crud';
 import c from '../crud/Crud.module.css';
 import styles from './Elections.module.css';
+import { useNow } from '@/lib/hooks';
+import { useApi, useAdopt } from '@/lib/query';
 
 const SETTINGS: CrudConfig = {
   list: '/admin/elections',
@@ -63,18 +65,8 @@ const SETTINGS: CrudConfig = {
 /** «انتخابات»: every election, newest first. */
 export function ElectionsList() {
   const router = useRouter();
-  const [rows, setRows] = useState<AdminElection[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setRows(await api<AdminElection[]>('/admin/elections'));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const { data: rows, failed, reload: load } = useApi<AdminElection[]>('/admin/elections');
   return (
     <>
       <AdminHead title="انتخابات" crumbs={[{ label: 'انتخابات' }]}>
@@ -145,21 +137,16 @@ const LIVE = ['voting', 'closed', 'published'];
 export function ElectionPage({ id }: { id: string }) {
   const toast = useToast();
   const router = useRouter();
-  const [e, setE] = useState<AdminElection | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<'open' | 'close' | 'delete' | null>(null);
   const [busy, setBusy] = useState(false);
   const [candKey, setCandKey] = useState(0);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setE(await api<AdminElection>(`/admin/elections/${id}`));
-    } catch (err) {
-      setFailed(err instanceof ApiError && err.status === 404 ? 'این انتخابات پیدا نشد.' : errorText(err));
-    }
-  }, [id]);
-  useEffect(() => void load(), [load]);
+  const {
+    data: e,
+    failed,
+    reload: load,
+  } = useApi<AdminElection>(`/admin/elections/${id}`, { why: (err) => (err instanceof ApiError && err.status === 404 ? 'این انتخابات پیدا نشد.' : null) });
+  const clock = useNow(30_000);
   // the phase follows the clock: refresh the turnout while voting runs
   useEffect(() => {
     if (e?.phase !== 'voting') return;
@@ -192,14 +179,18 @@ export function ElectionPage({ id }: { id: string }) {
   if (!e) return <Loading />;
   const [label, tone] = PHASE[e.phase];
   const step = stepOf(e.phase);
-  const now = Date.now();
+  const now = clock ?? 0; // null only while hydrating, and this page shows <Loading /> until its data arrives
   const cands = e.candidates ?? {};
   const turnout = e.eligible ? Math.round(((e.voters ?? 0) * 1000) / e.eligible) / 10 : null;
   const live = LIVE.includes(e.phase);
   const sub = [
     e.phase === 'draft' ? 'هنوز روی سایت نیست' : 'انجام شد',
     e.candidacyOpensAt ? `${faDigits(cands.approved ?? 0)} تأیید · ${faDigits(cands.pending ?? 0)} در انتظار · ${faDigits(cands.rejected ?? 0)} رد` : 'نامزدها دستی اضافه می‌شن',
-    e.phase === 'voting' ? `باز تا ${formatDateTime(e.votingEndsAt)}` : Date.parse(e.votingStartsAt) > now ? `از ${formatDateTime(e.votingStartsAt)}` : `تا ${formatDateTime(e.votingEndsAt)}`,
+    e.phase === 'voting'
+      ? `باز تا ${formatDateTime(e.votingEndsAt)}`
+      : Date.parse(e.votingStartsAt) > now
+        ? `از ${formatDateTime(e.votingStartsAt)}`
+        : `تا ${formatDateTime(e.votingEndsAt)}`,
     e.phase === 'published' ? `اعلام شد ${formatDateTime(e.resultsPublishedAt!)}` : 'بعد از پایان رأی‌گیری',
   ];
 
@@ -307,7 +298,7 @@ export function ElectionPage({ id }: { id: string }) {
           </section>
         </div>
 
-        {(e.phase === 'closed' || e.phase === 'published') && <Results election={e} onPublished={load} />}
+        {(e.phase === 'closed' || e.phase === 'published') && <Results key={e.phase} election={e} onPublished={load} />}
 
         <Candidates key={candKey} election={e} onChanged={load} />
       </div>
@@ -351,7 +342,11 @@ export function ElectionPage({ id }: { id: string }) {
   );
 }
 
-const CAND_STATUS: Record<AdminCandidate['status'], [string, 'ok' | 'copper' | 'danger']> = { approved: ['تأییدشده', 'ok'], pending: ['در انتظار بررسی', 'copper'], rejected: ['ردشده', 'danger'] };
+const CAND_STATUS: Record<AdminCandidate['status'], [string, 'ok' | 'copper' | 'danger']> = {
+  approved: ['تأییدشده', 'ok'],
+  pending: ['در انتظار بررسی', 'copper'],
+  rejected: ['ردشده', 'danger'],
+};
 
 function Candidates({ election, onChanged }: { election: AdminElection; onChanged: () => Promise<void> }) {
   const toast = useToast();
@@ -444,7 +439,16 @@ function Candidates({ election, onChanged }: { election: AdminElection; onChange
   return (
     <>
       <Crud config={config} title={<h2>نامزدها</h2>} />
-      <Modal open={!!view} onClose={() => setView(null)} title={view?.fullNameFa ?? ''} footer={<Button variant="secondary" onClick={() => setView(null)}>بستن</Button>}>
+      <Modal
+        open={!!view}
+        onClose={() => setView(null)}
+        title={view?.fullNameFa ?? ''}
+        footer={
+          <Button variant="secondary" onClick={() => setView(null)}>
+            بستن
+          </Button>
+        }
+      >
         {view && (
           <div className={styles.statement}>
             {view.photoUrl && <Cover src={view.photoUrl} className={styles.photo} label="" />}
@@ -459,24 +463,14 @@ function Candidates({ election, onChanged }: { election: AdminElection; onChange
 
 function Results({ election, onPublished }: { election: AdminElection; onPublished: () => Promise<void> }) {
   const toast = useToast();
-  const [r, setR] = useState<ElectionResults | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const res = await api<ElectionResults>(`/admin/elections/${election.id}/results`);
-      setR(res);
-      // a tie is decided by hand: nobody is ticked until the admin picks
-      setPicked(new Set(election.phase === 'published' ? res.rows.filter((x) => x.isElected).map((x) => x.id) : res.tieAtLastSeat ? [] : res.provisional));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [election.id, election.phase]);
-  useEffect(() => void load(), [load]);
+  // the parent remounts this per phase, so the ticks are taken again after publishing
+  const { data: r, failed, reload: load } = useApi<ElectionResults>(`/admin/elections/${election.id}/results`, { manual: true });
+  // a tie is decided by hand: nobody is ticked until the admin picks
+  useAdopt(r, (res) => setPicked(new Set(election.phase === 'published' ? res.rows.filter((x) => x.isElected).map((x) => x.id) : res.tieAtLastSeat ? [] : res.provisional)));
   if (failed) return <Failed text={failed} retry={load} />;
   if (!r) return <Loading />;
   const published = election.phase === 'published';
@@ -510,7 +504,8 @@ function Results({ election, onPublished }: { election: AdminElection; onPublish
         )}
       </div>
       <p className={a.small}>
-        {faDigits(r.voters)} نفر رأی دادند{r.turnoutPercent !== null ? ` (مشارکت ${faDigits(r.turnoutPercent)}٪)` : ''} · {faDigits(total)} رأی به {faDigits(r.rows.length)} نامزد تأییدشده · {faDigits(r.seats)} کرسی
+        {faDigits(r.voters)} نفر رأی دادند{r.turnoutPercent !== null ? ` (مشارکت ${faDigits(r.turnoutPercent)}٪)` : ''} · {faDigits(total)} رأی به {faDigits(r.rows.length)} نامزد
+        تأییدشده · {faDigits(r.seats)} کرسی
       </p>
       {r.tieAtLastSeat && !published && (
         <div className={a.note} role="status">
@@ -547,7 +542,11 @@ function Results({ election, onPublished }: { election: AdminElection; onPublish
                 </td>
                 <td>
                   {published ? (
-                    x.isElected ? <Pill tone="ok">منتخب</Pill> : '—'
+                    x.isElected ? (
+                      <Pill tone="ok">منتخب</Pill>
+                    ) : (
+                      '—'
+                    )
                   ) : r.tieAtLastSeat ? (
                     <Checkbox checked={picked.has(x.id)} onChange={(v) => setPicked((s) => (v ? new Set([...s, x.id]) : new Set([...s].filter((y) => y !== x.id))))}>
                       <span className="sr-only">منتخب: {x.fullNameFa}</span>

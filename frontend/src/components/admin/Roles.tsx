@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import { faDigits } from '@/lib/fa';
@@ -14,6 +14,7 @@ import { Failed } from './Failed';
 import { UsersTabs, type RoleRow } from './Users';
 import a from './admin.module.css';
 import styles from './Roles.module.css';
+import { useAdopt, useAll, useApi } from '@/lib/query';
 
 interface Perm {
   id: string;
@@ -41,31 +42,26 @@ const ORDER = Object.keys(GROUPS);
  */
 export function Roles() {
   const toast = useToast();
-  const [roles, setRoles] = useState<RoleRow[] | null>(null);
-  const [perms, setPerms] = useState<Perm[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, Set<string>>>({});
   const [saving, setSaving] = useState(false);
   const [edit, setEdit] = useState<RoleRow | 'new' | null>(null);
   const [remove, setRemove] = useState<RoleRow | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const [r, p] = await Promise.all([api<RoleRow[]>('/admin/roles'), api<Perm[]>('/admin/permissions')]);
-      setRoles(r);
-      setPerms(p);
-      setDraft(Object.fromEntries(r.map((x) => [x.id, new Set(x.permissions)])));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  const rolesQ = useApi<RoleRow[]>('/admin/roles', { manual: true });
+  const permsQ = useApi<Perm[]>('/admin/permissions');
+  const { failed, reload: load } = useAll(rolesQ, permsQ);
+  const roles = rolesQ.data;
+  const perms = permsQ.data;
+  useAdopt(roles, (r) => setDraft(Object.fromEntries(r.map((x) => [x.id, new Set(x.permissions)]))));
 
-  const dirty = useMemo(() => (roles ?? []).filter((r) => {
-    const d = draft[r.id];
-    return d && (d.size !== r.permissions.length || r.permissions.some((p) => !d.has(p)));
-  }), [roles, draft]);
+  const dirty = useMemo(
+    () =>
+      (roles ?? []).filter((r) => {
+        const d = draft[r.id];
+        return d && (d.size !== r.permissions.length || r.permissions.some((p) => !d.has(p)));
+      }),
+    [roles, draft],
+  );
 
   useEffect(() => {
     if (!dirty.length) return;
@@ -98,7 +94,7 @@ export function Roles() {
   const groups = useMemo(() => {
     const by = new Map<string, Perm[]>();
     for (const p of perms ?? []) by.set(p.groupKey, [...(by.get(p.groupKey) ?? []), p]);
-    return [...by.entries()].sort((x, y) => (ORDER.indexOf(x[0]) + 99) % 99 - (ORDER.indexOf(y[0]) + 99) % 99);
+    return [...by.entries()].sort((x, y) => ((ORDER.indexOf(x[0]) + 99) % 99) - ((ORDER.indexOf(y[0]) + 99) % 99));
   }, [perms]);
 
   return (
@@ -149,17 +145,22 @@ export function Roles() {
               </table>
             </div>
             {dirty.length > 0 && (
-            <div className={styles.saveBar} data-show>
-              <span>تغییر ذخیره‌نشده در: {dirty.map((r) => r.nameFa).join('، ')}</span>
-              <span className={a.actions}>
-                <Button variant="ghost" size="sm" disabled={!dirty.length || saving} onClick={() => setDraft(Object.fromEntries(roles.map((x) => [x.id, new Set(x.permissions)])))}>
-                  برگردوندن
-                </Button>
-                <Button size="sm" onClick={save} loading={saving} disabled={!dirty.length}>
-                  ذخیرهٔ دسترسی‌ها
-                </Button>
-              </span>
-            </div>
+              <div className={styles.saveBar} data-show>
+                <span>تغییر ذخیره‌نشده در: {dirty.map((r) => r.nameFa).join('، ')}</span>
+                <span className={a.actions}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={!dirty.length || saving}
+                    onClick={() => setDraft(Object.fromEntries(roles.map((x) => [x.id, new Set(x.permissions)])))}
+                  >
+                    برگردوندن
+                  </Button>
+                  <Button size="sm" onClick={save} loading={saving} disabled={!dirty.length}>
+                    ذخیرهٔ دسترسی‌ها
+                  </Button>
+                </span>
+              </div>
             )}
           </>
         )}
@@ -180,7 +181,19 @@ export function Roles() {
   );
 }
 
-function GroupRows({ title, list, roles, draft, toggle }: { title: string; list: Perm[]; roles: RoleRow[]; draft: Record<string, Set<string>>; toggle: (role: string, perm: string) => void }) {
+function GroupRows({
+  title,
+  list,
+  roles,
+  draft,
+  toggle,
+}: {
+  title: string;
+  list: Perm[];
+  roles: RoleRow[];
+  draft: Record<string, Set<string>>;
+  toggle: (role: string, perm: string) => void;
+}) {
   return (
     <>
       <tr className={styles.group}>
@@ -269,9 +282,7 @@ function RoleModal({ role, onClose, onSaved, onDelete }: { role: RoleRow | null;
         <Field label="نام فارسی" required>
           {({ id }) => <Input id={id} value={fa} maxLength={100} onChange={(e) => setFa(e.target.value)} />}
         </Field>
-        <Field label="نام انگلیسی">
-          {({ id }) => <Input id={id} ltr value={enName} maxLength={100} onChange={(e) => setEnName(e.target.value)} />}
-        </Field>
+        <Field label="نام انگلیسی">{({ id }) => <Input id={id} ltr value={enName} maxLength={100} onChange={(e) => setEnName(e.target.value)} />}</Field>
         <Field label="توضیح" hint="موقع دادن نقش به کسی نشون داده می‌شه">
           {({ id, describedBy }) => <Textarea id={id} rows={2} maxLength={300} aria-describedby={describedBy} value={desc} onChange={(e) => setDesc(e.target.value)} />}
         </Field>

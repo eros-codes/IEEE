@@ -9,18 +9,23 @@ const faDigits = (s: string) => s.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[N
 /** Today + days as a Jalali date (yyyy/mm/dd, Latin digits), Tehran time. */
 const jdate = (pg: Page, days: number) =>
   pg.evaluate((days) => {
-    const p = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(Date.now() + days * 864e5));
+    const p = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(
+      new Date(Date.now() + days * 864e5),
+    );
     const g = (t: string) => p.find((x) => x.type === t)!.value;
     return `${g('year')}/${g('month')}/${g('day')}`;
   }, days);
 
 /** Calls the API from the page as the signed-in user (with its CSRF token). */
 const apiFromPage = (pg: Page, method: string, path: string, body: unknown) =>
-  pg.evaluate(async ([method, path, body]) => {
-    const t = (await (await fetch('/api/auth/me')).json()).csrfToken;
-    const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': t }, body: JSON.stringify(body) });
-    return [r.status, await r.text()] as const;
-  }, [method, path, body] as const);
+  pg.evaluate(
+    async ([method, path, body]) => {
+      const t = (await (await fetch('/api/auth/me')).json()).csrfToken;
+      const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': t }, body: JSON.stringify(body) });
+      return [r.status, await r.text()] as const;
+    },
+    [method, path, body] as const,
+  );
 
 test('events panel: list, editor, publish, registrations, attendance, submissions, discount, results, cancel', async ({ browser }) => {
   test.setTimeout(300_000);
@@ -91,7 +96,11 @@ test('events panel: list, editor, publish, registrations, attendance, submission
     await expect(pg.getByText('رویداد ساخته شد (پیش‌نویس)').first()).toBeVisible();
     await pg.waitForURL(/\/admin\/events\/\d+$/);
     eid = pg.url().split('/').pop()!;
-    const row = (await sql(`select status, price, member_price, capacity, title_en, (select count(*) from event_sessions where event_id=${eid}), (select count(*) from event_form_fields where event_id=${eid}), submissions_close_at is not null, description_fa from events where id=${eid}`)).split('|');
+    const row = (
+      await sql(
+        `select status, price, member_price, capacity, title_en, (select count(*) from event_sessions where event_id=${eid}), (select count(*) from event_form_fields where event_id=${eid}), submissions_close_at is not null, description_fa from events where id=${eid}`,
+      )
+    ).split('|');
     expect(row.slice(0, 8)).toEqual(['draft', '500000', '400000', '3', 'Panel Test Event', '2', '2', 't']);
     expect(row[8]).toMatch(/<b>|<strong>/);
     await expectSql(`select to_char(starts_at at time zone 'Asia/Tehran','HH24:MI') from event_sessions where event_id=${eid} order by starts_at limit 1`, '16:00');
@@ -125,10 +134,19 @@ test('events panel: list, editor, publish, registrations, attendance, submission
     const fid2 = await sql(`select id from event_form_fields where event_id=${eid} and field_type='text'`);
     for (const phone of ['09900000002', '09900000003']) {
       const s = await session(browser, phone);
-      const r = await apiFromPage(s.pg, 'POST', `/events/${slug}/register`, { answers: [{ fieldId: fid, value: 'متوسط' }, { fieldId: fid2, value: 'برق' }] });
+      const r = await apiFromPage(s.pg, 'POST', `/events/${slug}/register`, {
+        answers: [
+          { fieldId: fid, value: 'متوسط' },
+          { fieldId: fid2, value: 'برق' },
+        ],
+      });
       expect([200, 201], r[1]).toContain(r[0]);
       if (phone === '09900000002') {
-        const a = await apiFromPage(s.pg, 'POST', `/events/${slug}/submissions`, { title: 'پیش‌بینی بار شبکه با یادگیری عمیق', authors: 'ترانه جعفری', abstract: 'در این پژوهش یک مدل یادگیری عمیق برای پیش‌بینی بار کوتاه‌مدت شبکهٔ برق تبریز ارائه می‌شود و با روش‌های کلاسیک مقایسه می‌شود.' });
+        const a = await apiFromPage(s.pg, 'POST', `/events/${slug}/submissions`, {
+          title: 'پیش‌بینی بار شبکه با یادگیری عمیق',
+          authors: 'ترانه جعفری',
+          abstract: 'در این پژوهش یک مدل یادگیری عمیق برای پیش‌بینی بار کوتاه‌مدت شبکهٔ برق تبریز ارائه می‌شود و با روش‌های کلاسیک مقایسه می‌شود.',
+        });
         expect([200, 201], a[1]).toContain(a[0]);
       }
       await s.ctx.close();
@@ -232,7 +250,10 @@ test('events panel: list, editor, publish, registrations, attendance, submission
     await side.getByLabel('سقف استفاده').fill('10');
     await side.getByRole('button', { name: 'ساخت کد' }).click();
     await expect(pg.getByText('کد PANELT25 ساخته شد').first()).toBeVisible();
-    await expectSql("select percent_off, applies_to, event_id, max_uses, to_char(valid_until at time zone 'Asia/Tehran','HH24:MI') from discount_codes where code='PANELT25'", `25|one_event|${eid}|10|23:59`);
+    await expectSql(
+      "select percent_off, applies_to, event_id, max_uses, to_char(valid_until at time zone 'Asia/Tehran','HH24:MI') from discount_codes where code='PANELT25'",
+      `25|one_event|${eid}|10|23:59`,
+    );
     await pg.getByRole('button', { name: 'ویرایش PANELT25' }).click();
     side = pg.getByRole('complementary', { name: 'ویرایش PANELT25' });
     await side.getByRole('switch', { name: 'فعال' }).uncheck();
@@ -289,7 +310,16 @@ test('events panel: list, editor, publish, registrations, attendance, submission
     if (await up.count()) expect(await up.first().getAttribute('href')).toMatch(/^\/admin\/events\//);
     const robo = await eventId('robotabriz-1405');
     const m = await session(browser, ADMIN, { viewport: { width: 390, height: 844 } });
-    for (const u of ['/admin/events', `/admin/events/${eid}`, '/admin/events/new', `/admin/events/${eid}/registrations`, `/admin/events/${eid}/attendance`, `/admin/events/${eid}/submissions`, `/admin/events/${robo}/results`, '/admin/discounts']) {
+    for (const u of [
+      '/admin/events',
+      `/admin/events/${eid}`,
+      '/admin/events/new',
+      `/admin/events/${eid}/registrations`,
+      `/admin/events/${eid}/attendance`,
+      `/admin/events/${eid}/submissions`,
+      `/admin/events/${robo}/results`,
+      '/admin/discounts',
+    ]) {
       await m.pg.goto(u);
       await m.pg.waitForLoadState('networkidle');
       expect(await m.pg.evaluate(() => document.documentElement.scrollWidth), u).toBeLessThanOrEqual(391);
@@ -334,4 +364,3 @@ test('an event organizer sees and edits only their own events', async ({ browser
 });
 
 test.afterAll(() => expect(takeErrors().filter((e) => !/status of (400|401|403|404|409)/.test(e))).toEqual([]));
-

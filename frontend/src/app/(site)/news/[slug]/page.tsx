@@ -45,7 +45,11 @@ export default async function ArticlePage({ params }: Params) {
   if (!p) notFound();
   const listHref = p.postType === 'blog' ? '/news?type=blog' : '/news';
   const typeLabel = POST_TYPE_LABEL[p.postType];
-  const crumbs = [{ href: listHref, label: typeLabel }, ...(p.category ? [{ href: `${listHref}${p.postType === 'blog' ? '&' : '?'}category=${encodeURIComponent(p.category.slug)}`, label: p.category.nameFa }] : []), { label: p.titleFa }];
+  const crumbs = [
+    { href: listHref, label: typeLabel },
+    ...(p.category ? [{ href: `${listHref}${p.postType === 'blog' ? '&' : '?'}category=${encodeURIComponent(p.category.slug)}`, label: p.category.nameFa }] : []),
+    { label: p.titleFa },
+  ];
 
   return (
     <div className={`wrap ${styles.layout} ${p.related.length ? '' : styles.solo}`}>
@@ -67,7 +71,6 @@ export default async function ArticlePage({ params }: Params) {
           {p.author ? (
             <span className={styles.author}>
               {p.author.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.author.avatarUrl} alt="" className={styles.avatar} />
               ) : (
                 <span className={`${styles.avatar} ${styles.initial}`} aria-hidden="true">

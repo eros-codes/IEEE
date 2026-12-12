@@ -13,7 +13,13 @@ export const OTP_DIGITS = 5;
 
 @Injectable()
 export class OtpService {
-  constructor(private prisma: PrismaService, private cfg: AppConfig, private sms: SmsService, private mail: MailService, private security: SecurityService) {}
+  constructor(
+    private prisma: PrismaService,
+    private cfg: AppConfig,
+    private sms: SmsService,
+    private mail: MailService,
+    private security: SecurityService,
+  ) {}
 
   private hash(purpose: OtpPurpose, target: string, code: string) {
     return hmac(this.cfg.get('OTP_SECRET'), `otp:${purpose}:${target}:${code}`);
@@ -41,7 +47,11 @@ export class OtpService {
     if (perDay > 0 && (await this.prisma.otpCode.count({ where: { channel: 'sms', createdAt: { gt: day } } })) >= perDay) {
       const already = await this.prisma.securityEvent.count({ where: { eventType: 'otp_global_limit', createdAt: { gt: day } } });
       await this.security.record('otp_global_limit', ctx, { details: { perDay } });
-      if (!already) await this.security.alert('سقف روزانهٔ پیامک پر شد', `در ۲۴ ساعت گذشته ${perDay} کد پیامکی فرستاده شده و ارسال کد متوقف شد.\nاگر حمله نیست، OTP_MAX_SMS_PER_DAY را بالا ببرید.`);
+      if (!already)
+        await this.security.alert(
+          'سقف روزانهٔ پیامک پر شد',
+          `در ۲۴ ساعت گذشته ${perDay} کد پیامکی فرستاده شده و ارسال کد متوقف شد.\nاگر حمله نیست، OTP_MAX_SMS_PER_DAY را بالا ببرید.`,
+        );
       throw tooMany('otp_daily_limit', 'ارسال پیامک موقتاً ممکن نیست؛ کمی بعد دوباره امتحان کنید');
     }
   }

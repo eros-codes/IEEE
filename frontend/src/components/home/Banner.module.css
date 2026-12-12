@@ -8,37 +8,131 @@
   box-shadow: var(--shadow);
   overflow: hidden;
 }
-.vis { position: relative; display: flex; align-items: center; justify-content: center; min-height: 168px; background: var(--board); border-inline-end: 1px solid var(--line); }
-.vis svg { width: 100%; height: 100%; }
-.vis img { width: 100%; height: 100%; object-fit: cover; }
-.txt { display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 26px 30px; }
-.tag { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--copper); }
-.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.txt h2 { font-size: 22px; line-height: 1.5; }
-.txt p { font-size: 15px; }
-.act { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 26px; border-inline-start: 1px solid var(--line); }
-.timer { display: flex; flex-direction: column; gap: 8px; }
-.timer > span { font-size: 12px; color: var(--muted); }
+.vis {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 168px;
+  background: var(--board);
+  border-inline-end: 1px solid var(--line);
+}
+.vis svg {
+  width: 100%;
+  height: 100%;
+}
+.vis img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.txt {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 26px 30px;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--copper);
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.txt h2 {
+  font-size: 22px;
+  line-height: 1.5;
+}
+.txt p {
+  font-size: 15px;
+}
+.act {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px 26px;
+  border-inline-start: 1px solid var(--line);
+}
+.timer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.timer > span {
+  font-size: 12px;
+  color: var(--muted);
+}
 .primary {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 46px; border-radius: var(--radius);
-  background: var(--brand); color: var(--on-brand); font-weight: 600; font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+  font-size: 15px;
 }
-.primary:hover { background: var(--brand-ink); }
-.secondary { text-align: center; color: var(--brand); font-weight: 600; font-size: 14px; }
-.secondary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.primary:hover {
+  background: var(--brand-ink);
+}
+.secondary {
+  text-align: center;
+  color: var(--brand);
+  font-weight: 600;
+  font-size: 14px;
+}
+.secondary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .x {
-  position: absolute; top: 10px; inset-inline-end: 10px;
-  width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: var(--radius); background: transparent; color: var(--muted); cursor: pointer;
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
 }
-.x:hover { background: var(--sunk); color: var(--ink); }
+.x:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
 @media (max-width: 1199px) {
-  .banner { grid-template-columns: minmax(0, 1fr) 260px; }
-  .vis { display: none; }
+  .banner {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+  .vis {
+    display: none;
+  }
 }
 @media (max-width: 767px) {
-  .banner { grid-template-columns: 1fr; }
-  .txt { padding: 22px 20px 6px; padding-inline-end: 44px; }
-  .act { border-inline-start: 0; padding: 14px 20px 20px; }
+  .banner {
+    grid-template-columns: 1fr;
+  }
+  .txt {
+    padding: 22px 20px 6px;
+    padding-inline-end: 44px;
+  }
+  .act {
+    border-inline-start: 0;
+    padding: 14px 20px 20px;
+  }
 }

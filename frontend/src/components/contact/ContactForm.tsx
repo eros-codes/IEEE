@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, api, errorText } from '@/lib/api';
 import { faDigits, isEmail, normalizeMobile } from '@/lib/fa';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Choices, Field, FieldSet, FormError, Input, Select, Textarea } from '@/components/ui/Form';
 import { Icon } from '@/components/ui/Icon';
 import styles from './ContactForm.module.css';
+import { type Body } from '@/lib/api-contract';
 
 const SUBJECTS = ['سؤال عمومی', 'گواهی و استعلام', 'ثبت‌نام و بلیت رویداد', 'دوره‌های ویدیویی', 'پرداخت و بازگشت وجه', 'عضویت', 'پیشنهاد یا انتقاد', 'سایر'];
 export const PACKAGES = [
@@ -41,16 +42,20 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
   const [sent, setSent] = useState<string | null>(null);
   const { errors, setErrors, clear } = useErrors<K>();
 
-  // a signed-in visitor doesn't type their own name and number again
-  useEffect(() => {
-    if (!user) return;
+  // a signed-in visitor doesn't type their own name and number again (empty fields only, once per person)
+  const [filledFor, setFilledFor] = useState<string | null>(null);
+  if (user && filledFor !== user.id) {
+    setFilledFor(user.id);
     setFullName((v) => v || `${user.firstNameFa} ${user.lastNameFa}`);
     setEmail((v) => v || user.email || '');
     setPhone((v) => v || user.phone || '');
-  }, [user]);
-  useEffect(() => {
+  }
+  // a package chosen on the partnership page (?package=) after this form was shown
+  const [pkgProp, setPkgProp] = useState(initialPackage);
+  if (pkgProp !== initialPackage) {
+    setPkgProp(initialPackage);
     if (initialPackage) setPkg(initialPackage);
-  }, [initialPackage]);
+  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +83,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
           subject: partner ? `بستهٔ ${PACKAGES.find((p) => p.value === pkg)?.label}` : subject,
           message: message.trim(),
           website,
-        },
+        } satisfies Body<'ContactDto'>,
       });
       setSent(r.id ?? '');
       setMessage('');
@@ -119,17 +124,65 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
       <div className={styles.grid}>
         {partner && (
           <Field label="نام سازمان یا شرکت" required error={errors.organization}>
-            {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={organization} maxLength={200} autoComplete="organization" onChange={(e) => (setOrganization(e.target.value), clear('organization'))} />}
+            {({ id, describedBy, invalid }) => (
+              <Input
+                id={id}
+                aria-describedby={describedBy}
+                invalid={invalid}
+                value={organization}
+                maxLength={200}
+                autoComplete="organization"
+                onChange={(e) => (setOrganization(e.target.value), clear('organization'))}
+              />
+            )}
           </Field>
         )}
         <Field label={partner ? 'نام رابط' : 'نام و نام خانوادگی'} required error={errors.fullName}>
-          {({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} value={fullName} maxLength={200} autoComplete="name" placeholder={partner ? '' : 'مثلاً آروین ثقفی'} onChange={(e) => (setFullName(e.target.value), clear('fullName'))} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={fullName}
+              maxLength={200}
+              autoComplete="name"
+              placeholder={partner ? '' : 'مثلاً آروین ثقفی'}
+              onChange={(e) => (setFullName(e.target.value), clear('fullName'))}
+            />
+          )}
         </Field>
         <Field label="ایمیل" error={errors.email} hint={partner ? undefined : 'ایمیل یا موبایل؛ حداقل یکی'}>
-          {({ id, describedBy, invalid }) => <Input id={id} type="email" ltr aria-describedby={describedBy} invalid={invalid} value={email} maxLength={255} autoComplete="email" placeholder="name@example.com" onChange={(e) => (setEmail(e.target.value), clear('email'), clear('phone'))} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              type="email"
+              ltr
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={email}
+              maxLength={255}
+              autoComplete="email"
+              placeholder="name@example.com"
+              onChange={(e) => (setEmail(e.target.value), clear('email'), clear('phone'))}
+            />
+          )}
         </Field>
         <Field label={partner ? 'تلفن همراه' : 'شمارهٔ موبایل'} error={errors.phone}>
-          {({ id, describedBy, invalid }) => <Input id={id} type="tel" ltr inputMode="tel" aria-describedby={describedBy} invalid={invalid} value={phone} maxLength={20} autoComplete="tel" placeholder="09xx xxx xxxx" onChange={(e) => (setPhone(e.target.value), clear('phone'), clear('email'))} />}
+          {({ id, describedBy, invalid }) => (
+            <Input
+              id={id}
+              type="tel"
+              ltr
+              inputMode="tel"
+              aria-describedby={describedBy}
+              invalid={invalid}
+              value={phone}
+              maxLength={20}
+              autoComplete="tel"
+              placeholder="09xx xxx xxxx"
+              onChange={(e) => (setPhone(e.target.value), clear('phone'), clear('email'))}
+            />
+          )}
         </Field>
         {!partner && (
           <Field label="موضوع" required>
@@ -149,7 +202,18 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
         </FieldSet>
       )}
       <Field label={partner ? 'توضیحات' : 'پیام'} required error={errors.message} hint={partner ? 'رویداد خاصی مد نظرته؟ چه چیزی برای برندتون مهمه؟' : undefined}>
-        {({ id, describedBy, invalid }) => <Textarea id={id} rows={6} aria-describedby={describedBy} invalid={invalid} value={message} maxLength={5000} placeholder={partner ? '' : 'پیامت رو این‌جا بنویس…'} onChange={(e) => (setMessage(e.target.value), clear('message'))} />}
+        {({ id, describedBy, invalid }) => (
+          <Textarea
+            id={id}
+            rows={6}
+            aria-describedby={describedBy}
+            invalid={invalid}
+            value={message}
+            maxLength={5000}
+            placeholder={partner ? '' : 'پیامت رو این‌جا بنویس…'}
+            onChange={(e) => (setMessage(e.target.value), clear('message'))}
+          />
+        )}
       </Field>
       {/* bots fill every field; people never see this one */}
       <div className={styles.trap} aria-hidden="true">

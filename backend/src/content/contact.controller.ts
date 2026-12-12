@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nes
 import { ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsIn, IsOptional, IsString, Length, MaxLength, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Public, RequirePermission } from '../common/decorators/auth.decorators';
@@ -22,10 +22,21 @@ const STATUSES = ['new', 'in_progress', 'closed'] as const;
 class ContactDto {
   @ApiProperty({ enum: TYPES, description: 'partnership = همکاری / حمایت مالی' }) @IsIn(TYPES) messageType: (typeof TYPES)[number];
   @ApiProperty() @Text(3, 200) fullName: string;
-  @ApiPropertyOptional() @OptText(200) organization?: string | null;
-  @ApiPropertyOptional() @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || null : value)) @ValidateIf((_, v) => v !== null) @IsEmail({}, { message: 'ایمیل معتبر نیست' }) @MaxLength(255) email?: string | null;
-  @ApiPropertyOptional() @IsOptional() @Transform(({ value }) => (typeof value === 'string' && value.trim() ? normalizeIranMobile(value) ?? value : null)) @ValidateIf((_, v) => v !== null) @IsIranMobile() phone?: string | null;
-  @ApiPropertyOptional() @OptText(300) subject?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(200) organization?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() || null : value))
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail({}, { message: 'ایمیل معتبر نیست' })
+  @MaxLength(255)
+  email?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() ? (normalizeIranMobile(value) ?? value) : null))
+  @ValidateIf((_, v) => v !== null)
+  @IsIranMobile()
+  phone?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) subject?: string | null;
   @ApiProperty() @Text(10, 5000) message: string;
   @ApiPropertyOptional({ description: 'honeypot: hidden field, must stay empty' }) @IsOptional() @IsString() @MaxLength(200) website?: string;
 }
@@ -48,22 +59,41 @@ const PERSON = { select: { id: true, firstNameFa: true, lastNameFa: true } };
 @ApiTags('contact')
 @Controller()
 export class ContactController {
-  constructor(private prisma: PrismaService, private mail: MailService, private audit: AuditService, private rbac: RbacService) {}
+  constructor(
+    private prisma: PrismaService,
+    private mail: MailService,
+    private audit: AuditService,
+    private rbac: RbacService,
+  ) {}
 
   /** Contact / partnership form. Works logged in or not; at least an email or a phone is required. */
   @Public()
   @Throttle({ default: { limit: 5, ttl: 600_000 } })
-  @Post('contact') @HttpCode(201)
+  @Post('contact')
+  @HttpCode(201)
   async send(@CurrentUser() u: AuthUser | undefined, @Body() d: ContactDto) {
     if (d.website) return { ok: true }; // bot filled the hidden field: pretend success, store nothing
     if (!d.email && !d.phone) throw badRequest('contact_reach', 'ایمیل یا شمارهٔ تماس را وارد کنید');
     const m = await this.prisma.contactMessage.create({
-      data: { messageType: d.messageType, fullName: d.fullName, organization: d.organization ?? null, email: d.email ?? null, phone: d.phone ?? null, subject: d.subject ?? null, message: d.message, userId: u?.id ?? null },
+      data: {
+        messageType: d.messageType,
+        fullName: d.fullName,
+        organization: d.organization ?? null,
+        email: d.email ?? null,
+        phone: d.phone ?? null,
+        subject: d.subject ?? null,
+        message: d.message,
+        userId: u?.id ?? null,
+      },
     });
     const to = await this.prisma.siteSetting.findUnique({ where: { settingKey: 'contact.notify_email' } });
     if (to?.valueFa) {
       await this.mail
-        .send(to.valueFa, `پیام جدید (${d.messageType === 'partnership' ? 'همکاری' : 'تماس'}): ${d.subject ?? d.fullName}`, `${d.fullName}\n${d.email ?? ''} ${d.phone ?? ''}\n\n${d.message}`)
+        .send(
+          to.valueFa,
+          `پیام جدید (${d.messageType === 'partnership' ? 'همکاری' : 'تماس'}): ${d.subject ?? d.fullName}`,
+          `${d.fullName}\n${d.email ?? ''} ${d.phone ?? ''}\n\n${d.message}`,
+        )
         .catch(() => undefined);
     }
     return { ok: true, id: m.id };
@@ -85,10 +115,28 @@ export class ContactController {
   async inbox(@CurrentUser() me: AuthUser, @Query() q: InboxQuery) {
     const scope = await this.scope(me);
     const where: Prisma.ContactMessageWhereInput = {
-      AND: [scope, { status: q.status, messageType: q.type, assignedTo: q.assigned === 'me' ? me.id : undefined }, q.q ? { OR: [{ fullName: { contains: q.q, mode: 'insensitive' } }, { subject: { contains: q.q, mode: 'insensitive' } }, { email: { contains: q.q, mode: 'insensitive' } }, { organization: { contains: q.q, mode: 'insensitive' } }] } : {}],
+      AND: [
+        scope,
+        { status: q.status, messageType: q.type, assignedTo: q.assigned === 'me' ? me.id : undefined },
+        q.q
+          ? {
+              OR: [
+                { fullName: { contains: q.q, mode: 'insensitive' } },
+                { subject: { contains: q.q, mode: 'insensitive' } },
+                { email: { contains: q.q, mode: 'insensitive' } },
+                { organization: { contains: q.q, mode: 'insensitive' } },
+              ],
+            }
+          : {},
+      ],
     };
     const [items, total, counts] = await Promise.all([
-      this.prisma.contactMessage.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { assignedTo2: PERSON, handledBy2: PERSON, _count: { select: { contactMessageReplies: true } } } }),
+      this.prisma.contactMessage.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        include: { assignedTo2: PERSON, handledBy2: PERSON, _count: { select: { contactMessageReplies: true } } },
+      }),
       this.prisma.contactMessage.count({ where }),
       this.prisma.contactMessage.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
     ]);
@@ -103,7 +151,12 @@ export class ContactController {
     const users = await this.prisma.user.findMany({
       where: { isActive: true, userRoles: { some: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } } },
       orderBy: [{ lastNameFa: 'asc' }, { firstNameFa: 'asc' }],
-      select: { id: true, firstNameFa: true, lastNameFa: true, userRoles: { where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, select: { role: { select: { nameFa: true } } } } },
+      select: {
+        id: true,
+        firstNameFa: true,
+        lastNameFa: true,
+        userRoles: { where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }, select: { role: { select: { nameFa: true } } } },
+      },
     });
     return users.map(({ userRoles, ...u }) => ({ ...u, roles: userRoles.map((r) => r.role.nameFa) }));
   }
@@ -113,7 +166,12 @@ export class ContactController {
     await this.load(me, id);
     return this.prisma.contactMessage.findUniqueOrThrow({
       where: { id },
-      include: { user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true } }, assignedTo2: PERSON, handledBy2: PERSON, contactMessageReplies: { orderBy: { createdAt: 'asc' }, include: { author: PERSON } } },
+      include: {
+        user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true } },
+        assignedTo2: PERSON,
+        handledBy2: PERSON,
+        contactMessageReplies: { orderBy: { createdAt: 'asc' }, include: { author: PERSON } },
+      },
     });
   }
 
@@ -125,7 +183,13 @@ export class ContactController {
       if (d.assignedTo !== null && !(await this.rbac.access(d.assignedTo)).roles.length) throw badRequest('assignee_not_staff', 'پیام فقط به اعضای کادر ارجاع می‌شود');
     }
     const m = await this.prisma.contactMessage.update({ where: { id }, data: { status: d.status, assignedTo: d.assignedTo, handledBy: me.id } });
-    await this.audit.log({ actorId: me.id, action: 'message.update', entityType: 'contact_messages', entityId: id, details: { status: d.status, assignedTo: d.assignedTo?.toString() ?? (d.assignedTo === null ? null : undefined) } });
+    await this.audit.log({
+      actorId: me.id,
+      action: 'message.update',
+      entityType: 'contact_messages',
+      entityId: id,
+      details: { status: d.status, assignedTo: d.assignedTo?.toString() ?? (d.assignedTo === null ? null : undefined) },
+    });
     return m;
   }
 

@@ -19,7 +19,14 @@
     "env:init": "node scripts/gen-env.js",
     "env:check": "ts-node -T scripts/check-env.ts",
     "security:audit": "npm audit --audit-level=moderate",
-    "security:secrets": "node scripts/scan-secrets.js"
+    "security:secrets": "node scripts/scan-secrets.js",
+    "db:drift": "node scripts/check-schema-drift.js",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
+    "api:contract": "ts-node -T scripts/export-openapi.ts",
+    "api:contract:check": "ts-node -T scripts/export-openapi.ts --check",
+    "test:unit": "jest --config test/jest-unit.json",
+    "test:e2e:parallel": "jest --config test/jest-e2e.json"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",

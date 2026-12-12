@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState, useMemo } from 'react';
 import { POST_TYPE_LABEL, postLive, postPill, type AdminCategory, type AdminPostRow, type PostStatus, type PostType } from '@/lib/admin-content';
-import { api, errorText } from '@/lib/api';
 import { dateShort, faDigits } from '@/lib/fa';
 import { postHref } from '@/lib/posts';
 import { Pagination } from '../../site/Pagination';
@@ -19,6 +18,8 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { Categories } from './Categories';
 import styles from '../Content.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 interface Page {
   items: AdminPostRow[];
@@ -37,49 +38,27 @@ const STATUSES: { value: PostStatus | ''; label: string }[] = [
 /** «اخبار و وبلاگ»: every post, newest edit first. */
 export function PostsList() {
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const status = (STATUSES.some((s) => s.value === params.get('status')) ? params.get('status') : '') as PostStatus | '';
   const type = (params.get('type') === 'news' || params.get('type') === 'blog' ? params.get('type') : '') as PostType | '';
   const category = params.get('category') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [cats, setCats] = useState<AdminCategory[]>([]);
-  const [failed, setFailed] = useState<string | null>(null);
   const [catsOpen, setCatsOpen] = useState(false);
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-      if (status) s.set('status', status);
-      if (type) s.set('type', type);
-      if (category) s.set('category', category);
-      if (q) s.set('q', q);
-      setData(await api<Page>(`/admin/posts?${s}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [status, type, category, page, q]);
-  const loadCats = useCallback(() => api<AdminCategory[]>('/admin/post-categories').then(setCats, () => undefined), []);
-  useEffect(() => void load(), [load]);
-  useEffect(() => void loadCats(), [loadCats]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (status) s.set('status', status);
+  if (type) s.set('type', type);
+  if (category) s.set('category', category);
+  if (q) s.set('q', q);
+  const { data, failed, reload: load } = useApi<Page>(`/admin/posts?${s}`, { keep: true });
+  // categories only fill the filter; the list works without them
+  const catsQ = useApi<AdminCategory[]>('/admin/post-categories');
+  const cats = useMemo(() => catsQ.data ?? [], [catsQ.data]);
+  const loadCats = catsQ.reload;
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());

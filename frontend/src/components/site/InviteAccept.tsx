@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, api, errorText } from '@/lib/api';
 import { faDigits } from '@/lib/fa';
@@ -11,6 +11,7 @@ import { FormError } from '../ui/Form';
 import { Icon } from '../ui/Icon';
 import { Loading } from '../ui/Spinner';
 import styles from './InviteAccept.module.css';
+import { useApi } from '@/lib/query';
 
 interface Preview {
   fullNameFa: string;
@@ -24,14 +25,14 @@ interface Preview {
 export function InviteAccept({ token }: { token: string }) {
   const { status, user, reload } = useAuth();
   const router = useRouter();
-  const [p, setP] = useState<Preview | null>(null);
-  const [missing, setMissing] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    api<Preview>(`/invites/${encodeURIComponent(token)}`).then(setP, (e) => setMissing(e instanceof ApiError && e.status === 404 ? 'این دعوت‌نامه پیدا نشد. لینک رو کامل باز کردی؟' : errorText(e)));
-  }, [token]);
+  const preview = useApi<Preview>(`/invites/${encodeURIComponent(token)}`, {
+    why: (e) => (e instanceof ApiError && e.status === 404 ? 'این دعوت‌نامه پیدا نشد. لینک رو کامل باز کردی؟' : null),
+  });
+  const p = preview.data ?? null;
+  const missing = preview.failed;
 
   const accept = async () => {
     setBusy(true);

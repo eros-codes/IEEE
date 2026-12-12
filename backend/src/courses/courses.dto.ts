@@ -1,28 +1,50 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min, ValidateBy, ValidateIf, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Max,
+  MaxLength,
+  Min,
+  ValidateBy,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
 import { BigIntField, PageQuery } from '../common/dto/common.dto';
 import { OptSlug, OptText, OptUrl, ReqUrl, Text } from '../common/dto/fields';
 
 const Money = () => (t: object, k: string) => {
-  Transform(({ value }) => (value === null || value === '' ? null : value === undefined ? undefined : typeof value === 'bigint' ? value : /^\d{1,15}$/.test(String(value)) ? BigInt(value) : value))(t, k);
+  Transform(({ value }) =>
+    value === null || value === '' ? null : value === undefined ? undefined : typeof value === 'bigint' ? value : /^\d{1,15}$/.test(String(value)) ? BigInt(value) : value,
+  )(t, k);
   ValidateBy({ name: 'isRials', validator: { validate: (v) => typeof v === 'bigint' && v >= 0n, defaultMessage: () => 'مبلغ باید عدد صحیح (ریال) باشد' } })(t, k);
 };
 
 export class CourseDto {
   @ApiPropertyOptional() @OptSlug() slug?: string;
   @ApiProperty() @Text(3, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(500) summaryFa?: string | null;
-  @ApiPropertyOptional() @OptText(500) summaryEn?: string | null;
-  @ApiPropertyOptional({ description: 'HTML, sanitized' }) @IsOptional() @IsString() @MaxLength(200_000) descriptionFa?: string | null;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(200_000) descriptionEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) prerequisitesFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) prerequisitesEn?: string | null;
-  @ApiPropertyOptional({ description: 'one item per line' }) @OptText(5000) outcomesFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) outcomesEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() coverUrl?: string | null;
-  @ApiPropertyOptional({ enum: ['beginner', 'intermediate', 'advanced'], nullable: true }) @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(['beginner', 'intermediate', 'advanced']) level?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(500) summaryFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(500) summaryEn?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true, description: 'HTML, sanitized' }) @IsOptional() @IsString() @MaxLength(200_000) descriptionFa?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @IsString() @MaxLength(200_000) descriptionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) prerequisitesFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) prerequisitesEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'one item per line' }) @OptText(5000) outcomesFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) outcomesEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() coverUrl?: string | null;
+  @ApiPropertyOptional({ enum: ['beginner', 'intermediate', 'advanced'], nullable: true })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @IsIn(['beginner', 'intermediate', 'advanced'])
+  level?: string | null;
   @ApiPropertyOptional({ enum: ['fa', 'en'] }) @IsOptional() @IsIn(['fa', 'en']) contentLang?: 'fa' | 'en';
   @ApiPropertyOptional({ type: String, description: 'Rials; courses.manage only' }) @IsOptional() @Money() price?: bigint;
   @ApiPropertyOptional({ type: String, nullable: true, description: 'struck-through old price' }) @IsOptional() @Money() listPrice?: bigint | null;
@@ -35,25 +57,37 @@ export class CourseDto {
 export class LessonItem {
   @ApiPropertyOptional({ type: String }) @IsOptional() @BigIntField() id?: bigint;
   @ApiProperty() @Text(2, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionEn?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isFreePreview?: boolean;
 }
 export class SectionItem {
   @ApiPropertyOptional({ type: String }) @IsOptional() @BigIntField() id?: bigint;
   @ApiProperty() @Text(2, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
   @ApiProperty({ type: [LessonItem] }) @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => LessonItem) lessons: LessonItem[];
 }
 export class CurriculumDto {
-  @ApiProperty({ type: [SectionItem], description: 'whole curriculum in order; items with id are kept, missing ones deleted' }) @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => SectionItem) sections: SectionItem[];
+  @ApiProperty({ type: [SectionItem], description: 'whole curriculum in order; items with id are kept, missing ones deleted' })
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => SectionItem)
+  sections: SectionItem[];
 }
 
 export class InstructorItem {
   @ApiProperty({ type: String }) @BigIntField() speakerId: bigint;
   @ApiPropertyOptional({ description: 'may edit content & upload videos' }) @IsOptional() @IsBoolean() canEdit?: boolean;
-  @ApiPropertyOptional({ nullable: true, description: '% of each sale paid to this instructor' }) @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(0) @Max(100) revenueSharePercent?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: '% of each sale paid to this instructor' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  revenueSharePercent?: number | null;
 }
 export class InstructorsDto {
   @ApiProperty({ type: [InstructorItem] }) @IsArray() @ArrayMaxSize(20) @ValidateNested({ each: true }) @Type(() => InstructorItem) items: InstructorItem[];
@@ -66,7 +100,7 @@ export class AttachmentDto {
 
 export class ReviewDto {
   @ApiProperty({ enum: ['approve', 'request_changes'] }) @IsIn(['approve', 'request_changes']) decision: 'approve' | 'request_changes';
-  @ApiPropertyOptional({ description: 'required when requesting changes' }) @OptText(5000) note?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'required when requesting changes' }) @OptText(5000) note?: string | null;
 }
 
 export class CoursesQuery extends PageQuery {
@@ -83,36 +117,55 @@ export class EnrollDto {
 }
 export class ProgressDto {
   @ApiProperty({ description: 'current player position, seconds' }) @Type(() => Number) @IsInt() @Min(0) @Max(100_000) positionSeconds: number;
-  @ApiPropertyOptional({ description: 'seconds actually played since the last report (the server caps it by wall-clock time)' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(3600) watchedDelta?: number;
+  @ApiPropertyOptional({ description: 'seconds actually played since the last report (the server caps it by wall-clock time)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(3600)
+  watchedDelta?: number;
 }
 
 // ───────── exams ─────────
 export class ExamDto {
   @ApiProperty() @Text(3, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) instructionsFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) instructionsEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) instructionsFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) instructionsEn?: string | null;
   @ApiPropertyOptional({ description: '% to pass' }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) passingScore?: number;
-  @ApiPropertyOptional({ nullable: true }) @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(1) @Max(600) timeLimitMinutes?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(1) @Max(600) timeLimitMinutes?:
+    number | null;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(20) maxAttempts?: number;
-  @ApiPropertyOptional({ nullable: true, description: 'random subset size; empty = all questions' }) @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(1) questionsPerAttempt?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'random subset size; empty = all questions' })
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  questionsPerAttempt?: number | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() shuffleOptions?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
 }
 export class OptionItem {
   @ApiPropertyOptional({ type: String, description: 'existing option (needed once the question has answers)' }) @IsOptional() @BigIntField() id?: bigint;
   @ApiProperty() @Text(1, 2000) bodyFa: string;
-  @ApiPropertyOptional() @OptText(2000) bodyEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(2000) bodyEn?: string | null;
   @ApiProperty() @IsBoolean() isCorrect: boolean;
 }
 export class QuestionDto {
   @ApiProperty() @Text(3, 5000) bodyFa: string;
-  @ApiPropertyOptional() @OptText(5000) bodyEn?: string | null;
-  @ApiPropertyOptional({ description: 'shown after submit' }) @OptText(5000) explanationFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) explanationEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() imageUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) bodyEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'shown after submit' }) @OptText(5000) explanationFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) explanationEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() imageUrl?: string | null;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) points?: number;
-  @ApiProperty({ type: [OptionItem], description: '2–10 options, exactly one with isCorrect=true' }) @IsArray() @ArrayMinSize(2) @ArrayMaxSize(10) @ValidateNested({ each: true }) @Type(() => OptionItem) options: OptionItem[];
+  @ApiProperty({ type: [OptionItem], description: '2–10 options, exactly one with isCorrect=true' })
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => OptionItem)
+  options: OptionItem[];
 }
 export class AnswerItem {
   @ApiProperty({ type: String }) @BigIntField() questionId: bigint;

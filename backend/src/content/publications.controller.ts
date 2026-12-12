@@ -21,11 +21,20 @@ class PublicationDto {
   @ApiProperty({ enum: ['magazine', 'podcast'] }) @IsIn(['magazine', 'podcast']) pubType: 'magazine' | 'podcast';
   @ApiPropertyOptional() @OptSlug() slug?: string;
   @ApiProperty() @Text(2, 200) nameFa: string;
-  @ApiPropertyOptional() @OptText(200) nameEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() coverUrl?: string | null;
-  @ApiPropertyOptional({ example: { castbox: 'https://…', telegram: 'https://t.me/…' }, description: `keys: ${LINK_KEYS.join(', ')}` }) @IsOptional() @IsObject() externalLinks?: Record<string, string> | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(200) nameEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() coverUrl?: string | null;
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    nullable: true,
+    example: { castbox: 'https://…', telegram: 'https://t.me/…' },
+    description: `keys: ${LINK_KEYS.join(', ')}`,
+  })
+  @IsOptional()
+  @IsObject()
+  externalLinks?: Record<string, string> | null;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) sortOrder?: number;
 }
 class IssueDto {
@@ -33,13 +42,13 @@ class IssueDto {
   @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(100000) issueNumber: number;
   @ApiPropertyOptional() @OptSlug() slug?: string;
   @ApiProperty() @Text(2, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() coverUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() coverUrl?: string | null;
   @ApiProperty({ description: 'from POST /admin/uploads/pdf' }) @ReqUrl() pdfUrl: string;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageCount?: number | null;
-  @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() publishedAt?: Date | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) pageCount?: number | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() publishedAt?: Date | null;
   @ApiPropertyOptional({ enum: STATUS }) @IsOptional() @IsIn(STATUS) status?: 'draft' | 'published';
 }
 class EpisodeDto {
@@ -48,14 +57,14 @@ class EpisodeDto {
   @ApiPropertyOptional({ description: 'ویژه‌نامه' }) @IsOptional() @IsBoolean() isSpecial?: boolean;
   @ApiPropertyOptional() @OptSlug() slug?: string;
   @ApiProperty() @Text(2, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() coverUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() coverUrl?: string | null;
   @ApiProperty({ description: 'from POST /admin/uploads/audio' }) @ReqUrl() audioUrl: string;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) durationSeconds?: number | null;
-  @ApiPropertyOptional() @OptText(500) guests?: string | null;
-  @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() publishedAt?: Date | null;
+  @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) durationSeconds?: number | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(500) guests?: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() publishedAt?: Date | null;
   @ApiPropertyOptional({ enum: STATUS }) @IsOptional() @IsIn(STATUS) status?: 'draft' | 'published';
 }
 
@@ -92,7 +101,11 @@ export class PublicPublicationsController {
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       include: { _count: { select: { publicationIssues: { where: live() }, podcastEpisodes: { where: live() } } } },
     });
-    return rows.map(({ _count, externalLinks, ...p }) => ({ ...p, externalLinks: parseLinks(externalLinks), itemCount: p.pubType === 'magazine' ? _count.publicationIssues : _count.podcastEpisodes }));
+    return rows.map(({ _count, externalLinks, ...p }) => ({
+      ...p,
+      externalLinks: parseLinks(externalLinks),
+      itemCount: p.pubType === 'magazine' ? _count.publicationIssues : _count.podcastEpisodes,
+    }));
   }
 
   @Get('publications/:slug') async one(@Param('slug') slug: string) {
@@ -109,15 +122,24 @@ export class PublicPublicationsController {
     const i = await this.prisma.publicationIssue.findFirst({ where: { slug, ...live() }, include: { publication: { select: { slug: true, nameFa: true, nameEn: true } } } });
     if (!i) throw notFound('issue_not_found', 'شماره پیدا نشد');
     const [prev, next] = await Promise.all([
-      this.prisma.publicationIssue.findFirst({ where: { publicationId: i.publicationId, issueNumber: { lt: i.issueNumber }, ...live() }, orderBy: { issueNumber: 'desc' }, select: { slug: true, issueNumber: true, titleFa: true } }),
-      this.prisma.publicationIssue.findFirst({ where: { publicationId: i.publicationId, issueNumber: { gt: i.issueNumber }, ...live() }, orderBy: { issueNumber: 'asc' }, select: { slug: true, issueNumber: true, titleFa: true } }),
+      this.prisma.publicationIssue.findFirst({
+        where: { publicationId: i.publicationId, issueNumber: { lt: i.issueNumber }, ...live() },
+        orderBy: { issueNumber: 'desc' },
+        select: { slug: true, issueNumber: true, titleFa: true },
+      }),
+      this.prisma.publicationIssue.findFirst({
+        where: { publicationId: i.publicationId, issueNumber: { gt: i.issueNumber }, ...live() },
+        orderBy: { issueNumber: 'asc' },
+        select: { slug: true, issueNumber: true, titleFa: true },
+      }),
     ]);
     return { ...i, prev, next };
   }
 
   /** Counts the download, then redirects to the PDF. Link the download button here, not to pdf_url. */
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @Get('issues/:slug/download') async download(@Param('slug') slug: string, @Res() res: Response) {
+  @Get('issues/:slug/download')
+  async download(@Param('slug') slug: string, @Res() res: Response) {
     const i = await this.prisma.publicationIssue.findFirst({ where: { slug, ...live() }, select: { id: true, pdfUrl: true } });
     if (!i) throw notFound('issue_not_found', 'شماره پیدا نشد');
     await this.prisma.publicationIssue.update({ where: { id: i.id }, data: { downloadCount: { increment: 1 } } });
@@ -125,14 +147,19 @@ export class PublicPublicationsController {
   }
 
   @Get('episodes/:slug') async episode(@Param('slug') slug: string) {
-    const e = await this.prisma.podcastEpisode.findFirst({ where: { slug, ...live() }, include: { publication: { select: { slug: true, nameFa: true, nameEn: true, externalLinks: true } } } });
+    const e = await this.prisma.podcastEpisode.findFirst({
+      where: { slug, ...live() },
+      include: { publication: { select: { slug: true, nameFa: true, nameEn: true, externalLinks: true } } },
+    });
     if (!e) throw notFound('episode_not_found', 'قسمت پیدا نشد');
     return { ...e, publication: { ...e.publication, externalLinks: parseLinks(e.publication.externalLinks) } };
   }
 
   /** The player calls this once when playback starts. */
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @Post('episodes/:slug/play') @HttpCode(200) async play(@Param('slug') slug: string) {
+  @Post('episodes/:slug/play')
+  @HttpCode(200)
+  async play(@Param('slug') slug: string) {
     const r = await this.prisma.podcastEpisode.updateMany({ where: { slug, ...live() }, data: { playCount: { increment: 1 } } });
     if (!r.count) throw notFound('episode_not_found', 'قسمت پیدا نشد');
     return { ok: true };
@@ -143,7 +170,10 @@ export class PublicPublicationsController {
 @RequirePermission('content.manage')
 @Controller('admin')
 export class AdminPublicationsController {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   private slugFor<T extends { slug?: string }>(d: T, base: string, model: 'publication' | 'publicationIssue' | 'podcastEpisode') {
     if (d.slug) return Promise.resolve(d.slug);
@@ -152,11 +182,16 @@ export class AdminPublicationsController {
   }
 
   @Get('publications') async list() {
-    const rows = await this.prisma.publication.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { _count: { select: { publicationIssues: true, podcastEpisodes: true } } } });
+    const rows = await this.prisma.publication.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      include: { _count: { select: { publicationIssues: true, podcastEpisodes: true } } },
+    });
     return rows.map((p) => ({ ...p, externalLinks: parseLinks(p.externalLinks) }));
   }
   @Post('publications') async create(@CurrentUser() me: AuthUser, @Body() d: PublicationDto) {
-    const p = await this.prisma.publication.create({ data: { ...d, slug: await this.slugFor(d, d.nameEn || d.nameFa, 'publication'), externalLinks: cleanLinks(d.externalLinks) } });
+    const p = await this.prisma.publication.create({
+      data: { ...d, slug: await this.slugFor(d, d.nameEn || d.nameFa, 'publication'), externalLinks: cleanLinks(d.externalLinks) },
+    });
     await this.audit.log({ actorId: me.id, action: 'publication.create', entityType: 'publications', entityId: p.id });
     return { ...p, externalLinks: parseLinks(p.externalLinks) };
   }
@@ -164,14 +199,18 @@ export class AdminPublicationsController {
     const cur = await this.prisma.publication.findUnique({ where: { id }, include: { _count: { select: { publicationIssues: true, podcastEpisodes: true } } } });
     if (!cur) throw notFound();
     if (d.pubType !== cur.pubType && (cur._count.publicationIssues || cur._count.podcastEpisodes)) throw badRequest('publication_in_use', 'نشریه محتوا دارد؛ نوعش عوض نمی‌شود');
-    const p = await this.prisma.publication.update({ where: { id }, data: { ...d, slug: d.slug ?? cur.slug, externalLinks: d.externalLinks === undefined ? undefined : cleanLinks(d.externalLinks) } });
+    const p = await this.prisma.publication.update({
+      where: { id },
+      data: { ...d, slug: d.slug ?? cur.slug, externalLinks: d.externalLinks === undefined ? undefined : cleanLinks(d.externalLinks) },
+    });
     await this.audit.log({ actorId: me.id, action: 'publication.update', entityType: 'publications', entityId: id });
     return { ...p, externalLinks: parseLinks(p.externalLinks) };
   }
   @Delete('publications/:id') async remove(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
     const cur = await this.prisma.publication.findUnique({ where: { id }, include: { _count: { select: { publicationIssues: true, podcastEpisodes: true } } } });
     if (!cur) throw notFound();
-    if (cur._count.publicationIssues || cur._count.podcastEpisodes) throw badRequest('publication_in_use', cur.pubType === 'magazine' ? 'اول شماره‌های این نشریه را حذف کنید' : 'اول قسمت‌های این پادکست را حذف کنید');
+    if (cur._count.publicationIssues || cur._count.podcastEpisodes)
+      throw badRequest('publication_in_use', cur.pubType === 'magazine' ? 'اول شماره‌های این نشریه را حذف کنید' : 'اول قسمت‌های این پادکست را حذف کنید');
     await this.prisma.publication.delete({ where: { id } });
     await this.audit.log({ actorId: me.id, action: 'publication.delete', entityType: 'publications', entityId: id });
     return { ok: true };
@@ -186,7 +225,10 @@ export class AdminPublicationsController {
 
   private async numberFree(kind: 'issue' | 'episode', publicationId: bigint, n: number, except?: bigint) {
     const where = { publicationId, ...(except ? { NOT: { id: except } } : {}) };
-    const taken = kind === 'issue' ? await this.prisma.publicationIssue.findFirst({ where: { ...where, issueNumber: n }, select: { id: true } }) : await this.prisma.podcastEpisode.findFirst({ where: { ...where, episodeNumber: n }, select: { id: true } });
+    const taken =
+      kind === 'issue'
+        ? await this.prisma.publicationIssue.findFirst({ where: { ...where, issueNumber: n }, select: { id: true } })
+        : await this.prisma.podcastEpisode.findFirst({ where: { ...where, episodeNumber: n }, select: { id: true } });
     if (taken) throw conflict('number_taken', kind === 'issue' ? `شمارهٔ ${n.toLocaleString('fa-IR')} قبلاً ثبت شده` : `قسمت ${n.toLocaleString('fa-IR')} قبلاً ثبت شده`);
   }
 
@@ -198,7 +240,12 @@ export class AdminPublicationsController {
     await this.numberFree('issue', d.publicationId, d.issueNumber);
     const status = d.status ?? 'draft';
     const i = await this.prisma.publicationIssue.create({
-      data: { ...d, status, slug: await this.slugFor(d, `${p.nameEn || p.nameFa} ${d.issueNumber}`, 'publicationIssue'), publishedAt: d.publishedAt ?? (status === 'published' ? today() : null) },
+      data: {
+        ...d,
+        status,
+        slug: await this.slugFor(d, `${p.nameEn || p.nameFa} ${d.issueNumber}`, 'publicationIssue'),
+        publishedAt: d.publishedAt ?? (status === 'published' ? today() : null),
+      },
     });
     await this.audit.log({ actorId: me.id, action: 'issue.create', entityType: 'publication_issues', entityId: i.id, details: { status } });
     return i;
@@ -209,7 +256,10 @@ export class AdminPublicationsController {
     if (d.publicationId !== cur.publicationId) await this.pubOfType(d.publicationId, 'magazine');
     await this.numberFree('issue', d.publicationId, d.issueNumber, id);
     const status = d.status ?? cur.status;
-    const i = await this.prisma.publicationIssue.update({ where: { id }, data: { ...d, status, slug: d.slug ?? cur.slug, publishedAt: d.publishedAt ?? cur.publishedAt ?? (status === 'published' ? today() : null) } });
+    const i = await this.prisma.publicationIssue.update({
+      where: { id },
+      data: { ...d, status, slug: d.slug ?? cur.slug, publishedAt: d.publishedAt ?? cur.publishedAt ?? (status === 'published' ? today() : null) },
+    });
     if (status !== cur.status) await this.audit.log({ actorId: me.id, action: `issue.${status}`, entityType: 'publication_issues', entityId: id });
     return i;
   }
@@ -227,7 +277,12 @@ export class AdminPublicationsController {
     await this.numberFree('episode', d.publicationId, d.episodeNumber);
     const status = d.status ?? 'draft';
     const e = await this.prisma.podcastEpisode.create({
-      data: { ...d, status, slug: await this.slugFor(d, `${p.nameEn || p.nameFa} ${d.episodeNumber}`, 'podcastEpisode'), publishedAt: d.publishedAt ?? (status === 'published' ? today() : null) },
+      data: {
+        ...d,
+        status,
+        slug: await this.slugFor(d, `${p.nameEn || p.nameFa} ${d.episodeNumber}`, 'podcastEpisode'),
+        publishedAt: d.publishedAt ?? (status === 'published' ? today() : null),
+      },
     });
     await this.audit.log({ actorId: me.id, action: 'episode.create', entityType: 'podcast_episodes', entityId: e.id, details: { status } });
     return e;
@@ -238,7 +293,10 @@ export class AdminPublicationsController {
     if (d.publicationId !== cur.publicationId) await this.pubOfType(d.publicationId, 'podcast');
     await this.numberFree('episode', d.publicationId, d.episodeNumber, id);
     const status = d.status ?? cur.status;
-    const e = await this.prisma.podcastEpisode.update({ where: { id }, data: { ...d, status, slug: d.slug ?? cur.slug, publishedAt: d.publishedAt ?? cur.publishedAt ?? (status === 'published' ? today() : null) } });
+    const e = await this.prisma.podcastEpisode.update({
+      where: { id },
+      data: { ...d, status, slug: d.slug ?? cur.slug, publishedAt: d.publishedAt ?? cur.publishedAt ?? (status === 'published' ? today() : null) },
+    });
     if (status !== cur.status) await this.audit.log({ actorId: me.id, action: `episode.${status}`, entityType: 'podcast_episodes', entityId: id });
     return e;
   }
@@ -248,4 +306,3 @@ export class AdminPublicationsController {
     return { ok: true };
   }
 }
-

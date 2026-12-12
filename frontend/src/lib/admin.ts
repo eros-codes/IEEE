@@ -4,9 +4,26 @@ import type { Me, MembershipStatus } from './types';
 
 /** Mirrors the backend's ADMIN_PERMISSIONS (admin/dashboard.controller.ts): the instructor-only ones open /teach instead. */
 export const ADMIN_PERMS = [
-  'members.view', 'members.review', 'users.manage_roles', 'events.manage', 'events.manage_own', 'events.checkin', 'courses.manage', 'courses.publish',
-  'content.manage', 'elections.manage', 'certificates.issue', 'certificates.revoke', 'payments.view', 'payments.refund', 'payouts.manage', 'discounts.manage',
-  'messages.manage', 'settings.manage', 'security.view', 'security.manage',
+  'members.view',
+  'members.review',
+  'users.manage_roles',
+  'events.manage',
+  'events.manage_own',
+  'events.checkin',
+  'courses.manage',
+  'courses.publish',
+  'content.manage',
+  'elections.manage',
+  'certificates.issue',
+  'certificates.revoke',
+  'payments.view',
+  'payments.refund',
+  'payouts.manage',
+  'discounts.manage',
+  'messages.manage',
+  'settings.manage',
+  'security.view',
+  'security.manage',
 ];
 
 type U = Pick<Me, 'permissions' | 'roles'> | null | undefined;
@@ -60,7 +77,7 @@ export function downloadCsv(name: string, rows: (string | number | null | undefi
     const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const blob = new Blob(['﻿' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${name.replace(/[\\/:*?"<>|]+/g, '').slice(0, 60) || 'export'}.csv`;
@@ -181,17 +198,34 @@ export const AUDIT_LABEL: Record<string, string> = {
   'reference.faculty_majors': 'رشته‌های یک دانشکده رو تغییر داد',
 };
 export const AUDIT_ICON = (action: string): IconName =>
-  action.startsWith('membership') || action.startsWith('user') ? 'users'
-  : action.startsWith('role') || action.startsWith('invite') ? 'shield'
-  : action.startsWith('event') || action.startsWith('registration') || action.startsWith('attendance') || action.startsWith('submission') ? 'ticket'
-  : action.startsWith('course') || action.startsWith('exam') ? 'book'
-  : action.startsWith('certificate') ? 'award'
-  : action.startsWith('payment') || action.startsWith('payout') || action.startsWith('discount') || action.startsWith('enrollment') ? 'card'
-  : action.startsWith('message') ? 'mail'
-  : action.startsWith('settings') || action.startsWith('link') || action.startsWith('reference') ? 'settings'
-  : action.startsWith('security') ? 'lock'
-  : action.startsWith('election') || action.startsWith('candidate') ? 'vote'
-  : action.startsWith('album') ? 'image'
-  : action.startsWith('issue') || action.startsWith('episode') || action.startsWith('publication') ? 'mic'
-  : action.startsWith('team') || action.startsWith('achievement') || action.startsWith('sponsor') || action.startsWith('banner') || action.startsWith('speaker') ? 'layers'
-  : 'newspaper';
+  action.startsWith('membership') || action.startsWith('user')
+    ? 'users'
+    : action.startsWith('role') || action.startsWith('invite')
+      ? 'shield'
+      : action.startsWith('event') || action.startsWith('registration') || action.startsWith('attendance') || action.startsWith('submission')
+        ? 'ticket'
+        : action.startsWith('course') || action.startsWith('exam')
+          ? 'book'
+          : action.startsWith('certificate')
+            ? 'award'
+            : action.startsWith('payment') || action.startsWith('payout') || action.startsWith('discount') || action.startsWith('enrollment')
+              ? 'card'
+              : action.startsWith('message')
+                ? 'mail'
+                : action.startsWith('settings') || action.startsWith('link') || action.startsWith('reference')
+                  ? 'settings'
+                  : action.startsWith('security')
+                    ? 'lock'
+                    : action.startsWith('election') || action.startsWith('candidate')
+                      ? 'vote'
+                      : action.startsWith('album')
+                        ? 'image'
+                        : action.startsWith('issue') || action.startsWith('episode') || action.startsWith('publication')
+                          ? 'mic'
+                          : action.startsWith('team') ||
+                              action.startsWith('achievement') ||
+                              action.startsWith('sponsor') ||
+                              action.startsWith('banner') ||
+                              action.startsWith('speaker')
+                            ? 'layers'
+                            : 'newspaper';

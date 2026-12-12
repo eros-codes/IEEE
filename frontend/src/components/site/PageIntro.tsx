@@ -28,9 +28,7 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
           <Link href="/">خانه</Link>
         </li>
         {items.map((c, i) => (
-          <li key={i}>
-            {c.href && i < items.length - 1 ? <Link href={c.href}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}
-          </li>
+          <li key={i}>{c.href && i < items.length - 1 ? <Link href={c.href}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}</li>
         ))}
       </ol>
     </nav>

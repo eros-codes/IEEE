@@ -12,13 +12,20 @@
     "npm": ">=10"
   },
   "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors blue,green \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "npm run start:dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
     "build": "npm run build --workspaces --if-present",
     "test:backend": "npm run test:e2e -w backend",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test:ui": "npm test -w e2e --",
-    "test": "npm run test:backend && npm run test:ui"
+    "test": "npm run test:backend && npm run test:ui",
+    "lint": "npm run lint --workspaces --if-present",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "api:contract": "npm run api:contract -w backend && npm run api:types -w frontend",
+    "api:contract:check": "npm run api:contract:check -w backend && npm run api:types:check -w frontend",
+    "test:unit": "npm run test:unit -w backend"
   },
   "overrides": {
     "effect": "^3.22.5",
@@ -30,5 +37,16 @@
     "test-exclude": {
       "minimatch": "^11.0.12"
     }
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^9.39.5",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.75.0"
   }
 }

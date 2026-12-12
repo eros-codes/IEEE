@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { ApiError, api, errorText, upload } from '@/lib/api';
 import { faDigits, toLatinDigits } from '@/lib/fa';
@@ -16,6 +16,7 @@ import { CoursePicker, useCourseParam } from './CoursePicker';
 import { Failed, useTeaching } from './TeachDashboard';
 import t from './teach.module.css';
 import styles from './TeachExam.module.css';
+import { useApi } from '@/lib/query';
 
 let seq = 0;
 const key = () => `o${++seq}`;
@@ -25,24 +26,15 @@ const rate = (q: ExamQuestion) => (q.stats.answered ? Math.round((q.stats.correc
 export function TeachExam() {
   const { data, failed, load } = useTeaching();
   const { course, params, setQuery } = useCourseParam(data?.courses);
-  const [exam, setExam] = useState<AdminExam | null | undefined>(undefined);
-  const [err, setErr] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const picked = params.get('q');
 
-  const fetchExam = useCallback(async (id: string) => {
-    try {
-      setErr(null);
-      setExam(await api<AdminExam | null>(`/admin/courses/${id}/exam`));
-    } catch (e) {
-      setErr(e instanceof ApiError && e.status === 403 ? 'اجازهٔ ویرایش آزمون این دوره رو نداری.' : errorText(e));
-    }
-  }, []);
-  useEffect(() => {
-    if (!course) return;
-    setExam(undefined);
-    void fetchExam(course.id);
-  }, [course, fetchExam]);
+  // null = this course has no exam yet; undefined = loading
+  const examQ = useApi<AdminExam | null>(course ? `/admin/courses/${course.id}/exam` : null, {
+    why: (e) => (e instanceof ApiError && e.status === 403 ? 'اجازهٔ ویرایش آزمون این دوره رو نداری.' : null),
+  });
+  const exam = examQ.data;
+  const err = examQ.failed;
 
   if (failed) return <Failed text={failed} retry={load} />;
   if (!data) return <Loading />;
@@ -57,9 +49,9 @@ export function TeachExam() {
       </>
     );
 
-  const reload = () => fetchExam(course.id);
+  const reload = examQ.reload;
   const qs = exam?.examQuestions ?? [];
-  const current = picked === 'new' ? null : qs.find((q) => q.id === picked) ?? qs[0] ?? null;
+  const current = picked === 'new' ? null : (qs.find((q) => q.id === picked) ?? qs[0] ?? null);
   const pick = (id: string | null) => setQuery({ q: id }, false);
 
   return (
@@ -102,7 +94,8 @@ export function TeachExam() {
           <div className={styles.grid}>
             <aside className={styles.list} aria-label="سؤال‌ها">
               <p className={styles.listHead}>
-                {faDigits(qs.length)} سؤال · هر آزمون {exam.questionsPerAttempt ? `${faDigits(Math.min(exam.questionsPerAttempt, qs.length))} تا تصادفی` : 'همهٔ سؤال‌ها'} · قبولی {faDigits(exam.passingScore)}٪
+                {faDigits(qs.length)} سؤال · هر آزمون {exam.questionsPerAttempt ? `${faDigits(Math.min(exam.questionsPerAttempt, qs.length))} تا تصادفی` : 'همهٔ سؤال‌ها'} · قبولی{' '}
+                {faDigits(exam.passingScore)}٪
               </p>
               {qs.length === 0 ? (
                 <p className={styles.small} style={{ padding: 16 }}>
@@ -234,7 +227,9 @@ function ExamForm({ course, exam, onSaved }: { course: TeachCourse; exam: AdminE
 
   const numField = (k: 'passingScore' | 'timeLimitMinutes' | 'maxAttempts' | 'questionsPerAttempt', label: string, hint?: string) => (
     <Field label={label} hint={hint} error={bad[k]}>
-      {({ id, describedBy, invalid }) => <Input id={id} inputMode="numeric" ltr aria-describedby={describedBy} invalid={invalid} value={f[k]} maxLength={4} onChange={(e) => set(k, e.target.value)} />}
+      {({ id, describedBy, invalid }) => (
+        <Input id={id} inputMode="numeric" ltr aria-describedby={describedBy} invalid={invalid} value={f[k]} maxLength={4} onChange={(e) => set(k, e.target.value)} />
+      )}
     </Field>
   );
   return (
@@ -243,7 +238,9 @@ function ExamForm({ course, exam, onSaved }: { course: TeachCourse; exam: AdminE
         {({ id, invalid }) => <Input id={id} invalid={invalid} value={f.titleFa} maxLength={300} onChange={(e) => set('titleFa', e.target.value)} />}
       </Field>
       <Field label="توضیح قبل از شروع" hint="مثلاً منابع مجاز یا نکته‌های آزمون؛ اختیاری">
-        {({ id, describedBy }) => <Textarea id={id} rows={3} maxLength={5000} aria-describedby={describedBy} value={f.instructionsFa} onChange={(e) => set('instructionsFa', e.target.value)} />}
+        {({ id, describedBy }) => (
+          <Textarea id={id} rows={3} maxLength={5000} aria-describedby={describedBy} value={f.instructionsFa} onChange={(e) => set('instructionsFa', e.target.value)} />
+        )}
       </Field>
       <div className={styles.four}>
         {numField('passingScore', 'نمرهٔ قبولی (٪)')}
@@ -278,7 +275,19 @@ interface Opt {
   isCorrect: boolean;
 }
 
-function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { examId: string; question: ExamQuestion | null; number: number; onSaved: (id: string) => Promise<void>; onDeleted: () => Promise<void> }) {
+function QuestionEditor({
+  examId,
+  question,
+  number,
+  onSaved,
+  onDeleted,
+}: {
+  examId: string;
+  question: ExamQuestion | null;
+  number: number;
+  onSaved: (id: string) => Promise<void>;
+  onDeleted: () => Promise<void>;
+}) {
   const toast = useToast();
   const image = useRef<HTMLInputElement>(null);
   const locked = (question?._count.examAnswers ?? 0) > 0; // answered before: options can be reworded, not added or removed
@@ -287,7 +296,9 @@ function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { exam
   const [points, setPoints] = useState(String(question?.points ?? 1));
   const [img, setImg] = useState<string | null>(question?.imageUrl ?? null);
   const [opts, setOpts] = useState<Opt[]>(() =>
-    question ? question.examOptions.map((o) => ({ key: `e${o.id}`, id: o.id, bodyFa: o.bodyFa, bodyEn: o.bodyEn, isCorrect: o.isCorrect })) : [0, 1, 2, 3].map((i) => ({ key: key(), bodyFa: '', bodyEn: null, isCorrect: i === 0 })),
+    question
+      ? question.examOptions.map((o) => ({ key: `e${o.id}`, id: o.id, bodyFa: o.bodyFa, bodyEn: o.bodyEn, isCorrect: o.isCorrect }))
+      : [0, 1, 2, 3].map((i) => ({ key: key(), bodyFa: '', bodyEn: null, isCorrect: i === 0 })),
   );
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -336,7 +347,9 @@ function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { exam
         points: p,
         options: opts.map((o) => ({ ...(o.id ? { id: o.id } : {}), bodyFa: o.bodyFa.trim(), bodyEn: o.bodyEn, isCorrect: o.isCorrect })),
       };
-      const saved = question ? await api<{ id: string }>(`/admin/questions/${question.id}`, { method: 'PUT', json }) : await api<{ id: string }>(`/admin/exams/${examId}/questions`, { json });
+      const saved = question
+        ? await api<{ id: string }>(`/admin/questions/${question.id}`, { method: 'PUT', json })
+        : await api<{ id: string }>(`/admin/exams/${examId}/questions`, { json });
       setDirty(false);
       toast.ok(question ? 'سؤال ذخیره شد' : 'سؤال اضافه شد');
       await onSaved(saved.id);
@@ -385,7 +398,6 @@ function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { exam
       <div className={styles.imgRow}>
         <div className={styles.imgBox}>
           {img ? (
-            // eslint-disable-next-line @next/next/no-img-element
             <img src={img} alt="تصویر سؤال" />
           ) : (
             <span>
@@ -418,8 +430,20 @@ function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { exam
         )}
         {opts.map((o, i) => (
           <div key={o.key} className={`${styles.opt} ${o.isCorrect ? styles.right : ''}`}>
-            <input type="radio" name="correct" checked={o.isCorrect} aria-label={`گزینهٔ ${faDigits(i + 1)} درسته`} onChange={() => (setOpts((x) => x.map((y) => ({ ...y, isCorrect: y.key === o.key }))), touch())} />
-            <Input value={o.bodyFa} maxLength={2000} aria-label={`متن گزینهٔ ${faDigits(i + 1)}`} placeholder={`گزینهٔ ${faDigits(i + 1)}`} onChange={(e) => (setOpts((x) => x.map((y) => (y.key === o.key ? { ...y, bodyFa: e.target.value } : y))), touch())} />
+            <input
+              type="radio"
+              name="correct"
+              checked={o.isCorrect}
+              aria-label={`گزینهٔ ${faDigits(i + 1)} درسته`}
+              onChange={() => (setOpts((x) => x.map((y) => ({ ...y, isCorrect: y.key === o.key }))), touch())}
+            />
+            <Input
+              value={o.bodyFa}
+              maxLength={2000}
+              aria-label={`متن گزینهٔ ${faDigits(i + 1)}`}
+              placeholder={`گزینهٔ ${faDigits(i + 1)}`}
+              onChange={(e) => (setOpts((x) => x.map((y) => (y.key === o.key ? { ...y, bodyFa: e.target.value } : y))), touch())}
+            />
             {!locked && (
               <button
                 type="button"
@@ -440,7 +464,12 @@ function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { exam
           </div>
         ))}
         {!locked && opts.length < 10 && (
-          <Button variant="secondary" size="sm" className={styles.addOpt} onClick={() => (setOpts((x) => [...x, { key: key(), bodyFa: '', bodyEn: null, isCorrect: false }]), touch())}>
+          <Button
+            variant="secondary"
+            size="sm"
+            className={styles.addOpt}
+            onClick={() => (setOpts((x) => [...x, { key: key(), bodyFa: '', bodyEn: null, isCorrect: false }]), touch())}
+          >
             <Icon name="layers" size={14} />
             افزودن گزینه
           </Button>
@@ -448,7 +477,9 @@ function QuestionEditor({ examId, question, number, onSaved, onDeleted }: { exam
       </fieldset>
 
       <Field label="توضیح جواب" hint="بعد از تحویل آزمون به دانشجو نشون داده می‌شه؛ اختیاری">
-        {({ id, describedBy }) => <Textarea id={id} rows={3} maxLength={5000} aria-describedby={describedBy} value={explain} onChange={(e) => (setExplain(e.target.value), touch())} />}
+        {({ id, describedBy }) => (
+          <Textarea id={id} rows={3} maxLength={5000} aria-describedby={describedBy} value={explain} onChange={(e) => (setExplain(e.target.value), touch())} />
+        )}
       </Field>
       <div className={styles.foot}>
         <FormError>{err}</FormError>

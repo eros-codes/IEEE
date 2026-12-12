@@ -21,12 +21,41 @@ export class SearchController {
     const now = new Date();
     const live = { status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] };
     const [courses, events, posts, issues, episodes, albums] = await Promise.all([
-      this.prisma.course.findMany({ where: { status: 'published', OR: [has('titleFa'), has('titleEn'), has('summaryFa')] }, select: { slug: true, titleFa: true, titleEn: true, coverUrl: true, level: true }, orderBy: { publishedAt: 'desc' }, take: 5 }),
-      this.prisma.event.findMany({ where: { status: 'published', OR: [has('titleFa'), has('titleEn'), has('summaryFa')] }, select: { slug: true, eventType: true, titleFa: true, titleEn: true, coverUrl: true, startsAt: true }, orderBy: { startsAt: 'desc' }, take: 5 }),
-      this.prisma.post.findMany({ where: { AND: [visiblePost(), { OR: [has('titleFa'), has('titleEn'), has('summaryFa')] }] }, select: { slug: true, postType: true, titleFa: true, titleEn: true, coverUrl: true, publishedAt: true }, orderBy: { publishedAt: 'desc' }, take: 5 }),
-      this.prisma.publicationIssue.findMany({ where: { AND: [live, { OR: [has('titleFa'), has('titleEn'), has('descriptionFa'), { publication: { OR: [has('nameFa'), has('nameEn')] } }] }] }, select: { slug: true, issueNumber: true, titleFa: true, titleEn: true, coverUrl: true, publication: { select: { slug: true, nameFa: true } } }, orderBy: { issueNumber: 'desc' }, take: 5 }),
-      this.prisma.podcastEpisode.findMany({ where: { AND: [live, { OR: [has('titleFa'), has('titleEn'), has('guests'), { publication: { OR: [has('nameFa'), has('nameEn')] } }] }] }, select: { slug: true, episodeNumber: true, titleFa: true, titleEn: true, coverUrl: true, publication: { select: { slug: true, nameFa: true } } }, orderBy: { episodeNumber: 'desc' }, take: 5 }),
-      this.prisma.galleryAlbum.findMany({ where: { status: 'published', galleryPhotos: { some: { status: 'ready' } }, OR: [has('titleFa'), has('titleEn')] }, select: { slug: true, titleFa: true, titleEn: true, coverUrl: true, takenAt: true }, take: 5 }),
+      this.prisma.course.findMany({
+        where: { status: 'published', OR: [has('titleFa'), has('titleEn'), has('summaryFa')] },
+        select: { slug: true, titleFa: true, titleEn: true, coverUrl: true, level: true },
+        orderBy: { publishedAt: 'desc' },
+        take: 5,
+      }),
+      this.prisma.event.findMany({
+        where: { status: 'published', OR: [has('titleFa'), has('titleEn'), has('summaryFa')] },
+        select: { slug: true, eventType: true, titleFa: true, titleEn: true, coverUrl: true, startsAt: true },
+        orderBy: { startsAt: 'desc' },
+        take: 5,
+      }),
+      this.prisma.post.findMany({
+        where: { AND: [visiblePost(), { OR: [has('titleFa'), has('titleEn'), has('summaryFa')] }] },
+        select: { slug: true, postType: true, titleFa: true, titleEn: true, coverUrl: true, publishedAt: true },
+        orderBy: { publishedAt: 'desc' },
+        take: 5,
+      }),
+      this.prisma.publicationIssue.findMany({
+        where: { AND: [live, { OR: [has('titleFa'), has('titleEn'), has('descriptionFa'), { publication: { OR: [has('nameFa'), has('nameEn')] } }] }] },
+        select: { slug: true, issueNumber: true, titleFa: true, titleEn: true, coverUrl: true, publication: { select: { slug: true, nameFa: true } } },
+        orderBy: { issueNumber: 'desc' },
+        take: 5,
+      }),
+      this.prisma.podcastEpisode.findMany({
+        where: { AND: [live, { OR: [has('titleFa'), has('titleEn'), has('guests'), { publication: { OR: [has('nameFa'), has('nameEn')] } }] }] },
+        select: { slug: true, episodeNumber: true, titleFa: true, titleEn: true, coverUrl: true, publication: { select: { slug: true, nameFa: true } } },
+        orderBy: { episodeNumber: 'desc' },
+        take: 5,
+      }),
+      this.prisma.galleryAlbum.findMany({
+        where: { status: 'published', galleryPhotos: { some: { status: 'ready' } }, OR: [has('titleFa'), has('titleEn')] },
+        select: { slug: true, titleFa: true, titleEn: true, coverUrl: true, takenAt: true },
+        take: 5,
+      }),
     ]);
     return { q, courses, events, posts, issues, episodes, albums };
   }

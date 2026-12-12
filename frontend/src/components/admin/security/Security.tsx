@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { AUDIT_ICON, AUDIT_LABEL, has } from '@/lib/admin';
@@ -19,6 +19,8 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateField, textToDay } from '../fields';
 import styles from './Security.module.css';
+import { useSetQuery } from '@/lib/hooks';
+import { useAll, useApi } from '@/lib/query';
 
 const EVENT: Record<string, [string, Tone]> = {
   login_failed: ['رمز اشتباه', 'copper'],
@@ -36,7 +38,6 @@ const EVENT: Record<string, [string, Tone]> = {
   password_changed: ['تغییر رمز', 'muted'],
   password_reset: ['بازیابی رمز', 'muted'],
 };
-const label = (t: string) => EVENT[t]?.[0] ?? t;
 
 /** «امنیت و گزارش‌ها»: failed logins and lockouts, and the activity log of the panel. */
 export function SecurityPage() {
@@ -98,36 +99,20 @@ function SecurityLog({ canUnlock }: { canUnlock: boolean }) {
   const ip = params.get('ip') ?? '';
   const target = params.get('target') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const [sum, setSum] = useState<Summary | null>(null);
-  const [data, setData] = useState<Paged<SecEvent> | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [ipText, setIpText] = useState(ip);
   const [targetText, setTargetText] = useState(target);
   const [unlock, setUnlock] = useState<{ target?: string; ip?: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '30' });
-      if (type) s.set('type', type);
-      if (ip) s.set('ip', ip);
-      if (target) s.set('target', target);
-      const [x, y] = await Promise.all([api<Summary>('/admin/security/summary'), api<Paged<SecEvent>>(`/admin/security/events?${s}`)]);
-      setSum(x);
-      setData(y);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page, type, ip, target]);
-  useEffect(() => void load(), [load]);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '30' });
+  if (type) s.set('type', type);
+  if (ip) s.set('ip', ip);
+  if (target) s.set('target', target);
+  const sumQ = useApi<Summary>('/admin/security/summary');
+  const eventsQ = useApi<Paged<SecEvent>>(`/admin/security/events?${s}`, { keep: true });
+  const { failed, reload: load } = useAll(sumQ, eventsQ);
+  const sum = sumQ.data;
+  const data = eventsQ.data;
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
     if (p > 1) s.set('page', String(p));
@@ -141,7 +126,12 @@ function SecurityLog({ canUnlock }: { canUnlock: boolean }) {
     { label: 'تلاش ناموفق ورود', value: n('login_failed') + n('otp_failed'), note: `${faDigits(n('login_success'))} ورود موفق`, icon: 'lock' as const },
     { label: 'حساب قفل‌شده', value: n('account_locked'), note: `${faDigits(sum.lockedAccounts.length)} هنوز قفل`, icon: 'user' as const },
     { label: 'IP مسدودشده', value: n('ip_blocked'), note: `${faDigits(sum.topFailingIps.length)} IP با خطا`, icon: 'globe' as const },
-    { label: 'درخواست مشکوک', value: n('csrf_failed') + n('origin_blocked') + n('refresh_invalid') + n('forbidden') + n('admin_ip_blocked'), note: 'CSRF، مبدأ، توکن، دسترسی', icon: 'shield' as const },
+    {
+      label: 'درخواست مشکوک',
+      value: n('csrf_failed') + n('origin_blocked') + n('refresh_invalid') + n('forbidden') + n('admin_ip_blocked'),
+      note: 'CSRF، مبدأ، توکن، دسترسی',
+      icon: 'shield' as const,
+    },
   ];
   return (
     <>
@@ -235,12 +225,8 @@ function SecurityLog({ canUnlock }: { canUnlock: boolean }) {
               </Select>
             )}
           </Field>
-          <Field label="موبایل یا ایمیل">
-            {({ id }) => <Input id={id} ltr value={targetText} maxLength={255} onChange={(e) => setTargetText(e.target.value)} />}
-          </Field>
-          <Field label="IP">
-            {({ id }) => <Input id={id} ltr value={ipText} maxLength={45} onChange={(e) => setIpText(e.target.value)} />}
-          </Field>
+          <Field label="موبایل یا ایمیل">{({ id }) => <Input id={id} ltr value={targetText} maxLength={255} onChange={(e) => setTargetText(e.target.value)} />}</Field>
+          <Field label="IP">{({ id }) => <Input id={id} ltr value={ipText} maxLength={45} onChange={(e) => setIpText(e.target.value)} />}</Field>
           <div className={styles.filterBtns}>
             <Button type="submit" size="sm" variant="secondary">
               <Icon name="search" size={15} />
@@ -326,7 +312,17 @@ function SecurityLog({ canUnlock }: { canUnlock: boolean }) {
   }
 }
 
-function UnlockDialog({ value, busy, onClose, onConfirm }: { value: { target?: string; ip?: string }; busy: boolean; onClose: () => void; onConfirm: (v: { target?: string; ip?: string }) => void }) {
+function UnlockDialog({
+  value,
+  busy,
+  onClose,
+  onConfirm,
+}: {
+  value: { target?: string; ip?: string };
+  busy: boolean;
+  onClose: () => void;
+  onConfirm: (v: { target?: string; ip?: string }) => void;
+}) {
   const fixed = !!(value.target || value.ip);
   const [target, setTarget] = useState(value.target ?? '');
   const [ip, setIp] = useState(value.ip ?? '');
@@ -362,9 +358,7 @@ function UnlockDialog({ value, busy, onClose, onConfirm }: { value: { target?: s
         </p>
       ) : (
         <>
-          <Field label="موبایل یا ایمیل">
-            {({ id }) => <Input id={id} ltr value={target} maxLength={255} onChange={(e) => (setTarget(e.target.value), setErr(null))} />}
-          </Field>
+          <Field label="موبایل یا ایمیل">{({ id }) => <Input id={id} ltr value={target} maxLength={255} onChange={(e) => (setTarget(e.target.value), setErr(null))} />}</Field>
           <Field label="IP" hint="اختیاری؛ برای رفع مسدودی یک IP">
             {({ id, describedBy }) => <Input id={id} ltr value={ip} maxLength={45} aria-describedby={describedBy} onChange={(e) => (setIp(e.target.value), setErr(null))} />}
           </Field>
@@ -428,39 +422,19 @@ function AuditLog() {
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   const page = Math.max(1, Number(params.get('page')) || 1);
-  const [facets, setFacets] = useState<Facets | null>(null);
-  const [data, setData] = useState<Paged<AuditRow> | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [fromText, setFromText] = useState('');
   const [toText, setToText] = useState('');
   const [dateErr, setDateErr] = useState<string | null>(null);
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '30' });
-      if (action) s.set('action', action);
-      if (actor) s.set('actorId', actor);
-      if (entity) s.set('entityType', entity);
-      // a day in Tehran: from its 00:00 (+03:30) up to the next day's
-      if (from) s.set('from', `${from}T00:00:00+03:30`);
-      if (to) s.set('to', new Date(Date.parse(`${to}T00:00:00+03:30`) + 86_400_000).toISOString());
-      setData(await api<Paged<AuditRow>>(`/admin/audit-logs?${s}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page, action, actor, entity, from, to]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => {
-    api<Facets>('/admin/audit-logs/facets').then(setFacets, () => undefined);
-  }, []);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '30' });
+  if (action) s.set('action', action);
+  if (actor) s.set('actorId', actor);
+  if (entity) s.set('entityType', entity);
+  // a day in Tehran: from its 00:00 (+03:30) up to the next day's
+  if (from) s.set('from', `${from}T00:00:00+03:30`);
+  if (to) s.set('to', new Date(Date.parse(`${to}T00:00:00+03:30`) + 86_400_000).toISOString());
+  const { data, failed, reload: load } = useApi<Paged<AuditRow>>(`/admin/audit-logs?${s}`, { keep: true });
+  const facets = useApi<Facets>('/admin/audit-logs/facets').data ?? null; // the filter choices; optional
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
     if (p > 1) s.set('page', String(p));

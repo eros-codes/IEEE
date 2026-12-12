@@ -22,15 +22,15 @@ const MAX_FILES = 30;
 class AlbumDto {
   @ApiPropertyOptional() @OptSlug() slug?: string;
   @ApiProperty() @Text(2, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
   @ApiPropertyOptional({ type: String, nullable: true, description: 'events.id (phase 3)' }) @IsOptional() @BigIntField() eventId?: bigint | null;
-  @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() takenAt?: Date | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() takenAt?: Date | null;
   @ApiPropertyOptional({ enum: ['draft', 'published'] }) @IsOptional() @IsIn(['draft', 'published']) status?: 'draft' | 'published';
   @ApiPropertyOptional({ type: String, nullable: true, description: 'a photo of this album to use as cover' }) @IsOptional() @BigIntField() coverPhotoId?: bigint | null;
 }
 class PhotoDto {
-  @ApiPropertyOptional() @OptText(300) captionFa?: string | null;
-  @ApiPropertyOptional() @OptText(300) captionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) captionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) captionEn?: string | null;
 }
 class ReorderDto {
   @ApiProperty({ type: [String], description: 'photo ids in the new order' }) @IsArray() @ArrayMaxSize(2000) photoIds: string[];
@@ -48,20 +48,45 @@ export class PublicGalleryController {
     const where = { status: 'published', galleryPhotos: { some: READY } };
     const [rows, total] = await Promise.all([
       this.prisma.galleryAlbum.findMany({
-        where, orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }], ...pageArgs(q),
-        select: { id: true, slug: true, titleFa: true, titleEn: true, coverUrl: true, takenAt: true, eventId: true, event: { select: { slug: true, titleFa: true, status: true } }, _count: { select: { galleryPhotos: { where: READY } } }, galleryPhotos: { where: READY, orderBy: { sortOrder: 'asc' }, take: 1, select: { urlThumb: true } } },
+        where,
+        orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+        ...pageArgs(q),
+        select: {
+          id: true,
+          slug: true,
+          titleFa: true,
+          titleEn: true,
+          coverUrl: true,
+          takenAt: true,
+          eventId: true,
+          event: { select: { slug: true, titleFa: true, status: true } },
+          _count: { select: { galleryPhotos: { where: READY } } },
+          galleryPhotos: { where: READY, orderBy: { sortOrder: 'asc' }, take: 1, select: { urlThumb: true } },
+        },
       }),
       this.prisma.galleryAlbum.count({ where }),
     ]);
     // no cover chosen → first photo
-    const items = rows.map(({ _count, galleryPhotos, event, ...a }) => ({ ...a, event: event && event.status !== 'draft' ? { slug: event.slug, titleFa: event.titleFa } : null, coverUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null, photoCount: _count.galleryPhotos }));
+    const items = rows.map(({ _count, galleryPhotos, event, ...a }) => ({
+      ...a,
+      event: event && event.status !== 'draft' ? { slug: event.slug, titleFa: event.titleFa } : null,
+      coverUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null,
+      photoCount: _count.galleryPhotos,
+    }));
     return paged(items, total, q);
   }
 
   @Get('albums/:slug') async album(@Param('slug') slug: string) {
     const a = await this.prisma.galleryAlbum.findFirst({
       where: { slug, status: 'published' },
-      include: { event: { select: { slug: true, titleFa: true, status: true } }, galleryPhotos: { where: READY, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, urlOriginal: true, urlMedium: true, urlThumb: true, width: true, height: true, captionFa: true, captionEn: true } } },
+      include: {
+        event: { select: { slug: true, titleFa: true, status: true } },
+        galleryPhotos: {
+          where: READY,
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+          select: { id: true, urlOriginal: true, urlMedium: true, urlThumb: true, width: true, height: true, captionFa: true, captionEn: true },
+        },
+      },
     });
     if (!a) throw notFound('album_not_found', 'آلبوم پیدا نشد');
     const { galleryPhotos, event, ...rest } = a;
@@ -75,20 +100,49 @@ export class PublicGalleryController {
 @RequirePermission('content.manage')
 @Controller('admin/gallery')
 export class AdminGalleryController {
-  constructor(private prisma: PrismaService, private gallery: GalleryService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private gallery: GalleryService,
+    private audit: AuditService,
+  ) {}
 
   @Get('albums') async albums(@Query() q: PageQuery) {
     const where = q.q ? { titleFa: { contains: q.q } } : {};
     const [rows, total] = await Promise.all([
-      this.prisma.galleryAlbum.findMany({ where, orderBy: { createdAt: 'desc' }, ...pageArgs(q), include: { _count: { select: { galleryPhotos: true } }, event: { select: { id: true, titleFa: true } }, galleryPhotos: { where: READY, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 1, select: { urlThumb: true } } } }),
+      this.prisma.galleryAlbum.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        include: {
+          _count: { select: { galleryPhotos: true } },
+          event: { select: { id: true, titleFa: true } },
+          galleryPhotos: { where: READY, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: 1, select: { urlThumb: true } },
+        },
+      }),
       this.prisma.galleryAlbum.count({ where }),
     ]);
-    const processing = await this.prisma.galleryPhoto.groupBy({ by: ['albumId', 'status'], where: { albumId: { in: rows.map((r) => r.id) }, status: { not: 'ready' } }, _count: { _all: true } });
-    return paged(rows.map(({ _count, galleryPhotos, ...a }) => ({ ...a, thumbUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null, photoCount: _count.galleryPhotos, notReady: Object.fromEntries(processing.filter((p) => p.albumId === a.id).map((p) => [p.status, p._count._all])) })), total, q);
+    const processing = await this.prisma.galleryPhoto.groupBy({
+      by: ['albumId', 'status'],
+      where: { albumId: { in: rows.map((r) => r.id) }, status: { not: 'ready' } },
+      _count: { _all: true },
+    });
+    return paged(
+      rows.map(({ _count, galleryPhotos, ...a }) => ({
+        ...a,
+        thumbUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null,
+        photoCount: _count.galleryPhotos,
+        notReady: Object.fromEntries(processing.filter((p) => p.albumId === a.id).map((p) => [p.status, p._count._all])),
+      })),
+      total,
+      q,
+    );
   }
 
   @Get('albums/:id') async album(@Param('id', ParseBigIntPipe) id: bigint) {
-    const a = await this.prisma.galleryAlbum.findUnique({ where: { id }, include: { event: { select: { id: true, titleFa: true } }, galleryPhotos: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } } });
+    const a = await this.prisma.galleryAlbum.findUnique({
+      where: { id },
+      include: { event: { select: { id: true, titleFa: true } }, galleryPhotos: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+    });
     if (!a) throw notFound();
     const { galleryPhotos, ...rest } = a;
     return { ...rest, photos: galleryPhotos };
@@ -106,7 +160,9 @@ export class AdminGalleryController {
   @Post('albums') async create(@CurrentUser() me: AuthUser, @Body() d: AlbumDto) {
     if (d.coverPhotoId) throw badRequest('bad_cover', 'کاور را بعد از آپلود عکس‌ها انتخاب کنید');
     const slug = d.slug ?? (await uniqueSlug(d.titleEn || d.titleFa, async (s) => !!(await this.prisma.galleryAlbum.findUnique({ where: { slug: s } })), 'album'));
-    const a = await this.prisma.galleryAlbum.create({ data: { slug, titleFa: d.titleFa, titleEn: d.titleEn ?? null, eventId: d.eventId ?? null, takenAt: d.takenAt ?? null, status: d.status ?? 'draft' } });
+    const a = await this.prisma.galleryAlbum.create({
+      data: { slug, titleFa: d.titleFa, titleEn: d.titleEn ?? null, eventId: d.eventId ?? null, takenAt: d.takenAt ?? null, status: d.status ?? 'draft' },
+    });
     await this.audit.log({ actorId: me.id, action: 'album.create', entityType: 'gallery_albums', entityId: a.id });
     return a;
   }
@@ -115,7 +171,18 @@ export class AdminGalleryController {
     const cur = await this.prisma.galleryAlbum.findUnique({ where: { id } });
     if (!cur) throw notFound();
     const coverUrl = await this.cover(id, d.coverPhotoId);
-    const a = await this.prisma.galleryAlbum.update({ where: { id }, data: { slug: d.slug ?? cur.slug, titleFa: d.titleFa, titleEn: d.titleEn, eventId: d.eventId, takenAt: d.takenAt, status: d.status, ...(coverUrl !== undefined ? { coverUrl } : {}) } });
+    const a = await this.prisma.galleryAlbum.update({
+      where: { id },
+      data: {
+        slug: d.slug ?? cur.slug,
+        titleFa: d.titleFa,
+        titleEn: d.titleEn,
+        eventId: d.eventId,
+        takenAt: d.takenAt,
+        status: d.status,
+        ...(coverUrl !== undefined ? { coverUrl } : {}),
+      },
+    });
     if (d.status && d.status !== cur.status) await this.audit.log({ actorId: me.id, action: `album.${d.status}`, entityType: 'gallery_albums', entityId: id });
     return a;
   }
@@ -158,4 +225,3 @@ export class AdminGalleryController {
     return this.gallery.removePhoto(id);
   }
 }
-

@@ -33,7 +33,11 @@ export async function sql(query: string, params: unknown[] = []): Promise<string
   const res = await (await db()).query({ text: query, values: params, rowMode: 'array' });
   const last = Array.isArray(res) ? res[res.length - 1] : res;
   return (last.rows ?? [])
-    .map((r: unknown[]) => r.map((v) => (v === null ? '' : v === true ? 't' : v === false ? 'f' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v))).join('|'))
+    .map((r: unknown[]) =>
+      r
+        .map((v) => (v === null ? '' : v === true ? 't' : v === false ? 'f' : v instanceof Date ? v.toISOString() : typeof v === 'object' ? JSON.stringify(v) : String(v)))
+        .join('|'),
+    )
     .join('\n');
 }
 

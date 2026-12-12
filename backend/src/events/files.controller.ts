@@ -5,9 +5,8 @@ import type { Request, Response } from 'express';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../common/decorators/auth.decorators';
 import { notFound } from '../common/errors';
-import { PrismaService } from '../prisma/prisma.service';
 import { contextOf, SecurityService } from '../security/security.service';
-import { ProtectedFiles, ProtectedRef } from '../storage/protected-files';
+import { ProtectedFiles } from '../storage/protected-files';
 import { EventAccess } from './event-access.service';
 
 const TYPES: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', png: 'image/png' };
@@ -21,7 +20,11 @@ const TYPES: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg
 @SkipThrottle()
 @Controller('files')
 export class FilesController {
-  constructor(private files: ProtectedFiles, private prisma: PrismaService, private access: EventAccess, private security: SecurityService) {}
+  constructor(
+    private files: ProtectedFiles,
+    private access: EventAccess,
+    private security: SecurityService,
+  ) {}
 
   @Get(':folder/:owner/:year/:month/:name')
   file(@CurrentUser() u: AuthUser, @Param() p: Record<string, string>, @Req() req: Request, @Res() res: Response) {
@@ -36,7 +39,7 @@ export class FilesController {
 
   private async serve(u: AuthUser, url: string | null, req: Request, res: Response) {
     const ref = this.files.parse(url);
-    if (!ref || !(await this.allowed(u, ref))) {
+    if (!ref || !(await this.access.canReadFile(u, ref, this.files.urlOf(ref)))) {
       await this.security.record('file_denied', contextOf(req), { userId: u.id });
       throw notFound();
     }
@@ -51,17 +54,5 @@ export class FilesController {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'");
     res.end(body);
-  }
-
-  private async allowed(u: AuthUser, ref: ProtectedRef) {
-    if (ref.ownerId !== null && ref.ownerId === u.id) return true;
-    const url = this.files.urlOf(ref);
-    const uses =
-      ref.kind === 'form'
-        ? (await this.prisma.registrationAnswer.findMany({ where: { value: url }, select: { registration: { select: { userId: true, eventId: true } } }, take: 20 })).map((a) => a.registration)
-        : await this.prisma.eventSubmission.findMany({ where: { fileUrl: url }, select: { userId: true, eventId: true }, take: 20 });
-    if (uses.some((x) => x.userId === u.id)) return true;
-    for (const x of uses) if (await this.access.canManage(u, x.eventId)) return true;
-    return false;
   }
 }

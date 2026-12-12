@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { clockToMs, msToClock, type AdminEvent, type Attendance, type BoardRow, type ScoreRow } from '@/lib/admin-events';
 import { api, errorText } from '@/lib/api';
@@ -15,6 +15,7 @@ import a from '../admin.module.css';
 import { EventFrame } from './EventFrame';
 import styles from './Results.module.css';
 import { eventHref } from '@/lib/events';
+import { useAdopt, useAll, useApi } from '@/lib/query';
 
 interface Team {
   id: string;
@@ -65,10 +66,6 @@ export function Results({ id }: { id: string }) {
  */
 function Board({ event }: { event: AdminEvent }) {
   const toast = useToast();
-  const [teams, setTeams] = useState<Team[] | null>(null);
-  const [people, setPeople] = useState<Attendance['people'] | null>(null);
-  const [scores, setScores] = useState<{ scores: ScoreRow[]; rows: BoardRow[] } | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [round, setRound] = useState(1);
   const [label, setLabel] = useState('');
   const [rows, setRows] = useState<Record<string, Row>>({});
@@ -77,27 +74,24 @@ function Board({ event }: { event: AdminEvent }) {
   const [err, setErr] = useState<string | null>(null);
   const [reset, setReset] = useState(0);
 
-  const load = useCallback(async () => {
-    try {
-      const [s, t, p] = await Promise.all([
-        api<{ scores: ScoreRow[]; rows: BoardRow[] }>(`/admin/events/${event.id}/scores`),
-        event.isTeamBased ? api<Team[]>(`/admin/events/${event.id}/teams`) : Promise.resolve(null),
-        event.isTeamBased ? Promise.resolve(null) : api<Attendance>(`/admin/events/${event.id}/attendance`).then((x) => x.people),
-      ]);
-      setScores(s);
-      setTeams(t);
-      setPeople(p);
-      setFailed(null);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [event.id, event.isTeamBased]);
-  useEffect(() => void load(), [load]);
+  // the score form is filled from these, so they're form copies (manual): nothing refetches under an edit
+  const scoresQ = useApi<{ scores: ScoreRow[]; rows: BoardRow[] }>(`/admin/events/${event.id}/scores`, { manual: true });
+  const teamsQ = useApi<Team[]>(event.isTeamBased ? `/admin/events/${event.id}/teams` : null, { manual: true });
+  const peopleQ = useApi<Attendance>(event.isTeamBased ? null : `/admin/events/${event.id}/attendance`, { manual: true });
+  const { failed, reload: load } = useAll(scoresQ, teamsQ, peopleQ);
+  const scores = scoresQ.data;
+  const teams = teamsQ.data;
+  const people = peopleQ.data?.people;
 
   const entrants: Entrant[] = useMemo(
     () =>
       event.isTeamBased
-        ? (teams ?? []).map((t) => ({ key: `t${t.id}`, teamId: t.id, name: t.name, sub: `${faDigits(t.eventRegistrations.filter((r) => r.status === 'confirmed').length)} عضو قطعی · سرپرست ${t.leaderUser.firstNameFa} ${t.leaderUser.lastNameFa}` }))
+        ? (teams ?? []).map((t) => ({
+            key: `t${t.id}`,
+            teamId: t.id,
+            name: t.name,
+            sub: `${faDigits(t.eventRegistrations.filter((r) => r.status === 'confirmed').length)} عضو قطعی · سرپرست ${t.leaderUser.firstNameFa} ${t.leaderUser.lastNameFa}`,
+          }))
         : (people ?? []).map((p) => ({ key: `r${p.registrationId}`, registrationId: p.registrationId, name: `${p.user.firstNameFa} ${p.user.lastNameFa}`, sub: p.user.phone })),
     [event.isTeamBased, teams, people],
   );
@@ -107,11 +101,18 @@ function Board({ event }: { event: AdminEvent }) {
     return [...m.entries()].sort((x, y) => x[0] - y[0]);
   }, [scores]);
   const nextRound = (rounds[rounds.length - 1]?.[0] ?? 0) + 1;
-  const scoreOf = useCallback((e: Entrant, r: number) => scores?.scores.find((s) => s.roundNo === r && (e.teamId ? s.teamId === e.teamId : s.registrationId === e.registrationId)), [scores]);
+  const scoreOf = useCallback(
+    (e: Entrant, r: number) => scores?.scores.find((s) => s.roundNo === r && (e.teamId ? s.teamId === e.teamId : s.registrationId === e.registrationId)),
+    [scores],
+  );
 
-  // fill the form from what's saved for the chosen round (again after "discard")
-  useEffect(() => {
-    if (!scores) return;
+  // fill the form from what's saved for the chosen round: again when the round, the data or the entrants change,
+  // and after "discard" (reset)
+  const formSource = useMemo(
+    () => (scores && (event.isTeamBased ? teams : people) ? { scores, entrants, round, reset } : undefined),
+    [scores, teams, people, event.isTeamBased, entrants, round, reset],
+  );
+  useAdopt(formSource, () => {
     const next: Record<string, Row> = {};
     for (const e of entrants) {
       const s = scoreOf(e, round);
@@ -121,7 +122,7 @@ function Board({ event }: { event: AdminEvent }) {
     setLabel(rounds.find((x) => x[0] === round)?.[1] ?? '');
     setDirty(false);
     setErr(null);
-  }, [scores, entrants, round, rounds, scoreOf, reset]);
+  });
 
   const set = (k: string, p: Partial<Row>) => {
     setRows((r) => ({ ...r, [k]: { ...r[k], ...p } }));
@@ -141,7 +142,15 @@ function Board({ event }: { event: AdminEvent }) {
       if (!Number.isInteger(score) || Math.abs(score) > 1_000_000) return setErr(`امتیاز «${e.name}» عدد صحیح نیست.`);
       const ms = clockToMs(r.time);
       if (ms === 'bad') return setErr(`زمان «${e.name}» رو مثل ۰۲:۱۴ بنویس.`);
-      entries.push({ ...(e.teamId ? { teamId: e.teamId } : { registrationId: e.registrationId }), roundNo: round, roundLabelFa: label.trim() || null, score, bestTimeMs: ms, isDisqualified: r.dq, note: r.note.trim() || null });
+      entries.push({
+        ...(e.teamId ? { teamId: e.teamId } : { registrationId: e.registrationId }),
+        roundNo: round,
+        roundLabelFa: label.trim() || null,
+        score,
+        bestTimeMs: ms,
+        isDisqualified: r.dq,
+        note: r.note.trim() || null,
+      });
     }
     if (!entries.length) return setErr('امتیازی برای ذخیره وارد نشده.');
     setBusy(true);
@@ -183,7 +192,11 @@ function Board({ event }: { event: AdminEvent }) {
             )}
           </div>
           <span className={a.grow} />
-          {dirty ? <span className={a.small}>برای رفتن به راند دیگه، اول ذخیره کن یا بی‌خیال تغییرات شو.</span> : lastAt && <span className={a.small}>آخرین ثبت: {timeAgo(lastAt)}</span>}
+          {dirty ? (
+            <span className={a.small}>برای رفتن به راند دیگه، اول ذخیره کن یا بی‌خیال تغییرات شو.</span>
+          ) : (
+            lastAt && <span className={a.small}>آخرین ثبت: {timeAgo(lastAt)}</span>
+          )}
         </div>
         {entrants.length === 0 ? (
           <div className={a.empty}>
@@ -217,10 +230,26 @@ function Board({ event }: { event: AdminEvent }) {
                         </span>
                       </th>
                       <td>
-                        <Input aria-label={`امتیاز ${e.name}`} ltr inputMode="numeric" className={styles.num} value={r.score} maxLength={8} onChange={(x) => set(e.key, { score: x.target.value })} />
+                        <Input
+                          aria-label={`امتیاز ${e.name}`}
+                          ltr
+                          inputMode="numeric"
+                          className={styles.num}
+                          value={r.score}
+                          maxLength={8}
+                          onChange={(x) => set(e.key, { score: x.target.value })}
+                        />
                       </td>
                       <td>
-                        <Input aria-label={`بهترین زمان ${e.name}`} ltr placeholder="mm:ss" className={styles.num} value={r.time} maxLength={10} onChange={(x) => set(e.key, { time: x.target.value })} />
+                        <Input
+                          aria-label={`بهترین زمان ${e.name}`}
+                          ltr
+                          placeholder="mm:ss"
+                          className={styles.num}
+                          value={r.time}
+                          maxLength={10}
+                          onChange={(x) => set(e.key, { time: x.target.value })}
+                        />
                       </td>
                       <td>
                         <label className={styles.dq}>
@@ -231,7 +260,9 @@ function Board({ event }: { event: AdminEvent }) {
                       <td>
                         <Input aria-label={`یادداشت ${e.name}`} className={styles.note} value={r.note} maxLength={300} onChange={(x) => set(e.key, { note: x.target.value })} />
                       </td>
-                      <td>{saved ? <Pill tone={saved.isDisqualified ? 'danger' : 'ok'}>{saved.isDisqualified ? 'ردصلاحیت' : 'ثبت شد'}</Pill> : <Pill tone="copper">منتظر داور</Pill>}</td>
+                      <td>
+                        {saved ? <Pill tone={saved.isDisqualified ? 'danger' : 'ok'}>{saved.isDisqualified ? 'ردصلاحیت' : 'ثبت شد'}</Pill> : <Pill tone="copper">منتظر داور</Pill>}
+                      </td>
                     </tr>
                   );
                 })}

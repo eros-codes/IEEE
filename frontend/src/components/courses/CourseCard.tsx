@@ -24,18 +24,11 @@ export function CourseCard({ c }: { c: CourseListItem }) {
         )}
       </div>
       <div className={styles.body}>
-        <span className={styles.kind}>
-          {[c.level && LEVEL_LABEL[c.level], 'ویدیویی', c.contentLang === 'en' && 'انگلیسی'].filter(Boolean).join(' · ')}
-        </span>
+        <span className={styles.kind}>{[c.level && LEVEL_LABEL[c.level], 'ویدیویی', c.contentLang === 'en' && 'انگلیسی'].filter(Boolean).join(' · ')}</span>
         <h3 className={styles.title}>{c.titleFa}</h3>
         {who && (
           <span className={styles.who}>
-            {who.photoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={who.photoUrl} alt="" loading="lazy" />
-            ) : (
-              <span className={styles.dot} aria-hidden="true" />
-            )}
+            {who.photoUrl ? <img src={who.photoUrl} alt="" loading="lazy" /> : <span className={styles.dot} aria-hidden="true" />}
             {who.fullNameFa}
             {c.instructors.length > 1 && ` و ${faDigits(c.instructors.length - 1)} مدرس دیگه`}
           </span>

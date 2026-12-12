@@ -29,7 +29,12 @@ const PLAY_TTL_S = 4 * 3600;
 @Injectable()
 export class VodService implements OnModuleInit {
   private readonly log = new Logger('VOD');
-  constructor(private prisma: PrismaService, private priv: PrivateStorage, private cfg: AppConfig, private jobs: JobsService) {}
+  constructor(
+    private prisma: PrismaService,
+    private priv: PrivateStorage,
+    private cfg: AppConfig,
+    private jobs: JobsService,
+  ) {}
 
   onModuleInit() {
     this.jobs.handle<{ lessonId: string; tries: number }>('vod.poll', (d) => this.poll(BigInt(d.lessonId), d.tries));
@@ -71,11 +76,31 @@ export class VodService implements OnModuleInit {
       await this.priv.putFile(key, file.path, 'video/mp4');
       const old = lesson.videoAssetId;
       if (this.cfg.get('VOD_DRIVER') === 'local') {
-        await this.prisma.courseLesson.update({ where: { id: lessonId }, data: { videoAssetId: `local:${key}`, videoStatus: 'ready', videoError: null, durationSeconds: duration ?? lesson.durationSeconds, uploadedBy: userId, uploadedAt: new Date() } });
+        await this.prisma.courseLesson.update({
+          where: { id: lessonId },
+          data: {
+            videoAssetId: `local:${key}`,
+            videoStatus: 'ready',
+            videoError: null,
+            durationSeconds: duration ?? lesson.durationSeconds,
+            uploadedBy: userId,
+            uploadedAt: new Date(),
+          },
+        });
       } else {
         const src = `${this.cfg.get('API_PUBLIC_URL')}/media/source/${this.token({ k: key, exp: Math.floor(Date.now() / 1000) + 12 * 3600 })}`;
         const videoId = await this.arvan().create(lesson.titleFa, src);
-        await this.prisma.courseLesson.update({ where: { id: lessonId }, data: { videoAssetId: `arvan:${videoId}|${key}`, videoStatus: 'processing', videoError: null, durationSeconds: duration ?? lesson.durationSeconds, uploadedBy: userId, uploadedAt: new Date() } });
+        await this.prisma.courseLesson.update({
+          where: { id: lessonId },
+          data: {
+            videoAssetId: `arvan:${videoId}|${key}`,
+            videoStatus: 'processing',
+            videoError: null,
+            durationSeconds: duration ?? lesson.durationSeconds,
+            uploadedBy: userId,
+            uploadedAt: new Date(),
+          },
+        });
         await this.jobs.add('vod.poll', { lessonId: lessonId.toString(), tries: 0 }, { attempts: 1 });
       }
       if (old) await this.removeAsset(old);
@@ -110,7 +135,10 @@ export class VodService implements OnModuleInit {
       return;
     }
     if (v.status === 'failed' || tries >= 360) {
-      await this.prisma.courseLesson.update({ where: { id: lessonId }, data: { videoStatus: 'failed', videoError: v.status === 'failed' ? 'پردازش ویدیو در آروان ناموفق بود' : 'پردازش ویدیو بیش از حد طول کشید' } });
+      await this.prisma.courseLesson.update({
+        where: { id: lessonId },
+        data: { videoStatus: 'failed', videoError: v.status === 'failed' ? 'پردازش ویدیو در آروان ناموفق بود' : 'پردازش ویدیو بیش از حد طول کشید' },
+      });
       return;
     }
     await new Promise((r) => setTimeout(r, this.cfg.get('NODE_ENV') === 'test' ? 10 : 60_000));
@@ -139,11 +167,18 @@ export class VodService implements OnModuleInit {
 /** ArvanCloud VOD 2.0 (https://napi.arvancloud.ir/vod/2.0). */
 export class ArvanAdapter {
   private readonly base = 'https://napi.arvancloud.ir/vod/2.0';
-  constructor(private key: string, private channel: string) {}
+  constructor(
+    private key: string,
+    private channel: string,
+  ) {}
   private async call(method: string, path: string, body?: object) {
     const res = await fetch(`${this.base}${path}`, {
       method,
-      headers: { Authorization: this.key.startsWith('Apikey ') ? this.key : `Apikey ${this.key}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        Authorization: this.key.startsWith('Apikey ') ? this.key : `Apikey ${this.key}`,
+        Accept: 'application/json',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(20_000),
     });
@@ -164,7 +199,10 @@ export class ArvanAdapter {
     const hls = typeof d.hls_playlist === 'string' ? d.hls_playlist : null;
     return {
       status: ['complete', 'completed', 'ready', 'done'].includes(status) ? 'ready' : ['failed', 'error'].includes(status) ? 'failed' : 'processing',
-      duration: typeof d.file_info === 'object' && d.file_info && typeof (d.file_info as { general?: { duration?: number } }).general?.duration === 'number' ? Math.round((d.file_info as { general: { duration: number } }).general.duration) : null,
+      duration:
+        typeof d.file_info === 'object' && d.file_info && typeof (d.file_info as { general?: { duration?: number } }).general?.duration === 'number'
+          ? Math.round((d.file_info as { general: { duration: number } }).general.duration)
+          : null,
       hls,
       playUrl: hls ?? (typeof d.player_url === 'string' ? d.player_url : null),
     };

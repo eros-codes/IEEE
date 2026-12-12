@@ -75,7 +75,10 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await toast('زمان‌بندی شد برای');
     await expect(pg).toHaveURL(/\/admin\/posts\/\d+$/);
     PID = pg.url().split('/').pop()!;
-    await expectSql(`select status, category_id, related_event_id, (published_at > now()), extract(hour from published_at at time zone 'Asia/Tehran') from posts where id=${PID}`, `scheduled|${CAT}|${ev}|t|10`);
+    await expectSql(
+      `select status, category_id, related_event_id, (published_at > now()), extract(hour from published_at at time zone 'Asia/Tehran') from posts where id=${PID}`,
+      `scheduled|${CAT}|${ev}|t|10`,
+    );
     await expectSql(`select string_agg(t.name_fa, ',' order by t.name_fa) from post_tags pt join tags t on t.id=pt.tag_id where pt.post_id=${PID}`, 'آزمون,هوش مصنوعی');
     slug = await sql(`select slug from posts where id=${PID}`);
     expect((await publicPage('/news/' + encodeURIComponent(slug))).status, 'a scheduled post is not public yet').toBe(404);
@@ -86,7 +89,11 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await expect(pg.locator('tbody tr').filter({ hasText: `آزمون پنل خبر ${TAG}` })).toHaveCount(0);
     await pg.goto(`/admin/posts?type=news&category=test-cat-${TAG}`);
     await expect(pg.locator('tbody tr')).toHaveCount(1);
-    await pg.locator('tbody tr').first().getByRole('link', { name: /^ویرایش/ }).click();
+    await pg
+      .locator('tbody tr')
+      .first()
+      .getByRole('link', { name: /^ویرایش/ })
+      .click();
     await expect(pg).toHaveURL(new RegExp(`/admin/posts/${PID}$`));
     await expect(pg.getByRole('button', { name: 'ذخیره و زمان‌بندی' })).toBeDisabled();
     await pg.getByLabel('وضعیت').selectOption('published');
@@ -97,7 +104,15 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await toast('مطلب منتشر شد');
     await expectSql(`select status, published_at <= now() from posts where id=${PID}`, 'published|t');
     await expect(pg.getByRole('link', { name: 'مشاهده در سایت' })).toBeVisible();
-    await expect.poll(async () => { const p = await publicPage('/news/' + encodeURIComponent(slug)); return p.status === 200 && p.html.includes('متن خبر آزمونی'); }, { timeout: 15_000 }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const p = await publicPage('/news/' + encodeURIComponent(slug));
+          return p.status === 200 && p.html.includes('متن خبر آزمونی');
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
   });
 
   await test.step('posts: English tab, slug conflict, delete; delete the category', async () => {
@@ -154,10 +169,18 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await expect(rows.filter({ hasText: 'عضو آزمون' })).toHaveCount(1);
     const n = await rows.count();
     await expect(rows.nth(n - 1)).toContainText('عضو آزمون');
-    await rows.nth(n - 1).getByRole('button', { name: 'بالاتر' }).click();
+    await rows
+      .nth(n - 1)
+      .getByRole('button', { name: 'بالاتر' })
+      .click();
     await expect(rows.nth(n - 2)).toContainText('عضو آزمون');
-    await expect.poll(async () => (await sql("select string_agg(id::text, ',' order by sort_order, id) from team_members where team_group='secretary'")).split(',').at(-2)).toBe(TM);
-    await rows.nth(n - 2).getByRole('button', { name: 'ویرایش عضو' }).click();
+    await expect
+      .poll(async () => (await sql("select string_agg(id::text, ',' order by sort_order, id) from team_members where team_group='secretary'")).split(',').at(-2))
+      .toBe(TM);
+    await rows
+      .nth(n - 2)
+      .getByRole('button', { name: 'ویرایش عضو' })
+      .click();
     dlg = pg.getByRole('dialog');
     await expect(L(dlg, 'نام و نام خانوادگی')).toHaveValue('عضو آزمون');
     await L(dlg, 'کمیته').fill('کمیتهٔ آزمون');
@@ -252,7 +275,10 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await L(dlg, 'تعداد صفحه').fill('12');
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
     await toast('شماره اضافه شد');
-    await expectSql("select issue_number, status, page_count, published_at = current_date, pdf_url like 'http%.pdf' from publication_issues where title_fa='شمارهٔ آزمون'", '99|published|12|t|t');
+    await expectSql(
+      "select issue_number, status, page_count, published_at = current_date, pdf_url like 'http%.pdf' from publication_issues where title_fa='شمارهٔ آزمون'",
+      '99|published|12|t|t',
+    );
     await expect(pg.locator('tbody tr').first()).toContainText('شمارهٔ ۹۹');
     await pg.getByRole('button', { name: 'شماره جدید' }).click();
     dlg = pg.getByRole('dialog');
@@ -341,7 +367,15 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await toast('آلبوم منتشر شد');
     await expectSql(`select status, slug from gallery_albums where id=${AID}`, `published|test-album-${TAG}`);
     await expect(pg.getByRole('link', { name: 'صفحهٔ عمومی' })).toBeVisible();
-    await expect.poll(async () => { const p = await publicPage(`/gallery/test-album-${TAG}`); return p.status === 200 && p.html.includes('آلبوم آزمون'); }, { timeout: 15_000 }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const p = await publicPage(`/gallery/test-album-${TAG}`);
+          return p.status === 200 && p.html.includes('آلبوم آزمون');
+        },
+        { timeout: 15_000 },
+      )
+      .toBe(true);
     await pg.getByRole('button', { name: 'حذف آلبوم' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
     await expect(pg).toHaveURL(/\/admin\/gallery$/);
@@ -373,7 +407,10 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
     await expect(pg).toHaveURL(/\/admin\/elections\/\d+$/);
     EID = pg.url().split('/').pop()!;
-    await expectSql(`select status, seats, max_choices, members_only, extract(hour from voting_starts_at at time zone 'Asia/Tehran') from elections where id=${EID}`, 'draft|1|1|t|9');
+    await expectSql(
+      `select status, seats, max_choices, members_only, extract(hour from voting_starts_at at time zone 'Asia/Tehran') from elections where id=${EID}`,
+      'draft|1|1|t|9',
+    );
     await expect(pg.getByText('پیش‌نویس').first()).toBeVisible();
     await expect(pg.getByRole('link', { name: 'صفحهٔ عمومی' })).toHaveCount(0);
     for (const name of ['نامزد آزمون یک', 'نامزد آزمون دو']) {
@@ -426,7 +463,10 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await dlg.getByLabel('پایان رأی‌گیری — ساعت').fill('11:30');
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
     await toast('تغییرات ذخیره شد');
-    await expectSql(`select extract(hour from voting_ends_at at time zone 'Asia/Tehran')||':'||extract(minute from voting_ends_at at time zone 'Asia/Tehran') from elections where id=${EID}`, '11:30');
+    await expectSql(
+      `select extract(hour from voting_ends_at at time zone 'Asia/Tehran')||':'||extract(minute from voting_ends_at at time zone 'Asia/Tehran') from elections where id=${EID}`,
+      '11:30',
+    );
     // editing only a text keeps the start time (stored with seconds by the SQL above) as it is
     await pg.getByRole('button', { name: 'تمدید رأی‌گیری' }).click();
     dlg = pg.getByRole('dialog');
@@ -454,7 +494,10 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await expectSql(`select string_agg(full_name_fa, ',') from election_candidates where election_id=${EID} and is_elected`, 'نامزد آزمون دو');
     await expect(pg.getByText('نتایج اعلام‌شده').first()).toBeVisible();
     await expect(pg.getByRole('button', { name: 'تمدید رأی‌گیری' })).toHaveCount(0);
-    await expectSql(`select count(*) from audit_logs where entity_type='elections' and entity_id=${EID} and action in ('election.create','election.open','election.update','election.close','election.publish')`, '6');
+    await expectSql(
+      `select count(*) from audit_logs where entity_type='elections' and entity_id=${EID} and action in ('election.create','election.open','election.update','election.close','election.publish')`,
+      '6',
+    );
   });
 
   await test.step('elections: delete a draft; dashboard activity label', async () => {
@@ -481,7 +524,15 @@ test('content panel: posts, site pages, publications, gallery, elections', async
   await test.step('mobile: content pages fit', async () => {
     const m = await session(browser, ADMIN, { viewport: { width: 390, height: 844 } });
     const album = await sql('select id from gallery_albums order by id limit 1');
-    for (const u of ['/admin/posts', '/admin/posts/new', '/admin/site?tab=banners', `/admin/publications/${voltage}`, '/admin/gallery', `/admin/gallery/${album}`, `/admin/elections/${EID}`]) {
+    for (const u of [
+      '/admin/posts',
+      '/admin/posts/new',
+      '/admin/site?tab=banners',
+      `/admin/publications/${voltage}`,
+      '/admin/gallery',
+      `/admin/gallery/${album}`,
+      `/admin/elections/${EID}`,
+    ]) {
       await m.pg.goto(u);
       await m.pg.waitForLoadState('networkidle');
       expect(await m.pg.evaluate(() => document.documentElement.scrollWidth), u).toBeLessThanOrEqual(390);

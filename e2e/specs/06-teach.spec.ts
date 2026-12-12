@@ -6,7 +6,7 @@ import { BASE, faDigits, guest, media, session, takeErrors } from '../support/he
 /** Instructor 09351112255 (speaker «مهندس سارا محمدی»): edits the Python course, sees the ESP32 one read-only. */
 const T = '09351112255';
 const OTHER = '09351112266';
-const speaker = () => sql("select s.id from speakers s join users u on u.id=s.user_id where u.phone=$1", [T]);
+const speaker = () => sql('select s.id from speakers s join users u on u.id=s.user_id where u.phone=$1', [T]);
 
 test('guards: guests go to login, non-teachers see the denied view', async ({ browser }) => {
   const g = await guest(browser);
@@ -72,7 +72,11 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await expect(pg.getByText('تغییرهای سرفصل ذخیره نشده').first()).toBeVisible();
     await pg.getByRole('button', { name: 'ذخیرهٔ سرفصل‌ها' }).click();
     await expect(pg.getByText('سرفصل‌ها ذخیره شد').first()).toBeVisible();
-    expect((await sql(`select s.title_fa, l.title_fa, l.sort_order from ${lessonsOf(cid)} order by s.sort_order, l.sort_order`)).split('\n')).toEqual(['شروع کار|معرفی دوره|0', 'پروژه|نصب ابزارها|0', 'پروژه|پروژهٔ پایانی|1']);
+    expect((await sql(`select s.title_fa, l.title_fa, l.sort_order from ${lessonsOf(cid)} order by s.sort_order, l.sort_order`)).split('\n')).toEqual([
+      'شروع کار|معرفی دوره|0',
+      'پروژه|نصب ابزارها|0',
+      'پروژه|پروژهٔ پایانی|1',
+    ]);
     await expect(pg.getByText('تغییرهای سرفصل ذخیره نشده')).toHaveCount(0);
     await expect(pg.getByRole('button', { name: 'ارسال برای بررسی ادمین' }), 'no ready video yet').toBeDisabled();
   });
@@ -192,7 +196,10 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await pg.goto(`/teach/courses/${FPGA}`);
     await expect(pg.getByText('به این دوره دسترسی نداری.').first()).toBeVisible();
     await pg.goto(`/teach/courses/${PY}`);
-    await pg.getByRole('button', { name: /^جزئیات و ویدیوی/ }).first().click();
+    await pg
+      .getByRole('button', { name: /^جزئیات و ویدیوی/ })
+      .first()
+      .click();
     await pg.getByRole('button', { name: 'دیدن ویدیو' }).click();
     await expect(pg.getByRole('dialog').locator('video')).toBeVisible({ timeout: 15_000 });
     await pg.getByRole('dialog').getByRole('button', { name: 'بستن' }).click();
@@ -211,7 +218,10 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await expect(pg.locator('tbody tr')).toHaveCount(Math.min(n, 20));
     const download = pg.waitForEvent('download');
     await pg.getByRole('button', { name: 'خروجی Excel' }).click();
-    const csv = readFileSync(await (await download).path(), 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter(Boolean);
+    const csv = readFileSync(await (await download).path(), 'utf8')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .filter(Boolean);
     expect(csv[0].startsWith('نام,ثبت‌نام')).toBe(true);
     expect(csv).toHaveLength(n + 1);
     expect(csv.join('')).not.toMatch(/09\d{9}/);
@@ -223,7 +233,8 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await pg.goto('/teach/earnings');
     await expect(pg.getByText('کل درآمد (تومان)').first()).toBeVisible();
     // pending + available + paid (6 × 356,000 toman from the fixture, plus any course sold by earlier specs)
-    const total = Number(await sql(`select coalesce(sum(amount), 0) from instructor_earnings where speaker_id=${await speaker()} and status in ('pending','available','paid')`)) / 10;
+    const total =
+      Number(await sql(`select coalesce(sum(amount), 0) from instructor_earnings where speaker_id=${await speaker()} and status in ('pending','available','paid')`)) / 10;
     await expect(pg.getByText(`${faDigits(Math.round(total / 1e5) / 10).replace('.', '٫')} میلیون`).first()).toBeVisible();
     await expect(pg.locator('section[aria-labelledby="chart-t"] li')).toHaveCount(6);
     await expect(pg.getByText('بازگشت وجه').first()).toBeVisible();
@@ -238,7 +249,10 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await pg.getByLabel(/^شمارهٔ شبا/).fill('۰۶۲۹۶۰۰۰۰۰۰۰۱۰۰۳۲۴۲۰۰۰۰۱');
     await pg.getByRole('button', { name: 'ذخیره', exact: true }).click();
     await expect(pg.getByText('IR** **** **** **** **** 0001').first()).toBeVisible();
-    await expectSql(`select payout_iban_encrypted is not null and payout_iban_encrypted not like '%0629%', payout_holder_name from speakers where id=${await speaker()}`, 't|سارا محمدی');
+    await expectSql(
+      `select payout_iban_encrypted is not null and payout_iban_encrypted not like '%0629%', payout_holder_name from speakers where id=${await speaker()}`,
+      't|سارا محمدی',
+    );
   });
 
   await test.step('profile: validation, preview card, photo, save; the public course page follows', async () => {
@@ -256,7 +270,10 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await expect(pg.getByRole('img', { name: 'عکس پروفایل' })).toBeVisible({ timeout: 15_000 });
     await pg.getByRole('button', { name: 'ذخیرهٔ پروفایل' }).click();
     await expect(pg.getByText('پروفایل ذخیره شد').first()).toBeVisible();
-    await expectSql(`select headline_fa, linkedin_url, photo_url like '%/images/%' from speakers where id=${await speaker()}`, 'توسعه‌دهندهٔ نرم‌افزار در صنعت برق|https://www.linkedin.com/in/sara|t');
+    await expectSql(
+      `select headline_fa, linkedin_url, photo_url like '%/images/%' from speakers where id=${await speaker()}`,
+      'توسعه‌دهندهٔ نرم‌افزار در صنعت برق|https://www.linkedin.com/in/sara|t',
+    );
     await expect(async () => {
       await pg.goto('/courses/python-for-electrical-engineers');
       await expect(pg.getByText('توسعه‌دهندهٔ نرم‌افزار در صنعت برق').first()).toBeVisible({ timeout: 2_000 });

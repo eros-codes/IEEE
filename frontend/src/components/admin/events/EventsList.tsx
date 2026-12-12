@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback } from 'react';
 import { eventPill, taken, type AdminEventRow, type EventStatus } from '@/lib/admin-events';
-import { api, errorText } from '@/lib/api';
 import type { EventType } from '@/lib/content-types';
 import { TYPE_FILTERS, TYPE_LABEL, eventHref } from '@/lib/events';
 import { dateRange, faDigits, isFree, toman } from '@/lib/fa';
@@ -19,6 +18,8 @@ import { AdminHead } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Events.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 interface Page {
   items: AdminEventRow[];
@@ -36,44 +37,21 @@ const STATUSES: { value: EventStatus | ''; label: string }[] = [
 /** «رویدادها»: every event this person may manage, newest first, with filters by status and type. */
 export function EventsList() {
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const status = (STATUSES.some((s) => s.value === params.get('status')) ? params.get('status') : '') as EventStatus | '';
   const type = (TYPE_FILTERS.some((t) => t.value === params.get('type')) ? params.get('type') : '') as EventType | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
+  const setQuery = useSetQuery();
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-      if (status) s.set('status', status);
-      if (type) s.set('type', type);
-      if (q) s.set('q', q);
-      setData(await api<Page>(`/admin/events?${s}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [status, type, page, q]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const s = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (status) s.set('status', status);
+  if (type) s.set('type', type);
+  if (q) s.set('q', q);
+  const { data, failed, reload: load } = useApi<Page>(`/admin/events?${s}`, { keep: true });
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());

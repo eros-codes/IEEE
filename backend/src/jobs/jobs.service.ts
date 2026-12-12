@@ -20,7 +20,7 @@ const QUEUE = 'ieee-jobs';
 @Injectable()
 export class JobsService implements OnModuleDestroy {
   private readonly log = new Logger('Jobs');
-  private readonly handlers = new Map<string, JobHandler<any>>();
+  private readonly handlers = new Map<string, JobHandler<unknown>>();
   private queue?: Queue;
   private worker?: Worker;
   private conn?: IORedis;
@@ -43,8 +43,15 @@ export class JobsService implements OnModuleDestroy {
     return this.queue ? 'redis' : 'inline';
   }
 
+  /** Redis answers (readiness check); true in inline mode, where there is no Redis to need. */
+  async ping(timeoutMs = 2000): Promise<boolean> {
+    if (!this.conn) return true;
+    const conn = this.conn;
+    return Promise.race([conn.ping().then((r) => r === 'PONG'), new Promise<boolean>((r) => setTimeout(() => r(false), timeoutMs).unref())]).catch(() => false);
+  }
+
   handle<T>(name: string, fn: JobHandler<T>) {
-    this.handlers.set(name, fn);
+    this.handlers.set(name, fn as JobHandler<unknown>); // the payload's shape is the job name's contract
   }
 
   async add<T extends object>(name: string, data: T, opts: JobOptions = {}) {
@@ -70,7 +77,7 @@ export class JobsService implements OnModuleDestroy {
       }
     })();
     this.inflight.add(p);
-    p.finally(() => this.inflight.delete(p));
+    void p.finally(() => this.inflight.delete(p)); // p never rejects: each attempt's error is caught and logged above
   }
 
   private async run(name: string, data: unknown, attempt: number) {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { forbidden, notFound } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ProtectedRef } from '../storage/protected-files';
 
 /**
  * Who may do what with one event:
@@ -19,7 +20,10 @@ export class EventAccess {
   async canManage(u: AuthUser, eventId: bigint) {
     if (this.has(u, 'events.manage')) return true;
     if (!this.has(u, 'events.manage_own')) return false;
-    const e = await this.prisma.event.findUnique({ where: { id: eventId }, select: { createdBy: true, eventStaffs: { where: { userId: u.id, staffRole: 'manager' }, select: { id: true } } } });
+    const e = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { createdBy: true, eventStaffs: { where: { userId: u.id, staffRole: 'manager' }, select: { id: true } } },
+    });
     return !!e && (e.createdBy === u.id || e.eventStaffs.length > 0);
   }
 
@@ -40,5 +44,22 @@ export class EventAccess {
     if (this.has(u, 'events.manage')) return {};
     if (!this.has(u, 'events.manage_own')) return { id: -1n };
     return { OR: [{ createdBy: u.id }, { eventStaffs: { some: { userId: u.id, staffRole: 'manager' } } }] };
+  }
+
+  /**
+   * A private upload (form answer / submission): the uploader, the person whose registration or submission uses it,
+   * and whoever can manage that event.
+   */
+  async canReadFile(u: AuthUser, ref: ProtectedRef, url: string) {
+    if (ref.ownerId !== null && ref.ownerId === u.id) return true;
+    const uses =
+      ref.kind === 'form'
+        ? (await this.prisma.registrationAnswer.findMany({ where: { value: url }, select: { registration: { select: { userId: true, eventId: true } } }, take: 20 })).map(
+            (a) => a.registration,
+          )
+        : await this.prisma.eventSubmission.findMany({ where: { fileUrl: url }, select: { userId: true, eventId: true }, take: 20 });
+    if (uses.some((x) => x.userId === u.id)) return true;
+    for (const x of uses) if (await this.canManage(u, x.eventId)) return true;
+    return false;
   }
 }

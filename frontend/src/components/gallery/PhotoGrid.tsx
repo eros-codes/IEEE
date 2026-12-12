@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import type { Photo } from '@/lib/content-types';
 import { faDigits } from '@/lib/fa';
@@ -12,6 +12,8 @@ import styles from './PhotoGrid.module.css';
  * The album: photos in columns, each opening a full-screen viewer (arrows, swipe, Esc).
  * The address keeps ?photo=<id> so one photo can be shared.
  */
+const noSubscribe = () => () => {};
+
 export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string }) {
   const toast = useToast();
   const [open, setOpen] = useState<number | null>(null);
@@ -30,12 +32,19 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
     [photos],
   );
 
-  // a shared link opens that photo
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('photo');
-    const i = id ? photos.findIndex((p) => p.id === id) : -1;
+  // a shared link opens that photo: ?photo= is read in the browser (null on the server and while hydrating, so the
+  // HTML matches) and used once
+  const linked = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get('photo'),
+    () => null,
+  );
+  const [linkUsed, setLinkUsed] = useState(false);
+  if (linked && !linkUsed) {
+    setLinkUsed(true);
+    const i = photos.findIndex((p) => p.id === linked);
     if (i >= 0) setOpen(i);
-  }, [photos]);
+  }
 
   useEffect(() => {
     const d = dialog.current;
@@ -94,8 +103,14 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
               aria-label={`نمایش عکس ${faDigits(i + 1)}${ph.captionFa ? `: ${ph.captionFa}` : ''}`}
               style={ph.width && ph.height ? { aspectRatio: `${ph.width} / ${ph.height}` } : undefined}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={ph.urlThumb ?? ph.urlMedium ?? ph.urlOriginal} alt={ph.captionFa ?? ''} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" width={ph.width ?? undefined} height={ph.height ?? undefined} />
+              <img
+                src={ph.urlThumb ?? ph.urlMedium ?? ph.urlOriginal}
+                alt={ph.captionFa ?? ''}
+                loading={i < 6 ? 'eager' : 'lazy'}
+                decoding="async"
+                width={ph.width ?? undefined}
+                height={ph.height ?? undefined}
+              />
             </button>
           </li>
         ))}
@@ -138,7 +153,6 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
               </>
             )}
             <figure className={styles.figure}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img key={p.id} src={p.urlMedium ?? p.urlOriginal} alt={p.captionFa ?? ''} />
               <figcaption>
                 <span aria-live="polite">

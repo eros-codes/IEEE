@@ -8,7 +8,8 @@ export const TEACH_PERMS = ['courses.manage_own', 'courses.view_students', 'exam
 /** Shows the instructor panel: an instructor (or anyone who may manage every course). */
 export const canTeach = (u: Pick<Me, 'permissions' | 'roles'> | null | undefined) =>
   !!u && (u.roles.includes('super_admin') || u.permissions.some((p) => TEACH_PERMS.includes(p) || p === 'courses.manage'));
-export const can = (u: Pick<Me, 'permissions' | 'roles'> | null | undefined, p: string) => !!u && (u.roles.includes('super_admin') || u.permissions.includes(p) || u.permissions.includes('courses.manage'));
+export const can = (u: Pick<Me, 'permissions' | 'roles'> | null | undefined, p: string) =>
+  !!u && (u.roles.includes('super_admin') || u.permissions.includes(p) || u.permissions.includes('courses.manage'));
 
 export const STATUS_LABEL: Record<CourseStatus, string> = {
   draft: 'پیش‌نویس',
@@ -161,7 +162,16 @@ export interface Funnel {
 
 export type EarningStatus = 'pending' | 'available' | 'paid' | 'reversed';
 export interface Earnings {
-  items: { id: string; saleAmount: string; sharePercent: number; amount: string; status: EarningStatus; availableAt: string; createdAt: string; course: { slug: string; titleFa: string } }[];
+  items: {
+    id: string;
+    saleAmount: string;
+    sharePercent: number;
+    amount: string;
+    status: EarningStatus;
+    availableAt: string;
+    createdAt: string;
+    course: { slug: string; titleFa: string };
+  }[];
   total: number;
   page: number;
   pages: number;

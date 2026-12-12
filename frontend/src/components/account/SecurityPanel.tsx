@@ -90,7 +90,19 @@ function CodeChange({ kind, initial, onDone, onCancel }: ChangeProps) {
       <div className={styles.changeRow}>
         <Field label={kind === 'email' ? 'ایمیل' : 'شمارهٔ موبایل تازه'}>
           {({ id }) => (
-            <Input id={id} ltr type={kind === 'email' ? 'email' : 'tel'} inputMode={kind === 'email' ? 'email' : 'tel'} value={value} onChange={(e) => { setValue(e.target.value); setSentTo(null); }} placeholder={kind === 'email' ? 'name@example.com' : '09xx xxx xxxx'} autoFocus />
+            <Input
+              id={id}
+              ltr
+              type={kind === 'email' ? 'email' : 'tel'}
+              inputMode={kind === 'email' ? 'email' : 'tel'}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                setSentTo(null);
+              }}
+              placeholder={kind === 'email' ? 'name@example.com' : '09xx xxx xxxx'}
+              autoFocus
+            />
           )}
         </Field>
         <Button variant="secondary" onClick={() => void send()} disabled={busy || left > 0}>
@@ -100,7 +112,20 @@ function CodeChange({ kind, initial, onDone, onCancel }: ChangeProps) {
       {sentTo && (
         <div className={styles.changeRow}>
           <Field label="کد تأیید" hint={`کد به ${kind === 'phone' ? faDigits(maskMobile(sentTo)) : sentTo} فرستاده شد`}>
-            {({ id, describedBy }) => <Input id={id} ltr inputMode="numeric" autoComplete="one-time-code" maxLength={5} placeholder="_ _ _ _ _" value={code} onChange={(e) => setCode(toLatinDigits(e.target.value).replace(/\D/g, ''))} aria-describedby={describedBy} autoFocus />}
+            {({ id, describedBy }) => (
+              <Input
+                id={id}
+                ltr
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={5}
+                placeholder="_ _ _ _ _"
+                value={code}
+                onChange={(e) => setCode(toLatinDigits(e.target.value).replace(/\D/g, ''))}
+                aria-describedby={describedBy}
+                autoFocus
+              />
+            )}
           </Field>
           <Button onClick={() => void confirm()} loading={busy}>
             تأیید
@@ -239,7 +264,16 @@ function PasswordRow({ user, onUser }: { user: Me; onUser: (u: Me) => void }) {
               <Field label="رمز فعلی">
                 {({ id }) => (
                   <div style={{ position: 'relative' }}>
-                    <Input id={id} ltr type={show ? 'text' : 'password'} autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} style={{ paddingLeft: 48 }} autoFocus />
+                    <Input
+                      id={id}
+                      ltr
+                      type={show ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={current}
+                      onChange={(e) => setCurrent(e.target.value)}
+                      style={{ paddingLeft: 48 }}
+                      autoFocus
+                    />
                     <PasswordEye shown={show} onToggle={() => setShow((v) => !v)} />
                   </div>
                 )}
@@ -248,7 +282,17 @@ function PasswordRow({ user, onUser }: { user: Me; onUser: (u: Me) => void }) {
             <Field label="رمز تازه" hint="حداقل ۸ کاراکتر، با حرف انگلیسی و عدد">
               {({ id, describedBy }) => (
                 <div style={{ position: 'relative' }}>
-                  <Input id={id} ltr type={show ? 'text' : 'password'} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-describedby={describedBy} style={{ paddingLeft: 48 }} autoFocus={!user.hasPassword} />
+                  <Input
+                    id={id}
+                    ltr
+                    type={show ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={next}
+                    onChange={(e) => setNext(e.target.value)}
+                    aria-describedby={describedBy}
+                    style={{ paddingLeft: 48 }}
+                    autoFocus={!user.hasPassword}
+                  />
                   <PasswordEye shown={show} onToggle={() => setShow((v) => !v)} />
                 </div>
               )}

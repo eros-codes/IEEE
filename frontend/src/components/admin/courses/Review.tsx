@@ -10,7 +10,17 @@ import { useBadges } from '../AdminShell';
 import a from '../admin.module.css';
 
 /** The two review decisions, as buttons with their dialogs: publish (optional note) and send back for changes (a note is required, the instructor reads it). */
-export function ReviewButtons({ course, onDone, size = 'md', publishLabel = 'تأیید و انتشار' }: { course: { id: string; titleFa: string; status: string }; onDone: () => Promise<void> | void; size?: 'sm' | 'md'; publishLabel?: string }) {
+export function ReviewButtons({
+  course,
+  onDone,
+  size = 'md',
+  publishLabel = 'تأیید و انتشار',
+}: {
+  course: { id: string; titleFa: string; status: string };
+  onDone: () => Promise<void> | void;
+  size?: 'sm' | 'md';
+  publishLabel?: string;
+}) {
   const toast = useToast();
   const { refresh } = useBadges();
   const [open, setOpen] = useState<'approve' | 'request_changes' | null>(null);

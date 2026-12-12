@@ -1,5 +1,6 @@
 'use client';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api, forgetSession, maybeLoggedIn, onSessionLost } from '@/lib/api';
 import type { Me, Session } from '@/lib/types';
@@ -28,12 +29,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUserState] = useState<Me | null>(null);
   const loaded = useRef(false);
+  const qc = useQueryClient();
+  const who = useRef<string | null | undefined>(undefined);
 
-  const done = useCallback((u: Me | null) => {
-    setUserState(u);
-    setStatus(u ? 'user' : 'guest');
-    document.documentElement.removeAttribute('data-auth');
-  }, []);
+  const done = useCallback(
+    (u: Me | null) => {
+      // another person (or nobody) from now on: nothing cached for the previous one may show
+      const id = u?.id ?? null;
+      if (who.current !== undefined && who.current !== id) qc.clear();
+      who.current = id;
+      setUserState(u);
+      setStatus(u ? 'user' : 'guest');
+      document.documentElement.removeAttribute('data-auth');
+    },
+    [qc],
+  );
 
   const reload = useCallback(async () => {
     if (!maybeLoggedIn()) {

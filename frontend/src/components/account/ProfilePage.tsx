@@ -13,11 +13,30 @@ import { Icon } from '../ui/Icon';
 import { Loading } from '../ui/Spinner';
 import { PageHead, Panel } from './AccountShell';
 import {
-  EducationFields, PersonalFields, ResidenceFields, eduDto, eduFrom, focusFirstError, hasErrors, personalDto, personalFrom, resDto, resFrom,
-  validateEdu, validatePersonal, validateRes, type EduErrors, type EduState, type PersonalErrors, type PersonalState, type ResErrors, type ResState,
+  EducationFields,
+  PersonalFields,
+  ResidenceFields,
+  eduDto,
+  eduFrom,
+  focusFirstError,
+  hasErrors,
+  personalDto,
+  personalFrom,
+  resDto,
+  resFrom,
+  validateEdu,
+  validatePersonal,
+  validateRes,
+  type EduErrors,
+  type EduState,
+  type PersonalErrors,
+  type PersonalState,
+  type ResErrors,
+  type ResState,
 } from './ProfileFields';
 import { SecurityPanel } from './SecurityPanel';
 import styles from './ProfilePage.module.css';
+import { useAdopt, useApi } from '@/lib/query';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -25,12 +44,11 @@ export function ProfilePage() {
   const { user, setUser, reload } = useAuth();
   const toast = useToast();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [personal, setPersonal] = useState<PersonalState | null>(null);
   const [edu, setEdu] = useState<EduState | null>(null);
   const [res, setRes] = useState<ResState | null>(null);
-  const saved = useRef<{ personal: PersonalState; edu: EduState; res: ResState } | null>(null);
+  const [saved, setSaved] = useState<{ personal: PersonalState; edu: EduState; res: ResState } | null>(null);
   const [pErr, setPErr] = useState<PersonalErrors>({});
   const [eErr, setEErr] = useState<EduErrors>({});
   const [rErr, setRErr] = useState<ResErrors>({});
@@ -40,20 +58,19 @@ export function ProfilePage() {
 
   const adopt = useCallback((pr: Profile) => {
     const s = { personal: personalFrom(pr), edu: eduFrom(pr.education), res: resFrom(pr.residence) };
-    saved.current = s;
+    setSaved(s);
     setProfile(pr);
     setPersonal(s.personal);
     setEdu(s.edu);
     setRes(s.res);
   }, []);
 
-  useEffect(() => {
-    api<Profile>('/me/profile')
-      .then(adopt)
-      .catch((e) => setLoadError(errorText(e)));
-  }, [adopt]);
+  // the form's copy of the profile (manual: never refetched under an edit); adopt() also runs after each save
+  const stored = useApi<Profile>('/me/profile', { manual: true });
+  useAdopt(stored.data, adopt);
+  const loadError = stored.failed;
 
-  const dirty = !!saved.current && !!personal && !!edu && !!res && (!same(personal, saved.current.personal) || !same(edu, saved.current.edu) || !same(res, saved.current.res));
+  const dirty = !!saved && !!personal && !!edu && !!res && (!same(personal, saved.personal) || !same(edu, saved.edu) || !same(res, saved.res));
 
   // don't lose unsaved edits by closing the tab
   useEffect(() => {
@@ -70,10 +87,10 @@ export function ProfilePage() {
   const percent = completion(profile, user);
 
   async function save() {
-    if (!personal || !edu || !res || !saved.current) return;
-    const pChanged = !same(personal, saved.current.personal);
-    const eChanged = !same(edu, saved.current.edu);
-    const rChanged = !same(res, saved.current.res) || (eChanged && !!profile?.residence);
+    if (!personal || !edu || !res || !saved) return;
+    const pChanged = !same(personal, saved.personal);
+    const eChanged = !same(edu, saved.edu);
+    const rChanged = !same(res, saved.res) || (eChanged && !!profile?.residence);
     const pe = pChanged ? validatePersonal(personal, { english: true }) : {};
     const ee = eChanged ? validateEdu(edu, specsExist) : {};
     const re = rChanged ? validateRes(res, edu.studentStatus) : {};
@@ -142,21 +159,55 @@ export function ProfilePage() {
 
       <Panel title="اطلاعات شخصی" id="personal">
         <AvatarRow user={user} onChange={(avatarUrl) => setUser({ ...user, avatarUrl })} />
-        <PersonalFields value={personal} onChange={(p) => { setPersonal(p); setPErr({}); }} errors={pErr} identityLocked={identityLocked} english />
+        <PersonalFields
+          value={personal}
+          onChange={(p) => {
+            setPersonal(p);
+            setPErr({});
+          }}
+          errors={pErr}
+          identityLocked={identityLocked}
+          english
+        />
       </Panel>
 
       <Panel title="اطلاعات تحصیلی" id="education">
-        <EducationFields value={edu} onChange={(e) => { setEdu(e); setEErr({}); }} errors={eErr} onSpecsKnown={setSpecsExist} entryYear />
+        <EducationFields
+          value={edu}
+          onChange={(e) => {
+            setEdu(e);
+            setEErr({});
+          }}
+          errors={eErr}
+          onSpecsKnown={setSpecsExist}
+          entryYear
+        />
       </Panel>
 
       <Panel title="محل سکونت" id="residence">
-        {!edu.studentStatus ? <p className={styles.muted}>اول اطلاعات تحصیلی رو کامل کن.</p> : <ResidenceFields value={res} onChange={(r) => { setRes(r); setRErr({}); }} errors={rErr} status={edu.studentStatus} />}
+        {!edu.studentStatus ? (
+          <p className={styles.muted}>اول اطلاعات تحصیلی رو کامل کن.</p>
+        ) : (
+          <ResidenceFields
+            value={res}
+            onChange={(r) => {
+              setRes(r);
+              setRErr({});
+            }}
+            errors={rErr}
+            status={edu.studentStatus}
+          />
+        )}
       </Panel>
 
       {dirty && (
         <div className={styles.sticky}>
           <span>تغییرات ذخیره نشده داری</span>
-          <Button variant="secondary" onClick={() => saved.current && (setPersonal(saved.current.personal), setEdu(saved.current.edu), setRes(saved.current.res), setPErr({}), setEErr({}), setRErr({}))} disabled={busy}>
+          <Button
+            variant="secondary"
+            onClick={() => saved && (setPersonal(saved.personal), setEdu(saved.edu), setRes(saved.res), setPErr({}), setEErr({}), setRErr({}))}
+            disabled={busy}
+          >
             لغو
           </Button>
           <Button onClick={() => void save()} loading={busy}>

@@ -20,7 +20,23 @@ const RATES = [1, 1.25, 1.5, 2, 0.75];
  * An episode player: play / pause, a seek bar and the time (and, with `rates`, the speed). The audio loads only on
  * first play; with `slug`, that first play is counted for the episode.
  */
-export function PodcastPlayer({ src, duration, title, slug, rates, size, en }: { src: string; duration: number | null; title: string; slug?: string; rates?: boolean; size?: 'lg'; en?: boolean }) {
+export function PodcastPlayer({
+  src,
+  duration,
+  title,
+  slug,
+  rates,
+  size,
+  en,
+}: {
+  src: string;
+  duration: number | null;
+  title: string;
+  slug?: string;
+  rates?: boolean;
+  size?: 'lg';
+  en?: boolean;
+}) {
   const audio = useRef<HTMLAudioElement>(null);
   const counted = useRef(false);
   const [rate, setRate] = useState(1);

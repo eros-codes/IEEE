@@ -30,7 +30,11 @@ export const UPLOAD_KINDS = {
 } as const;
 export type UploadKind = keyof typeof UPLOAD_KINDS;
 /** Biggest allowed upload, for multer's limit. */
-export const MAX_UPLOAD_BYTES = Math.max(...Object.entries(UPLOAD_KINDS).filter(([k]) => k !== 'video').map(([, v]) => v.maxBytes));
+export const MAX_UPLOAD_BYTES = Math.max(
+  ...Object.entries(UPLOAD_KINDS)
+    .filter(([k]) => k !== 'video')
+    .map(([, v]) => v.maxBytes),
+);
 
 /** multer limits for one upload route: file size, number of files and of the other form parts. */
 export const uploadLimits = (maxBytes: number, files = 1) => ({ fileSize: maxBytes + 1, files, fields: 20, fieldSize: 64 * 1024, parts: files + 20, headerPairs: 200 });
@@ -64,7 +68,16 @@ export async function checkUpload(kind: UploadKind, file: UploadInput | undefine
   return mime;
 }
 
-export const EXT: Record<string, string> = { 'application/zip': 'zip', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a' };
+export const EXT: Record<string, string> = {
+  'application/zip': 'zip',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'video/mp4': 'mp4',
+  'audio/mpeg': 'mp3',
+  'audio/mp4': 'm4a',
+};
 
 /** Real type from magic bytes — the client's Content-Type is not trusted. */
 export function sniffMime(b: Buffer): string | null {
@@ -125,7 +138,16 @@ export class StorageService {
   async putFile(key: string, path: string, contentType: string) {
     if (this.s3) {
       const { size } = await stat(path);
-      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key, Body: createReadStream(path), ContentLength: size, ContentType: contentType, CacheControl: 'public, max-age=31536000, immutable' }));
+      await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.cfg.get('S3_BUCKET'),
+          Key: key,
+          Body: createReadStream(path),
+          ContentLength: size,
+          ContentType: contentType,
+          CacheControl: 'public, max-age=31536000, immutable',
+        }),
+      );
       return;
     }
     const dest = this.localPath(key);
@@ -143,7 +165,9 @@ export class StorageService {
 
   async put(key: string, body: Buffer, contentType: string) {
     if (this.s3) {
-      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key, Body: body, ContentType: contentType, CacheControl: 'public, max-age=31536000, immutable' }));
+      await this.s3.send(
+        new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: key, Body: body, ContentType: contentType, CacheControl: 'public, max-age=31536000, immutable' }),
+      );
       return;
     }
     const path = this.localPath(key);
@@ -197,7 +221,12 @@ export class PrivateStorage {
   private readonly s3?: S3Client;
   constructor(private cfg: AppConfig) {
     if (cfg.get('STORAGE_DRIVER') === 's3') {
-      this.s3 = new S3Client({ endpoint: cfg.get('S3_ENDPOINT'), region: cfg.get('S3_REGION'), forcePathStyle: cfg.get('S3_FORCE_PATH_STYLE'), credentials: { accessKeyId: cfg.get('S3_ACCESS_KEY')!, secretAccessKey: cfg.get('S3_SECRET_KEY')! } });
+      this.s3 = new S3Client({
+        endpoint: cfg.get('S3_ENDPOINT'),
+        region: cfg.get('S3_REGION'),
+        forcePathStyle: cfg.get('S3_FORCE_PATH_STYLE'),
+        credentials: { accessKeyId: cfg.get('S3_ACCESS_KEY')!, secretAccessKey: cfg.get('S3_SECRET_KEY')! },
+      });
     }
   }
   get isS3() {
@@ -207,7 +236,9 @@ export class PrivateStorage {
   async putFile(key: string, path: string, contentType: string) {
     if (this.s3) {
       const { size } = await stat(path);
-      await this.s3.send(new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}`, Body: createReadStream(path), ContentLength: size, ContentType: contentType }));
+      await this.s3.send(
+        new PutObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}`, Body: createReadStream(path), ContentLength: size, ContentType: contentType }),
+      );
       return;
     }
     const dest = this.localPath(key);

@@ -32,11 +32,41 @@ interface Hit {
 
 function hits(r: SearchResult): Hit[] {
   return [
-    ...r.events.map((e) => ({ kind: 'events' as const, href: eventHref(e.slug), title: e.titleFa, label: TYPE_LABEL[e.eventType as keyof typeof TYPE_LABEL] ?? 'رویداد', meta: dateLong(e.startsAt) })),
-    ...r.courses.map((c) => ({ kind: 'courses' as const, href: courseHref(c.slug), title: c.titleFa, label: 'دوره', meta: c.level ? LEVEL_LABEL[c.level as keyof typeof LEVEL_LABEL] ?? '' : '' })),
-    ...r.posts.map((p) => ({ kind: 'posts' as const, href: postHref(p.slug), title: p.titleFa, label: p.postType === 'blog' ? 'وبلاگ' : 'خبر', meta: p.publishedAt ? formatJalali(p.publishedAt) : '' })),
-    ...r.issues.map((i) => ({ kind: 'issues' as const, href: itemHref(i.publication.slug, i.slug), title: i.titleFa, label: 'نشریه', meta: `${i.publication.nameFa} · شمارهٔ ${faDigits(i.issueNumber)}` })),
-    ...r.episodes.map((e) => ({ kind: 'episodes' as const, href: itemHref(e.publication.slug, e.slug), title: e.titleFa, label: 'پادکست', meta: `${e.publication.nameFa} · قسمت ${faDigits(e.episodeNumber)}` })),
+    ...r.events.map((e) => ({
+      kind: 'events' as const,
+      href: eventHref(e.slug),
+      title: e.titleFa,
+      label: TYPE_LABEL[e.eventType as keyof typeof TYPE_LABEL] ?? 'رویداد',
+      meta: dateLong(e.startsAt),
+    })),
+    ...r.courses.map((c) => ({
+      kind: 'courses' as const,
+      href: courseHref(c.slug),
+      title: c.titleFa,
+      label: 'دوره',
+      meta: c.level ? (LEVEL_LABEL[c.level as keyof typeof LEVEL_LABEL] ?? '') : '',
+    })),
+    ...r.posts.map((p) => ({
+      kind: 'posts' as const,
+      href: postHref(p.slug),
+      title: p.titleFa,
+      label: p.postType === 'blog' ? 'وبلاگ' : 'خبر',
+      meta: p.publishedAt ? formatJalali(p.publishedAt) : '',
+    })),
+    ...r.issues.map((i) => ({
+      kind: 'issues' as const,
+      href: itemHref(i.publication.slug, i.slug),
+      title: i.titleFa,
+      label: 'نشریه',
+      meta: `${i.publication.nameFa} · شمارهٔ ${faDigits(i.issueNumber)}`,
+    })),
+    ...r.episodes.map((e) => ({
+      kind: 'episodes' as const,
+      href: itemHref(e.publication.slug, e.slug),
+      title: e.titleFa,
+      label: 'پادکست',
+      meta: `${e.publication.nameFa} · قسمت ${faDigits(e.episodeNumber)}`,
+    })),
     ...r.albums.map((a) => ({ kind: 'albums' as const, href: `/gallery/${encodeURIComponent(a.slug)}`, title: a.titleFa, label: 'آلبوم', meta: monthYear(a.takenAt) })),
   ];
 }

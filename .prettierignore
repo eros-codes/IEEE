@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.next
+**/coverage
+backend/src/generated
+backend/prisma/migrations
+e2e/test-results
+e2e/playwright-report
+e2e/.auth
+package-lock.json
+*.md
+backend/openapi.json
+frontend/src/lib/api-contract.gen.ts

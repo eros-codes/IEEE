@@ -1,3 +1,22 @@
-.links { display: flex; flex-wrap: wrap; gap: 8px; }
-.links a { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line2); border-radius: var(--radius); background: var(--surface); color: var(--ink2); font-size: 13px; font-weight: 600; }
-.links a:hover { border-color: var(--brand); color: var(--brand); }
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.links a:hover {
+  border-color: var(--brand);
+  color: var(--brand);
+}

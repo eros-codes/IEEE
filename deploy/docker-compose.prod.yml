@@ -1,0 +1,103 @@
+# Production with Docker (the alternative to SETUP.md's systemd services). nginx + HTTPS stay on the host as in
+# SETUP.md §7: it proxies to 127.0.0.1:3001 (site) and 127.0.0.1:3000 (API, /api and /files).
+#
+#   docker build -f backend/Dockerfile -t ieee-api .
+#   docker build -f frontend/Dockerfile --build-arg NEXT_PUBLIC_SITE_URL=https://ieee-tabriz.ir -t ieee-web .
+#   cp deploy/api.env.example deploy/api.env   # fill in every secret (see backend/.env.example)
+#   docker compose -f deploy/docker-compose.prod.yml up -d
+#
+# Postgres and Redis are on the internal network only (no ports). The data lives in named volumes: back them up
+# with deploy/backup.sh, and keep PII_KEY somewhere else as well (without it the encrypted columns are unreadable).
+name: ieee
+
+x-api: &api
+  image: ieee-api
+  env_file: api.env
+  environment:
+    NODE_ENV: production
+    DATABASE_URL: postgresql://ieee_app:${DB_APP_PASSWORD:?set DB_APP_PASSWORD}@db:5432/ieee
+    REDIS_URL: redis://redis:6379
+    # whose X-Forwarded-* to believe: nginx reaches the API through the network's gateway, the site through the
+    # network itself (it sends X-Forwarded-Proto: https for its server-side requests, see frontend/src/lib/server-api.ts)
+    TRUST_PROXY: 172.28.0.0/24
+  volumes:
+    - uploads:/app/uploads
+    - private:/app/private
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ieee
+      # the superuser, used only by the two db-roles steps below; the API logs in as ieee_app, migrations as ieee_owner
+      POSTGRES_PASSWORD: ${DB_SUPER_PASSWORD:?set DB_SUPER_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U postgres -d ieee'], interval: 5s, retries: 20 }
+    restart: unless-stopped
+
+  # database/security/db-hardening.sql as the superuser: the two roles and their rights. It runs before the
+  # migrations (the roles must exist) and again after them (grants on tables a migration added). Re-running is safe.
+  db-roles: &db-roles
+    image: postgres:16
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_SUPER_PASSWORD}
+    volumes: ['../database/security:/sql:ro']
+    command:
+      ['psql', '-v', 'db=ieee', '-v', 'owner_pw=${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD}', '-v', 'app_pw=${DB_APP_PASSWORD:?set DB_APP_PASSWORD}', '-f', '/sql/db-hardening.sql']
+    depends_on: { db: { condition: service_healthy } }
+    restart: 'no'
+
+  redis:
+    image: redis:7
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction'] # queues must not be evicted
+    volumes: [redisdata:/data]
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 5s, retries: 20 }
+    restart: unless-stopped
+
+  # one-shot: apply migrations as the owner, then the API starts. The least-privilege role ieee_app is created
+  # once by database/security/db-hardening.sql (SECURITY.md).
+  migrate:
+    image: ieee-api
+    environment:
+      DATABASE_URL: postgresql://ieee_owner:${DB_OWNER_PASSWORD}@db:5432/ieee
+    command: ['npx', 'prisma', 'migrate', 'deploy']
+    depends_on: { db-roles: { condition: service_completed_successfully } }
+    restart: 'no'
+
+  db-grants:
+    <<: *db-roles
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  api:
+    <<: *api
+    ports: ['127.0.0.1:3000:3000']
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      db-grants: { condition: service_completed_successfully }
+
+  web:
+    image: ieee-web
+    environment:
+      API_INTERNAL_URL: http://api:3000/api
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?set REVALIDATE_SECRET (the API's FRONTEND_REVALIDATE_SECRET)}
+    ports: ['127.0.0.1:3001:3001']
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+
+networks:
+  default:
+    ipam:
+      config: [{ subnet: 172.28.0.0/24 }]
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+  private:

@@ -1,7 +1,7 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv, has } from '@/lib/admin';
@@ -19,6 +19,8 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateField, UploadField, textToDay } from '../fields';
 import styles from './Certificates.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useAll, useApi } from '@/lib/query';
 
 type CertType = 'attendance' | 'completion' | 'legacy';
 interface Cert {
@@ -71,46 +73,24 @@ export function Certificates() {
   const canRevoke = has(user, 'certificates.revoke');
   const toast = useToast();
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const tab = (TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : '') as (typeof TABS)[number][0];
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<Cert | null>(null);
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
-  );
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-      if (tab === 'revoked') s.set('status', 'revoked');
-      else if (tab) s.set('type', tab);
-      if (q) s.set('q', q);
-      const [list, st] = await Promise.all([api<Page>(`/admin/certificates?${s}`), api<Stats>('/admin/certificates/stats')]);
-      setData(list);
-      setStats(st);
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [page, tab, q]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const setQuery = useSetQuery();
+  const s = new URLSearchParams({ page: String(page), pageSize: '20' });
+  if (tab === 'revoked') s.set('status', 'revoked');
+  else if (tab) s.set('type', tab);
+  if (q) s.set('q', q);
+  const listQ = useApi<Page>(`/admin/certificates?${s}`, { keep: true });
+  const statsQ = useApi<Stats>('/admin/certificates/stats');
+  const { failed, reload: load } = useAll(listQ, statsQ);
+  const data = listQ.data;
+  const stats = statsQ.data;
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
     if (p > 1) s.set('page', String(p));
@@ -213,7 +193,9 @@ export function Certificates() {
                             <td dir="ltr" className={styles.code}>
                               {c.code}
                             </td>
-                            <th scope="row" className={a.nowrap}>{c.recipientNameFa ?? c.recipientNameEn ?? '—'}</th>
+                            <th scope="row" className={a.nowrap}>
+                              {c.recipientNameFa ?? c.recipientNameEn ?? '—'}
+                            </th>
                             <td>
                               <Pill tone={tt}>{tl}</Pill>
                             </td>
@@ -241,7 +223,13 @@ export function Certificates() {
                                     <Icon name="download" size={15} />
                                   </a>
                                 ) : canIssue && !c.revokedAt && c.certType !== 'legacy' ? (
-                                  <button type="button" className={a.iconBtn} aria-label={`ساخت دوبارهٔ PDF ${c.code}`} title="PDF هنوز ساخته نشده؛ ساخت دوباره" onClick={() => void rerender(c)}>
+                                  <button
+                                    type="button"
+                                    className={a.iconBtn}
+                                    aria-label={`ساخت دوبارهٔ PDF ${c.code}`}
+                                    title="PDF هنوز ساخته نشده؛ ساخت دوباره"
+                                    onClick={() => void rerender(c)}
+                                  >
                                     <Icon name="refresh" size={15} />
                                   </button>
                                 ) : null}
@@ -315,8 +303,24 @@ function Revoke({ cert, onClose, onDone }: { cert: Cert; onClose: () => void; on
       <p className={a.small}>
         {cert.recipientNameFa ?? cert.recipientNameEn} · {cert.event?.titleFa ?? cert.course?.titleFa ?? cert.titleFa ?? ''} · صادرشده {formatJalali(cert.issuedAt)}
       </p>
-      <Field label="دلیل ابطال" required hint="صفحهٔ استعلام این کد رو «باطل‌شده» نشون می‌ده و PDF دیگه دانلود نمی‌شه؛ دلیل فقط برای سابقه ثبت می‌شه. این کار برنمی‌گرده." error={err}>
-        {({ id, describedBy, invalid }) => <Textarea id={id} rows={3} maxLength={300} value={reason} invalid={invalid} aria-describedby={describedBy} placeholder="مثلاً: حضور در همهٔ جلسه‌ها تأیید نشد" onChange={(e) => (setReason(e.target.value), setErr(null))} />}
+      <Field
+        label="دلیل ابطال"
+        required
+        hint="صفحهٔ استعلام این کد رو «باطل‌شده» نشون می‌ده و PDF دیگه دانلود نمی‌شه؛ دلیل فقط برای سابقه ثبت می‌شه. این کار برنمی‌گرده."
+        error={err}
+      >
+        {({ id, describedBy, invalid }) => (
+          <Textarea
+            id={id}
+            rows={3}
+            maxLength={300}
+            value={reason}
+            invalid={invalid}
+            aria-describedby={describedBy}
+            placeholder="مثلاً: حضور در همهٔ جلسه‌ها تأیید نشد"
+            onChange={(e) => (setReason(e.target.value), setErr(null))}
+          />
+        )}
       </Field>
     </Modal>
   );
@@ -328,25 +332,17 @@ type Row = { registrationId: string; user: { firstNameFa: string; lastNameFa: st
 /** One person for one event, eligible or not (attendance missed, or a correction). */
 function ManualIssue({ onIssued }: { onIssued: () => Promise<void> }) {
   const toast = useToast();
-  const [events, setEvents] = useState<EventOption[]>([]);
   const [eventId, setEventId] = useState('');
-  const [rows, setRows] = useState<Row[] | null>(null);
   const [filter, setFilter] = useState('');
   const [reg, setReg] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    api<{ items: EventOption[] }>('/events?when=all&pageSize=100').then((r) => setEvents(r.items.filter((e) => e.hasCertificate).reverse()), () => undefined);
-  }, []);
-  useEffect(() => {
-    setRows(null);
-    setReg('');
-    if (!eventId) return;
-    api<{ rows: Row[] }>(`/admin/events/${eventId}/certificates`).then(
-      (r) => setRows(r.rows),
-      (e) => setErr(errorText(e)),
-    );
-  }, [eventId]);
+  const eventsData = useApi<{ items: EventOption[] }>('/events?when=all&pageSize=100').data;
+  const events = useMemo(() => (eventsData?.items ?? []).filter((e) => e.hasCertificate).reverse(), [eventsData]);
+  const eligible = useApi<{ rows: Row[] }>(eventId ? `/admin/events/${eventId}/certificates` : null);
+  const rows = eligible.data?.rows ?? null;
+  const setRows = (fn: (x: Row[] | null) => Row[] | null) => eligible.set((d) => (d ? { ...d, rows: fn(d.rows) ?? [] } : d));
+  const shownErr = err ?? eligible.failed;
   const shown = (rows ?? []).filter((r) => !r.certificateCode && `${r.user.firstNameFa} ${r.user.lastNameFa}`.includes(filter.trim()));
   const issue = async () => {
     if (!eventId) return setErr('رویداد رو انتخاب کن');
@@ -373,7 +369,15 @@ function ManualIssue({ onIssued }: { onIssued: () => Promise<void> }) {
       <p className={a.small}>برای کسی که حضورش ثبت نشده یا بعداً تأیید شده. فقط شرکت‌کننده‌های قطعی رویدادهای گواهی‌دار.</p>
       <Field label="رویداد" required>
         {({ id }) => (
-          <Select id={id} value={eventId} onChange={(e) => (setEventId(e.target.value), setErr(null))}>
+          <Select
+            id={id}
+            value={eventId}
+            onChange={(e) => {
+              setEventId(e.target.value);
+              setReg('');
+              setErr(null);
+            }}
+          >
             <option value="">انتخاب کن…</option>
             {events.map((e) => (
               <option key={e.id} value={e.id}>
@@ -383,13 +387,17 @@ function ManualIssue({ onIssued }: { onIssued: () => Promise<void> }) {
           </Select>
         )}
       </Field>
-      {eventId && rows === null && !err && <Loading />}
+      {eventId && rows === null && !shownErr && <Loading />}
       {rows && (
         <>
-          <Field label="جستجوی نام">
-            {({ id }) => <Input id={id} type="search" value={filter} maxLength={60} onChange={(e) => setFilter(e.target.value)} />}
-          </Field>
-          <Field label="شخص" required hint={rows.length ? `${faDigits(rows.filter((r) => !r.certificateCode).length)} نفر از ${faDigits(rows.length)} شرکت‌کننده گواهی ندارن` : 'این رویداد شرکت‌کنندهٔ قطعی نداره'}>
+          <Field label="جستجوی نام">{({ id }) => <Input id={id} type="search" value={filter} maxLength={60} onChange={(e) => setFilter(e.target.value)} />}</Field>
+          <Field
+            label="شخص"
+            required
+            hint={
+              rows.length ? `${faDigits(rows.filter((r) => !r.certificateCode).length)} نفر از ${faDigits(rows.length)} شرکت‌کننده گواهی ندارن` : 'این رویداد شرکت‌کنندهٔ قطعی نداره'
+            }
+          >
             {({ id, describedBy }) => (
               <Select id={id} value={reg} aria-describedby={describedBy} onChange={(e) => (setReg(e.target.value), setErr(null))}>
                 <option value="">انتخاب کن…</option>
@@ -403,7 +411,7 @@ function ManualIssue({ onIssued }: { onIssued: () => Promise<void> }) {
           </Field>
         </>
       )}
-      <FormError>{err}</FormError>
+      <FormError>{shownErr}</FormError>
       <Button onClick={() => void issue()} loading={busy} disabled={!reg}>
         <Icon name="award" size={15} />
         صدور گواهی
@@ -427,16 +435,20 @@ function parseCsv(text: string): string[][] {
   let row: string[] = [];
   let cell = '';
   let quoted = false;
-  const t = text.replace(/^﻿/, '');
+  const t = text.replace(/^\uFEFF/, '');
   for (let i = 0; i < t.length; i++) {
     const ch = t[i];
     if (quoted) {
-      if (ch === '"' && t[i + 1] === '"') (cell += '"'), i++;
-      else if (ch === '"') quoted = false;
+      if (ch === '"' && t[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"') quoted = true;
-    else if (ch === ',') row.push(cell), (cell = '');
-    else if (ch === '\n' || ch === '\r') {
+    else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && t[i + 1] === '\n') i++;
       row.push(cell);
       if (row.some((c) => c.trim())) out.push(row);
@@ -469,7 +481,15 @@ function Legacy({ next, onAdded }: { next: string | null; onAdded: () => Promise
   const addOne = async (r: Omit<LegacyRow, 'date'> & { issuedAt: string; pdfUrl?: string | null }) =>
     api('/admin/certificates/legacy', {
       method: 'POST',
-      json: { code: r.code || undefined, recipientNameFa: r.recipientNameFa || null, recipientNameEn: r.recipientNameEn || null, titleFa: r.titleFa || null, titleEn: r.titleEn || null, issuedAt: r.issuedAt, pdfUrl: r.pdfUrl ?? null },
+      json: {
+        code: r.code || undefined,
+        recipientNameFa: r.recipientNameFa || null,
+        recipientNameEn: r.recipientNameEn || null,
+        titleFa: r.titleFa || null,
+        titleEn: r.titleEn || null,
+        issuedAt: r.issuedAt,
+        pdfUrl: r.pdfUrl ?? null,
+      },
     });
   const save = async () => {
     const er: Record<string, string> = {};
@@ -482,7 +502,15 @@ function Legacy({ next, onAdded }: { next: string | null; onAdded: () => Promise
     if (Object.keys(er).length) return setErrs(er);
     setBusy(true);
     try {
-      await addOne({ code, recipientNameFa: f.nameFa.trim(), recipientNameEn: f.nameEn.trim(), titleFa: f.titleFa.trim(), titleEn: f.titleEn.trim(), issuedAt: d as string, pdfUrl: f.pdfUrl });
+      await addOne({
+        code,
+        recipientNameFa: f.nameFa.trim(),
+        recipientNameEn: f.nameEn.trim(),
+        titleFa: f.titleFa.trim(),
+        titleEn: f.titleEn.trim(),
+        issuedAt: d as string,
+        pdfUrl: f.pdfUrl,
+      });
       toast.ok('گواهی قدیمی ثبت شد');
       setF({ code: '', nameFa: '', nameEn: '', titleFa: '', titleEn: '', date: '', pdfUrl: null });
       await onAdded();
@@ -536,20 +564,18 @@ function Legacy({ next, onAdded }: { next: string | null; onAdded: () => Promise
       </h2>
       <p className={a.small}>تا کد کاغذی‌شون توی صفحهٔ استعلام قابل بررسی باشه.{next ? ` کد خالی بمونه، شمارهٔ بعدی (${next}) می‌گیره.` : ''}</p>
       <Field label="کد روی گواهی" hint="مثل TBZ_000042" error={errs.code || null}>
-        {({ id, describedBy, invalid }) => <Input id={id} ltr value={f.code} maxLength={21} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set('code', e.target.value)} />}
+        {({ id, describedBy, invalid }) => (
+          <Input id={id} ltr value={f.code} maxLength={21} invalid={invalid} aria-describedby={describedBy} onChange={(e) => set('code', e.target.value)} />
+        )}
       </Field>
       <Field label="نام دارنده" error={errs.nameFa || null}>
         {({ id, invalid }) => <Input id={id} value={f.nameFa} maxLength={200} invalid={invalid} onChange={(e) => set('nameFa', e.target.value)} />}
       </Field>
-      <Field label="Name (English)">
-        {({ id }) => <Input id={id} dir="ltr" value={f.nameEn} maxLength={200} onChange={(e) => set('nameEn', e.target.value)} />}
-      </Field>
+      <Field label="Name (English)">{({ id }) => <Input id={id} dir="ltr" value={f.nameEn} maxLength={200} onChange={(e) => set('nameEn', e.target.value)} />}</Field>
       <Field label="عنوان رویداد یا دوره" error={errs.titleFa || null}>
         {({ id, invalid }) => <Input id={id} value={f.titleFa} maxLength={300} invalid={invalid} onChange={(e) => set('titleFa', e.target.value)} />}
       </Field>
-      <Field label="Title (English)">
-        {({ id }) => <Input id={id} dir="ltr" value={f.titleEn} maxLength={300} onChange={(e) => set('titleEn', e.target.value)} />}
-      </Field>
+      <Field label="Title (English)">{({ id }) => <Input id={id} dir="ltr" value={f.titleEn} maxLength={300} onChange={(e) => set('titleEn', e.target.value)} />}</Field>
       <DateField label="تاریخ صدور" required value={f.date} error={errs.date || null} onChange={(v) => set('date', v)} />
       <UploadField kind="pdf" label="اسکن گواهی (PDF)" hint="اختیاری؛ روی صفحهٔ استعلام قابل دانلود می‌شه" value={f.pdfUrl} onChange={(v) => set('pdfUrl', v)} />
       <FormError>{errs.form ?? null}</FormError>

@@ -1,26 +1,125 @@
-.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.card { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; height: 100%; }
-.card h2 { font-size: 17px; }
-.card p { font-size: 14px; flex: 1; }
-.card a { margin-top: 6px; }
-.icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--radius); background: var(--brand-soft); color: var(--brand); }
-.note { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--radius); background: var(--copper-soft); color: var(--ink); font-size: 14px; }
-@media (max-width: 767px) {
-  .grid { grid-template-columns: minmax(0, 1fr); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
-.upHead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.upHead h2 { font-size: 17px; }
-.upHead a, .card + p a { color: var(--brand); font-size: 14px; font-weight: 600; }
-.up { list-style: none; margin: 0; padding: 0; }
-.up li { display: flex; align-items: center; gap: 14px; padding: 12px 0; }
-.up li + li { border-top: 1px solid var(--line); }
-.day { flex: none; width: 52px; padding: 4px 0; text-align: center; border: 1px solid var(--line); border-radius: var(--radius); }
-.day b { display: block; font-size: 19px; line-height: 1.3; color: var(--ink); }
-.day i { font-style: normal; font-size: 11px; color: var(--muted); }
-.upText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.upText a { font-weight: 600; color: var(--ink); }
-.upText a:hover { color: var(--brand); }
-.upText span { font-size: 13px; color: var(--muted); }
-.ok, .wait { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.ok { color: var(--ok); }
-.wait { color: var(--copper); }
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  height: 100%;
+}
+.card h2 {
+  font-size: 17px;
+}
+.card p {
+  font-size: 14px;
+  flex: 1;
+}
+.card a {
+  margin-top: 6px;
+}
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--copper-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+@media (max-width: 767px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.upHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.upHead h2 {
+  font-size: 17px;
+}
+.upHead a,
+.card + p a {
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 600;
+}
+.up {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.up li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+}
+.up li + li {
+  border-top: 1px solid var(--line);
+}
+.day {
+  flex: none;
+  width: 52px;
+  padding: 4px 0;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.day b {
+  display: block;
+  font-size: 19px;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.day i {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--muted);
+}
+.upText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.upText a {
+  font-weight: 600;
+  color: var(--ink);
+}
+.upText a:hover {
+  color: var(--brand);
+}
+.upText span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ok,
+.wait {
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ok {
+  color: var(--ok);
+}
+.wait {
+  color: var(--copper);
+}

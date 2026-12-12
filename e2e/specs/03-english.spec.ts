@@ -77,7 +77,16 @@ test('sitemap and robots: public pages listed, private ones hidden, every URL an
   const r = await request.get('/sitemap.xml');
   expect(r.status()).toBe(200);
   const xml = await r.text();
-  for (const u of ['/en</loc>', '/events/kicad-pcb-workshop</loc>', '/courses/python-for-electrical-engineers</loc>', '/news/ieee-day-2026-report</loc>', '/publications/voltage/voltage-12</loc>', '/gallery/', '/elections/council-6</loc>', 'hreflang="en"']) {
+  for (const u of [
+    '/en</loc>',
+    '/events/kicad-pcb-workshop</loc>',
+    '/courses/python-for-electrical-engineers</loc>',
+    '/news/ieee-day-2026-report</loc>',
+    '/publications/voltage/voltage-12</loc>',
+    '/gallery/',
+    '/elections/council-6</loc>',
+    'hreflang="en"',
+  ]) {
     expect(xml).toContain(u);
   }
   expect(xml).not.toContain('/teach');

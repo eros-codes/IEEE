@@ -37,7 +37,16 @@ const TEAM: CrudConfig = {
   ],
   fields: [
     { key: 'fullNameFa', label: 'نام و نام خانوادگی', type: 'text', required: true, max: 200 },
-    { key: 'teamGroup', label: 'بخش', type: 'select', required: true, options: [{ value: 'council', label: 'شورای مرکزی' }, { value: 'secretary', label: 'دبیرخانه' }] },
+    {
+      key: 'teamGroup',
+      label: 'بخش',
+      type: 'select',
+      required: true,
+      options: [
+        { value: 'council', label: 'شورای مرکزی' },
+        { value: 'secretary', label: 'دبیرخانه' },
+      ],
+    },
     { key: 'positionFa', label: 'سمت', type: 'text', required: true, max: 150, hint: 'مثلاً «رئیس» یا «دبیر کمیتهٔ آموزش»' },
     { key: 'committeeFa', label: 'کمیته', type: 'text', max: 100 },
     { key: 'photoUrl', label: 'عکس', type: 'image', hint: 'مربعی بهتره؛ گرد نمایش داده می‌شه' },
@@ -175,7 +184,13 @@ const BANNERS: CrudConfig = {
       label: 'زمان',
       className: a.nowrap,
       render: (r) =>
-        r.countdownTo ? `تا ${formatDateTime(r.countdownTo as string)}` : r.showUntil ? `تا ${dateShort(r.showUntil as string)}` : r.showFrom ? `از ${dateShort(r.showFrom as string)}` : 'همیشه',
+        r.countdownTo
+          ? `تا ${formatDateTime(r.countdownTo as string)}`
+          : r.showUntil
+            ? `تا ${dateShort(r.showUntil as string)}`
+            : r.showFrom
+              ? `از ${dateShort(r.showFrom as string)}`
+              : 'همیشه',
     },
     { label: 'اولویت', render: (r) => faDigits(r.priority as number), className: a.num },
     {

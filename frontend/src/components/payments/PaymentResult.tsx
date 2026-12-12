@@ -1,7 +1,6 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import type { MyCourse, MyRegistration } from '@/lib/content-types';
@@ -12,6 +11,7 @@ import { ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import { Loading } from '@/components/ui/Spinner';
 import styles from './PaymentResult.module.css';
+import { useQuery } from '@tanstack/react-query';
 
 const REASON: Record<string, string> = {
   registration_full: 'مهلت نگه‌داشتن جا تمام شده بود و ظرفیت پر شد؛ پرداخت تأیید نشد.',
@@ -81,24 +81,28 @@ export function PaymentResult() {
   const back = safeNext(sp.get('back'), '/');
   const course = back.startsWith('/courses/');
   const { status } = useAuth();
-  const [item, setItem] = useState<Purchase | null | undefined>(undefined);
-
-  useEffect(() => {
-    if (status === 'loading') return;
-    if (status === 'guest' || !id) return setItem(null);
-    let off = false;
-    const events = () => api<MyRegistration[]>('/me/registrations').then((l) => l.find((r) => r.payment?.id === id)).then((r) => (r ? fromRegistration(r) : null));
-    const courses = () => api<MyCourse[]>('/me/courses').then((l) => l.find((e) => e.payment?.id === id)).then((e) => (e ? fromEnrollment(e) : null));
-    // look where the bank's return path points first, then the other list
-    const [first, second] = course ? [courses, events] : [events, courses];
-    first()
-      .then((x) => x ?? second())
-      .catch(() => null)
-      .then((x) => !off && setItem(x ?? null));
-    return () => {
-      off = true;
-    };
-  }, [status, id, course]);
+  // the details come from my own lists: where the bank's return path points first, then the other one.
+  // A failure just shows the generic result (null).
+  const found = useQuery({
+    queryKey: ['purchase', id, course],
+    enabled: status === 'user' && !!id,
+    retry: false,
+    queryFn: async (): Promise<Purchase | null> => {
+      const events = () =>
+        api<MyRegistration[]>('/me/registrations')
+          .then((l) => l.find((r) => r.payment?.id === id))
+          .then((r) => (r ? fromRegistration(r) : null));
+      const courses = () =>
+        api<MyCourse[]>('/me/courses')
+          .then((l) => l.find((e) => e.payment?.id === id))
+          .then((e) => (e ? fromEnrollment(e) : null));
+      const [first, second] = course ? [courses, events] : [events, courses];
+      return first()
+        .then((x) => x ?? second())
+        .catch(() => null);
+    },
+  });
+  const item: Purchase | null | undefined = status === 'loading' ? undefined : status === 'guest' || !id ? null : found.isPending ? undefined : (found.data ?? null);
 
   if (item === undefined) return <Loading />;
   const isCourse = item ? item.kind === 'course' : course;

@@ -8,7 +8,9 @@
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
     "browsers": "playwright install chromium",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

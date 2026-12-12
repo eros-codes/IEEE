@@ -27,33 +27,39 @@ const TEAM_GROUPS = ['council', 'secretary'] as const;
 class TeamMemberDto {
   @ApiPropertyOptional({ type: String, nullable: true, description: 'link to an account (optional)' }) @IsOptional() @BigIntField() userId?: bigint | null;
   @ApiProperty() @Text(3, 200) fullNameFa: string;
-  @ApiPropertyOptional() @OptText(200) fullNameEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(200) fullNameEn?: string | null;
   @ApiProperty({ enum: TEAM_GROUPS, description: 'council = شورا, secretary = دبیرخانه' }) @IsIn(TEAM_GROUPS) teamGroup: (typeof TEAM_GROUPS)[number];
   @ApiProperty({ example: 'رئیس' }) @Text(2, 150) positionFa: string;
-  @ApiPropertyOptional() @OptText(150) positionEn?: string | null;
-  @ApiPropertyOptional({ example: 'کمیتهٔ آموزش' }) @OptText(100) committeeFa?: string | null;
-  @ApiPropertyOptional() @OptText(100) committeeEn?: string | null;
-  @ApiPropertyOptional() @OptText(3000) bioFa?: string | null;
-  @ApiPropertyOptional() @OptText(3000) bioEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() photoUrl?: string | null;
-  @ApiPropertyOptional() @IsOptional() @Transform(({ value }) => (value === '' ? null : value)) @ValidateIf((_, v) => v !== null) @IsEmail() @MaxLength(255) email?: string | null;
-  @ApiPropertyOptional() @OptUrl() linkedinUrl?: string | null;
-  @ApiPropertyOptional() @OptUrl() githubUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(150) positionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, example: 'کمیتهٔ آموزش' }) @OptText(100) committeeFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(100) committeeEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(3000) bioFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(3000) bioEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() photoUrl?: string | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @Transform(({ value }) => (value === '' ? null : value))
+  @ValidateIf((_, v) => v !== null)
+  @IsEmail()
+  @MaxLength(255)
+  email?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() linkedinUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() githubUrl?: string | null;
   @ApiPropertyOptional() @Sort() sortOrder?: number;
 }
 
 // ───────────────────────── achievements ─────────────────────────
 class AchievementDto {
   @ApiProperty() @Text(3, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) descriptionEn?: string | null;
-  @ApiPropertyOptional() @OptText(300) competitionName?: string | null;
-  @ApiPropertyOptional({ example: 'مقام اول' }) @OptText(100) rankLabelFa?: string | null;
-  @ApiPropertyOptional() @OptText(100) rankLabelEn?: string | null;
-  @ApiPropertyOptional({ description: 'names of the members involved' }) @OptText(500) people?: string | null;
-  @ApiPropertyOptional() @OptUrl() imageUrl?: string | null;
-  @ApiPropertyOptional({ type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() achievedAt?: Date | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) competitionName?: string | null;
+  @ApiPropertyOptional({ nullable: true, example: 'مقام اول' }) @OptText(100) rankLabelFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(100) rankLabelEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'names of the members involved' }) @OptText(500) people?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() imageUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date' }) @IsOptional() @Type(() => Date) @IsDate() achievedAt?: Date | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isFeatured?: boolean;
   @ApiPropertyOptional() @Sort() sortOrder?: number;
 }
@@ -62,9 +68,9 @@ class AchievementDto {
 const TIERS = ['gold', 'silver', 'bronze', 'partner', 'media'] as const;
 class SponsorDto {
   @ApiProperty() @Text(2, 200) nameFa: string;
-  @ApiPropertyOptional() @OptText(200) nameEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() logoUrl?: string | null;
-  @ApiPropertyOptional() @OptUrl() website?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(200) nameEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() logoUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() website?: string | null;
   @ApiPropertyOptional({ enum: TIERS, nullable: true }) @IsOptional() @ValidateIf((_, v) => v !== null) @IsIn(TIERS) tier?: (typeof TIERS)[number] | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
   @ApiPropertyOptional() @Sort() sortOrder?: number;
@@ -73,13 +79,13 @@ class SponsorDto {
 // ───────────────────────── speakers ─────────────────────────
 class SpeakerDto {
   @ApiProperty() @Text(3, 200) fullNameFa: string;
-  @ApiPropertyOptional() @OptText(200) fullNameEn?: string | null;
-  @ApiPropertyOptional({ example: 'دکترای مخابرات، دانشگاه تبریز' }) @OptText(200) headlineFa?: string | null;
-  @ApiPropertyOptional() @OptText(200) headlineEn?: string | null;
-  @ApiPropertyOptional() @OptText(5000) bioFa?: string | null;
-  @ApiPropertyOptional() @OptText(5000) bioEn?: string | null;
-  @ApiPropertyOptional() @OptUrl() photoUrl?: string | null;
-  @ApiPropertyOptional() @OptUrl() linkedinUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(200) fullNameEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, example: 'دکترای مخابرات، دانشگاه تبریز' }) @OptText(200) headlineFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(200) headlineEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) bioFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(5000) bioEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() photoUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptUrl() linkedinUrl?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
 }
 class SpeakerQuery extends PageQuery {
@@ -92,24 +98,28 @@ const SPEAKER_PUBLIC = { id: true, fullNameFa: true, fullNameEn: true, headlineF
 const BANNER_KINDS = ['deadline', 'live', 'release'] as const;
 class BannerDto {
   @ApiProperty({ enum: BANNER_KINDS }) @IsIn(BANNER_KINDS) kind: (typeof BANNER_KINDS)[number];
-  @ApiPropertyOptional({ example: 'فراخوان · همایش AI' }) @OptText(150) tagFa?: string | null;
-  @ApiPropertyOptional() @OptText(150) tagEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, example: 'فراخوان · همایش AI' }) @OptText(150) tagFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(150) tagEn?: string | null;
   @ApiProperty() @Text(3, 300) titleFa: string;
-  @ApiPropertyOptional() @OptText(300) titleEn?: string | null;
-  @ApiPropertyOptional() @OptText(500) bodyFa?: string | null;
-  @ApiPropertyOptional() @OptText(500) bodyEn?: string | null;
-  @ApiPropertyOptional({ description: 'empty = default illustration of the kind' }) @OptUrl() imageUrl?: string | null;
-  @ApiPropertyOptional() @OptText(50) buttonLabelFa?: string | null;
-  @ApiPropertyOptional() @OptText(50) buttonLabelEn?: string | null;
-  @ApiPropertyOptional({ description: 'absolute URL or a site path like /events/x' }) @OptText(500) linkUrl?: string | null;
-  @ApiPropertyOptional() @OptText(50) secondaryLabelFa?: string | null;
-  @ApiPropertyOptional() @OptText(50) secondaryLabelEn?: string | null;
-  @ApiPropertyOptional() @OptText(500) secondaryUrl?: string | null;
-  @ApiPropertyOptional({ type: String, format: 'date-time' }) @IsOptional() @Type(() => Date) @IsDate() showFrom?: Date | null;
-  @ApiPropertyOptional({ type: String, format: 'date-time' }) @IsOptional() @Type(() => Date) @IsDate() showUntil?: Date | null;
-  @ApiPropertyOptional({ type: String, format: 'date-time', description: 'not for kind=release; the banner hides when it reaches zero' }) @IsOptional() @Type(() => Date) @IsDate() countdownTo?: Date | null;
-  @ApiPropertyOptional({ example: 'تا پایان مهلت ارسال' }) @OptText(100) countdownLabelFa?: string | null;
-  @ApiPropertyOptional() @OptText(100) countdownLabelEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) titleEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(500) bodyFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(500) bodyEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'empty = default illustration of the kind' }) @OptUrl() imageUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(50) buttonLabelFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(50) buttonLabelEn?: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'absolute URL or a site path like /events/x' }) @OptText(500) linkUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(50) secondaryLabelFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(50) secondaryLabelEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(500) secondaryUrl?: string | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' }) @IsOptional() @Type(() => Date) @IsDate() showFrom?: Date | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' }) @IsOptional() @Type(() => Date) @IsDate() showUntil?: Date | null;
+  @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time', description: 'not for kind=release; the banner hides when it reaches zero' })
+  @IsOptional()
+  @Type(() => Date)
+  @IsDate()
+  countdownTo?: Date | null;
+  @ApiPropertyOptional({ nullable: true, example: 'تا پایان مهلت ارسال' }) @OptText(100) countdownLabelFa?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(100) countdownLabelEn?: string | null;
   @ApiPropertyOptional({ description: 'lower wins' }) @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(10000) priority?: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
 }
@@ -117,14 +127,22 @@ const LINK_RE = /^(https?:\/\/\S+|\/[^\s]*)$/;
 function checkBanner(d: BannerDto) {
   if (d.kind === 'release' && d.countdownTo) throw badRequest('banner_countdown', 'بنر «انتشار» شمارش معکوس ندارد');
   if (d.showFrom && d.showUntil && d.showUntil <= d.showFrom) throw badRequest('banner_window', 'پایان نمایش باید بعد از شروعش باشد');
-  for (const [k, v] of [['linkUrl', d.linkUrl], ['secondaryUrl', d.secondaryUrl]] as const) if (v && !LINK_RE.test(v)) throw badRequest('banner_link', 'لینک باید آدرس کامل یا مسیری مثل /events/... باشد', { field: k });
+  for (const [k, v] of [
+    ['linkUrl', d.linkUrl],
+    ['secondaryUrl', d.secondaryUrl],
+  ] as const)
+    if (v && !LINK_RE.test(v)) throw badRequest('banner_link', 'لینک باید آدرس کامل یا مسیری مثل /events/... باشد', { field: k });
   if (d.buttonLabelFa && !d.linkUrl) throw badRequest('banner_link', 'دکمه بدون لینک است', { field: 'linkUrl' });
   if (d.secondaryLabelFa && !d.secondaryUrl) throw badRequest('banner_link', 'دکمهٔ دوم بدون لینک است', { field: 'secondaryUrl' });
 }
 /** The one banner the site shows right now (lowest priority, then newest). */
 export const liveBannerWhere = (now = new Date()): Prisma.BannerWhereInput => ({
   isActive: true,
-  AND: [{ OR: [{ showFrom: null }, { showFrom: { lte: now } }] }, { OR: [{ showUntil: null }, { showUntil: { gt: now } }] }, { OR: [{ countdownTo: null }, { countdownTo: { gt: now } }] }],
+  AND: [
+    { OR: [{ showFrom: null }, { showFrom: { lte: now } }] },
+    { OR: [{ showUntil: null }, { showUntil: { gt: now } }] },
+    { OR: [{ countdownTo: null }, { countdownTo: { gt: now } }] },
+  ],
 });
 
 // ───────────────────────── public ─────────────────────────
@@ -139,7 +157,10 @@ export class PublicSiteController {
     return { council: rows.filter((r) => r.teamGroup === 'council'), secretary: rows.filter((r) => r.teamGroup === 'secretary') };
   }
   @Get('achievements') achievements(@Query('featured') featured?: string) {
-    return this.prisma.achievement.findMany({ where: featured === 'true' ? { isFeatured: true } : {}, orderBy: [{ sortOrder: 'asc' }, { achievedAt: { sort: 'desc', nulls: 'last' } }] });
+    return this.prisma.achievement.findMany({
+      where: featured === 'true' ? { isFeatured: true } : {},
+      orderBy: [{ sortOrder: 'asc' }, { achievedAt: { sort: 'desc', nulls: 'last' } }],
+    });
   }
   @Get('sponsors') sponsors() {
     return this.prisma.sponsor.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], omit: { isActive: true } });
@@ -151,7 +172,11 @@ export class PublicSiteController {
   }
   /** Banner under the hero; null when none applies. */
   @Get('banners/current') current() {
-    return this.prisma.banner.findFirst({ where: liveBannerWhere(), orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }], omit: { createdBy: true, isActive: true, priority: true } });
+    return this.prisma.banner.findFirst({
+      where: liveBannerWhere(),
+      orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
+      omit: { createdBy: true, isActive: true, priority: true },
+    });
   }
 }
 
@@ -159,7 +184,10 @@ export class PublicSiteController {
 @ApiTags('admin · site content')
 @Controller('admin')
 export class AdminSiteController {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
 
   private log(me: AuthUser, action: string, entityType: string, entityId?: bigint) {
     return this.audit.log({ actorId: me.id, action, entityType, entityId });
@@ -178,7 +206,10 @@ export class AdminSiteController {
 
   // team
   @RequirePermission('content.manage') @Get('team') team() {
-    return this.prisma.teamMember.findMany({ orderBy: [{ teamGroup: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }], include: { user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true } } } });
+    return this.prisma.teamMember.findMany({
+      orderBy: [{ teamGroup: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }],
+      include: { user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true } } },
+    });
   }
   @RequirePermission('content.manage') @Post('team') async addTeam(@CurrentUser() me: AuthUser, @Body() d: TeamMemberDto) {
     const r = await this.prisma.teamMember.create({ data: { ...d, sortOrder: d.sortOrder ?? (await this.last('teamMember', { teamGroup: d.teamGroup })) } });
@@ -249,9 +280,17 @@ export class AdminSiteController {
 
   // speakers (used by events & courses)
   @RequireAnyPermission('events.manage', 'events.manage_own', 'courses.manage', 'content.manage') @Get('speakers') async speakers(@Query() q: SpeakerQuery) {
-    const where: Prisma.SpeakerWhereInput = { isActive: q.active, ...(q.q ? { OR: [{ fullNameFa: { contains: q.q } }, { fullNameEn: { contains: q.q, mode: 'insensitive' } }] } : {}) };
+    const where: Prisma.SpeakerWhereInput = {
+      isActive: q.active,
+      ...(q.q ? { OR: [{ fullNameFa: { contains: q.q } }, { fullNameEn: { contains: q.q, mode: 'insensitive' } }] } : {}),
+    };
     const [items, total] = await Promise.all([
-      this.prisma.speaker.findMany({ where, orderBy: { fullNameFa: 'asc' }, ...pageArgs(q), select: { ...SPEAKER_PUBLIC, isActive: true, userId: true, createdAt: true, user: { select: { id: true, phone: true } } } }),
+      this.prisma.speaker.findMany({
+        where,
+        orderBy: { fullNameFa: 'asc' },
+        ...pageArgs(q),
+        select: { ...SPEAKER_PUBLIC, isActive: true, userId: true, createdAt: true, user: { select: { id: true, phone: true } } },
+      }),
       this.prisma.speaker.count({ where }),
     ]);
     return paged(items, total, q);
@@ -275,7 +314,15 @@ export class AdminSiteController {
     return rows.map((b) => ({
       ...b,
       showingNow: b.id === live?.id,
-      state: !b.isActive ? 'inactive' : b.showFrom && b.showFrom > now ? 'scheduled' : (b.showUntil && b.showUntil <= now) || (b.countdownTo && b.countdownTo <= now) ? 'ended' : b.id === live?.id ? 'showing' : 'queued',
+      state: !b.isActive
+        ? 'inactive'
+        : b.showFrom && b.showFrom > now
+          ? 'scheduled'
+          : (b.showUntil && b.showUntil <= now) || (b.countdownTo && b.countdownTo <= now)
+            ? 'ended'
+            : b.id === live?.id
+              ? 'showing'
+              : 'queued',
     }));
   }
   @RequirePermission('content.manage') @Post('banners') async addBanner(@CurrentUser() me: AuthUser, @Body() d: BannerDto) {

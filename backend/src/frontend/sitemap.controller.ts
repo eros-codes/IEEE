@@ -23,11 +23,26 @@ export class SitemapController {
     const p = this.prisma;
     const [posts, events, courses, publications, issues, episodes, albums, elections, categories, tags] = await Promise.all([
       p.post.findMany({ where: visiblePost(), select: { slug: true, postType: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
-      p.event.findMany({ where: { status: { in: ['published', 'cancelled'] } }, select: { slug: true, eventType: true, updatedAt: true }, orderBy: { startsAt: 'desc' }, take: MAX }),
+      p.event.findMany({
+        where: { status: { in: ['published', 'cancelled'] } },
+        select: { slug: true, eventType: true, updatedAt: true },
+        orderBy: { startsAt: 'desc' },
+        take: MAX,
+      }),
       p.course.findMany({ where: { status: 'published' }, select: { slug: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
       p.publication.findMany({ select: { slug: true }, take: MAX }),
-      p.publicationIssue.findMany({ where: live(), select: { slug: true, publishedAt: true, publication: { select: { slug: true } } }, orderBy: { issueNumber: 'desc' }, take: MAX }),
-      p.podcastEpisode.findMany({ where: live(), select: { slug: true, publishedAt: true, publication: { select: { slug: true } } }, orderBy: { episodeNumber: 'desc' }, take: MAX }),
+      p.publicationIssue.findMany({
+        where: live(),
+        select: { slug: true, publishedAt: true, publication: { select: { slug: true } } },
+        orderBy: { issueNumber: 'desc' },
+        take: MAX,
+      }),
+      p.podcastEpisode.findMany({
+        where: live(),
+        select: { slug: true, publishedAt: true, publication: { select: { slug: true } } },
+        orderBy: { episodeNumber: 'desc' },
+        take: MAX,
+      }),
       p.galleryAlbum.findMany({ where: { status: 'published', galleryPhotos: { some: { status: 'ready' } } }, select: { slug: true }, take: MAX }),
       p.election.findMany({ where: { status: { not: 'draft' } }, select: { slug: true }, take: MAX }),
       p.postCategory.findMany({ select: { slug: true, postType: true }, take: MAX }),

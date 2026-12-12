@@ -31,7 +31,11 @@ export function isValidNationalCode(input: string): boolean {
   const code = toLatinDigits(input).trim();
   if (!/^\d{10}$/.test(code) || /^(\d)\1{9}$/.test(code)) return false;
   const check = Number(code[9]);
-  const sum = code.slice(0, 9).split('').reduce((acc, d, i) => acc + Number(d) * (10 - i), 0) % 11;
+  const sum =
+    code
+      .slice(0, 9)
+      .split('')
+      .reduce((acc, d, i) => acc + Number(d) * (10 - i), 0) % 11;
   return sum < 2 ? check === sum : check === 11 - sum;
 }
 
@@ -104,8 +108,30 @@ export function timeAgo(iso: string): string {
 /** "Mozilla/5.0 (Windows NT 10.0…) Chrome/…" → "Chrome · Windows" */
 export function describeAgent(ua: string | null): string {
   if (!ua) return 'دستگاه ناشناخته';
-  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'مرورگر';
-  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
+  const browser = /Edg\//.test(ua)
+    ? 'Edge'
+    : /OPR\//.test(ua)
+      ? 'Opera'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Chrome\//.test(ua)
+          ? 'Chrome'
+          : /Safari\//.test(ua)
+            ? 'Safari'
+            : 'مرورگر';
+  const os = /iPhone/.test(ua)
+    ? 'iPhone'
+    : /iPad/.test(ua)
+      ? 'iPad'
+      : /Android/.test(ua)
+        ? 'Android'
+        : /Windows/.test(ua)
+          ? 'Windows'
+          : /Mac OS X/.test(ua)
+            ? 'macOS'
+            : /Linux/.test(ua)
+              ? 'Linux'
+              : '';
   return os ? `${browser} · ${os}` : browser;
 }
 
@@ -187,6 +213,17 @@ export function jalaliMonthOf(d: Date | string): { y: number; m: number } {
   return { y: get('year'), m: get('month') };
 }
 
+/** The last `n` Jalali months up to (and including) the month of `today`, oldest first. */
+export function lastJalaliMonths(n: number, today: Date = new Date()): { y: number; m: number }[] {
+  const now = jalaliMonthOf(today);
+  const out: { y: number; m: number }[] = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const k = now.y * 12 + (now.m - 1) - i; // months since year 0, so wrapping across years is just division
+    out.push({ y: Math.floor(k / 12), m: (k % 12) + 1 });
+  }
+  return out;
+}
+
 /** Rials → a short toman figure for charts and cards: "۴۸٫۲ میلیون", "۹۵۰ هزار", "۱۲۰". */
 export function tomanShort(rials: string | number | bigint): string {
   const t = Number(BigInt(rials) / 10n);
@@ -199,7 +236,15 @@ export function tomanShort(rials: string | number | bigint): string {
 
 /* ------------------------------------------------------------------ date + time pickers (admin forms) */
 
-const F_PARTS = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const F_PARTS = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {
+  timeZone: TZ,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 const tehranOf = (d: Date) => {
   const parts = F_PARTS.formatToParts(d);
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);

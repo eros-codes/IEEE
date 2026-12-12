@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { AfterCommit } from '../common/after-commit';
 import { badRequest, notFound } from '../common/errors';
 import { AppConfig } from '../config/app-config';
 import { Prisma } from '../generated/prisma/client';
@@ -22,9 +23,10 @@ export interface PaymentHandler {
    * for a seat that is gone.
    */
   canAccept?(tx: Tx, paymentId: bigint): Promise<{ ok: true } | { ok: false; reason: string; message: string }>;
-  onPaid(tx: Tx, paymentId: bigint): Promise<{ redirectPath: string }>;
+  /** Runs inside the payment's transaction: messages go to `after`, they are sent once it has committed. */
+  onPaid(tx: Tx, paymentId: bigint, after: AfterCommit): Promise<{ redirectPath: string }>;
   onFailed?(paymentId: bigint): Promise<{ redirectPath: string }>;
-  onRefunded?(tx: Tx, paymentId: bigint, actorId: bigint): Promise<void>;
+  onRefunded?(tx: Tx, paymentId: bigint, actorId: bigint, after: AfterCommit): Promise<void>;
 }
 
 @Injectable()
@@ -33,7 +35,11 @@ export class PaymentsService {
   readonly gateway: PaymentGateway;
   private handlers = new Map<Purpose, PaymentHandler>();
 
-  constructor(private prisma: PrismaService, private cfg: AppConfig, private audit: AuditService) {
+  constructor(
+    private prisma: PrismaService,
+    private cfg: AppConfig,
+    private audit: AuditService,
+  ) {
     const drv = cfg.get('PAYMENT_DRIVER');
     this.gateway = drv === 'mock' ? new MockGateway(cfg.get('API_PUBLIC_URL')) : new ZarinpalGateway(cfg.get('ZARINPAL_MERCHANT_ID')!, drv === 'zarinpal_sandbox');
   }
@@ -50,7 +56,14 @@ export class PaymentsService {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { phone: true, email: true } });
     const p = await this.prisma.payment.create({ data: { userId, amount, purpose, gateway: this.gateway.name } });
     try {
-      const g = await this.gateway.request({ amount: Number(amount), description, callbackUrl: `${this.cfg.get('API_PUBLIC_URL')}/payments/callback`, mobile: user.phone, email: user.email, orderId: p.id.toString() });
+      const g = await this.gateway.request({
+        amount: Number(amount),
+        description,
+        callbackUrl: `${this.cfg.get('API_PUBLIC_URL')}/payments/callback`,
+        mobile: user.phone,
+        email: user.email,
+        orderId: p.id.toString(),
+      });
       await this.prisma.payment.update({ where: { id: p.id }, data: { authority: g.authority } });
       return { paymentId: p.id, payUrl: g.payUrl };
     } catch (e) {
@@ -66,7 +79,8 @@ export class PaymentsService {
    */
   async callback(authority: string | undefined, status: string | undefined): Promise<string> {
     const app = this.cfg.get('APP_URL').replace(/\/$/, '');
-    const result = (path: string, ok: boolean, id?: bigint, reason?: string) => `${app}${path}${path.includes('?') ? '&' : '?'}payment=${ok ? 'success' : 'failed'}${id ? `&id=${id}` : ''}${reason ? `&reason=${encodeURIComponent(reason)}` : ''}`;
+    const result = (path: string, ok: boolean, id?: bigint, reason?: string) =>
+      `${app}${path}${path.includes('?') ? '&' : '?'}payment=${ok ? 'success' : 'failed'}${id ? `&id=${id}` : ''}${reason ? `&reason=${encodeURIComponent(reason)}` : ''}`;
     if (!authority) return result('/payments/result', false);
     const p = await this.prisma.payment.findUnique({ where: { authority } });
     if (!p) return result('/payments/result', false);
@@ -80,11 +94,12 @@ export class PaymentsService {
     }
 
     type Outcome = { ok: boolean; path: string; fresh: boolean; reason?: string };
+    const after = new AfterCommit();
     const outcome = await this.prisma.$transaction(
       async (tx): Promise<Outcome> => {
         await tx.$queryRaw`SELECT id FROM payments WHERE id = ${p.id} FOR UPDATE`;
         const cur = await tx.payment.findUniqueOrThrow({ where: { id: p.id } });
-        if (cur.status === 'paid') return { ok: true, path: (await handler.onPaid(tx, cur.id)).redirectPath, fresh: false };
+        if (cur.status === 'paid') return { ok: true, path: (await handler.onPaid(tx, cur.id, after)).redirectPath, fresh: false };
         if (cur.status !== 'pending') return { ok: false, path: '/payments/result', fresh: false };
         const can = (await handler.canAccept?.(tx, cur.id)) ?? { ok: true as const };
         if (!can.ok) {
@@ -97,12 +112,17 @@ export class PaymentsService {
           await tx.payment.update({ where: { id: cur.id }, data: { status: 'failed', failureReason: `verify ${v.code}${v.message ? `: ${v.message}` : ''}`.slice(0, 300) } });
           return { ok: false, path: '/payments/result', fresh: false };
         }
-        await tx.payment.update({ where: { id: cur.id }, data: { status: 'paid', paidAt: new Date(), refId: v.refId!, cardPanMasked: v.cardPan ?? null, fee: v.fee !== undefined ? BigInt(v.fee) : null, failureReason: null } });
-        return { ok: true, path: (await handler.onPaid(tx, cur.id)).redirectPath, fresh: true };
+        await tx.payment.update({
+          where: { id: cur.id },
+          data: { status: 'paid', paidAt: new Date(), refId: v.refId!, cardPanMasked: v.cardPan ?? null, fee: v.fee !== undefined ? BigInt(v.fee) : null, failureReason: null },
+        });
+        return { ok: true, path: (await handler.onPaid(tx, cur.id, after)).redirectPath, fresh: true };
       },
       { timeout: 30_000 },
     );
-    if (outcome.fresh) await this.audit.log({ actorId: p.userId, action: 'payment.paid', entityType: 'payments', entityId: p.id, details: { amount: p.amount.toString(), purpose: p.purpose } });
+    await after.run(); // committed: now the SMS ("payment done") can go out
+    if (outcome.fresh)
+      await this.audit.log({ actorId: p.userId, action: 'payment.paid', entityType: 'payments', entityId: p.id, details: { amount: p.amount.toString(), purpose: p.purpose } });
     if (!outcome.ok) {
       const r = (await handler.onFailed?.(p.id)) ?? { redirectPath: '/payments/result' };
       return result(r.redirectPath, false, p.id, outcome.reason);
@@ -118,13 +138,18 @@ export class PaymentsService {
     const p = await this.prisma.payment.findUnique({ where: { id: paymentId } });
     if (!p) throw notFound();
     if (p.status !== 'paid') throw badRequest('not_paid', 'فقط پرداخت‌های موفق قابل بازگشت‌اند');
+    const after = new AfterCommit();
     await this.prisma.$transaction(async (tx) => {
       // conditional update: two refund clicks at once can't both run the handlers
-      const r = await tx.payment.updateMany({ where: { id: paymentId, status: 'paid' }, data: { status: 'refunded', refundedAt: new Date(), refundedBy: actorId, failureReason: `refund: ${reason}`.slice(0, 300) } });
+      const r = await tx.payment.updateMany({
+        where: { id: paymentId, status: 'paid' },
+        data: { status: 'refunded', refundedAt: new Date(), refundedBy: actorId, failureReason: `refund: ${reason}`.slice(0, 300) },
+      });
       if (!r.count) throw badRequest('not_paid', 'فقط پرداخت‌های موفق قابل بازگشت‌اند');
-      await this.handlers.get(p.purpose as Purpose)?.onRefunded?.(tx, paymentId, actorId);
+      await this.handlers.get(p.purpose as Purpose)?.onRefunded?.(tx, paymentId, actorId, after);
       await this.audit.log({ actorId, action: 'payment.refund', entityType: 'payments', entityId: paymentId, details: { amount: p.amount.toString(), reason } }, tx);
     });
+    await after.run();
     return { ok: true };
   }
 }

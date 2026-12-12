@@ -13,7 +13,6 @@ const initials = (name: string) =>
 /** A speaker or instructor: photo (or initials), name, headline. `card` is the conference grid tile. */
 export function SpeakerCard({ p, variant = 'row' }: { p: EventSpeakerRow; variant?: 'row' | 'card' }) {
   const photo = p.photoUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
     <img src={p.photoUrl} alt="" loading="lazy" className={styles.photo} />
   ) : (
     <span className={`${styles.photo} ${styles.initials}`} aria-hidden="true">

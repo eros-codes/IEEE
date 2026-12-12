@@ -21,7 +21,8 @@ export const metadata: Metadata = {
 
 export default async function PublicationsPage() {
   const pubs = await listPublications();
-  const details = (await Promise.all(pubs.map((p) => getPublication(p.slug).catch(() => null)))).filter((x): x is PublicationDetail => !!x);
+  // no catch: a failed read must not be cached as "no issues yet" (getPublication already maps 404 to null)
+  const details = (await Promise.all(pubs.map((p) => getPublication(p.slug)))).filter((x): x is PublicationDetail => !!x);
   const mags = details.filter((p) => p.pubType === 'magazine');
   const pods = details.filter((p) => p.pubType === 'podcast');
 
@@ -30,7 +31,9 @@ export default async function PublicationsPage() {
       <PageIntro
         title="نشریه و پادکست"
         crumbs={[{ label: 'نشریه و پادکست' }]}
-        lead={mags[0] && pods[0] ? `«${mags[0].nameFa}» رو بخون، «${pods[0].nameFa}» رو گوش بده؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.` : 'روایت دانشجوها از علم، صنعت و مسیر شغلی.'}
+        lead={
+          mags[0] && pods[0] ? `«${mags[0].nameFa}» رو بخون، «${pods[0].nameFa}» رو گوش بده؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.` : 'روایت دانشجوها از علم، صنعت و مسیر شغلی.'
+        }
       />
       <div className={`wrap ${styles.page}`}>
         {details.length === 0 && <p className={styles.empty}>اولین شماره‌ها به‌زودی منتشر می‌شن.</p>}

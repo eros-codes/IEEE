@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -18,6 +18,8 @@ import { Loading } from '../ui/Spinner';
 import { AdminHead, useBadges } from './AdminShell';
 import { Failed } from './Failed';
 import a from './admin.module.css';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 interface Applicant {
   id: string;
@@ -26,7 +28,14 @@ interface Applicant {
   phone: string;
   email: string | null;
   avatarUrl: string | null;
-  userEducation: { studentStatus: string; studentId: string | null; degreeLevel: string | null; universityName: string | null; faculty: { nameFa: string } | null; major: { nameFa: string } | null } | null;
+  userEducation: {
+    studentStatus: string;
+    studentId: string | null;
+    degreeLevel: string | null;
+    universityName: string | null;
+    faculty: { nameFa: string } | null;
+    major: { nameFa: string } | null;
+  } | null;
 }
 interface Row {
   id: string;
@@ -52,55 +61,28 @@ type UserDetail = Profile & { membership: unknown };
 
 const STATUSES: MembershipStatus[] = ['pending', 'approved', 'rejected'];
 const name = (u: { firstNameFa: string; lastNameFa: string }) => `${u.firstNameFa} ${u.lastNameFa}`;
-const uni = (e: Applicant['userEducation']) => (!e ? '—' : e.studentStatus === 'tabriz' ? 'دانشگاه تبریز' : e.universityName || STUDENT_STATUS_LABEL[e.studentStatus as keyof typeof STUDENT_STATUS_LABEL] || '—');
+const uni = (e: Applicant['userEducation']) =>
+  !e ? '—' : e.studentStatus === 'tabriz' ? 'دانشگاه تبریز' : e.universityName || STUDENT_STATUS_LABEL[e.studentStatus as keyof typeof STUDENT_STATUS_LABEL] || '—';
 
 /** «درخواست‌های عضویت»: the queue (oldest first), each applicant's full profile, approve or reject with a reason. */
 export function Members() {
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const status = (STATUSES.includes(params.get('status') as MembershipStatus) ? params.get('status') : 'pending') as MembershipStatus;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
   const selected = params.get('id');
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>, push = false) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      const url = s.size ? `${path}?${s}` : path;
-      if (push) router.push(url, { scroll: false });
-      else router.replace(url, { scroll: false });
-    },
-    [params, path, router],
-  );
+  const setQuery = useSetQuery();
 
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setData(await api<Page>(`/admin/memberships?status=${status}&page=${page}&pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ''}`));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [status, page, q]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null, id: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const { data, failed, reload: load } = useApi<Page>(`/admin/memberships?status=${status}&page=${page}&pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ''}`, { keep: true });
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null, id: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
   // a link from the dashboard points at one request: show it even when it isn't on this page of the list
-  const [extra, setExtra] = useState<Row | null>(null);
-  useEffect(() => {
-    if (!selected || !data || data.items.some((r) => r.id === selected)) return setExtra(null);
-    api<Row>(`/admin/memberships/${selected}`).then(setExtra, () => setExtra(null));
-  }, [selected, data]);
-  const current = data?.items.find((r) => r.id === selected) ?? (extra?.id === selected ? extra : null) ?? (selected ? null : data?.items[0] ?? null);
+  const offPage = !!selected && !!data && !data.items.some((r) => r.id === selected);
+  const extra = useApi<Row>(offPage ? `/admin/memberships/${selected}` : null).data ?? null;
+  const current = data?.items.find((r) => r.id === selected) ?? (extra?.id === selected ? extra : null) ?? (selected ? null : (data?.items[0] ?? null));
 
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
@@ -119,7 +101,7 @@ export function Members() {
         <div className={a.toolbar}>
           <div className={a.tabs} role="tablist" aria-label="وضعیت درخواست">
             {STATUSES.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={status === s} aria-pressed={status === s} onClick={() => setQuery({ status: s === 'pending' ? null : s, page: null, id: null }, true)}>
+              <button key={s} type="button" role="tab" aria-selected={status === s} onClick={() => setQuery({ status: s === 'pending' ? null : s, page: null, id: null }, true)}>
                 {MEMBERSHIP_SHORT[s]}
                 {data?.counts[s] ? <b>{faDigits(data.counts[s]!)}</b> : null}
               </button>
@@ -160,7 +142,12 @@ export function Members() {
                     {data.items.map((r) => (
                       <tr key={r.id} className={a.pick} aria-selected={current?.id === r.id} onClick={() => setQuery({ id: r.id, reject: null })}>
                         <td>
-                          <button type="button" className={a.rowBtn} onClick={(e) => (e.stopPropagation(), setQuery({ id: r.id, reject: null }))} aria-label={`نمایش درخواست ${name(r.user)}`}>
+                          <button
+                            type="button"
+                            className={a.rowBtn}
+                            onClick={(e) => (e.stopPropagation(), setQuery({ id: r.id, reject: null }))}
+                            aria-label={`نمایش درخواست ${name(r.user)}`}
+                          >
                             <span className={a.person}>
                               <Avatar user={r.user} size={32} />
                               <span>
@@ -211,8 +198,6 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
   const { user: me } = useAuth();
   const toast = useToast();
   const { refresh } = useBadges();
-  const [p, setP] = useState<UserDetail | null>(null);
-  const [pFailed, setPFailed] = useState(false);
   const [note, setNote] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
@@ -220,9 +205,9 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const canReview = has(me, 'members.review') && row.status === 'pending';
 
-  useEffect(() => {
-    api<UserDetail>(`/admin/users/${row.userId}`).then(setP, () => setPFailed(true));
-  }, [row.userId]);
+  const pQ = useApi<UserDetail>(`/admin/users/${row.userId}`);
+  const p = pQ.data ?? null;
+  const pFailed = !!pQ.failed;
   useEffect(() => {
     if (rejecting) noteRef.current?.focus();
   }, [rejecting]);
@@ -354,7 +339,11 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
         </dl>
       )}
       {pFailed && <p className={a.small}>جزئیات پروفایل بار نشد؛ اطلاعات اصلی بالا هست.</p>}
-      {row.applicantNote && <blockquote className={a.note} style={{ margin: 0 }}>«{row.applicantNote}»</blockquote>}
+      {row.applicantNote && (
+        <blockquote className={a.note} style={{ margin: 0 }}>
+          «{row.applicantNote}»
+        </blockquote>
+      )}
       {interests.length > 0 && (
         <div className={a.chips} aria-label="علاقه‌ها">
           {interests.map((x) => (
@@ -373,7 +362,9 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
       {canReview && (
         <>
           <Field label="یادداشت" hint="موقع تأیید فقط ادمین‌ها می‌بینن؛ موقع رد، به‌عنوان دلیل برای متقاضی نمایش داده می‌شه">
-            {({ id: fid, describedBy }) => <Textarea ref={noteRef} id={fid} rows={3} maxLength={2000} aria-describedby={describedBy} value={note} onChange={(ev) => (setNote(ev.target.value), setErr(null))} />}
+            {({ id: fid, describedBy }) => (
+              <Textarea ref={noteRef} id={fid} rows={3} maxLength={2000} aria-describedby={describedBy} value={note} onChange={(ev) => (setNote(ev.target.value), setErr(null))} />
+            )}
           </Field>
           <FormError>{err}</FormError>
           <div className={a.toolbar}>
@@ -407,7 +398,16 @@ function ExportButton({ status, q, disabled }: { status: MembershipStatus; q: st
       }
       downloadCsv(`memberships-${status}`, [
         ['نام', 'موبایل', 'ایمیل', 'دانشگاه', 'رشته', 'کد دانشجویی', 'تاریخ درخواست', 'وضعیت'],
-        ...all.map((r) => [name(r.user), r.user.phone, r.user.email, uni(r.user.userEducation), r.user.userEducation?.major?.nameFa, r.user.userEducation?.studentId, toLatinDigits(formatJalali(r.createdAt)), MEMBERSHIP_SHORT[r.status]]),
+        ...all.map((r) => [
+          name(r.user),
+          r.user.phone,
+          r.user.email,
+          uni(r.user.userEducation),
+          r.user.userEducation?.major?.nameFa,
+          r.user.userEducation?.studentId,
+          toLatinDigits(formatJalali(r.createdAt)),
+          MEMBERSHIP_SHORT[r.status],
+        ]),
       ]);
     } catch (e) {
       toast.error(errorText(e));
@@ -422,4 +422,3 @@ function ExportButton({ status, q, disabled }: { status: MembershipStatus; q: st
     </Button>
   );
 }
-

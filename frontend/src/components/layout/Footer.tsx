@@ -66,7 +66,9 @@ export async function Footer({ en }: { en?: boolean }) {
   const [settings, links] = await Promise.all([getSettings(), getUsefulLinks()]);
   const useful = (links.length ? links : USEFUL_FALLBACK).slice(0, 6);
   const email = setting(settings, 'site.email');
-  const address = en ? settingEn(settings, 'site.address', 'Faculty of Electrical & Computer Engineering, University of Tabriz') : setting(settings, 'site.address', 'دانشکدهٔ مهندسی برق و کامپیوتر، دانشگاه تبریز');
+  const address = en
+    ? settingEn(settings, 'site.address', 'Faculty of Electrical & Computer Engineering, University of Tabriz')
+    : setting(settings, 'site.address', 'دانشکدهٔ مهندسی برق و کامپیوتر، دانشگاه تبریز');
   const social = [
     { label: en ? 'Telegram' : 'تلگرام', url: setting(settings, 'site.telegram') },
     { label: en ? 'Instagram' : 'اینستاگرام', url: setting(settings, 'site.instagram') },
@@ -78,7 +80,6 @@ export async function Footer({ en }: { en?: boolean }) {
       <div className="wrap">
         <div className={styles.grid}>
           <div className={styles.about}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/logo-white.svg" alt="IEEE" width={106} height={40} style={{ height: 40, width: 'auto' }} />
             <p>{en ? `${name} — part of IEEE Iran Section. ${address}` : `${name}، زیرمجموعهٔ بخش ایران IEEE. ${address}`}</p>
             {email && (

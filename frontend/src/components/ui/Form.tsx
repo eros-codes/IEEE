@@ -70,7 +70,14 @@ export function FieldSet({ label, required, hint, error, children, className }: 
 
 type InputProps = ComponentProps<'input'> & { invalid?: boolean; ltr?: boolean };
 export function Input({ invalid, ltr, className, ...rest }: InputProps) {
-  return <input className={[styles.input, ltr && styles.ltr, invalid && styles.invalid, className].filter(Boolean).join(' ')} dir={ltr ? 'ltr' : rest.dir} aria-invalid={invalid || undefined} {...rest} />;
+  return (
+    <input
+      className={[styles.input, ltr && styles.ltr, invalid && styles.invalid, className].filter(Boolean).join(' ')}
+      dir={ltr ? 'ltr' : rest.dir}
+      aria-invalid={invalid || undefined}
+      {...rest}
+    />
+  );
 }
 
 export function Textarea({ invalid, className, ...rest }: ComponentProps<'textarea'> & { invalid?: boolean }) {
@@ -89,7 +96,19 @@ export function Select({ invalid, className, children, ...rest }: ComponentProps
 }
 
 /** Radio buttons drawn as chips (دانشگاه، گرایش، وضعیت سکونت…). */
-export function Choices<T extends string>({ value, onChange, options, name, invalid }: { value: T | null; onChange: (v: T) => void; options: { value: T; label: string }[]; name: string; invalid?: boolean }) {
+export function Choices<T extends string>({
+  value,
+  onChange,
+  options,
+  name,
+  invalid,
+}: {
+  value: T | null;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  name: string;
+  invalid?: boolean;
+}) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const idx = options.findIndex((o) => o.value === value);
   const move = (i: number) => {
@@ -146,12 +165,32 @@ export function Checkbox({ checked, onChange, children, invalid }: { checked: bo
 }
 
 /** An on/off switch with its label (a checkbox with role="switch", so screen readers say "on"/"off"). */
-export function Switch({ checked, onChange, children, disabled, hint }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean; hint?: ReactNode }) {
+export function Switch({
+  checked,
+  onChange,
+  children,
+  disabled,
+  hint,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  children: ReactNode;
+  disabled?: boolean;
+  hint?: ReactNode;
+}) {
   const id = useId();
   return (
     <div className={styles.switchRow}>
       <label className={styles.switch}>
-        <input type="checkbox" role="switch" className={styles.switchInput} checked={checked} disabled={disabled} aria-describedby={hint ? `${id}-h` : undefined} onChange={(e) => onChange(e.target.checked)} />
+        <input
+          type="checkbox"
+          role="switch"
+          className={styles.switchInput}
+          checked={checked}
+          disabled={disabled}
+          aria-describedby={hint ? `${id}-h` : undefined}
+          onChange={(e) => onChange(e.target.checked)}
+        />
         <span className={`${styles.track} ${checked ? styles.trackOn : ''}`} aria-hidden="true" />
         <span>{children}</span>
       </label>
@@ -164,7 +203,23 @@ export function Switch({ checked, onChange, children, disabled, hint }: { checke
   );
 }
 
-export function OtpInput({ value, onChange, length = 5, invalid, autoFocus, disabled, label = 'کد تأیید' }: { value: string; onChange: (v: string) => void; length?: number; invalid?: boolean; autoFocus?: boolean; disabled?: boolean; label?: string }) {
+export function OtpInput({
+  value,
+  onChange,
+  length = 5,
+  invalid,
+  autoFocus,
+  disabled,
+  label = 'کد تأیید',
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  length?: number;
+  invalid?: boolean;
+  autoFocus?: boolean;
+  disabled?: boolean;
+  label?: string;
+}) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const digits = Array.from({ length }, (_, i) => value[i] ?? '');
   const set = (i: number, raw: string) => {
@@ -211,7 +266,21 @@ export function OtpInput({ value, onChange, length = 5, invalid, autoFocus, disa
 }
 
 /** Jalali birth date as three selects (روز / ماه / سال), like the design. */
-export function JalaliDateSelect({ value, onChange, fromYear, toYear, invalid, idPrefix }: { value: Partial<JDate>; onChange: (v: Partial<JDate>) => void; fromYear: number; toYear: number; invalid?: boolean; idPrefix?: string }) {
+export function JalaliDateSelect({
+  value,
+  onChange,
+  fromYear,
+  toYear,
+  invalid,
+  idPrefix,
+}: {
+  value: Partial<JDate>;
+  onChange: (v: Partial<JDate>) => void;
+  fromYear: number;
+  toYear: number;
+  invalid?: boolean;
+  idPrefix?: string;
+}) {
   const days = value.y && value.m ? monthLength(value.y, value.m) : 31;
   const years = Array.from({ length: toYear - fromYear + 1 }, (_, i) => toYear - i);
   const num = (v: string) => (v ? Number(v) : undefined);

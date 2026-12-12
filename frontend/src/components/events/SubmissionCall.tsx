@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -13,6 +13,7 @@ import { Field, FieldSet, FormError, Input, Textarea } from '@/components/ui/For
 import { Icon } from '@/components/ui/Icon';
 import { Modal } from '@/components/ui/Modal';
 import styles from './SubmissionCall.module.css';
+import { useApi } from '@/lib/query';
 
 interface Submission {
   id: string;
@@ -37,17 +38,13 @@ const PDF_MAX = 20 * 1024 * 1024;
 export function SubmissionCall({ slug, closesAt }: { slug: string; closesAt: string }) {
   const { status } = useAuth();
   const now = useNow(60_000);
-  const [mine, setMine] = useState<Submission | null>(null);
+  const subs = useApi<Submission[]>(status === 'user' ? '/me/submissions' : null);
+  const [saved, setSaved] = useState<Submission | null>(null); // what the form just sent, until the list catches up
   const [open, setOpen] = useState(false);
   const closed = now !== null && new Date(closesAt).getTime() <= now;
   const left = now ? untilText(closesAt, now) : null;
 
-  useEffect(() => {
-    if (status !== 'user') return setMine(null);
-    api<Submission[]>('/me/submissions')
-      .then((list) => setMine(list.find((x) => x.event.slug === slug && x.status !== 'withdrawn') ?? null))
-      .catch(() => setMine(null));
-  }, [status, slug]);
+  const mine = status !== 'user' ? null : (saved ?? subs.data?.find((x) => x.event.slug === slug && x.status !== 'withdrawn') ?? null);
 
   return (
     <section className={styles.call} id="call" aria-labelledby="call-title">
@@ -57,12 +54,13 @@ export function SubmissionCall({ slug, closesAt }: { slug: string; closesAt: str
       <div className={styles.text}>
         <h2 id="call-title">فراخوان ارسال مقاله و پوستر</h2>
         <p>
-          {closed ? `مهلت ارسال ${dateLong(closesAt)} تمام شد.` : `خلاصهٔ کارت رو تا ${dateLong(closesAt)} بفرست${left ? ` (${left} دیگه)` : ''}؛ کارهای برتر توی همایش ارائه می‌شن.`}
+          {closed
+            ? `مهلت ارسال ${dateLong(closesAt)} تمام شد.`
+            : `خلاصهٔ کارت رو تا ${dateLong(closesAt)} بفرست${left ? ` (${left} دیگه)` : ''}؛ کارهای برتر توی همایش ارائه می‌شن.`}
         </p>
         {mine && (
           <p className={styles.mine} data-status={mine.status}>
-            <Icon name={mine.status === 'accepted' ? 'check' : 'info'} size={16} />
-            «<bdi>{mine.title}</bdi>» — {STATUS[mine.status]}
+            <Icon name={mine.status === 'accepted' ? 'check' : 'info'} size={16} />«<bdi>{mine.title}</bdi>» — {STATUS[mine.status]}
             {mine.reviewNote && `: ${mine.reviewNote}`}
           </p>
         )}
@@ -81,7 +79,7 @@ export function SubmissionCall({ slug, closesAt }: { slug: string; closesAt: str
             </button>
           )
         ))}
-      {open && <SubmitForm slug={slug} current={mine} onClose={() => setOpen(false)} onSaved={(s) => setMine(s)} />}
+      {open && <SubmitForm slug={slug} current={mine} onClose={() => setOpen(false)} onSaved={(s) => setSaved(s)} />}
     </section>
   );
 }
@@ -167,7 +165,9 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
           {(p) => <Input id={p.id} aria-describedby={p.describedBy} value={authors} maxLength={500} onChange={(e) => setAuthors(e.target.value)} />}
         </Field>
         <Field label="چکیده" required error={errs.abstract} id="sub-abstract" hint={`${faDigits(abstract.trim().length)} از ۱۰٬۰۰۰ حرف`}>
-          {(p) => <Textarea id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} rows={7} value={abstract} maxLength={10000} onChange={(e) => setAbstract(e.target.value)} />}
+          {(p) => (
+            <Textarea id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} rows={7} value={abstract} maxLength={10000} onChange={(e) => setAbstract(e.target.value)} />
+          )}
         </Field>
         <FieldSet label="فایل کامل یا پوستر (اختیاری)" hint="فقط PDF تا ۲۰ مگابایت" error={errs.file}>
           <div className={styles.file}>

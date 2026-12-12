@@ -1,7 +1,6 @@
 'use client';
 
-import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useMemo, useSyncExternalStore } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -14,6 +13,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Pill, type Tone } from '@/components/ui/Pill';
 import { RegisterModal, type Registered } from './RegisterModal';
 import styles from './RegisterBox.module.css';
+import { useApi } from '@/lib/query';
 
 export type BoxEvent = Omit<EventDetail, 'descriptionFa' | 'outcomesFa' | 'speakers' | 'sponsors'>;
 
@@ -26,33 +26,33 @@ const STATE_TONE: Record<string, Tone> = { open: 'ok', waitlist: 'copper', full:
 export function RegisterBox({ event }: { event: BoxEvent }) {
   const { status, user } = useAuth();
   const toast = useToast();
-  const [ev, setEv] = useState(event);
-  const [mine, setMine] = useState<MyRegistration | null>(null);
   const [open, setOpen] = useState(false);
   const [paying, setPaying] = useState(false);
   const [boxSeen, setBoxSeen] = useState(true);
-  // true once this visitor's own state has been read (until then the button can't know what to offer)
-  const [live, setLive] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const now = useNow(30_000);
 
+  // the seats and my registration, read again in the browser once the session check is done (by then an expired
+  // access token has been refreshed, so the API sees who this is); a failure keeps the cached numbers
+  const freshQ = useApi<EventDetail>(status !== 'loading' ? `/events/${encodeURIComponent(event.slug)}` : null);
+  const fresh = freshQ.data;
+  const ev = useMemo(
+    () =>
+      fresh
+        ? { ...event, registration: fresh.registration, myRegistration: fresh.myRegistration, onlineLink: fresh.onlineLink, capacity: fresh.capacity, status: fresh.status }
+        : event,
+    [event, fresh],
+  );
+  const myId = fresh?.myRegistration?.id;
+  const mineQ = useApi<MyRegistration>(myId ? `/me/registrations/${myId}` : null);
+  const mine = myId ? (mineQ.data ?? null) : null;
+  // true once this visitor's own state has been read (until then the button can't know what to offer)
+  const live = (!!fresh || !!freshQ.failed) && (!myId || !!mineQ.data || !!mineQ.failed);
+  const reloadFresh = freshQ.reload;
+  const reloadMine = mineQ.reload;
   const reload = useCallback(async () => {
-    try {
-      const fresh = await api<EventDetail>(`/events/${encodeURIComponent(event.slug)}`);
-      setEv((cur) => ({ ...cur, registration: fresh.registration, myRegistration: fresh.myRegistration, onlineLink: fresh.onlineLink, capacity: fresh.capacity, status: fresh.status }));
-      if (fresh.myRegistration) setMine(await api<MyRegistration>(`/me/registrations/${fresh.myRegistration.id}`).catch(() => null));
-      else setMine(null);
-    } catch {
-      /* the cached numbers stay; nothing else to do */
-    } finally {
-      setLive(true);
-    }
-  }, [event.slug]);
-
-  // wait for the session check: by then an expired access token has been refreshed, so the API sees who this is
-  useEffect(() => {
-    if (status !== 'loading') void reload();
-  }, [status, reload]);
+    await Promise.all([reloadFresh(), myId ? reloadMine() : undefined]);
+  }, [reloadFresh, reloadMine, myId]);
 
   // the mobile bar shows only while the box itself is off screen
   useEffect(() => {
@@ -235,10 +235,17 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
   );
 }
 
+const noSubscribe = () => () => {};
+
 function Share({ slug, title }: { slug: string; title: string }) {
   const toast = useToast();
-  const [url, setUrl] = useState('');
-  useEffect(() => setUrl(`${window.location.origin}${eventHref(slug)}`), [slug]);
+  // the full address is known only in the browser (empty on the server, so the HTML matches)
+  const origin = useSyncExternalStore(
+    noSubscribe,
+    () => window.location.origin,
+    () => '',
+  );
+  const url = origin ? `${origin}${eventHref(slug)}` : '';
   const enc = encodeURIComponent;
   return (
     <div className={styles.share} aria-label="اشتراک‌گذاری">

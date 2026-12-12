@@ -38,12 +38,7 @@ export function Partnership() {
                   </li>
                 ))}
               </ul>
-              <a
-                href="#form"
-                className={styles.pick}
-                onClick={() => setPkg(t.value)}
-                aria-label={`درخواست بستهٔ ${label(t.value)}`}
-              >
+              <a href="#form" className={styles.pick} onClick={() => setPkg(t.value)} aria-label={`درخواست بستهٔ ${label(t.value)}`}>
                 انتخاب این بسته
               </a>
             </li>

@@ -27,7 +27,10 @@ test('free class: register, ticket with QR, calendar file, cancel', async ({ bro
   const ics = readFileSync(await (await download).path(), 'utf8');
   expect(ics.startsWith('BEGIN:VCALENDAR')).toBe(true);
   expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(6); // one per session
-  expect(ics.split('\r\n').filter((l) => Buffer.byteLength(l) > 75), 'lines folded at 75 octets').toEqual([]);
+  expect(
+    ics.split('\r\n').filter((l) => Buffer.byteLength(l) > 75),
+    'lines folded at 75 octets',
+  ).toEqual([]);
 
   await t.getByRole('button', { name: 'لغو ثبت‌نام' }).click();
   await pg.getByRole('dialog').getByRole('button', { name: 'لغو ثبت‌نام' }).click();

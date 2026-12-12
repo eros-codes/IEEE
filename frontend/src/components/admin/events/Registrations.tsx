@@ -1,7 +1,7 @@
 'use client';
 
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { useCallback, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv } from '@/lib/admin';
 import { REG_TONE, type AdminEvent, type AdminRegistration } from '@/lib/admin-events';
@@ -20,6 +20,8 @@ import { Loading } from '../../ui/Spinner';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { EventFrame } from './EventFrame';
+import { useSetQuery, useSearchBox } from '@/lib/hooks';
+import { useApi } from '@/lib/query';
 
 interface Page {
   items: AdminRegistration[];
@@ -58,40 +60,20 @@ export function Registrations({ id }: { id: string }) {
 
 function List({ event, reloadEvent }: { event: AdminEvent; reloadEvent: () => Promise<void> }) {
   const params = useSearchParams();
-  const router = useRouter();
   const path = usePathname();
   const status = (STATUSES.includes(params.get('status') as RegStatus) ? params.get('status') : '') as RegStatus | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
   const selected = params.get('r');
-  const [text, setText] = useState(q);
-  const [data, setData] = useState<Page | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
 
-  const setQuery = useCallback(
-    (next: Record<string, string | null>) => {
-      const s = new URLSearchParams(params.toString());
-      for (const [k, v] of Object.entries(next)) v ? s.set(k, v) : s.delete(k);
-      router.replace(s.size ? `${path}?${s}` : path, { scroll: false });
-    },
-    [params, path, router],
+  const setQuery = useSetQuery();
+  const query = useCallback(
+    (p: number, size: number) => `/admin/events/${event.id}/registrations?page=${p}&pageSize=${size}${status ? `&status=${status}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`,
+    [event.id, status, q],
   );
-  const query = useCallback((p: number, size: number) => `/admin/events/${event.id}/registrations?page=${p}&pageSize=${size}${status ? `&status=${status}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, [event.id, status, q]);
-  const load = useCallback(async () => {
-    try {
-      setFailed(null);
-      setData(await api<Page>(query(page, 25)));
-    } catch (e) {
-      setFailed(errorText(e));
-    }
-  }, [query, page]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => setText(q), [q]);
-  useEffect(() => {
-    if (text.trim() === q) return;
-    const t = setTimeout(() => setQuery({ q: text.trim() || null, page: null, r: null }), 400);
-    return () => clearTimeout(t);
-  }, [text, q, setQuery]);
+  const { data, failed, reload: load } = useApi<Page>(query(page, 25), { keep: true });
+  const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null, r: null }), [setQuery]);
+  const [text, setText] = useSearchBox(q, commitSearch);
 
   const href = (p: number) => {
     const s = new URLSearchParams(params.toString());
@@ -209,7 +191,19 @@ function List({ event, reloadEvent }: { event: AdminEvent; reloadEvent: () => Pr
   );
 }
 
-function Detail({ reg, event, fields, onDone, onClose }: { reg: AdminRegistration; event: AdminEvent; fields: AdminEvent['eventFormFields']; onDone: () => Promise<void>; onClose: () => void }) {
+function Detail({
+  reg,
+  event,
+  fields,
+  onDone,
+  onClose,
+}: {
+  reg: AdminRegistration;
+  event: AdminEvent;
+  fields: AdminEvent['eventFormFields'];
+  onDone: () => Promise<void>;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const [what, setWhat] = useState<'confirmed' | 'cancelled' | null>(null);
   const [note, setNote] = useState('');
@@ -347,7 +341,14 @@ function Detail({ reg, event, fields, onDone, onClose }: { reg: AdminRegistratio
           </Button>
         )}
         {reg.status !== 'cancelled' && (
-          <Button size="sm" variant="danger" onClick={() => (setNote(''), setErr(null), setWhat('cancelled'))} className={a.grow} disabled={paid} title={paid ? 'پرداخت‌شده؛ از بخش پرداخت‌ها بازگشت وجه بزن تا جا آزاد بشه' : undefined}>
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => (setNote(''), setErr(null), setWhat('cancelled'))}
+            className={a.grow}
+            disabled={paid}
+            title={paid ? 'پرداخت‌شده؛ از بخش پرداخت‌ها بازگشت وجه بزن تا جا آزاد بشه' : undefined}
+          >
             <Icon name="x" size={15} />
             لغو ثبت‌نام
           </Button>
@@ -399,7 +400,22 @@ function ExportButton({ event, query, disabled }: { event: AdminEvent; query: (p
       }
       const f = event.eventFormFields;
       downloadCsv(`registrations-${event.slug}`, [
-        ['نام', 'نام خانوادگی', 'موبایل', 'ایمیل', 'کد دانشجویی', 'رشته', 'وضعیت', 'مبلغ (تومان)', 'کد تخفیف', 'کد پیگیری', 'تیم', 'جلسات حاضر', 'تاریخ ثبت‌نام', ...f.map((x) => x.labelFa)],
+        [
+          'نام',
+          'نام خانوادگی',
+          'موبایل',
+          'ایمیل',
+          'کد دانشجویی',
+          'رشته',
+          'وضعیت',
+          'مبلغ (تومان)',
+          'کد تخفیف',
+          'کد پیگیری',
+          'تیم',
+          'جلسات حاضر',
+          'تاریخ ثبت‌نام',
+          ...f.map((x) => x.labelFa),
+        ],
         ...all.map((r) => [
           r.user.firstNameFa,
           r.user.lastNameFa,

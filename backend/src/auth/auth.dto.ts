@@ -3,7 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
 import { IsIranMobile, normalizeIranMobile, toLatinDigits } from '../common/validators/iran';
 
-const phone = () => Transform(({ value }) => (typeof value === 'string' ? normalizeIranMobile(value) ?? value : value));
+const phone = () => Transform(({ value }) => (typeof value === 'string' ? (normalizeIranMobile(value) ?? value) : value));
 const digits = () => Transform(({ value }) => (typeof value === 'string' ? toLatinDigits(value).trim() : value));
 const lower = () => Transform(({ value }) => (typeof value === 'string' ? value.trim().toLowerCase() : value));
 const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
@@ -29,7 +29,11 @@ export class PasswordLoginDto {
   @ApiProperty({ description: 'phone or email' }) @trim() @IsString() @MaxLength(255) login: string;
   @ApiProperty() @IsString() @MaxLength(128) password: string;
 }
-const PASSWORD = () => [MinLength(8, { message: 'رمز عبور حداقل ۸ کاراکتر' }), MaxLength(128), Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, { message: 'رمز عبور باید حرف و عدد داشته باشد' })];
+const PASSWORD = () => [
+  MinLength(8, { message: 'رمز عبور حداقل ۸ کاراکتر' }),
+  MaxLength(128),
+  Matches(/^(?=.*[A-Za-z])(?=.*\d).+$/, { message: 'رمز عبور باید حرف و عدد داشته باشد' }),
+];
 function Password() {
   return (t: object, k: string) => PASSWORD().forEach((d) => d(t, k));
 }

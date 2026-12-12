@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { toBigInt } from '../common/dto/common.dto';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccess } from './course-access';
@@ -22,13 +21,26 @@ function shuffle<T>(a: T[]): T[] {
 
 @Injectable()
 export class ExamsService {
-  constructor(private prisma: PrismaService, private access: CourseAccess, private enrollments: EnrollmentsService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private access: CourseAccess,
+    private enrollments: EnrollmentsService,
+    private audit: AuditService,
+  ) {}
 
   // ───────── authoring ─────────
   /** The exam with its questions; each question says how often it was answered in submitted attempts and how often right. */
   async getForCourse(u: AuthUser, courseId: bigint) {
     await this.access.assertEdit(u, courseId, 'exams.manage_own');
-    const e = await this.prisma.exam.findUnique({ where: { courseId }, include: { examQuestions: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { examOptions: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }, _count: { select: { examAnswers: true } } } } } });
+    const e = await this.prisma.exam.findUnique({
+      where: { courseId },
+      include: {
+        examQuestions: {
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+          include: { examOptions: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }, _count: { select: { examAnswers: true } } },
+        },
+      },
+    });
     if (!e) return null;
     const ids = e.examQuestions.map((q) => q.id);
     const graded = { questionId: { in: ids }, attempt: { submittedAt: { not: null } } };
@@ -47,7 +59,18 @@ export class ExamsService {
 
   async upsert(u: AuthUser, courseId: bigint, d: ExamDto) {
     await this.access.assertEdit(u, courseId, 'exams.manage_own');
-    const data = { titleFa: d.titleFa, titleEn: d.titleEn ?? null, instructionsFa: d.instructionsFa ?? null, instructionsEn: d.instructionsEn ?? null, passingScore: d.passingScore ?? 70, timeLimitMinutes: d.timeLimitMinutes ?? null, maxAttempts: d.maxAttempts ?? 3, questionsPerAttempt: d.questionsPerAttempt ?? null, shuffleOptions: d.shuffleOptions ?? true, isActive: d.isActive ?? true };
+    const data = {
+      titleFa: d.titleFa,
+      titleEn: d.titleEn ?? null,
+      instructionsFa: d.instructionsFa ?? null,
+      instructionsEn: d.instructionsEn ?? null,
+      passingScore: d.passingScore ?? 70,
+      timeLimitMinutes: d.timeLimitMinutes ?? null,
+      maxAttempts: d.maxAttempts ?? 3,
+      questionsPerAttempt: d.questionsPerAttempt ?? null,
+      shuffleOptions: d.shuffleOptions ?? true,
+      isActive: d.isActive ?? true,
+    };
     const e = await this.prisma.exam.upsert({ where: { courseId }, create: { ...data, courseId }, update: data });
     await this.audit.log({ actorId: u.id, action: 'exam.save', entityType: 'exams', entityId: e.id });
     return e;
@@ -73,7 +96,17 @@ export class ExamsService {
     this.checkOptions(d);
     const last = await this.prisma.examQuestion.aggregate({ where: { examId }, _max: { sortOrder: true } });
     return this.prisma.examQuestion.create({
-      data: { examId, bodyFa: d.bodyFa, bodyEn: d.bodyEn ?? null, explanationFa: d.explanationFa ?? null, explanationEn: d.explanationEn ?? null, imageUrl: d.imageUrl ?? null, points: d.points ?? 1, sortOrder: (last._max.sortOrder ?? -1) + 1, examOptions: { create: d.options.map((o, i) => ({ bodyFa: o.bodyFa, bodyEn: o.bodyEn ?? null, isCorrect: o.isCorrect, sortOrder: i })) } },
+      data: {
+        examId,
+        bodyFa: d.bodyFa,
+        bodyEn: d.bodyEn ?? null,
+        explanationFa: d.explanationFa ?? null,
+        explanationEn: d.explanationEn ?? null,
+        imageUrl: d.imageUrl ?? null,
+        points: d.points ?? 1,
+        sortOrder: (last._max.sortOrder ?? -1) + 1,
+        examOptions: { create: d.options.map((o, i) => ({ bodyFa: o.bodyFa, bodyEn: o.bodyEn ?? null, isCorrect: o.isCorrect, sortOrder: i })) },
+      },
       include: { examOptions: true },
     });
   }
@@ -86,9 +119,20 @@ export class ExamsService {
     this.checkOptions(d);
     const answered = q._count.examAnswers > 0;
     for (const o of d.options) if (o.id && !q.examOptions.some((x) => x.id === o.id)) throw badRequest('bad_option', 'گزینه متعلق به این سؤال نیست');
-    if (answered && (d.options.length !== q.examOptions.length || d.options.some((o) => !o.id))) throw badRequest('question_answered', 'این سؤال پاسخ داده شده؛ فقط متن و درستی گزینه‌ها قابل تغییر است');
+    if (answered && (d.options.length !== q.examOptions.length || d.options.some((o) => !o.id)))
+      throw badRequest('question_answered', 'این سؤال پاسخ داده شده؛ فقط متن و درستی گزینه‌ها قابل تغییر است');
     await this.prisma.$transaction(async (tx) => {
-      await tx.examQuestion.update({ where: { id: questionId }, data: { bodyFa: d.bodyFa, bodyEn: d.bodyEn ?? null, explanationFa: d.explanationFa ?? null, explanationEn: d.explanationEn ?? null, imageUrl: d.imageUrl ?? null, points: d.points ?? q.points } });
+      await tx.examQuestion.update({
+        where: { id: questionId },
+        data: {
+          bodyFa: d.bodyFa,
+          bodyEn: d.bodyEn ?? null,
+          explanationFa: d.explanationFa ?? null,
+          explanationEn: d.explanationEn ?? null,
+          imageUrl: d.imageUrl ?? null,
+          points: d.points ?? q.points,
+        },
+      });
       const keep = new Set(d.options.filter((o) => o.id).map((o) => o.id!.toString()));
       await tx.examOption.deleteMany({ where: { questionId, id: { notIn: [...keep].map(BigInt) } } });
       // clear first so moving the right answer never trips the one-correct-option unique index mid-way
@@ -135,7 +179,10 @@ export class ExamsService {
     const now = new Date();
     const a = await this.prisma.examAttempt.create({
       data: {
-        examId: exam.id, enrollmentId: e.id, attemptNumber: attempts.length + 1, startedAt: now,
+        examId: exam.id,
+        enrollmentId: e.id,
+        attemptNumber: attempts.length + 1,
+        startedAt: now,
         deadlineAt: exam.timeLimitMinutes ? new Date(now.getTime() + exam.timeLimitMinutes * 60_000) : null,
         examAttemptQuestions: { create: picked.map((q, i) => ({ questionId: q.id, sortOrder: i })) },
       },
@@ -157,7 +204,10 @@ export class ExamsService {
       await this.grade(a.id);
       throw badRequest('time_up', 'زمان آزمون تمام شد؛ پاسخ‌های ذخیره‌شده تصحیح شد');
     }
-    const qs = await this.prisma.examAttemptQuestion.findMany({ where: { attemptId }, select: { questionId: true, question: { select: { examOptions: { select: { id: true } } } } } });
+    const qs = await this.prisma.examAttemptQuestion.findMany({
+      where: { attemptId },
+      select: { questionId: true, question: { select: { examOptions: { select: { id: true } } } } },
+    });
     const byQ = new Map(qs.map((q) => [q.questionId.toString(), q.question]));
     const seen = new Set<string>();
     const rows: { attemptId: bigint; questionId: bigint; optionId: bigint }[] = [];
@@ -187,7 +237,11 @@ export class ExamsService {
   private async grade(attemptId: bigint) {
     const a = await this.prisma.examAttempt.findUniqueOrThrow({
       where: { id: attemptId },
-      include: { exam: true, examAnswers: true, examAttemptQuestions: { include: { question: { include: { examOptions: { where: { isCorrect: true }, select: { id: true } } } } } } },
+      include: {
+        exam: true,
+        examAnswers: true,
+        examAttemptQuestions: { include: { question: { include: { examOptions: { where: { isCorrect: true }, select: { id: true } } } } } },
+      },
     });
     if (a.submittedAt) return;
     let total = 0;
@@ -209,7 +263,11 @@ export class ExamsService {
     for (const a of open) await this.grade(a.id);
   }
 
-  /** Before submit: questions + my picks (no answers). After: score, correct options and explanations. */
+  /**
+   * Before submit: questions + my picks (no answers). After submit: the score. The answer key (right options and
+   * explanations) only once the exam is over for this student — passed, or no attempts left. Showing it after a
+   * failed attempt would hand the next attempt its answers, and the certificate would mean nothing.
+   */
   async view(userId: bigint, attemptId: bigint) {
     let a = await this.load(userId, attemptId);
     if (!a.submittedAt && a.deadlineAt && Date.now() > a.deadlineAt.getTime() + GRACE_MS) {
@@ -217,22 +275,50 @@ export class ExamsService {
       a = await this.load(userId, attemptId);
     }
     const done = !!a.submittedAt;
+    const used = done ? await this.prisma.examAttempt.count({ where: { examId: a.examId, enrollmentId: a.enrollmentId } }) : 0;
+    const review = done && (!!a.passed || used >= a.exam.maxAttempts);
     const qs = await this.prisma.examAttemptQuestion.findMany({
-      where: { attemptId }, orderBy: { sortOrder: 'asc' },
-      select: { question: { select: { id: true, bodyFa: true, bodyEn: true, imageUrl: true, points: true, explanationFa: true, explanationEn: true, examOptions: { orderBy: { sortOrder: 'asc' }, select: { id: true, bodyFa: true, bodyEn: true, isCorrect: true } } } } },
+      where: { attemptId },
+      orderBy: { sortOrder: 'asc' },
+      select: {
+        question: {
+          select: {
+            id: true,
+            bodyFa: true,
+            bodyEn: true,
+            imageUrl: true,
+            points: true,
+            explanationFa: true,
+            explanationEn: true,
+            examOptions: { orderBy: { sortOrder: 'asc' }, select: { id: true, bodyFa: true, bodyEn: true, isCorrect: true } },
+          },
+        },
+      },
     });
     const answers = await this.prisma.examAnswer.findMany({ where: { attemptId }, select: { questionId: true, optionId: true } });
     // a stable shuffle per attempt, so options don't jump around between page loads
     const order = (attemptKey: string, id: bigint) => Number(BigInt.asUintN(32, (BigInt(attemptKey) * 2654435761n) ^ (id * 40503n)));
     return {
-      id: a.id, attemptNumber: a.attemptNumber, startedAt: a.startedAt, deadlineAt: a.deadlineAt, submittedAt: a.submittedAt, scorePercent: a.scorePercent, passed: a.passed, passingScore: a.exam.passingScore,
+      id: a.id,
+      attemptNumber: a.attemptNumber,
+      startedAt: a.startedAt,
+      deadlineAt: a.deadlineAt,
+      submittedAt: a.submittedAt,
+      scorePercent: a.scorePercent,
+      passed: a.passed,
+      passingScore: a.exam.passingScore,
+      reviewAvailable: review,
       questions: qs.map(({ question: q }) => {
         const opts = a.exam.shuffleOptions && !done ? [...q.examOptions].sort((x, y) => order(a.id.toString(), x.id) - order(a.id.toString(), y.id)) : q.examOptions;
         return {
-          id: q.id, bodyFa: q.bodyFa, bodyEn: q.bodyEn, imageUrl: q.imageUrl, points: q.points,
+          id: q.id,
+          bodyFa: q.bodyFa,
+          bodyEn: q.bodyEn,
+          imageUrl: q.imageUrl,
+          points: q.points,
           selected: answers.find((x) => x.questionId === q.id)?.optionId ?? null,
-          options: opts.map((o) => ({ id: o.id, bodyFa: o.bodyFa, bodyEn: o.bodyEn, ...(done ? { isCorrect: o.isCorrect } : {}) })),
-          ...(done ? { explanationFa: q.explanationFa, explanationEn: q.explanationEn } : {}),
+          options: opts.map((o) => ({ id: o.id, bodyFa: o.bodyFa, bodyEn: o.bodyEn, ...(review ? { isCorrect: o.isCorrect } : {}) })),
+          ...(review ? { explanationFa: q.explanationFa, explanationEn: q.explanationEn } : {}),
         };
       }),
     };
