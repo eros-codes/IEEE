@@ -1,5 +1,6 @@
 /** What the admin event pages get from /api/admin/events…, and the small rules they share. */
 import type { EventType, RegState, RegStatus, SessionType, SpeakerRole } from './content-types';
+import { faDigits } from './fa';
 
 export type EventStatus = 'draft' | 'published' | 'cancelled';
 export type FieldType = 'text' | 'textarea' | 'number' | 'select' | 'multiselect' | 'checkbox' | 'file';
@@ -18,6 +19,8 @@ export interface AdminEventRow {
   isTeamBased: boolean;
   isOnline: boolean;
   status: EventStatus;
+  /** archived: hidden from the site and from this list unless asked for */
+  archivedAt: string | null;
   registrations: Partial<Record<RegStatus, number>>;
 }
 
@@ -91,7 +94,34 @@ export interface AdminEvent {
   registration: { state: RegState; seatsLeft: number | null; closesAt: string };
   /** every registration ever made, by status (cancelled included) */
   registrations: Partial<Record<RegStatus, number>>;
+  archivedAt: string | null;
+  /** what the event has gathered; any of it means it can't be deleted, only archived */
+  history: EventHistory;
+  deletable: boolean;
+  /** over, cancelled or never published */
+  archivable: boolean;
 }
+
+export interface EventHistory {
+  registrations: number;
+  certificates: number;
+  submissions: number;
+  scores: number;
+  attendance: number;
+}
+const HISTORY_LABEL: Record<keyof EventHistory, string> = {
+  registrations: 'ثبت‌نام',
+  certificates: 'گواهی',
+  submissions: 'اثر ارسالی',
+  scores: 'امتیاز مسابقه',
+  attendance: 'حضور ثبت‌شده',
+};
+/** "۳ ثبت‌نام، ۱ گواهی" (empty when there is nothing) */
+export const historyText = (h: EventHistory) =>
+  (Object.keys(HISTORY_LABEL) as (keyof EventHistory)[])
+    .filter((k) => h[k] > 0)
+    .map((k) => `${faDigits(h[k])} ${HISTORY_LABEL[k]}`)
+    .join('، ');
 
 export interface AdminRegistration {
   id: string;
@@ -177,10 +207,14 @@ export interface AdminSubmission {
 export const EVENT_STATUS_LABEL: Record<EventStatus, string> = { draft: 'پیش‌نویس', published: 'منتشرشده', cancelled: 'لغو شد' };
 
 /** The list's state pill: drafts and cancelled events by status, published ones by where they are in time. */
-export function eventPill(e: Pick<AdminEventRow, 'status' | 'startsAt' | 'endsAt'>, now = Date.now()): [string, 'muted' | 'brand' | 'ok' | 'danger'] {
+export function eventPill(
+  e: Pick<AdminEventRow, 'status' | 'startsAt' | 'endsAt'> & { archivedAt?: string | null; seriesOpen?: boolean },
+  now = Date.now(),
+): [string, 'muted' | 'brand' | 'ok' | 'danger'] {
+  if (e.archivedAt) return ['بایگانی', 'muted'];
   if (e.status === 'draft') return ['پیش‌نویس', 'muted'];
   if (e.status === 'cancelled') return ['لغو شد', 'danger'];
-  if (new Date(e.endsAt).getTime() <= now) return ['برگزار شد', 'muted'];
+  if (new Date(e.endsAt).getTime() <= now && !e.seriesOpen) return ['برگزار شد', 'muted'];
   if (new Date(e.startsAt).getTime() <= now) return ['در جریان', 'ok'];
   return ['منتشرشده', 'brand'];
 }

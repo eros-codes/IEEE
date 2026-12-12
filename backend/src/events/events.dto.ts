@@ -177,6 +177,11 @@ export class PublicEventsQuery extends PageQuery {
 export class AdminEventsQuery extends PageQuery {
   @IsOptional() @IsIn(['draft', 'published', 'cancelled']) status?: string;
   @IsOptional() @IsIn(EVENT_TYPES) type?: string;
+  /** true = only archived events; otherwise archived ones are left out */
+  @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() archived?: boolean;
+}
+export class ArchiveDto {
+  @ApiProperty({ description: 'true = archive (hide from the site), false = bring back' }) @IsBoolean() archived: boolean;
 }
 
 export class AnswerDto {

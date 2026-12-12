@@ -219,3 +219,84 @@ describe('series: parts without a date yet', () => {
       .expect(201);
   });
 });
+
+describe('removing events: delete without history, archive with it', () => {
+  const body = (over: object = {}) => ({ eventType: 'workshop', titleFa: 'کارگاه آزمایشی حذف', venueFa: 'کلاس ۲۰۳', sessions: [{ startsAt: at(72), endsAt: at(74) }], ...over });
+  const make = async (over: object = {}, publish = true) => {
+    const r = await admin.post('/api/admin/events').send(body(over)).expect(201);
+    if (publish) await admin.post(`/api/admin/events/${r.body.id}/status`).send({ status: 'published' }).expect(200);
+    return r.body as { id: string; slug: string };
+  };
+  const slugs = async (when: string) => ((await http().get(`/api/events?when=${when}&pageSize=50`).expect(200)).body.items as { slug: string }[]).map((e) => e.slug);
+
+  it('an event with nothing gathered is deleted with its parts; news and albums about it stay, unlinked', async () => {
+    const e = await make({ slug: 'to-delete' });
+    const post = await admin
+      .post('/api/admin/posts')
+      .send({ postType: 'news', titleFa: 'خبر رویداد حذفی', bodyFa: '<p>x</p>', relatedEventId: e.id, status: 'published' })
+      .expect(201);
+    const album = await prisma.galleryAlbum.create({ data: { slug: 'to-delete-album', titleFa: 'آلبوم', eventId: BigInt(e.id), status: 'published' } });
+    await prisma.discountCode.create({ data: { code: 'DELME', percentOff: 10, appliesTo: 'one_event', eventId: BigInt(e.id) } });
+
+    const one = await admin.get(`/api/admin/events/${e.id}`).expect(200);
+    expect(one.body).toMatchObject({ deletable: true, archivable: false, history: { registrations: 0, certificates: 0 } });
+    await admin.delete(`/api/admin/events/${e.id}`).expect(200);
+
+    await admin.get(`/api/admin/events/${e.id}`).expect(404);
+    await http().get('/api/events/to-delete').expect(404);
+    expect(await prisma.eventSession.count({ where: { eventId: BigInt(e.id) } })).toBe(0);
+    expect(await prisma.discountCode.count({ where: { code: 'DELME' } })).toBe(0);
+    expect((await prisma.post.findUniqueOrThrow({ where: { id: BigInt(post.body.id) } })).relatedEventId).toBeNull();
+    expect((await prisma.galleryAlbum.findUniqueOrThrow({ where: { id: album.id } })).eventId).toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: 'event.delete', entityId: BigInt(e.id) } })).toBe(1);
+  });
+
+  it('an event with a registration is not deleted; it is archived once over or cancelled, and comes back', async () => {
+    const e = await make({ slug: 'to-archive', price: '0' });
+    const u = await login(app, '09140000088', { email: 'archive@test.local' });
+    await u.post('/api/events/to-archive/register').send({}).expect(201);
+
+    const one = (await admin.get(`/api/admin/events/${e.id}`).expect(200)).body;
+    expect(one).toMatchObject({ deletable: false, archivable: false, history: { registrations: 1 } });
+    const no = await admin.delete(`/api/admin/events/${e.id}`).expect(409);
+    expect(no.body).toMatchObject({ code: 'event_has_history', details: { registrations: 1 } });
+    expect(no.body.message).toContain('۱ ثبت‌نام');
+
+    // still coming up: archiving would hide it from people who registered
+    expect((await admin.post(`/api/admin/events/${e.id}/archive`).send({ archived: true }).expect(400)).body.code).toBe('event_live');
+    await admin.post(`/api/admin/events/${e.id}/status`).send({ status: 'cancelled', message: 'لغو شد' }).expect(200);
+    expect((await admin.get(`/api/admin/events/${e.id}`)).body.archivable).toBe(true);
+    await admin.post(`/api/admin/events/${e.id}/archive`).send({ archived: true }).expect(200);
+
+    await http().get('/api/events/to-archive').expect(404);
+    expect([...(await slugs('past')), ...(await slugs('all'))]).not.toContain('to-archive');
+    expect((await admin.get('/api/admin/events?pageSize=100')).body.items.map((x: { slug: string }) => x.slug)).not.toContain('to-archive');
+    const archived = (await admin.get('/api/admin/events?archived=true&pageSize=100')).body.items as { slug: string; archivedAt: string }[];
+    expect(archived.find((x) => x.slug === 'to-archive')?.archivedAt).toBeTruthy();
+    // the person who registered still has the ticket, without a link to a page that's gone
+    const mine = (await u.get('/api/me/registrations').expect(200)).body as { event: { slug: string; archivedAt: string | null } }[];
+    expect(mine.find((r) => r.event.slug === 'to-archive')?.event.archivedAt).toBeTruthy();
+
+    await admin.post(`/api/admin/events/${e.id}/archive`).send({ archived: false }).expect(200);
+    await http().get('/api/events/to-archive').expect(200);
+    expect(await prisma.auditLog.count({ where: { action: { in: ['event.archive', 'event.unarchive'] }, entityId: BigInt(e.id) } })).toBe(2);
+  });
+
+  it('an album of an archived event no longer links to it', async () => {
+    const e = await make({ slug: 'archived-with-album', sessions: [{ startsAt: at(-5), endsAt: at(-4) }] });
+    await prisma.galleryAlbum.create({ data: { slug: 'archived-event-album', titleFa: 'آلبوم', eventId: BigInt(e.id), status: 'published' } });
+    expect((await http().get('/api/gallery/albums/archived-event-album').expect(200)).body.event).toMatchObject({ slug: 'archived-with-album' });
+    await admin.post(`/api/admin/events/${e.id}/archive`).send({ archived: true }).expect(200); // over: archivable while published
+    expect((await http().get('/api/gallery/albums/archived-event-album').expect(200)).body.event).toBeNull();
+  });
+
+  it('a cancelled event is listed with the past ones, whatever its date', async () => {
+    const e = await make({ slug: 'cancelled-later' });
+    expect(await slugs('upcoming')).toContain('cancelled-later');
+    await admin.post(`/api/admin/events/${e.id}/status`).send({ status: 'cancelled' }).expect(200);
+    expect(await slugs('upcoming')).not.toContain('cancelled-later');
+    expect(await slugs('ongoing')).not.toContain('cancelled-later');
+    expect(await slugs('past')).toContain('cancelled-later');
+    expect((await http().get('/api/events/cancelled-later').expect(200)).body.registration.state).toBe('cancelled');
+  });
+});

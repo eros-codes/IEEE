@@ -128,7 +128,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
 
   /** Price preview for the register button (member price + discount). */
   async quote(u: AuthUser, slug: string, code?: string) {
-    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published' } });
+    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published', archivedAt: null } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     const member = await this.isMember(u.id);
     const base = this.basePrice(e, member);
@@ -194,7 +194,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
    * gateway link returned. Full → waitlist if the event has one. Team events: create a team or join with a code.
    */
   async register(u: AuthUser, slug: string, d: RegisterDto) {
-    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published' }, include: { eventFormFields: true } });
+    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published', archivedAt: null }, include: { eventFormFields: true } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     const answers = this.validateAnswers(e, u.id, d.answers);
     if (e.isTeamBased && !d.team) throw badRequest('team_required', 'تیم بسازید یا با کد به تیمی بپیوندید');
@@ -471,6 +471,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         startsAt: true,
         endsAt: true,
         seriesOpen: true,
+        archivedAt: true,
         venueFa: true,
         isOnline: true,
         onlineLink: true,

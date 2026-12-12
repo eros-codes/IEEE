@@ -545,6 +545,8 @@ model Event {
   plannedSessions          Int?      @map("planned_sessions")
   /// kept by the API from the sessions: fewer parts scheduled than planned, so the event isn't over after its last session
   seriesOpen               Boolean   @default(false) @map("series_open")
+  /// archived: hidden from the site and the panel's default list; registrations, payments and certificates stay
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(6)
   price                    BigInt    @default(0)
   memberPrice              BigInt?   @map("member_price")
   isTeamBased              Boolean   @default(false) @map("is_team_based")

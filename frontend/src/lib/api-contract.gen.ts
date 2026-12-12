@@ -734,6 +734,22 @@ export interface paths {
         get: operations["AdminEventsController_one"];
         put: operations["AdminEventsController_update"];
         post?: never;
+        delete: operations["AdminEventsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/events/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminEventsController_archive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3919,6 +3935,10 @@ export interface components {
              */
             interests?: string[];
         };
+        ArchiveDto: {
+            /** @description true = archive (hide from the site), false = bring back */
+            archived: boolean;
+        };
         AttachmentDto: {
             /**
              * Format: uri
@@ -6030,6 +6050,48 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EventDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminEventsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminEventsController_archive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveDto"];
             };
         };
         responses: {

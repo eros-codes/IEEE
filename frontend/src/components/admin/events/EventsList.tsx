@@ -27,18 +27,19 @@ interface Page {
   page: number;
   pages: number;
 }
-const STATUSES: { value: EventStatus | ''; label: string }[] = [
+const STATUSES: { value: EventStatus | 'archived' | ''; label: string }[] = [
   { value: '', label: 'همه' },
   { value: 'draft', label: 'پیش‌نویس' },
   { value: 'published', label: 'منتشرشده' },
   { value: 'cancelled', label: 'لغوشده' },
+  { value: 'archived', label: 'بایگانی' },
 ];
 
 /** «رویدادها»: every event this person may manage, newest first, with filters by status and type. */
 export function EventsList() {
   const params = useSearchParams();
   const path = usePathname();
-  const status = (STATUSES.some((s) => s.value === params.get('status')) ? params.get('status') : '') as EventStatus | '';
+  const status = (STATUSES.some((s) => s.value === params.get('status')) ? params.get('status') : '') as EventStatus | 'archived' | '';
   const type = (TYPE_FILTERS.some((t) => t.value === params.get('type')) ? params.get('type') : '') as EventType | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
@@ -46,7 +47,9 @@ export function EventsList() {
   const setQuery = useSetQuery();
 
   const s = new URLSearchParams({ page: String(page), pageSize: '20' });
-  if (status) s.set('status', status);
+  // archived events are left out of every other tab
+  if (status === 'archived') s.set('archived', 'true');
+  else if (status) s.set('status', status);
   if (type) s.set('type', type);
   if (q) s.set('q', q);
   const { data, failed, reload: load } = useApi<Page>(`/admin/events?${s}`, { keep: true });
@@ -160,12 +163,17 @@ export function EventsList() {
                             <Link href={`/admin/events/${e.id}/registrations`} className={a.iconBtn} aria-label={`ثبت‌نام‌های ${e.titleFa}`} title="ثبت‌نام‌ها">
                               <Icon name="users" size={16} />
                             </Link>
-                            {e.status !== 'draft' ? (
+                            {e.status !== 'draft' && !e.archivedAt ? (
                               <a href={eventHref(e.slug)} target="_blank" rel="noopener" className={a.iconBtn} aria-label={`صفحهٔ عمومی ${e.titleFa}`} title="صفحهٔ عمومی">
                                 <Icon name="eye" size={16} />
                               </a>
                             ) : (
-                              <span className={a.iconBtn} aria-hidden="true" style={{ opacity: 0.35 }} title="پیش‌نویس صفحهٔ عمومی ندارد">
+                              <span
+                                className={a.iconBtn}
+                                aria-hidden="true"
+                                style={{ opacity: 0.35 }}
+                                title={e.archivedAt ? 'بایگانی‌شده؛ روی سایت نیست' : 'پیش‌نویس صفحهٔ عمومی ندارد'}
+                              >
                                 <Icon name="eyeOff" size={16} />
                               </span>
                             )}

@@ -24,7 +24,7 @@ export class SitemapController {
     const [posts, events, courses, publications, issues, episodes, albums, elections, categories, tags] = await Promise.all([
       p.post.findMany({ where: visiblePost(), select: { slug: true, postType: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
       p.event.findMany({
-        where: { status: { in: ['published', 'cancelled'] } },
+        where: { status: { in: ['published', 'cancelled'] }, archivedAt: null },
         select: { slug: true, eventType: true, updatedAt: true },
         orderBy: { startsAt: 'desc' },
         take: MAX,

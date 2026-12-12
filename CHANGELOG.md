@@ -32,6 +32,13 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `backend/Dockerfile` referenced a workspace that no longer exists.
 
 ### Added
+- Removing events. **Delete** (panel → event → "بایگانی و حذف") for an event that has gathered nothing: no
+  registrations, certificates, submissions, scores or attendance. Its sessions, form, speakers, sponsors, staff and
+  own discount codes go with it; news posts and albums about it stay, unlinked; the audit log keeps who did it.
+  Anything with history can't be deleted (`409 event_has_history`, with the counts) and is **archived** instead
+  (migration `10_event_archive`): once over, cancelled or never published, it leaves the site (page, lists, search,
+  sitemap, album links) and the panel's list ("بایگانی" tab), keeps registrations, payments and certificate checks,
+  and can be brought back. People who registered still see their ticket, without a link.
 - Series (migration `9_event_series`): "سری چندقسمتی" and the number of parts in the event editor. Until every part
   has a session the event is in progress, not over: it stays under upcoming/ongoing, the site writes "قسمت ۱ از ۵
   برگزار شد" and "زمان قسمت بعد اعلام می‌شود", and the event page lists the parts still to come. Registration,
@@ -58,6 +65,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - ESLint (flat config) and Prettier for every workspace, CI (GitHub Actions), commit conventions, `CONTRIBUTING.md`.
 
 ### Changed
+- A cancelled event is no longer listed as upcoming or ongoing: it goes with the past events whatever its date, and
+  its own page still says it was cancelled. Editing, archiving or deleting an event also refreshes the gallery
+  pages, which link to it.
 - Home page (fa and en): the row of figures under the hero buttons (founding year, members, events held, awards)
   is gone. The About and Partnership pages still show them.
 - The frontend loads data through TanStack Query (`lib/query.ts`) instead of `useEffect` + `useState`.

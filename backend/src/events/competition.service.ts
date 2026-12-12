@@ -57,7 +57,7 @@ export class CompetitionService {
 
   /** Public board of a published event (optionally one round). */
   async publicBoard(slug: string, round?: string) {
-    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published' }, select: { id: true } });
+    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published', archivedAt: null }, select: { id: true } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     const r = round ? Number(round) : undefined;
     if (r !== undefined && (!Number.isInteger(r) || r < 1)) throw badRequest('bad_round', 'شمارهٔ راند معتبر نیست');

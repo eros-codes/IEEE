@@ -142,6 +142,8 @@ export interface MyRegistration {
     endsAt: string;
     /** a series waiting for dates: not over yet */
     seriesOpen: boolean;
+    /** archived by the branch: its page is gone, the ticket stays here */
+    archivedAt: string | null;
     venueFa: string | null;
     isOnline: boolean;
     onlineLink: string | null;

@@ -27,7 +27,7 @@ export class DiscountsService {
   async targets() {
     const [events, courses] = await Promise.all([
       this.prisma.event.findMany({
-        where: { AND: [{ status: { in: ['draft', 'published'] } }, notOverWhere()] },
+        where: { AND: [{ status: { in: ['draft', 'published'] }, archivedAt: null }, notOverWhere()] },
         orderBy: { startsAt: 'asc' },
         select: { id: true, titleFa: true, startsAt: true, price: true, status: true },
       }),

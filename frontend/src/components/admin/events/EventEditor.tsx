@@ -24,6 +24,7 @@ import { type SessionDraft, fromEvent, type Draft, sessionsOf, fieldsOf, speaker
 import { Sessions } from './EditorSessions';
 import { FormFields } from './EditorFormFields';
 import { Speakers, Sponsors, Staff } from './EditorPeople';
+import { RemoveActions } from './EditorRemove';
 import { StatusActions } from './EditorStatus';
 import { BasicsSection, ExtrasSection, TextSection } from './EditorSections';
 
@@ -190,7 +191,7 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
   return (
     <>
       <AdminHead title={title} crumbs={[{ href: '/admin/events', label: 'رویدادها' }, { label: event?.titleFa ?? 'رویداد جدید' }]}>
-        {event && event.status !== 'draft' && (
+        {event && event.status !== 'draft' && !event.archivedAt && (
           <ButtonLink href={eventHref(event.slug)} variant="secondary" size="sm" target="_blank">
             <Icon name="eye" size={15} />
             صفحهٔ عمومی
@@ -201,6 +202,12 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
         {event && (
           <div className={a.toolbar}>
             <EventTabs event={event} tab="edit" />
+          </div>
+        )}
+        {event?.archivedAt && (
+          <div className={a.note} role="status">
+            <Icon name="eyeOff" size={18} />
+            <span>این رویداد بایگانی شده و روی سایت نیست. ثبت‌نام‌ها، پرداخت‌ها و گواهی‌هاش سر جاشن؛ از کادر «بایگانی و حذف» برش گردون.</span>
           </div>
         )}
         {cancelled && (
@@ -276,6 +283,8 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
                 <Cover src={f.coverUrl} className={styles.ogImg} label="" />
               </div>
             </section>
+
+            {event && <RemoveActions event={event} onChange={reset} />}
 
             <Speakers speakers={speakers} setSpeakers={(l) => (setSpeakers(l), touch('speakers'))} sessions={event?.eventSessions ?? []} />
             <Sponsors sponsors={sponsors} setSponsors={(l) => (setSponsors(l), touch('sponsors'))} />

@@ -254,6 +254,18 @@
         ],
         "type": "object"
       },
+      "ArchiveDto": {
+        "properties": {
+          "archived": {
+            "description": "true = archive (hide from the site), false = bring back",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "archived"
+        ],
+        "type": "object"
+      },
       "AttachmentDto": {
         "properties": {
           "fileUrl": {
@@ -4724,6 +4736,28 @@
       }
     },
     "/api/admin/events/{id}": {
+      "delete": {
+        "operationId": "AdminEventsController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · events"
+        ]
+      },
       "get": {
         "operationId": "AdminEventsController_one",
         "parameters": [
@@ -4764,6 +4798,40 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EventDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · events"
+        ]
+      }
+    },
+    "/api/admin/events/{id}/archive": {
+      "post": {
+        "operationId": "AdminEventsController_archive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchiveDto"
               }
             }
           },

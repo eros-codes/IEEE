@@ -19,6 +19,7 @@ import { CompetitionService } from './competition.service';
 import { DiscountsService } from './discounts.service';
 import {
   AdminEventsQuery,
+  ArchiveDto,
   AdminRegistrationsQuery,
   AdminRegistrationStatusDto,
   AttendanceMarkDto,
@@ -193,6 +194,16 @@ export class AdminEventsController {
     @Body() d: SetStatusDto,
   ) {
     return this.events.setStatus(u, id, d);
+  }
+  @RequireAnyPermission(...MANAGERS) @Delete('events/:id') @HttpCode(200) remove(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    return this.events.remove(u, id);
+  }
+  @RequireAnyPermission(...MANAGERS) @Post('events/:id/archive') @HttpCode(200) archive(
+    @CurrentUser() u: AuthUser,
+    @Param('id', ParseBigIntPipe) id: bigint,
+    @Body() d: ArchiveDto,
+  ) {
+    return this.events.setArchived(u, id, d.archived);
   }
   @RequireAnyPermission(...MANAGERS) @Put('events/:id/speakers') speakers(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: EventSpeakersDto) {
     return this.events.setSpeakers(u, id, d);

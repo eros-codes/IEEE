@@ -167,7 +167,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
           )}
         </div>
         <h2 id={`t-${r.id}`} className={styles.title}>
-          <Link href={eventHref(e.slug)}>{e.titleFa}</Link>
+          {e.archivedAt ? e.titleFa : <Link href={eventHref(e.slug)}>{e.titleFa}</Link>}
         </h2>
         <span className={styles.meta}>
           <Icon name="calendar" size={16} />

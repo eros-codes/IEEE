@@ -23,7 +23,7 @@ export class AttendanceService {
     const from = new Date(Date.now() - 12 * 3_600_000);
     const to = new Date(Date.now() + 12 * 3_600_000);
     const events = await this.prisma.event.findMany({
-      where: { status: 'published', startsAt: { lte: to }, endsAt: { gte: from } },
+      where: { status: 'published', archivedAt: null, startsAt: { lte: to }, endsAt: { gte: from } },
       select: {
         id: true,
         slug: true,

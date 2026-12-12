@@ -111,7 +111,7 @@ export class DashboardController {
       has('messages.manage') ? this.prisma.contactMessage.count({ where: { status: 'new' } }) : null,
       events
         ? this.prisma.event.findMany({
-            where: { AND: [eventsWhere, notOverWhere(now), { status: { in: ['draft', 'published'] } }] },
+            where: { AND: [eventsWhere, notOverWhere(now), { status: { in: ['draft', 'published'] }, archivedAt: null }] },
             orderBy: { startsAt: 'asc' },
             take: 5,
             select: {

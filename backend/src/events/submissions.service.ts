@@ -25,7 +25,7 @@ export class SubmissionsService {
   }
 
   async submit(u: AuthUser, slug: string, d: SubmissionDto) {
-    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published' } });
+    const e = await this.prisma.event.findFirst({ where: { slug, status: 'published', archivedAt: null } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     if (!e.submissionsCloseAt) throw badRequest('no_call', 'این رویداد فراخوان ندارد');
     if (e.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');

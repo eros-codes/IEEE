@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged } from '../common/dto/common.dto';
-import { badRequest, notFound } from '../common/errors';
+import { badRequest, conflict, notFound } from '../common/errors';
 import { sanitizeBody } from '../common/utils/html';
 import { uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
@@ -45,6 +45,26 @@ const LIST = {
 } satisfies Prisma.EventSelect;
 type Row = Prisma.EventGetPayload<{ select: typeof LIST }>;
 
+/** What the public site may show: published or cancelled, and not archived. */
+export const PUBLIC = { status: { in: ['published', 'cancelled'] }, archivedAt: null } satisfies Prisma.EventWhereInput;
+
+/** What an event has gathered: any of it means the event can't be deleted, only archived. */
+export type EventHistory = { registrations: number; certificates: number; submissions: number; scores: number; attendance: number };
+const HISTORY_LABEL: Record<keyof EventHistory, string> = {
+  registrations: 'ثبت‌نام',
+  certificates: 'گواهی',
+  submissions: 'اثر ارسالی',
+  scores: 'امتیاز مسابقه',
+  attendance: 'حضور ثبت‌شده',
+};
+const fa = (n: number) => n.toLocaleString('fa-IR', { useGrouping: false });
+/** "۳ ثبت‌نام، ۱ گواهی" */
+export const historyText = (h: EventHistory) =>
+  (Object.keys(HISTORY_LABEL) as (keyof EventHistory)[])
+    .filter((k) => h[k] > 0)
+    .map((k) => `${fa(h[k])} ${HISTORY_LABEL[k]}`)
+    .join('، ');
+
 /** Registration state shown on cards and the event page. */
 export function regState(
   e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist' | 'registrationRequired' | 'seriesOpen'>,
@@ -78,12 +98,20 @@ export class EventsService {
     const now = new Date();
     const when = q.when ?? 'upcoming';
     // upcoming = not over yet (includes ongoing); ongoing = started and not over. A series waiting for the dates of
-    // its later parts isn't over (see series.ts).
+    // its later parts isn't over (see series.ts). A cancelled event is nothing to go to: it's listed with the past
+    // ones, whatever its date, and its own page still says it was cancelled.
+    const LIVE: Prisma.EventWhereInput = { status: 'published' };
     const phase: Prisma.EventWhereInput =
-      when === 'upcoming' ? notOverWhere(now) : when === 'ongoing' ? { AND: [{ startsAt: { lte: now } }, notOverWhere(now)] } : when === 'past' ? overWhere(now) : {};
+      when === 'upcoming'
+        ? { AND: [LIVE, notOverWhere(now)] }
+        : when === 'ongoing'
+          ? { AND: [LIVE, { startsAt: { lte: now } }, notOverWhere(now)] }
+          : when === 'past'
+            ? { OR: [overWhere(now), { status: 'cancelled' }] }
+            : {};
     const where: Prisma.EventWhereInput = {
       AND: [
-        { status: { in: ['published', 'cancelled'] }, eventType: q.type, isFeatured: q.featured },
+        { ...PUBLIC, eventType: q.type, isFeatured: q.featured },
         phase,
         q.q ? { OR: [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }] } : {},
       ],
@@ -122,7 +150,7 @@ export class EventsService {
 
   async getPublic(slug: string, viewer?: AuthUser) {
     const e = await this.prisma.event.findFirst({
-      where: { slug, status: { in: ['published', 'cancelled'] } },
+      where: { slug, ...PUBLIC },
       select: {
         ...LIST,
         outcomesFa: true,
@@ -207,10 +235,14 @@ export class EventsService {
   // ───────── admin ─────────
   async listAdmin(u: AuthUser, q: AdminEventsQuery) {
     const where: Prisma.EventWhereInput = {
-      AND: [this.access.manageableWhere(u), { status: q.status, eventType: q.type }, q.q ? { titleFa: { contains: q.q, mode: 'insensitive' } } : {}],
+      AND: [
+        this.access.manageableWhere(u),
+        { status: q.status, eventType: q.type, archivedAt: q.archived ? { not: null } : null },
+        q.q ? { titleFa: { contains: q.q, mode: 'insensitive' } } : {},
+      ],
     };
     const [rows, total] = await Promise.all([
-      this.prisma.event.findMany({ where, select: { ...LIST, createdAt: true }, orderBy: { startsAt: 'desc' }, ...pageArgs(q) }),
+      this.prisma.event.findMany({ where, select: { ...LIST, createdAt: true, archivedAt: true }, orderBy: { startsAt: 'desc' }, ...pageArgs(q) }),
       this.prisma.event.count({ where }),
     ]);
     const ids = rows.map((r) => r.id);
@@ -234,16 +266,73 @@ export class EventsService {
         eventFormFields: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { _count: { select: { registrationAnswers: true } } } },
       },
     });
-    const [taken, counts] = await Promise.all([
+    const [taken, counts, history] = await Promise.all([
       occupied(this.prisma, [id]).then((m) => m.get(id) ?? 0),
       this.prisma.eventRegistration.groupBy({ by: ['status'], where: { eventId: id }, _count: { _all: true } }),
+      this.history(id),
     ]);
     return {
       ...e,
       eventFormFields: e.eventFormFields.map((f) => ({ ...f, options: f.options ? JSON.parse(f.options) : null })),
       registration: regState(e, taken),
       registrations: Object.fromEntries(counts.map((c) => [c.status, c._count._all])) as Record<string, number>,
+      history,
+      // the panel's two ways out: delete (nothing gathered yet) or archive (over, cancelled or never published)
+      deletable: !historyText(history),
+      archivable: e.status !== 'published' || isOver(e),
     };
+  }
+
+  private async history(id: bigint, db: Prisma.TransactionClient = this.prisma): Promise<EventHistory> {
+    const [registrations, certificates, submissions, scores, attendance] = await Promise.all([
+      db.eventRegistration.count({ where: { eventId: id } }),
+      db.certificate.count({ where: { eventId: id } }),
+      db.eventSubmission.count({ where: { eventId: id } }),
+      db.competitionScore.count({ where: { eventId: id } }),
+      db.sessionAttendance.count({ where: { session: { eventId: id } } }),
+    ]);
+    return { registrations, certificates, submissions, scores, attendance };
+  }
+
+  /**
+   * Deletes an event that has gathered nothing (made by mistake, a test, cancelled before anyone signed up): its
+   * sessions, form, speakers, sponsors, staff and its own discount codes go with it. News posts and albums about it
+   * stay, unlinked. Anything with history (registrations, payments, certificates…) can only be archived.
+   */
+  async remove(u: AuthUser, id: bigint) {
+    await this.access.assertManage(u, id);
+    const e = await this.prisma.event.findUniqueOrThrow({ where: { id }, select: { slug: true, titleFa: true } });
+    await this.prisma.$transaction(async (tx) => {
+      // checked under the lock registrations take (registrations.service), so none can slip in between; the
+      // foreign keys would refuse the delete anyway
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(1, ${Number(id)}::int)`;
+      const h = await this.history(id, tx);
+      const why = historyText(h);
+      if (why) throw conflict('event_has_history', `این رویداد ${why} دارد و حذف نمی‌شود؛ می‌توانید بایگانی‌اش کنید`, h);
+      await tx.eventSpeaker.deleteMany({ where: { eventId: id } });
+      await tx.eventSponsor.deleteMany({ where: { eventId: id } });
+      await tx.eventStaff.deleteMany({ where: { eventId: id } });
+      await tx.eventFormField.deleteMany({ where: { eventId: id } });
+      await tx.eventTeam.deleteMany({ where: { eventId: id } }); // teams come with registrations; none here
+      await tx.eventSession.deleteMany({ where: { eventId: id } });
+      await tx.discountCode.deleteMany({ where: { eventId: id } }); // a code used here would have a registration
+      await tx.post.updateMany({ where: { relatedEventId: id }, data: { relatedEventId: null } });
+      await tx.galleryAlbum.updateMany({ where: { eventId: id }, data: { eventId: null } });
+      await tx.event.delete({ where: { id } });
+      await this.audit.log({ actorId: u.id, action: 'event.delete', entityType: 'events', entityId: id, details: { slug: e.slug, titleFa: e.titleFa } }, tx);
+    });
+    return { ok: true };
+  }
+
+  /** Archiving hides an event from the site and the panel's list and keeps everything it gathered. */
+  async setArchived(u: AuthUser, id: bigint, archived: boolean) {
+    await this.access.assertManage(u, id);
+    const e = await this.prisma.event.findUniqueOrThrow({ where: { id }, select: { status: true, endsAt: true, seriesOpen: true, archivedAt: true } });
+    if (archived && e.status === 'published' && !isOver(e)) throw badRequest('event_live', 'رویدادی که هنوز تمام نشده بایگانی نمی‌شود؛ اگر برگزار نمی‌شود اول لغوش کنید');
+    if (archived === !!e.archivedAt) return { ok: true };
+    await this.prisma.event.update({ where: { id }, data: { archivedAt: archived ? new Date() : null } });
+    await this.audit.log({ actorId: u.id, action: archived ? 'event.archive' : 'event.unarchive', entityType: 'events', entityId: id });
+    return { ok: true };
   }
 
   private check(d: EventDto) {

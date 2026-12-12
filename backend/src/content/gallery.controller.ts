@@ -59,7 +59,7 @@ export class PublicGalleryController {
           coverUrl: true,
           takenAt: true,
           eventId: true,
-          event: { select: { slug: true, titleFa: true, status: true } },
+          event: { select: { slug: true, titleFa: true, status: true, archivedAt: true } },
           _count: { select: { galleryPhotos: { where: READY } } },
           galleryPhotos: { where: READY, orderBy: { sortOrder: 'asc' }, take: 1, select: { urlThumb: true } },
         },
@@ -69,7 +69,7 @@ export class PublicGalleryController {
     // no cover chosen → first photo
     const items = rows.map(({ _count, galleryPhotos, event, ...a }) => ({
       ...a,
-      event: event && event.status !== 'draft' ? { slug: event.slug, titleFa: event.titleFa } : null,
+      event: event && event.status !== 'draft' && !event.archivedAt ? { slug: event.slug, titleFa: event.titleFa } : null,
       coverUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null,
       photoCount: _count.galleryPhotos,
     }));
@@ -80,7 +80,7 @@ export class PublicGalleryController {
     const a = await this.prisma.galleryAlbum.findFirst({
       where: { slug, status: 'published' },
       include: {
-        event: { select: { slug: true, titleFa: true, status: true } },
+        event: { select: { slug: true, titleFa: true, status: true, archivedAt: true } },
         galleryPhotos: {
           where: READY,
           orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -91,7 +91,7 @@ export class PublicGalleryController {
     if (!a) throw notFound('album_not_found', 'آلبوم پیدا نشد');
     const { galleryPhotos, event, ...rest } = a;
     // the event link only when its page is public
-    const ev = event && event.status !== 'draft' ? { slug: event.slug, titleFa: event.titleFa } : null;
+    const ev = event && event.status !== 'draft' && !event.archivedAt ? { slug: event.slug, titleFa: event.titleFa } : null;
     return { ...rest, event: ev, coverUrl: rest.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null, photos: galleryPhotos };
   }
 }

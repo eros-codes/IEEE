@@ -28,7 +28,7 @@ export class SearchController {
         take: 5,
       }),
       this.prisma.event.findMany({
-        where: { status: 'published', OR: [has('titleFa'), has('titleEn'), has('summaryFa')] },
+        where: { status: 'published', archivedAt: null, OR: [has('titleFa'), has('titleEn'), has('summaryFa')] },
         select: { slug: true, eventType: true, titleFa: true, titleEn: true, coverUrl: true, startsAt: true },
         orderBy: { startsAt: 'desc' },
         take: 5,

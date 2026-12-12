@@ -30,13 +30,21 @@ export const TAG_RULES: Record<string, readonly string[]> = {
 /** Sub-paths of a listed segment that only touch private data (no public page shows them). */
 const PRIVATE_SUBPATHS = /^(events\/[^/]+\/(staff|certificates(\/one)?|attendance)|courses\/[^/]+\/(exam|review|submit))$/;
 
+/**
+ * Changes that reach pages of another kind: an album page links to its event, so editing, archiving or deleting the
+ * event also makes the gallery stale.
+ */
+const ALSO: [RegExp, readonly string[]][] = [[/^events\/[^/]+(\/archive)?$/, ['gallery']]];
+
 /** Tags for a matched route pattern like "/api/admin/events/:id/speakers". */
 export function tagsForRoute(routePath: string): string[] {
   const m = routePath.match(/^\/?(?:api\/)?admin\/(.+)$/);
   if (!m) return [];
   const rest = m[1].replace(/\/$/, '');
   if (PRIVATE_SUBPATHS.test(rest)) return [];
-  return [...(TAG_RULES[rest.split('/')[0]] ?? [])];
+  const tags = new Set(TAG_RULES[rest.split('/')[0]] ?? []);
+  for (const [re, extra] of ALSO) if (re.test(rest)) extra.forEach((t) => tags.add(t));
+  return [...tags];
 }
 
 /** A response that sets a publish date in the future also needs a rebuild at that moment (scheduled posts, issues). */

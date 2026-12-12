@@ -85,7 +85,7 @@ export function Dashboard() {
                   <i>{monthName(r.event.startsAt)}</i>
                 </span>
                 <span className={styles.upText}>
-                  <Link href={eventHref(r.event.slug)}>{r.event.titleFa}</Link>
+                  {r.event.archivedAt ? r.event.titleFa : <Link href={eventHref(r.event.slug)}>{r.event.titleFa}</Link>}
                   <span>
                     {weekday(r.event.startsAt)} {time(r.event.startsAt)} · {r.event.isOnline ? 'آنلاین' : r.event.venueFa}
                   </span>

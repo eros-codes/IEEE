@@ -51,6 +51,8 @@ describe('route → cache tags', () => {
   it('maps admin content routes, skips private ones', () => {
     expect(tagsForRoute('/api/admin/posts/:id')).toEqual(['posts']);
     expect(tagsForRoute('/api/admin/events/:id/speakers')).toEqual(['events']);
+    expect(tagsForRoute('/api/admin/events/:id')).toEqual(['events', 'gallery']); // album pages link to the event
+    expect(tagsForRoute('/api/admin/events/:id/archive')).toEqual(['events', 'gallery']);
     expect(tagsForRoute('/api/admin/events/:id/staff')).toEqual([]);
     expect(tagsForRoute('/api/admin/courses/:id/exam')).toEqual([]);
     expect(tagsForRoute('/api/admin/speakers/:id')).toEqual(['speakers', 'events', 'courses']);
