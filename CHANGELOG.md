@@ -18,6 +18,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `backend/Dockerfile` referenced a workspace that no longer exists.
 
 ### Added
+- `npm run db:content -w backend`: real site content shipped with the repo (`backend/prisma/content.ts`): the
+  Harekat 1405 and Science Night 1405 news posts with their albums, and the Science Night best-booth achievement.
+  Pictures go through the same pipeline as admin uploads; items that already exist are skipped.
 - Indexes for every foreign key (migration `7_fk_indexes`); `npm run db:drift` checks schema and migrations agree.
 - RBAC cache invalidation across API instances (Redis pub/sub).
 - Request ids (`X-Request-Id`), JSON logs, an access log, `/api/health/live` and `/api/health/ready`.

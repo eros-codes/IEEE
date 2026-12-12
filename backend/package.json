@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "ts-node prisma/seed.ts",
+    "db:content": "ts-node prisma/content.ts",
     "db:demo": "ts-node prisma/demo.ts",
     "db:demo-instructor": "ts-node prisma/demo-instructor.ts",
     "db:demo-en": "ts-node prisma/demo-en.ts",

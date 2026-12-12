@@ -41,6 +41,7 @@ npm run env:init -w backend      # بعد DATABASE_URL و REDIS_URL رو توی 
 npm run env:check -w backend
 npm run db:migrate -w backend
 npm run db:seed -w backend
+npm run db:content -w backend    # خبرها، آلبوم‌ها و افتخارات واقعی شاخه (دوباره زدنش امنه)
 npm run dev:backend
 ```
 
