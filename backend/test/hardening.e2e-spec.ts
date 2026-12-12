@@ -336,7 +336,15 @@ describe('9. smaller things', () => {
 
 describe('10. frontend: ?next= after login stays on the site', () => {
   it('safeNext refuses tab/newline/backslash tricks and foreign origins', async () => {
-    const { safeNext } = await import('../../frontend/src/components/layout/nav');
+    // loaded from source, not imported: an import would pull frontend/ into the backend's TypeScript project
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const ts = await import('typescript');
+    const src = readFileSync(join(__dirname, '../../frontend/src/components/layout/nav.ts'), 'utf8');
+    const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+    const mod = { exports: {} as { safeNext: (n: string | null | undefined, f?: string) => string } };
+    new Function('module', 'exports', js)(mod, mod.exports);
+    const { safeNext } = mod.exports;
     for (const bad of ['//evil.com', '/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '/\\evil.com', '/\\/evil.com', 'https://evil.com', 'javascript:alert(1)', '/login?next=/x', '/signup']) expect(safeNext(bad)).toBe('/account');
     expect(safeNext('/events/ai-day?tab=2#top')).toBe('/events/ai-day?tab=2#top');
     expect(safeNext('/%2F/evil.com')).toBe('/%2F/evil.com'); // stays a path on our site
@@ -348,6 +356,6 @@ describe('11. git history', () => {
   it('no secrets anywhere in the history (npm run security:secrets)', async () => {
     const { execFileSync } = await import('node:child_process');
     const { join } = await import('node:path');
-    expect(() => execFileSync('node', [join(__dirname, '../scripts/scan-secrets.js')], { cwd: join(__dirname, '..'), stdio: 'pipe' })).not.toThrow();
+    expect(() => execFileSync(process.execPath, [join(__dirname, '../scripts/scan-secrets.js')], { cwd: join(__dirname, '..'), stdio: 'pipe' })).not.toThrow();
   });
 });

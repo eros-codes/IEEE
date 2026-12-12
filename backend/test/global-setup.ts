@@ -31,5 +31,6 @@ export default async function () {
     const pw = new URL(appUrl.replace('postgresql://', 'http://')).password;
     execFileSync('psql', ['-h', host, '-p', String(url.port || 5432), '-U', url.username || 'postgres', '-d', 'postgres', '-q', '-v', `db=${dbName}`, '-v', `owner_pw=${pw}-owner`, '-v', `app_pw=${pw}`, '-f', join(__dirname, '../../database/security/db-hardening.sql')], { stdio: 'inherit' });
   }
-  execFileSync('npx', ['ts-node', 'prisma/seed.ts'], { cwd: join(__dirname, '..'), env: { ...process.env, SEED_SUPER_ADMIN_PHONE: '09140000000', SEED_SUPER_ADMIN_EMAIL: 'root@test.local' }, stdio: 'ignore' });
+  // node + ts-node's own script, not `npx`: on Windows npx is npx.cmd, which execFileSync can't start without a shell
+  execFileSync(process.execPath, [require.resolve('ts-node/dist/bin.js'), 'prisma/seed.ts'], { cwd: join(__dirname, '..'), env: { ...process.env, SEED_SUPER_ADMIN_PHONE: '09140000000', SEED_SUPER_ADMIN_EMAIL: 'root@test.local' }, stdio: 'ignore' });
 }
