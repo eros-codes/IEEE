@@ -12,7 +12,10 @@ export function routePath(req: Pick<Request, 'originalUrl' | 'url'>): string {
   } catch {
     // malformed escape: keep the raw form (the router will refuse it anyway)
   }
-  return p.replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase();
+  return p
+    .replace(/\\/g, '/')
+    .replace(/\/{2,}/g, '/')
+    .toLowerCase();
 }
 
 export const isAdminPath = (req: Pick<Request, 'originalUrl' | 'url'>) => /^\/api\/admin(\/|$)/.test(routePath(req));

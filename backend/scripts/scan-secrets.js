@@ -18,9 +18,13 @@ const RULES = [
   ['Google API key', /\bAIza[0-9A-Za-z_-]{35}\b/],
   ['Zarinpal merchant id', /\bZARINPAL_MERCHANT_ID\s*[=:]\s*['"]?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i],
   // placeholders like <APP_PW>, YOUR_PASSWORD or Persian text are documentation, not secrets
-  ['database URL with password', /postgres(ql)?:\/\/[^:\s/@'"]+:(?!YOUR_PASSWORD|APP_DB_PASSWORD|postgres@|ieee@|x@|<)[A-Za-z0-9!#$%&*+.=?^_~-]{4,}@/],
+  // a $VAR / ${VAR} reference (CI, shell, compose) names a secret kept elsewhere; it isn't one
+  ['database URL with password', /postgres(ql)?:\/\/[^:\s/@'"]+:(?!YOUR_PASSWORD|APP_DB_PASSWORD|postgres@|ieee@|x@|<|\$)[A-Za-z0-9!#$%&*+.=?^_~-]{4,}@/],
   ['redis URL with password', /rediss?:\/\/[^\s'"]*:[^@\s'"]{6,}@/],
-  ['secret in env syntax', /^\+\s*(JWT_ACCESS_SECRET|JWT_SIGNUP_SECRET|OTP_SECRET|PII_KEY|SMTP_PASS|S3_SECRET_KEY|S3_ACCESS_KEY|SMSIR_API_KEY|MELIPAYAMAK_API_KEY|ARVAN_API_KEY|FRONTEND_REVALIDATE_SECRET|REVALIDATE_SECRET)\s*=\s*\S{8,}/],
+  [
+    'secret in env syntax',
+    /^\+\s*(JWT_ACCESS_SECRET|JWT_SIGNUP_SECRET|OTP_SECRET|PII_KEY|SMTP_PASS|S3_SECRET_KEY|S3_ACCESS_KEY|SMSIR_API_KEY|MELIPAYAMAK_API_KEY|ARVAN_API_KEY|FRONTEND_REVALIDATE_SECRET|REVALIDATE_SECRET)\s*=\s*\S{8,}/,
+  ],
 ];
 const SKIP_FILE = /(^|\/)(test|e2e)\/|package-lock\.json$|\.example$|SECURITY\.md$|scan-secrets\.js$/;
 const SKIP_LINE = /\b(tst|e2e)-[a-z]{2,3}-|minioadmin/;

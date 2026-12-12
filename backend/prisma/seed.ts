@@ -11,7 +11,32 @@ const prisma = new PrismaClient({ adapter: pgAdapter(process.env.DATABASE_URL!) 
 
 // province → its capital first, then a few large cities
 const PROVINCES: [string, string, string[]][] = [
-  ['آذربایجان شرقی', 'East Azerbaijan', ['تبریز', 'مراغه', 'مرند', 'میانه', 'اهر', 'بناب', 'سراب', 'شبستر', 'آذرشهر', 'عجب‌شیر', 'هشترود', 'جلفا', 'اسکو', 'ملکان', 'هریس', 'بستان‌آباد', 'کلیبر', 'ورزقان', 'چاراویماق', 'خداآفرین']],
+  [
+    'آذربایجان شرقی',
+    'East Azerbaijan',
+    [
+      'تبریز',
+      'مراغه',
+      'مرند',
+      'میانه',
+      'اهر',
+      'بناب',
+      'سراب',
+      'شبستر',
+      'آذرشهر',
+      'عجب‌شیر',
+      'هشترود',
+      'جلفا',
+      'اسکو',
+      'ملکان',
+      'هریس',
+      'بستان‌آباد',
+      'کلیبر',
+      'ورزقان',
+      'چاراویماق',
+      'خداآفرین',
+    ],
+  ],
   ['آذربایجان غربی', 'West Azerbaijan', ['ارومیه', 'خوی', 'مهاباد', 'میاندوآب', 'بوکان', 'سلماس', 'نقده', 'ماکو', 'پیرانشهر', 'سردشت']],
   ['اردبیل', 'Ardabil', ['اردبیل', 'پارس‌آباد', 'مشگین‌شهر', 'خلخال', 'گرمی', 'بیله‌سوار']],
   ['اصفهان', 'Isfahan', ['اصفهان', 'کاشان', 'خمینی‌شهر', 'نجف‌آباد', 'شاهین‌شهر']],
@@ -46,7 +71,11 @@ const PROVINCES: [string, string, string[]][] = [
 
 // faculty → majors offered (University of Tabriz; edit in the admin panel)
 const FACULTIES: [string, string, string[]][] = [
-  ['دانشکده مهندسی برق و کامپیوتر', 'Faculty of Electrical and Computer Engineering', ['مهندسی برق', 'مهندسی کامپیوتر', 'مهندسی پزشکی', 'مهندسی مکاترونیک', 'مهندسی فناوری اطلاعات']],
+  [
+    'دانشکده مهندسی برق و کامپیوتر',
+    'Faculty of Electrical and Computer Engineering',
+    ['مهندسی برق', 'مهندسی کامپیوتر', 'مهندسی پزشکی', 'مهندسی مکاترونیک', 'مهندسی فناوری اطلاعات'],
+  ],
   ['دانشکده مهندسی مکانیک', 'Faculty of Mechanical Engineering', ['مهندسی مکانیک', 'مهندسی مکاترونیک']],
   ['دانشکده مهندسی شیمی و نفت', 'Faculty of Chemical and Petroleum Engineering', ['مهندسی شیمی', 'مهندسی نفت']],
   ['دانشکده مهندسی عمران', 'Faculty of Civil Engineering', ['مهندسی عمران']],
@@ -99,4 +128,9 @@ async function main() {
   console.log('seed done');
 }
 
-main().finally(() => prisma.$disconnect());
+main()
+  .catch((e: unknown) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

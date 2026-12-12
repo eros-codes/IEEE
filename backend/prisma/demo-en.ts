@@ -23,18 +23,30 @@ const EVENTS: Record<string, { titleEn: string; venueEn: string; summaryEn?: str
   'sofian-power-plant-visit': { titleEn: 'Field trip: Sufian combined-cycle power plant', venueEn: 'Leaves from the university main gate' },
 };
 const COURSES: Record<string, { titleEn: string; summaryEn: string }> = {
-  'python-for-electrical-engineers': { titleEn: 'Python for electrical engineers', summaryEn: 'Learn Python from scratch with real electrical-engineering examples, from signal analysis to reading data from a microcontroller.' },
+  'python-for-electrical-engineers': {
+    titleEn: 'Python for electrical engineers',
+    summaryEn: 'Learn Python from scratch with real electrical-engineering examples, from signal analysis to reading data from a microcontroller.',
+  },
   'digital-circuits-fpga-vhdl': { titleEn: 'Digital circuits and FPGA with VHDL', summaryEn: 'From logic gates to a working design on a real FPGA board, written in VHDL.' },
   'esp32-iot': { titleEn: 'ESP32 microcontrollers and IoT', summaryEn: 'Sensors, Wi-Fi and a small IoT project of your own with the ESP32.' },
 };
 const POSTS: Record<string, { titleEn: string; summaryEn: string }> = {
-  'ieee-day-2026-report': { titleEn: '300 students celebrated IEEE Day', summaryEn: 'For the first time, three student branches from north-west Iran held IEEE Day together — from a project fair to an industry panel.' },
+  'ieee-day-2026-report': {
+    titleEn: '300 students celebrated IEEE Day',
+    summaryEn: 'For the first time, three student branches from north-west Iran held IEEE Day together — from a project fair to an industry panel.',
+  },
   'council-5-results': { titleEn: 'Final results of the term-5 council election announced', summaryEn: 'Members elected the five members of the term-5 central council.' },
   'voltage-12-released': { titleEn: 'Issue 12 of Voltage is out', summaryEn: "This issue's special: renewable energy." },
-  'committee-call-1405': { titleEn: 'Call for officers: education and media committees', summaryEn: "If you'd like to help run events and make content, fill in the volunteer form." },
+  'committee-call-1405': {
+    titleEn: 'Call for officers: education and media committees',
+    summaryEn: "If you'd like to help run events and make content, fill in the volunteer form.",
+  },
   'why-try-fpga': { titleEn: 'Why everyone should try an FPGA once', summaryEn: 'From the first blinking LED to a tiny processor: what FPGAs teach you about hardware.' },
   'internship-diary': { titleEn: 'My internship at a chip company', summaryEn: 'Three summer months on a design-verification team: what I expected and what I learned.' },
-  'choosing-a-specialization': { titleEn: 'Choosing a specialization: a guide for new EE students', summaryEn: 'Power, control, electronics or communications? A few questions to ask yourself first.' },
+  'choosing-a-specialization': {
+    titleEn: 'Choosing a specialization: a guide for new EE students',
+    summaryEn: 'Power, control, electronics or communications? A few questions to ask yourself first.',
+  },
 };
 const CATEGORIES: Record<string, string> = { news: 'Newsletter', notice: 'Notice', 'event-news': 'Event', experience: 'Experience', guide: 'Guide' };
 const TEAM: Record<string, [string, string]> = {
@@ -135,7 +147,14 @@ export async function addEnglish(prisma: Db) {
   count(
     await prisma.banner.updateMany({
       where: { kind: 'deadline', titleFa: 'پوسترت رو توی همایش نشون بده', titleEn: null },
-      data: { tagEn: 'Call for posters · AI in Power Systems conference', titleEn: 'Show your poster at the conference', bodyEn: 'Send your abstract — the top 10 posters are shown at the conference and win prizes.', buttonLabelEn: 'Submit abstract', secondaryLabelEn: 'Conference details', countdownLabelEn: 'Until the deadline' },
+      data: {
+        tagEn: 'Call for posters · AI in Power Systems conference',
+        titleEn: 'Show your poster at the conference',
+        bodyEn: 'Send your abstract — the top 10 posters are shown at the conference and win prizes.',
+        buttonLabelEn: 'Submit abstract',
+        secondaryLabelEn: 'Conference details',
+        countdownLabelEn: 'Until the deadline',
+      },
     }),
   );
   return n;
@@ -165,7 +184,11 @@ if (require.main === module) {
   const prisma = new PrismaClient({ adapter: pgAdapter(process.env.DATABASE_URL!) });
   addEnglish(prisma)
     .then(async (n) => {
-      console.log(n ? `English text added (${n} fields). The English landing is at /en.` : 'Nothing changed: either this database has no demo content (run db:demo first) or its English text is already filled in.');
+      console.log(
+        n
+          ? `English text added (${n} fields). The English landing is at /en.`
+          : 'Nothing changed: either this database has no demo content (run db:demo first) or its English text is already filled in.',
+      );
       if (n) console.log(await refreshSite());
     })
     .catch((e) => {

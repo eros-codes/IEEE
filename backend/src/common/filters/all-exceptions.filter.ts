@@ -9,7 +9,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(ex: unknown, host: ArgumentsHost) {
     const res = host.switchToHttp().getResponse<Response>();
     const [status, body] = this.map(ex);
-    if (status >= 500) this.log.error(ex instanceof Error ? ex.stack ?? ex.message : String(ex));
+    if (status >= 500) this.log.error(ex instanceof Error ? (ex.stack ?? ex.message) : String(ex));
     res.status(status).json(body);
   }
 

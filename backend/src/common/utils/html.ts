@@ -5,7 +5,42 @@ import sanitizeHtml from 'sanitize-html';
  * still can't put scripts on the public site.
  */
 const OPTIONS: sanitizeHtml.IOptions = {
-  allowedTags: ['p', 'br', 'hr', 'h2', 'h3', 'h4', 'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup', 'mark', 'a', 'ul', 'ol', 'li', 'blockquote', 'code', 'pre', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'iframe'],
+  allowedTags: [
+    'p',
+    'br',
+    'hr',
+    'h2',
+    'h3',
+    'h4',
+    'strong',
+    'b',
+    'em',
+    'i',
+    'u',
+    's',
+    'sub',
+    'sup',
+    'mark',
+    'a',
+    'ul',
+    'ol',
+    'li',
+    'blockquote',
+    'code',
+    'pre',
+    'img',
+    'figure',
+    'figcaption',
+    'table',
+    'thead',
+    'tbody',
+    'tr',
+    'th',
+    'td',
+    'span',
+    'div',
+    'iframe',
+  ],
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
@@ -20,10 +55,16 @@ const OPTIONS: sanitizeHtml.IOptions = {
   // only video embeds from these hosts
   allowedIframeHostnames: ['www.aparat.com', 'aparat.com', 'www.youtube.com', 'www.youtube-nocookie.com'],
   transformTags: {
-    a: (tag, attribs) => ({ tagName: 'a', attribs: { ...attribs, ...(attribs.href && /^https?:/i.test(attribs.href) ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {}) } }),
+    a: (tag, attribs) => ({
+      tagName: 'a',
+      attribs: { ...attribs, ...(attribs.href && /^https?:/i.test(attribs.href) ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {}) },
+    }),
     img: (tag, attribs) => ({ tagName: 'img', attribs: { ...attribs, loading: 'lazy' } }),
     // embedded players run sandboxed: no top-page navigation, no forms, no popups taking over the site
-    iframe: (tag, attribs) => ({ tagName: 'iframe', attribs: { ...attribs, sandbox: 'allow-scripts allow-same-origin allow-presentation', referrerpolicy: 'strict-origin-when-cross-origin', loading: 'lazy' } }),
+    iframe: (tag, attribs) => ({
+      tagName: 'iframe',
+      attribs: { ...attribs, sandbox: 'allow-scripts allow-same-origin allow-presentation', referrerpolicy: 'strict-origin-when-cross-origin', loading: 'lazy' },
+    }),
   },
 };
 

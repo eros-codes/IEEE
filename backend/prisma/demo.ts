@@ -50,7 +50,16 @@ async function main() {
 
   // demo participants for the competition (phones 0990000xxxx)
   const people: bigint[] = [];
-  const names = [['کیان', 'رحیمی'], ['ترانه', 'جعفری'], ['آرش', 'قاسمی'], ['نازنین', 'حیدری'], ['بردیا', 'صالحی'], ['پریا', 'نوروزی'], ['سینا', 'کاظمی'], ['هستی', 'مرادی']];
+  const names = [
+    ['کیان', 'رحیمی'],
+    ['ترانه', 'جعفری'],
+    ['آرش', 'قاسمی'],
+    ['نازنین', 'حیدری'],
+    ['بردیا', 'صالحی'],
+    ['پریا', 'نوروزی'],
+    ['سینا', 'کاظمی'],
+    ['هستی', 'مرادی'],
+  ];
   for (const [i, [f, l]] of names.entries()) {
     const u = await prisma.user.upsert({
       where: { phone: `0990000${String(i + 1).padStart(4, '0')}` },
@@ -105,7 +114,12 @@ async function main() {
           'پروژهٔ نهایی: برد ESP32',
         ].map((titleFa, i) => ({ titleFa, startsAt: at(3 + i * 7, 16), endsAt: at(3 + i * 7, 18), venueFa: 'کلاس ۲۰۳', sortOrder: i })),
       },
-      eventSpeakers: { create: [{ speakerId: sara.id, role: 'instructor', sortOrder: 0 }, { speakerId: ali.id, role: 'instructor', sortOrder: 1 }] },
+      eventSpeakers: {
+        create: [
+          { speakerId: sara.id, role: 'instructor', sortOrder: 0 },
+          { speakerId: ali.id, role: 'instructor', sortOrder: 1 },
+        ],
+      },
     },
   });
 
@@ -164,7 +178,8 @@ async function main() {
       titleFa: 'مسابقهٔ رباتیک RoboTabriz 1405 — مرحلهٔ نهایی',
       titleEn: 'RoboTabriz 1405 — Finals',
       summaryFa: 'ربات‌های امدادگر خودکار باید در زمین شبیه‌سازی‌شدهٔ زلزله، قربانی‌ها رو پیدا کنن و به نقطهٔ امن برسونن. سه روز، سه مرحله.',
-      descriptionFa: '<h3>قوانین</h3><ul><li>ابعاد ربات حداکثر ۳۰×۳۰ سانتی‌متر</li><li>هر تیم در هر راند ۳ دقیقه فرصت داره</li><li>امتیاز: پیدا کردن هر قربانی ۱۰۰، رسیدن به نقطهٔ امن ۲۰۰</li></ul>',
+      descriptionFa:
+        '<h3>قوانین</h3><ul><li>ابعاد ربات حداکثر ۳۰×۳۰ سانتی‌متر</li><li>هر تیم در هر راند ۳ دقیقه فرصت داره</li><li>امتیاز: پیدا کردن هر قربانی ۱۰۰، رسیدن به نقطهٔ امن ۲۰۰</li></ul>',
       venueFa: 'سالن ورزشی شهید فهمیده',
       startsAt: at(-1, 9),
       endsAt: at(1, 18),
@@ -178,7 +193,13 @@ async function main() {
       eventFormFields: {
         create: [
           { labelFa: 'سطح آشنایی با رباتیک', fieldType: 'select', options: JSON.stringify(['مبتدی', 'متوسط', 'پیشرفته']), isRequired: true, sortOrder: 0 },
-          { labelFa: 'بردی که استفاده می‌کنید', fieldType: 'select', options: JSON.stringify(['Arduino', 'ESP32', 'STM32', 'Raspberry Pi', 'سایر']), isRequired: true, sortOrder: 1 },
+          {
+            labelFa: 'بردی که استفاده می‌کنید',
+            fieldType: 'select',
+            options: JSON.stringify(['Arduino', 'ESP32', 'STM32', 'Raspberry Pi', 'سایر']),
+            isRequired: true,
+            sortOrder: 1,
+          },
           { labelFa: 'لینک ویدیوی معرفی ربات', fieldType: 'text', sortOrder: 2 },
           { labelFa: 'توضیح کوتاه دربارهٔ ربات', fieldType: 'textarea', sortOrder: 3 },
         ],
@@ -188,7 +209,9 @@ async function main() {
   const teams = ['Volt Riders', 'Neon Ohm', 'BitBots', 'Arsham', 'Tesla Kids', 'Circuit Breakers', 'Mecha-Tabriz', 'Zanjan Robotics'];
   for (const [i, name] of teams.entries()) {
     const t = await prisma.eventTeam.create({ data: { eventId: robo.id, name, leaderUserId: people[i], inviteCode: `RT${String(1000 + i * 37)}` } });
-    await prisma.eventRegistration.create({ data: { eventId: robo.id, userId: people[i], teamId: t.id, status: 'confirmed', amount: toman(500_000), checkinCode: `DEMO${i}TICKET` } });
+    await prisma.eventRegistration.create({
+      data: { eventId: robo.id, userId: people[i], teamId: t.id, status: 'confirmed', amount: toman(500_000), checkinCode: `DEMO${i}TICKET` },
+    });
     const pts = [940, 905, 880, 812, 790, 745, 700, 655][i];
     const time = [134, 151, 129, 175, 182, 200, 221, null][i];
     await prisma.competitionScore.createMany({
@@ -251,10 +274,45 @@ async function main() {
   // ── home page content ──
   await prisma.achievement.createMany({
     data: [
-      { titleFa: 'مقام اول IEEE Region 8 Student Paper Contest', competitionName: 'IEEE Region 8 Student Paper Contest', rankLabelFa: 'مقام اول', descriptionFa: 'مقالهٔ «پایش هوشمند فرسودگی کابل‌های توزیع»', people: 'زهرا صادقی', achievedAt: at(-200), isFeatured: true, sortOrder: 0 },
-      { titleFa: 'شاخهٔ برتر بخش ایران IEEE', competitionName: 'IEEE Iran Section Outstanding Branch', rankLabelFa: 'شاخهٔ برتر', descriptionFa: 'Outstanding Student Branch Award', people: 'شاخهٔ دانشجویی تبریز', achievedAt: at(-400), isFeatured: true, sortOrder: 1 },
-      { titleFa: 'مقام دوم کشوری IEEEXtreme 19', competitionName: 'IEEEXtreme 19', rankLabelFa: 'مقام دوم کشوری', descriptionFa: 'تیم سه‌نفرهٔ دانشگاه تبریز در مسابقهٔ ۲۴ ساعتهٔ برنامه‌نویسی IEEE', people: 'امیر کاظمی، علی رضایی، مریم نوری', achievedAt: at(-30), isFeatured: true, sortOrder: 2 },
-      { titleFa: 'مقام سوم مسابقات رباتیک خوارزمی', competitionName: 'مسابقات رباتیک خوارزمی', rankLabelFa: 'مقام سوم', descriptionFa: 'ربات امدادگر در لیگ دانشجویی', people: 'تیم Volt Riders', achievedAt: at(-230), sortOrder: 3 },
+      {
+        titleFa: 'مقام اول IEEE Region 8 Student Paper Contest',
+        competitionName: 'IEEE Region 8 Student Paper Contest',
+        rankLabelFa: 'مقام اول',
+        descriptionFa: 'مقالهٔ «پایش هوشمند فرسودگی کابل‌های توزیع»',
+        people: 'زهرا صادقی',
+        achievedAt: at(-200),
+        isFeatured: true,
+        sortOrder: 0,
+      },
+      {
+        titleFa: 'شاخهٔ برتر بخش ایران IEEE',
+        competitionName: 'IEEE Iran Section Outstanding Branch',
+        rankLabelFa: 'شاخهٔ برتر',
+        descriptionFa: 'Outstanding Student Branch Award',
+        people: 'شاخهٔ دانشجویی تبریز',
+        achievedAt: at(-400),
+        isFeatured: true,
+        sortOrder: 1,
+      },
+      {
+        titleFa: 'مقام دوم کشوری IEEEXtreme 19',
+        competitionName: 'IEEEXtreme 19',
+        rankLabelFa: 'مقام دوم کشوری',
+        descriptionFa: 'تیم سه‌نفرهٔ دانشگاه تبریز در مسابقهٔ ۲۴ ساعتهٔ برنامه‌نویسی IEEE',
+        people: 'امیر کاظمی، علی رضایی، مریم نوری',
+        achievedAt: at(-30),
+        isFeatured: true,
+        sortOrder: 2,
+      },
+      {
+        titleFa: 'مقام سوم مسابقات رباتیک خوارزمی',
+        competitionName: 'مسابقات رباتیک خوارزمی',
+        rankLabelFa: 'مقام سوم',
+        descriptionFa: 'ربات امدادگر در لیگ دانشجویی',
+        people: 'تیم Volt Riders',
+        achievedAt: at(-230),
+        sortOrder: 3,
+      },
     ],
   });
   await prisma.teamMember.createMany({
@@ -301,27 +359,134 @@ async function main() {
   const body = (summary: string) =>
     `<p>${summary}</p><h2>چی گذشت؟</h2><p>برنامه با معرفی شاخه شروع شد و بعد هر تیم چند دقیقه وقت داشت پروژه‌اش رو نشون بده. سؤال‌های حاضرها بیشتر از اونی بود که فکرش رو می‌کردیم.</p><blockquote>هدف ما این بود که دانشجوهای سه شهر همدیگه رو بشناسن و پروژه‌هاشون رو کنار هم ببینن.</blockquote><p>عکس‌ها و فایل ارائه‌ها به‌زودی توی همین صفحه قرار می‌گیره.</p>`;
   const post = (slug: string, titleFa: string, summaryFa: string, categoryId: bigint, daysAgo: number, isFeatured = false, postType: 'news' | 'blog' = 'news') =>
-    prisma.post.create({ data: { postType, slug, titleFa, summaryFa, bodyFa: body(summaryFa), categoryId, authorId: admin.id, status: 'published', publishedAt: at(-daysAgo), isFeatured, readingMinutes: 3 } });
-  await post('ieee-day-2026-report', 'جشن روز جهانی IEEE با حضور ۳۰۰ دانشجو برگزار شد', 'امسال برای اولین بار سه شاخهٔ دانشجویی شمال‌غرب کشور در کنار هم رویداد IEEE Day رو برگزار کردن؛ از نمایشگاه پروژه‌ها تا پنل صنعت.', event.id, 9, true);
+    prisma.post.create({
+      data: {
+        postType,
+        slug,
+        titleFa,
+        summaryFa,
+        bodyFa: body(summaryFa),
+        categoryId,
+        authorId: admin.id,
+        status: 'published',
+        publishedAt: at(-daysAgo),
+        isFeatured,
+        readingMinutes: 3,
+      },
+    });
+  await post(
+    'ieee-day-2026-report',
+    'جشن روز جهانی IEEE با حضور ۳۰۰ دانشجو برگزار شد',
+    'امسال برای اولین بار سه شاخهٔ دانشجویی شمال‌غرب کشور در کنار هم رویداد IEEE Day رو برگزار کردن؛ از نمایشگاه پروژه‌ها تا پنل صنعت.',
+    event.id,
+    9,
+    true,
+  );
   await post('council-5-results', 'نتایج نهایی انتخابات شورای مرکزی دوره پنجم اعلام شد', 'پنج عضو شورای مرکزی دورهٔ پنجم با رأی اعضای شاخه انتخاب شدن.', news.id, 15);
   await post('voltage-12-released', 'شمارهٔ ۱۲ نشریهٔ «ولتاژ» منتشر شد', 'پرونده‌ی این شماره: ویژه‌نامهٔ انرژی‌های تجدیدپذیر.', news.id, 38);
-  await post('committee-call-1405', 'فراخوان جذب دبیر برای کمیته‌های آموزش و رسانه', 'اگه دوست داری توی برگزاری رویدادها و تولید محتوا کمک کنی، فرم همکاری رو پر کن.', notice.id, 49);
+  await post(
+    'committee-call-1405',
+    'فراخوان جذب دبیر برای کمیته‌های آموزش و رسانه',
+    'اگه دوست داری توی برگزاری رویدادها و تولید محتوا کمک کنی، فرم همکاری رو پر کن.',
+    notice.id,
+    49,
+  );
   // members' blog
   const exp = await prisma.postCategory.create({ data: { postType: 'blog', slug: 'experience', nameFa: 'تجربه' } });
   const guide = await prisma.postCategory.create({ data: { postType: 'blog', slug: 'guide', nameFa: 'راهنما' } });
-  await post('why-try-fpga', 'چرا همه باید یه بار FPGA رو امتحان کنن', 'از اولین LED چشمک‌زن تا یه پردازندهٔ کوچیک؛ چیزهایی که کار با FPGA دربارهٔ سخت‌افزار یادم داد.', exp.id, 6, false, 'blog');
+  await post(
+    'why-try-fpga',
+    'چرا همه باید یه بار FPGA رو امتحان کنن',
+    'از اولین LED چشمک‌زن تا یه پردازندهٔ کوچیک؛ چیزهایی که کار با FPGA دربارهٔ سخت‌افزار یادم داد.',
+    exp.id,
+    6,
+    false,
+    'blog',
+  );
   await post('internship-diary', 'تجربهٔ کارآموزی من در یک شرکت تراشه', 'سه ماه تابستون توی تیم تأیید طراحی؛ چی انتظار داشتم و چی واقعاً یاد گرفتم.', exp.id, 20, false, 'blog');
-  await post('choosing-a-specialization', 'راهنمای انتخاب گرایش برای ورودی‌های برق', 'قدرت، کنترل، الکترونیک یا مخابرات؟ چند سؤال که قبل از انتخاب از خودت بپرس.', guide.id, 33, false, 'blog');
+  await post(
+    'choosing-a-specialization',
+    'راهنمای انتخاب گرایش برای ورودی‌های برق',
+    'قدرت، کنترل، الکترونیک یا مخابرات؟ چند سؤال که قبل از انتخاب از خودت بپرس.',
+    guide.id,
+    33,
+    false,
+    'blog',
+  );
 
   // magazine + podcast
-  const mag = await prisma.publication.create({ data: { slug: 'voltage', pubType: 'magazine', nameFa: 'ولتاژ', nameEn: 'Voltage', descriptionFa: 'نشریهٔ علمی شاخهٔ دانشجویی IEEE دانشگاه تبریز', sortOrder: 0 } });
-  await prisma.publicationIssue.create({ data: { publicationId: mag.id, issueNumber: 12, slug: 'voltage-12', titleFa: 'ویژه‌نامهٔ انرژی‌های تجدیدپذیر', descriptionFa: 'از پنل خورشیدی روی پشت‌بوم تا شبکه‌های هوشمند: یازده مقاله از دانشجوها و اساتید.', pdfUrl: 'https://example.com/voltage-12.pdf', pageCount: 64, status: 'published', publishedAt: at(-38) } });
-  for (const [n, titleFa, days] of [[11, 'هوش مصنوعی روی لبه', 130], [10, 'نیمه‌هادی‌ها در ایران', 220], [9, 'شبکه‌های هوشمند', 310], [8, 'رباتیک دانشجویی', 400]] as const)
-    await prisma.publicationIssue.create({ data: { publicationId: mag.id, issueNumber: n, slug: `voltage-${n}`, titleFa, descriptionFa: `پروندهٔ شمارهٔ ${n}: ${titleFa}؛ مقاله‌ها، گفت‌وگوها و معرفی پروژه‌های دانشجویی.`, pdfUrl: `https://example.com/voltage-${n}.pdf`, pageCount: 48, status: 'published', publishedAt: at(-days) } });
-  const pod = await prisma.publication.create({ data: { slug: 'jaryan', pubType: 'podcast', nameFa: 'جریان', nameEn: 'Jaryan', descriptionFa: 'پادکست شاخه: گفت‌وگو با مهندس‌ها دربارهٔ مسیر شغلی', sortOrder: 1 } });
-  await prisma.podcastEpisode.create({ data: { publicationId: pod.id, episodeNumber: 7, slug: 'jaryan-7', titleFa: 'از کلاس درس تا اولین شغل در صنعت نیمه‌هادی', descriptionFa: 'مهمان این قسمت از مسیرش از کارشناسی برق تا کار در یه شرکت طراحی تراشه می‌گه.', audioUrl: 'https://example.com/jaryan-7.mp3', durationSeconds: 2895, guests: 'مهندس بهاره زمانی', status: 'published', publishedAt: at(-12) } });
-  for (const [n, titleFa, guests, min, days, isSpecial] of [[6, 'مهندسی در جنگ‌های باستان', 'گفت‌وگوی جمعی', 58, 40, true], [5, 'استارتاپ سخت‌افزاری؛ ممکنه؟', 'مهندس بهزاد فرهادی', 39, 70, false], [4, 'زندگی یک دانشجوی دکتری قدرت', 'دکتر نگار امینی', 42, 100, false]] as const)
-    await prisma.podcastEpisode.create({ data: { publicationId: pod.id, episodeNumber: n, isSpecial, slug: `jaryan-${n}`, titleFa, descriptionFa: `قسمت ${n} پادکست جریان با ${guests}.`, audioUrl: `https://example.com/jaryan-${n}.mp3`, durationSeconds: min * 60, guests, status: 'published', publishedAt: at(-days) } });
+  const mag = await prisma.publication.create({
+    data: { slug: 'voltage', pubType: 'magazine', nameFa: 'ولتاژ', nameEn: 'Voltage', descriptionFa: 'نشریهٔ علمی شاخهٔ دانشجویی IEEE دانشگاه تبریز', sortOrder: 0 },
+  });
+  await prisma.publicationIssue.create({
+    data: {
+      publicationId: mag.id,
+      issueNumber: 12,
+      slug: 'voltage-12',
+      titleFa: 'ویژه‌نامهٔ انرژی‌های تجدیدپذیر',
+      descriptionFa: 'از پنل خورشیدی روی پشت‌بوم تا شبکه‌های هوشمند: یازده مقاله از دانشجوها و اساتید.',
+      pdfUrl: 'https://example.com/voltage-12.pdf',
+      pageCount: 64,
+      status: 'published',
+      publishedAt: at(-38),
+    },
+  });
+  for (const [n, titleFa, days] of [
+    [11, 'هوش مصنوعی روی لبه', 130],
+    [10, 'نیمه‌هادی‌ها در ایران', 220],
+    [9, 'شبکه‌های هوشمند', 310],
+    [8, 'رباتیک دانشجویی', 400],
+  ] as const)
+    await prisma.publicationIssue.create({
+      data: {
+        publicationId: mag.id,
+        issueNumber: n,
+        slug: `voltage-${n}`,
+        titleFa,
+        descriptionFa: `پروندهٔ شمارهٔ ${n}: ${titleFa}؛ مقاله‌ها، گفت‌وگوها و معرفی پروژه‌های دانشجویی.`,
+        pdfUrl: `https://example.com/voltage-${n}.pdf`,
+        pageCount: 48,
+        status: 'published',
+        publishedAt: at(-days),
+      },
+    });
+  const pod = await prisma.publication.create({
+    data: { slug: 'jaryan', pubType: 'podcast', nameFa: 'جریان', nameEn: 'Jaryan', descriptionFa: 'پادکست شاخه: گفت‌وگو با مهندس‌ها دربارهٔ مسیر شغلی', sortOrder: 1 },
+  });
+  await prisma.podcastEpisode.create({
+    data: {
+      publicationId: pod.id,
+      episodeNumber: 7,
+      slug: 'jaryan-7',
+      titleFa: 'از کلاس درس تا اولین شغل در صنعت نیمه‌هادی',
+      descriptionFa: 'مهمان این قسمت از مسیرش از کارشناسی برق تا کار در یه شرکت طراحی تراشه می‌گه.',
+      audioUrl: 'https://example.com/jaryan-7.mp3',
+      durationSeconds: 2895,
+      guests: 'مهندس بهاره زمانی',
+      status: 'published',
+      publishedAt: at(-12),
+    },
+  });
+  for (const [n, titleFa, guests, min, days, isSpecial] of [
+    [6, 'مهندسی در جنگ‌های باستان', 'گفت‌وگوی جمعی', 58, 40, true],
+    [5, 'استارتاپ سخت‌افزاری؛ ممکنه؟', 'مهندس بهزاد فرهادی', 39, 70, false],
+    [4, 'زندگی یک دانشجوی دکتری قدرت', 'دکتر نگار امینی', 42, 100, false],
+  ] as const)
+    await prisma.podcastEpisode.create({
+      data: {
+        publicationId: pod.id,
+        episodeNumber: n,
+        isSpecial,
+        slug: `jaryan-${n}`,
+        titleFa,
+        descriptionFa: `قسمت ${n} پادکست جریان با ${guests}.`,
+        audioUrl: `https://example.com/jaryan-${n}.mp3`,
+        durationSeconds: min * 60,
+        guests,
+        status: 'published',
+        publishedAt: at(-days),
+      },
+    });
 
   // courses (cards and texts; lessons and videos are added from the admin panel)
   const COURSE_TEXT: Record<string, { summary: string; outcomes: string[]; prereq: string }> = {
@@ -350,8 +515,18 @@ async function main() {
   ).entries()) {
     await prisma.course.create({
       data: {
-        slug, titleFa, level, contentLang: 'fa', price: toman(price), listPrice: listPrice ? toman(listPrice) : null, memberPrice: memberPrice === null ? null : toman(memberPrice),
-        hasCertificate: true, status: 'published', publishedAt: at(-60 + i), sortOrder: i, createdBy: admin.id,
+        slug,
+        titleFa,
+        level,
+        contentLang: 'fa',
+        price: toman(price),
+        listPrice: listPrice ? toman(listPrice) : null,
+        memberPrice: memberPrice === null ? null : toman(memberPrice),
+        hasCertificate: true,
+        status: 'published',
+        publishedAt: at(-60 + i),
+        sortOrder: i,
+        createdBy: admin.id,
         summaryFa: COURSE_TEXT[slug].summary,
         descriptionFa: `<p>${COURSE_TEXT[slug].summary}</p><p>هر جلسه یه ویدیوی کوتاهه با یه تمرین؛ فایل‌های تمرین زیر هر درس هست. آخر دوره یه آزمون چندگزینه‌ای داری و با نمرهٔ قبولی گواهی با کد استعلام می‌گیری.</p>`,
         outcomesFa: COURSE_TEXT[slug].outcomes.join('\n'),
@@ -364,8 +539,17 @@ async function main() {
   // election: voting open now
   await prisma.election.create({
     data: {
-      slug: 'council-6', titleFa: 'انتخابات شورای مرکزی دورهٔ ششم', termNumber: 6, seats: 5, maxChoices: 5, membersOnly: true,
-      candidacyOpensAt: at(-20), candidacyClosesAt: at(-6), votingStartsAt: at(-1), votingEndsAt: at(2, 18), status: 'voting',
+      slug: 'council-6',
+      titleFa: 'انتخابات شورای مرکزی دورهٔ ششم',
+      termNumber: 6,
+      seats: 5,
+      maxChoices: 5,
+      membersOnly: true,
+      candidacyOpensAt: at(-20),
+      candidacyClosesAt: at(-6),
+      votingStartsAt: at(-1),
+      votingEndsAt: at(2, 18),
+      status: 'voting',
       descriptionFa: 'اعضای تأییدشدهٔ شاخه می‌تونن به ۵ نفر از نامزدها رأی بدن. رأی‌ها کاملاً مخفیه.',
       electionCandidates: {
         create: [
@@ -376,7 +560,14 @@ async function main() {
           ['پارسا قاسمی', 'مهندسی کامپیوتر', 1403, 'سایت و اپ شاخه، و آرشیو ویدیوی همهٔ کارگاه‌ها.'],
           ['نرگس جعفری', 'مهندسی برق', 1402, 'جذب حامی برای رایگان کردن رویدادهای بیشتر.'],
           ['علیرضا نظری', 'مهندسی مکاترونیک', 1403, 'کمیتهٔ ورودی‌ها: راهنمایی سال اولی‌ها از روز اول.'],
-        ].map(([fullNameFa, major, entryYear, statementFa], i) => ({ fullNameFa: fullNameFa as string, major: major as string, entryYear: entryYear as number, statementFa: statementFa as string, status: 'approved', sortOrder: i })),
+        ].map(([fullNameFa, major, entryYear, statementFa], i) => ({
+          fullNameFa: fullNameFa as string,
+          major: major as string,
+          entryYear: entryYear as number,
+          statementFa: statementFa as string,
+          status: 'approved',
+          sortOrder: i,
+        })),
       },
     },
   });
@@ -391,11 +582,12 @@ async function main() {
     ['home.stat_members', '800'],
     ['site.office_hours', 'شنبه تا چهارشنبه، ۱۰ تا ۱۴'],
   ];
-  for (const [settingKey, valueFa] of settings)
-    await prisma.siteSetting.upsert({ where: { settingKey }, create: { settingKey, valueFa, updatedBy: admin.id }, update: {} });
+  for (const [settingKey, valueFa] of settings) await prisma.siteSetting.upsert({ where: { settingKey }, create: { settingKey, valueFa, updatedBy: admin.id }, update: {} });
 
   await addEnglish(prisma); // English text for the /en landing
-  console.log('Demo content added: 6 events, 3 courses, 4 news posts, 3 blog posts, 5 magazine issues + 4 podcast episodes, council + secretaries, achievements, banner, an election with 7 candidates.');
+  console.log(
+    'Demo content added: 6 events, 3 courses, 4 news posts, 3 blog posts, 5 magazine issues + 4 podcast episodes, council + secretaries, achievements, banner, an election with 7 candidates.',
+  );
   console.log(`Try: /events/${kicad.slug}, /events/${conf.slug}, /events/${robo.slug}`);
 }
 

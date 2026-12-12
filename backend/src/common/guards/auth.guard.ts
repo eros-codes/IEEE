@@ -23,7 +23,13 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private reflector: Reflector, private tokens: TokensService, private prisma: PrismaService, private rbac: RbacService, private security: SecurityService) {}
+  constructor(
+    private reflector: Reflector,
+    private tokens: TokensService,
+    private prisma: PrismaService,
+    private rbac: RbacService,
+    private security: SecurityService,
+  ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>();
@@ -64,7 +70,10 @@ export class AuthGuard implements CanActivate {
     if (!token) return null;
     const p = this.tokens.verifyAccess(token);
     if (!p) return null;
-    const s = await this.prisma.authSession.findUnique({ where: { id: BigInt(p.sid) }, select: { userId: true, revokedAt: true, expiresAt: true, user: { select: { isActive: true } } } });
+    const s = await this.prisma.authSession.findUnique({
+      where: { id: BigInt(p.sid) },
+      select: { userId: true, revokedAt: true, expiresAt: true, user: { select: { isActive: true } } },
+    });
     if (!s || s.revokedAt || s.expiresAt < new Date() || !s.user.isActive || s.userId.toString() !== p.sub) return null;
     const a = await this.rbac.access(s.userId);
     return { user: { id: s.userId, sessionId: BigInt(p.sid), roles: a.roles, permissions: a.permissions, isSuperAdmin: a.roles.includes('super_admin') }, viaCookie: !bearer };
