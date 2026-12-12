@@ -48,5 +48,13 @@
     "globals": "^16.5.0",
     "prettier": "^3.10.2",
     "typescript-eslint": "^8.75.0"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.1": true,
+    "prisma@7.10.1": true,
+    "argon2@0.45.2": true,
+    "msgpackr-extract@3.0.7": true,
+    "@parcel/watcher@2.6.0": true,
+    "@scarf/scarf": false
   }
 }
