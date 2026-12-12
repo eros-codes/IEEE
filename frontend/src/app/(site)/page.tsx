@@ -225,7 +225,7 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
                 <span className={styles.evText}>
                   <span className={`${styles.tag} ${styles.tagBrand}`}>
                     <span className={styles.dot} />
-                    {e.registration.state === 'open' ? 'ثبت‌نام باز · ' : ''}
+                    {e.registration.state === 'open' ? 'ثبت‌نام باز · ' : e.registration.state === 'walk_in' ? 'ورود آزاد · ' : ''}
                     {typeLine(e)}
                   </span>
                   <strong>{e.titleFa}</strong>
@@ -388,7 +388,7 @@ function Election({ list, now }: { list: ElectionCard[]; now: number }) {
 }
 
 function News({ list }: { list: PostCard[] }) {
-  const [top, ...rest] = [...list].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+  const [top, ...rest] = list; // homeData puts the pinned (featured) post first
   const line = (p: PostCard) => [p.category?.nameFa, p.publishedAt && formatJalali(p.publishedAt)].filter(Boolean).join(' · ');
   return (
     <section className={styles.sec}>

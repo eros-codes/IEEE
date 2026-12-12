@@ -94,6 +94,7 @@ export class EventDto {
   @Max(100000)
   capacity?: number | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() hasWaitlist?: boolean;
+  @ApiPropertyOptional({ description: 'false = open entry: anyone can come, no registration (default true)' }) @IsOptional() @IsBoolean() registrationRequired?: boolean;
   @ApiPropertyOptional({ type: String, example: '2000000', description: 'Rials; 0 = free' }) @IsOptional() @Money() price?: bigint;
   @ApiPropertyOptional({ type: String, nullable: true, description: 'Rials, for approved members' }) @IsOptional() @Money() memberPrice?: bigint | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isTeamBased?: boolean;

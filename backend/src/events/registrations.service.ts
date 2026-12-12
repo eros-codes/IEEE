@@ -218,6 +218,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
             not_open: 'ثبت‌نام هنوز شروع نشده',
             closed: 'مهلت ثبت‌نام تمام شده',
             full: 'ظرفیت تکمیل است',
+            walk_in: 'این رویداد ثبت‌نام ندارد؛ ورود برای همه آزاد است',
           };
           throw conflict(`registration_${st.state}`, msg[st.state] ?? 'ثبت‌نام ممکن نیست');
         }

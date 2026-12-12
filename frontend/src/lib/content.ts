@@ -64,7 +64,9 @@ export function listEvents(q: EventQuery = {}) {
 }
 
 /** One event; cached per request too (generateMetadata and the page read it once). */
-export const getEvent = cache((slug: string) => findContent<EventDetail>(`/events/${encodeURIComponent(slug)}`, { tags: ['events', 'speakers', 'sponsors'], revalidate: 600 }));
+export const getEvent = cache((slug: string) =>
+  findContent<EventDetail>(`/events/${encodeURIComponent(slug)}`, { tags: ['events', 'speakers', 'sponsors', 'posts', 'gallery'], revalidate: 600 }),
+);
 
 export const getSettings = cache(() => soft(getContent<Settings>('/settings', { tags: ['site'] }), {} as Settings));
 export const setting = (s: Settings, key: string, fallback = '') => s[key]?.fa?.trim() || fallback;
@@ -73,9 +75,18 @@ export const settingEn = (s: Settings, key: string, fallback = '') => s[key]?.en
 
 export const getUsefulLinks = cache(() => soft(getContent<UsefulLink[]>('/useful-links', { tags: ['site'] }), []));
 
+/**
+ * The home page's news: the newest featured post leads, however old it is ("featured" pins a post there until
+ * another post is featured or the flag is removed), followed by the newest other posts; four in all.
+ */
+export function homeNews(latest: PostCard[], pinned: PostCard | undefined): PostCard[] {
+  if (!pinned) return latest.slice(0, 4);
+  return [pinned, ...latest.filter((p) => p.id !== pinned.id)].slice(0, 4);
+}
+
 /** Everything the home page shows, read in parallel. Each part falls back to empty on its own. */
 export async function homeData() {
-  const [settings, achievements, banner, upcoming, past, courses, elections, news, publications, team, sponsors] = await Promise.all([
+  const [settings, achievements, banner, upcoming, past, courses, elections, news, pinned, publications, team, sponsors] = await Promise.all([
     getSettings(),
     soft(getContent<Achievement[]>('/achievements?featured=true', { tags: ['achievements'] }), []),
     soft(getContent<Banner | null>('/banners/current', { tags: ['site'], revalidate: 300 }), null),
@@ -84,6 +95,7 @@ export async function homeData() {
     soft(getContent<Paged<CourseCard>>('/courses?pageSize=3', { tags: ['courses'] }), emptyPage<CourseCard>()),
     soft(getContent<ElectionCard[]>('/elections', { tags: ['elections'], revalidate: 300 }), []),
     soft(getContent<Paged<PostCard>>('/posts?type=news&pageSize=4', { tags: ['posts'] }), emptyPage<PostCard>()),
+    soft(getContent<Paged<PostCard>>('/posts?type=news&featured=true&pageSize=1', { tags: ['posts'] }), emptyPage<PostCard>()),
     soft(getContent<Publication[]>('/publications', { tags: ['publications', 'podcasts'] }), []),
     soft(getContent<{ council: TeamMember[] }>('/team', { tags: ['team'] }), { council: [] }),
     soft(getContent<SponsorRow[]>('/sponsors', { tags: ['sponsors'] }), []),
@@ -99,7 +111,7 @@ export async function homeData() {
     pastTotal: past.total,
     courses: courses.items,
     elections,
-    news: news.items,
+    news: homeNews(news.items, pinned.items[0]),
     magazine: magazine && issue ? { pub: magazine, issue } : null,
     podcast: podcast && episode ? { pub: podcast, episode } : null,
     team: team.council,

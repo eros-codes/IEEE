@@ -101,6 +101,7 @@ export const REG_STATE_LABEL: Record<RegState, string> = {
   full: 'ظرفیت تکمیل شد',
   closed: 'ثبت‌نام بسته شد',
   not_open: 'ثبت‌نام هنوز شروع نشده',
+  walk_in: 'ورود آزاد',
   ended: 'برگزار شد',
   cancelled: 'لغو شد',
 };

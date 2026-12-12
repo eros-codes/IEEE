@@ -1,9 +1,9 @@
 /**
- * Real site content that ships with the repo: news posts with their photo albums, and achievements.
+ * Real site content that ships with the repo: events, news posts with their photo albums, and achievements.
  *
  *   npm run db:content -w backend
  *
- * Safe to run again: a post, album or achievement that already exists (same slug / same title and date) is skipped,
+ * Safe to run again: an event, post, album or achievement that already exists (same slug / same title and date) is skipped,
  * so content edited later in the admin panel is never overwritten. Pictures go through ImagesService exactly like
  * an admin upload (EXIF dropped, WebP, original/medium/thumb), into whatever storage the .env points at (local or S3).
  * Needs a super admin (npm run db:seed with SEED_SUPER_ADMIN_PHONE): posts are published under that account.
@@ -18,6 +18,7 @@ import type { AppConfig } from '../src/config/app-config';
 import { StorageService } from '../src/storage/storage.service';
 import { ImagesService } from '../src/storage/images.service';
 import { readingMinutes, sanitizeBody } from '../src/common/utils/html';
+import { signRevalidate } from '../src/frontend/revalidate.service';
 
 const env = validateEnv(process.env);
 const prisma = new PrismaClient({ adapter: pgAdapter(env.DATABASE_URL) });
@@ -25,12 +26,16 @@ const cfg = { get: (k: keyof typeof env) => env[k], isProd: env.NODE_ENV === 'pr
 const images = new ImagesService(new StorageService(cfg));
 
 const MEDIA = join(__dirname, 'media');
+/** something was added: the site's cached pages are refreshed at the end */
+let changed = false;
 const photo = (file: string) => readFile(join(MEDIA, file));
 /** Tehran wall-clock time → Date (Iran has no DST since 1402). */
 const tehran = (isoLocal: string) => new Date(`${isoLocal}+03:30`);
 
 interface Album {
   slug: string;
+  /** the event (by slug) the album belongs to; its page then shows the album */
+  event?: string;
   titleFa: string;
   takenAt: string; // yyyy-mm-dd
   /** the photo (by file) that becomes the album cover */
@@ -59,16 +64,102 @@ interface NewsItem {
   publishedAt: string; // Tehran local time
   isFeatured: boolean;
   tags: [slug: string, nameFa: string][];
+  /** the event (by slug) this post reports on; the event page lists it */
+  relatedEvent?: string;
   album?: Album;
   achievement?: Achievement;
 }
 
+interface EventItem {
+  slug: string;
+  eventType: 'workshop' | 'class' | 'conference' | 'competition' | 'webinar' | 'visit' | 'other';
+  titleFa: string;
+  titleEn?: string;
+  summaryFa: string;
+  /** HTML; run through the same sanitizer as the admin editor */
+  descriptionFa: string;
+  venueFa: string;
+  cover: string;
+  /** false = open entry: no registration box, anyone can come */
+  registrationRequired: boolean;
+  sessions: { titleFa: string; startsAt: string; endsAt: string }[]; // Tehran local time
+  speakers: { fullNameFa: string; headlineFa: string; photo: string; session: number }[]; // session = index in sessions
+}
+
 // ─── content ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const EVENTS: EventItem[] = [
+  {
+    slug: 'yol',
+    eventType: 'conference',
+    titleFa: 'سلسله‌نشست‌های یول | مسیری برای آینده',
+    titleEn: 'YOL: A Path to the Future',
+    summaryFa:
+      'سلسله‌نشست‌هایی در پنج قسمت که در هر قسمت، یک چهرهٔ موفق صنعت از مسیر حرفه‌ای پس از دانشگاه می‌گوید؛ از کار در صنعت تا ثبت اختراع، سرمایه‌گذاری و ورود به بازار کار. ورود برای همه آزاد و رایگان است.',
+    descriptionFa: `
+<p>«یول» در زبان ترکی به معنای «راه» است. این سلسله‌نشست‌ها را شاخهٔ دانشجویی IEEE دانشگاه تبریز با همکاری انجمن علمی مهندسی کامپیوتر برگزار می‌کند تا دانشجویان، پیش از پایان تحصیل، با مسیرهای پیش رو آشنا شوند.</p>
+<p>در هر قسمت، یکی از چهره‌های موفق صنعت و کارآفرینی از تجربهٔ خود می‌گوید: کار در پروژه‌های صنعتی، ثبت اختراع، سرمایه‌گذاری و ورود به بازار کار. این مجموعه در پنج قسمت برگزار می‌شود.</p>
+<h2>شرکت در نشست‌ها</h2>
+<p>شرکت در نشست‌ها برای همهٔ علاقه‌مندان آزاد و رایگان است و نیازی به ثبت‌نام ندارد. نشست‌ها در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر برگزار می‌شوند.</p>
+<p>با توجه به مجازی شدن کلاس‌های دانشگاه، زمان نشست‌های بعدی متعاقباً از طریق همین صفحه و کانال‌های شاخه اعلام خواهد شد.</p>`,
+    venueFa: 'تالار خداپناه، دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز',
+    cover: 'yol-1405/event-cover.jpg',
+    registrationRequired: false,
+    sessions: [{ titleFa: 'قسمت اول: نقش مهندسان برق در پروژه‌های صنعتی', startsAt: '2026-12-05T12:00:00', endsAt: '2026-12-05T13:30:00' }],
+    speakers: [{ fullNameFa: 'مهندس پورامیری', headlineFa: 'مدیرعامل شرکت صنعتی ایما', photo: 'yol-1405/speaker.jpg', session: 0 }],
+  },
+];
 
 const SHAB_ELM_ALBUM = 'shab-elm-tabriz-1405';
 const HAREKAT_ALBUM = 'harekat-19-tabriz-1405';
 
 const NEWS: NewsItem[] = [
+  {
+    slug: 'yol-episode-1-1405',
+    titleFa: 'نخستین نشست از سلسله‌نشست‌های «یول» برگزار شد',
+    summaryFa:
+      'نخستین نشست از سلسله‌نشست‌های «یول | مسیری برای آینده» با حضور مهندس پورامیری، مدیرعامل شرکت صنعتی ایما، و بیش از ۶۰ نفر از دانشجویان در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر برگزار شد. موضوع این نشست، نقش مهندسان برق در پروژه‌های صنعتی بود.',
+    bodyFa: `
+<p>نخستین نشست از سلسله‌نشست‌های «یول | مسیری برای آینده»، شنبه ۱۴ آذر ۱۴۰۵ با حضور جناب مهندس پورامیری، مدیرعامل شرکت صنعتی ایما، در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز برگزار شد. این نشست به همت شاخهٔ دانشجویی IEEE دانشگاه تبریز و با همکاری انجمن علمی مهندسی کامپیوتر، با حضور بیش از ۶۰ نفر از دانشجویان برگزار شد.</p>
+<p>«یول» در زبان ترکی به معنای «راه» است؛ مجموعه‌ای پنج‌قسمتی که در هر قسمت، یکی از چهره‌های موفق صنعت و کارآفرینی از مسیر حرفه‌ای پس از دانشگاه، از کار در صنعت تا ثبت اختراع، سرمایه‌گذاری و ورود به بازار کار، سخن می‌گوید.</p>
+<h2>محورهای نشست</h2>
+<p>مهندس پورامیری در این نشست از نقش و جایگاه مهندسان برق در پروژه‌های صنعتی و کارخانه‌ها گفت و به این محورها پرداخت:</p>
+<ul>
+<li><strong>وظایف مهندسان در کارخانه:</strong> از کار مهندس قدرت در محاسبهٔ مصارف خط تولید، روشنایی و واحدهای یوتیلیتی و تعیین ظرفیت ژنراتور، تا کار مهندس کنترل در تهیهٔ اسناد فرایند و استخراج حلقه‌ها و توالی‌های کنترلی.</li>
+<li><strong>تجهیزات و سامانه‌های کنترلی صنعت:</strong> معرفی ابزار دقیق، کنترل‌کننده‌های منطقی برنامه‌پذیر (PLC) و سامانه‌های کنترل و پایش فرایند که در پروژه‌های صنعتی به کار می‌روند.</li>
+<li><strong>افزونگی در سامانه‌های صنعتی:</strong> پیش‌بینی رایانه‌ها و سامانه‌های پشتیبان که در صورت از کار افتادن سامانهٔ اصلی، بی‌درنگ و بدون وقفه در کار سیستم وارد مدار شوند.</li>
+<li><strong>آمادگی پیش از شروع پروژه:</strong> ضرورت فراهم بودن و آزمایش تمام تجهیزات پیش از آغاز کار. او با اشاره به تجربهٔ یکی از پروژه‌های خود در اطراف کرمانشاه توضیح داد که نبودِ آمادگی کامل و آزمایش‌نشدن تجهیزات از پیش، می‌تواند کاری دوروزه را به دو تا سه هفته بکشاند.</li>
+</ul>
+<p>با توجه به مجازی شدن کلاس‌های دانشگاه، زمان نشست‌های بعدی یول متعاقباً از طریق <a href="/events/yol">صفحهٔ رویداد یول</a> و کانال‌های شاخه اعلام خواهد شد.</p>
+<p>تصاویر این نشست را در <a href="/gallery/yol-episode-1">آلبوم نشست اول یول</a> ببینید.</p>`,
+    cover: 'yol-1405/cover.jpg',
+    publishedAt: '2026-12-12T10:00:00',
+    isFeatured: false,
+    tags: [
+      ['yol', 'یول'],
+      ['career', 'مسیر شغلی'],
+    ],
+    relatedEvent: 'yol',
+    album: {
+      slug: 'yol-episode-1',
+      event: 'yol',
+      titleFa: 'یول | نشست اول',
+      takenAt: '2026-12-05',
+      cover: 'yol-1405/03-hall.jpg',
+      photos: [
+        { file: 'yol-1405/01-guest-poster.jpg', captionFa: 'مهندس پورامیری، مدیرعامل شرکت صنعتی ایما، مهمان نخستین نشست یول' },
+        { file: 'yol-1405/02-guest.jpg', captionFa: 'آغاز نشست «یول | مسیری برای آینده»' },
+        { file: 'yol-1405/03-hall.jpg', captionFa: 'تالار خداپناه در نخستین نشست یول' },
+        { file: 'yol-1405/04-power.jpg', captionFa: 'وظایف مهندس قدرت: محاسبهٔ مصارف کارخانه' },
+        { file: 'yol-1405/05-control.jpg', captionFa: 'مهندسی کنترل: از اسناد فرایند تا حلقه‌های کنترلی' },
+        { file: 'yol-1405/06-ieee-slide.jpg', captionFa: 'گفت‌وگو با دانشجویان' },
+        { file: 'yol-1405/07-audience.jpg', captionFa: 'حاضران در نشست' },
+        { file: 'yol-1405/08-ieee-intro.jpg', captionFa: 'معرفی شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
+        { file: 'yol-1405/09-hosts.jpg', captionFa: 'برگزارکنندگان نشست در کنار مهمان' },
+        { file: 'yol-1405/10-group.jpg', captionFa: 'عکس یادگاری حاضران با مهمان نشست' },
+      ],
+    },
+  },
   {
     slug: 'harekat-19-tabriz-1405',
     titleFa: 'حضور شاخهٔ دانشجویی IEEE دانشگاه تبریز در بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت',
@@ -183,9 +274,53 @@ async function newsCategory() {
   return null; // no category yet: pick one later in the panel
 }
 
+/** id of an event created by this file (or before), by slug */
+async function eventId(slug: string) {
+  const e = await prisma.event.findUnique({ where: { slug }, select: { id: true } });
+  if (!e) throw new Error(`event "${slug}" not found`);
+  return e.id;
+}
+
+async function loadEvent(ev: EventItem, authorId: bigint) {
+  if (await prisma.event.findUnique({ where: { slug: ev.slug } })) return console.log(`  event ${ev.slug}: exists, skipped`);
+  const sessions = ev.sessions.map((x) => ({ titleFa: x.titleFa, startsAt: tehran(x.startsAt), endsAt: tehran(x.endsAt) }));
+  const cover = await images.single(await photo(ev.cover));
+  const event = await prisma.event.create({
+    data: {
+      slug: ev.slug,
+      eventType: ev.eventType,
+      titleFa: ev.titleFa,
+      titleEn: ev.titleEn ?? null,
+      summaryFa: ev.summaryFa,
+      descriptionFa: sanitizeBody(ev.descriptionFa.trim()),
+      venueFa: ev.venueFa,
+      coverUrl: cover.url,
+      startsAt: new Date(Math.min(...sessions.map((x) => x.startsAt.getTime()))),
+      endsAt: new Date(Math.max(...sessions.map((x) => x.endsAt.getTime()))),
+      registrationRequired: ev.registrationRequired,
+      status: 'published',
+      createdBy: authorId,
+      eventSessions: { create: sessions.map((x, i) => ({ ...x, sortOrder: i })) },
+    },
+    include: { eventSessions: { orderBy: { sortOrder: 'asc' }, select: { id: true } } },
+  });
+  for (const [i, sp] of ev.speakers.entries()) {
+    let speaker = await prisma.speaker.findFirst({ where: { fullNameFa: sp.fullNameFa }, select: { id: true } });
+    if (!speaker) {
+      const img = await images.single(await photo(sp.photo));
+      speaker = await prisma.speaker.create({ data: { fullNameFa: sp.fullNameFa, headlineFa: sp.headlineFa, photoUrl: img.url, createdBy: authorId }, select: { id: true } });
+    }
+    await prisma.eventSpeaker.create({ data: { eventId: event.id, speakerId: speaker.id, sessionId: event.eventSessions[sp.session].id, role: 'speaker', sortOrder: i } });
+  }
+  changed = true;
+  console.log(`  event ${ev.slug}: ${sessions.length} session(s), ${ev.speakers.length} speaker(s)`);
+}
+
 async function loadAlbum(a: Album) {
   if (await prisma.galleryAlbum.findUnique({ where: { slug: a.slug } })) return console.log(`  album ${a.slug}: exists, skipped`);
-  const album = await prisma.galleryAlbum.create({ data: { slug: a.slug, titleFa: a.titleFa, takenAt: new Date(a.takenAt), status: 'draft' } });
+  const album = await prisma.galleryAlbum.create({
+    data: { slug: a.slug, titleFa: a.titleFa, takenAt: new Date(a.takenAt), status: 'draft', eventId: a.event ? await eventId(a.event) : null },
+  });
   let coverUrl: string | null = null;
   for (const [i, p] of a.photos.entries()) {
     const v = await images.gallery(await photo(p.file));
@@ -206,6 +341,7 @@ async function loadAlbum(a: Album) {
   }
   // published only once every photo is in, so a failed run never leaves a half-empty public album
   await prisma.galleryAlbum.update({ where: { id: album.id }, data: { coverUrl, status: 'published' } });
+  changed = true;
   console.log(`  album ${a.slug}: ${a.photos.length} photos`);
 }
 
@@ -215,6 +351,7 @@ async function loadAchievement(a: Achievement) {
   const img = await images.single(await photo(a.image));
   const { image: _image, achievedAt: _at, ...rest } = a;
   await prisma.achievement.create({ data: { ...rest, achievedAt, imageUrl: img.url } });
+  changed = true;
   console.log(`  achievement "${a.titleFa}"`);
 }
 
@@ -235,6 +372,7 @@ async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null
       coverUrl: cover.url,
       categoryId,
       authorId,
+      relatedEventId: n.relatedEvent ? await eventId(n.relatedEvent) : null,
       isFeatured: n.isFeatured,
       readingMinutes: readingMinutes(bodyFa),
       status: 'published',
@@ -244,12 +382,17 @@ async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null
       postTags: { create: tagIds.map((tagId) => ({ tagId })) },
     },
   });
+  changed = true;
   console.log(`  post ${n.slug}`);
 }
 
 async function main() {
   const authorId = await author();
   const categoryId = await newsCategory();
+  for (const ev of EVENTS) {
+    console.log(ev.slug);
+    await loadEvent(ev, authorId);
+  }
   for (const n of NEWS) {
     if (n.summaryFa.length > 500) throw new Error(`${n.slug}: summary is ${n.summaryFa.length} characters (max 500)`);
     console.log(n.slug);
@@ -257,7 +400,27 @@ async function main() {
     if (n.achievement) await loadAchievement(n.achievement);
     await loadPost(n, authorId, categoryId);
   }
+  if (changed) await refreshSite();
   console.log('Done.');
+}
+
+/** Rows written straight to the database skip the API's cache refresh: ask the site for it, like the API does. */
+async function refreshSite() {
+  const url = env.FRONTEND_REVALIDATE_URL;
+  const secret = env.FRONTEND_REVALIDATE_SECRET;
+  if (!url || !secret) return console.log('FRONTEND_REVALIDATE_URL not set: the site shows the new content within an hour.');
+  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements'] });
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-ieee-signature': signRevalidate(secret, body) },
+      body,
+      signal: AbortSignal.timeout(8_000),
+    });
+    console.log(r.ok ? 'Site cache refreshed.' : `Site cache refresh answered ${r.status}: the site shows the new content within an hour.`);
+  } catch (e) {
+    console.log(`Site cache refresh failed (${(e as Error).message}): the site shows the new content within an hour.`);
+  }
 }
 
 main()

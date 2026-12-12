@@ -42,6 +42,7 @@ describe('regState', () => {
     registrationClosesAt: null,
     capacity: 10,
     hasWaitlist: false,
+    registrationRequired: true,
     ...over,
   });
 
@@ -57,6 +58,13 @@ describe('regState', () => {
     expect(regState(ev({ startsAt: h(-1) }), 0, now).state).toBe('closed'); // closes when it starts, by default
     expect(regState(ev({ startsAt: h(-3), endsAt: h(-1) }), 0, now).state).toBe('ended');
     expect(regState(ev({ status: 'cancelled', endsAt: h(-1) }), 0, now).state).toBe('cancelled');
+  });
+  it('open entry: walk_in until it ends, whatever the dates and seats say', () => {
+    const walkIn = (over: Partial<Parameters<typeof regState>[0]> = {}) => ev({ registrationRequired: false, ...over });
+    expect(regState(walkIn(), 10, now).state).toBe('walk_in');
+    expect(regState(walkIn({ startsAt: h(-1) }), 0, now).state).toBe('walk_in'); // no deadline: it never "closes"
+    expect(regState(walkIn({ startsAt: h(-3), endsAt: h(-1) }), 0, now).state).toBe('ended');
+    expect(regState(walkIn({ status: 'cancelled' }), 0, now).state).toBe('cancelled');
   });
 });
 

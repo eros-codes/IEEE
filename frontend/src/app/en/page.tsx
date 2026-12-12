@@ -212,7 +212,13 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
             <div className={styles.featureBody}>
               <span className={`${styles.tag} ${phase === 'ongoing' ? styles.tagOk : ''}`}>
                 <span className={styles.dot} />
-                {phase === 'ongoing' ? 'Happening now · ' : feature.registration.state === 'open' ? 'Registration open · ' : ''}
+                {phase === 'ongoing'
+                  ? 'Happening now · '
+                  : feature.registration.state === 'open'
+                    ? 'Registration open · '
+                    : feature.registration.state === 'walk_in'
+                      ? 'Free entry · '
+                      : ''}
                 {typeLineEn(feature)}
               </span>
               <h3>{en(feature.titleEn)}</h3>
@@ -245,7 +251,7 @@ function Events({ list, now }: { list: Ev[]; now: number }) {
                 <span className={styles.evText}>
                   <span className={`${styles.tag} ${styles.tagBrand}`}>
                     <span className={styles.dot} />
-                    {e.registration.state === 'open' ? 'Registration open · ' : ''}
+                    {e.registration.state === 'open' ? 'Registration open · ' : e.registration.state === 'walk_in' ? 'Free entry · ' : ''}
                     {typeLineEn(e)}
                   </span>
                   <strong>{en(e.titleEn)}</strong>
@@ -418,7 +424,7 @@ function Election({ list, now }: { list: ElectionCard[]; now: number }) {
 }
 
 function News({ list }: { list: PostCard[] }) {
-  const [top, ...rest] = [...list].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
+  const [top, ...rest] = list; // homeData puts the pinned (featured) post first
   const line = (p: PostCard) => [en(p.category?.nameEn), p.publishedAt && enDate(p.publishedAt)].filter(Boolean).join(' · ');
   return (
     <section className={styles.sec}>

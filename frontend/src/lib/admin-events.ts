@@ -69,6 +69,7 @@ export interface AdminEvent {
   submissionsCloseAt: string | null;
   capacity: number | null;
   hasWaitlist: boolean;
+  registrationRequired: boolean;
   price: string;
   memberPrice: string | null;
   isTeamBased: boolean;

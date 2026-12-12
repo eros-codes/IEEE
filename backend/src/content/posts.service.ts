@@ -11,7 +11,7 @@ import { AdminPostsQuery, PostDto, PublicPostsQuery, UpdatePostDto } from './pos
 /** What the public site may see: published, or scheduled whose time has come. */
 export const visiblePost = (): Prisma.PostWhereInput => ({ status: { in: ['published', 'scheduled'] }, publishedAt: { lte: new Date() } });
 
-const LIST_SELECT = {
+export const LIST_SELECT = {
   id: true,
   postType: true,
   slug: true,
@@ -31,7 +31,7 @@ const LIST_SELECT = {
 } satisfies Prisma.PostSelect;
 
 type ListRow = Prisma.PostGetPayload<{ select: typeof LIST_SELECT }>;
-const shape = <T extends { postTags: { tag: unknown }[] }>({ postTags, ...p }: T) => ({ ...p, tags: postTags.map((t) => t.tag) });
+export const shape = <T extends { postTags: { tag: unknown }[] }>({ postTags, ...p }: T) => ({ ...p, tags: postTags.map((t) => t.tag) });
 
 @Injectable()
 export class PostsService {

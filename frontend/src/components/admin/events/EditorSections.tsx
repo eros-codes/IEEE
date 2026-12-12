@@ -170,10 +170,17 @@ export function BasicsSection({ f, set, err }: SectionProps) {
           </Switch>
         </div>
       </div>
-      <div className={styles.grid2}>
-        <DateTimeField label="شروع ثبت‌نام" hint="خالی = از همین حالا" value={f.regOpens} error={err('regOpens')} onChange={(v) => set('regOpens', v)} />
-        <DateTimeField label="پایان ثبت‌نام" hint="خالی = تا شروع رویداد" value={f.regCloses} error={err('regCloses')} onChange={(v) => set('regCloses', v)} />
+      <div className={styles.switchCell}>
+        <Switch checked={f.walkIn} onChange={(v) => set('walkIn', v)} hint="مثل یه سمینار: هر کی بخواد میاد؛ سایت فقط زمان و مکان رو نشون می‌ده و ثبت‌نام نمی‌گیره">
+          ورود آزاد، بدون ثبت‌نام
+        </Switch>
       </div>
+      {!f.walkIn && (
+        <div className={styles.grid2}>
+          <DateTimeField label="شروع ثبت‌نام" hint="خالی = از همین حالا" value={f.regOpens} error={err('regOpens')} onChange={(v) => set('regOpens', v)} />
+          <DateTimeField label="پایان ثبت‌نام" hint="خالی = تا شروع رویداد" value={f.regCloses} error={err('regCloses')} onChange={(v) => set('regCloses', v)} />
+        </div>
+      )}
       <div className={styles.grid2}>
         <Field label="محل برگزاری" hint="برای جلسه‌هایی که محل جدا ندارن">
           {({ id, describedBy }) => (

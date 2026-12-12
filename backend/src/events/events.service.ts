@@ -8,6 +8,7 @@ import { uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { LIST_SELECT, shape, visiblePost } from '../content/posts.service';
 import { EventAccess } from './event-access.service';
 import { AdminEventsQuery, EventDto, EventSpeakersDto, EventSponsorsDto, EventStaffDto, FormFieldsDto, PublicEventsQuery, SetStatusDto } from './events.dto';
 import { occupied } from './seats';
@@ -31,6 +32,7 @@ const LIST = {
   registrationClosesAt: true,
   capacity: true,
   hasWaitlist: true,
+  registrationRequired: true,
   price: true,
   memberPrice: true,
   isTeamBased: true,
@@ -42,15 +44,17 @@ type Row = Prisma.EventGetPayload<{ select: typeof LIST }>;
 
 /** Registration state shown on cards and the event page. */
 export function regState(
-  e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist'>,
+  e: Pick<Row, 'status' | 'startsAt' | 'endsAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity' | 'hasWaitlist' | 'registrationRequired'>,
   taken: number,
   now = new Date(),
 ) {
   const closesAt = e.registrationClosesAt ?? e.startsAt;
   const seatsLeft = e.capacity === null ? null : Math.max(0, e.capacity - taken);
-  let state: 'cancelled' | 'ended' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open' = 'open';
+  let state: 'cancelled' | 'ended' | 'walk_in' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open' = 'open';
   if (e.status === 'cancelled') state = 'cancelled';
   else if (e.endsAt <= now) state = 'ended';
+  else if (!e.registrationRequired)
+    state = 'walk_in'; // open entry: nothing to register for
   else if (e.registrationOpensAt && e.registrationOpensAt > now) state = 'not_open';
   else if (closesAt <= now) state = 'closed';
   else if (seatsLeft === 0) state = e.hasWaitlist ? 'waitlist' : 'full';
@@ -129,6 +133,7 @@ export class EventsService {
       : null;
     const confirmed = mine?.status === 'confirmed';
     const { onlineLink, eventSessions, eventFormFields, eventSpeakers, eventSponsors, ...rest } = e;
+    const { posts, albums } = await this.reports(e.id);
     return {
       ...rest,
       onlineLink: confirmed ? onlineLink : null,
@@ -138,6 +143,40 @@ export class EventsService {
       formFields: eventFormFields.map((f) => ({ ...f, options: f.options ? (JSON.parse(f.options) as string[]) : null })),
       registration: regState(e, taken),
       myRegistration: mine && mine.status !== 'cancelled' ? mine : null,
+      posts,
+      albums,
+    };
+  }
+
+  /** What was published about an event afterwards: news posts that name it, and its photo albums. */
+  private async reports(eventId: bigint) {
+    const READY = { status: 'ready' };
+    const [posts, albums] = await Promise.all([
+      this.prisma.post.findMany({
+        where: { AND: [visiblePost(), { relatedEventId: eventId }] },
+        select: LIST_SELECT,
+        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        take: 12,
+      }),
+      this.prisma.galleryAlbum.findMany({
+        where: { eventId, status: 'published', galleryPhotos: { some: READY } },
+        orderBy: [{ takenAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+        take: 12,
+        select: {
+          id: true,
+          slug: true,
+          titleFa: true,
+          titleEn: true,
+          coverUrl: true,
+          takenAt: true,
+          _count: { select: { galleryPhotos: { where: READY } } },
+          galleryPhotos: { where: READY, orderBy: { sortOrder: 'asc' }, take: 1, select: { urlThumb: true } },
+        },
+      }),
+    ]);
+    return {
+      posts: posts.map(shape),
+      albums: albums.map(({ _count, galleryPhotos, ...a }) => ({ ...a, coverUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null, photoCount: _count.galleryPhotos })),
     };
   }
 
@@ -219,6 +258,7 @@ export class EventsService {
       submissionsCloseAt: d.submissionsCloseAt ?? null,
       capacity: d.capacity ?? null,
       hasWaitlist: d.hasWaitlist ?? false,
+      registrationRequired: d.registrationRequired ?? true,
       price: d.price ?? 0n,
       memberPrice: d.memberPrice ?? null,
       isTeamBased: d.isTeamBased ?? false,

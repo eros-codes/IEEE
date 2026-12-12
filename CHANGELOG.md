@@ -6,6 +6,14 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- Replaced or deleted pictures (covers, pictures in posts, logos, team photos), magazine PDFs and podcast audio
+  used to stay online at their old address. An hourly sweep now deletes uploads nothing refers to any more
+  (`FileGc`; `npm run files:gc -w backend -- --dry-run` / `--now`). Files younger than 24 hours are kept.
+- Home page: a featured news post stays in the big slot until another post is featured or the flag is removed;
+  it used to drop off once four newer posts were published.
+- Profile pictures are re-encoded like every other published image (512px square WebP, EXIF dropped): the
+  uploaded file used to be published as it was, so a phone photo exposed the GPS position where it was taken.
+  A file that only looks like an image (valid magic bytes, broken pixel data) is now refused with `bad_image`.
 - Payouts: two parallel "create payout" requests can no longer put the same sales in two payouts; paying and
   cancelling a draft can't race; a refund on a sale inside a draft becomes a clawback on the next payout.
 - Exams: the answer key is shown only after passing or after the last attempt, not after a failed attempt.
@@ -18,8 +26,12 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `backend/Dockerfile` referenced a workspace that no longer exists.
 
 ### Added
+- Open-entry events (migration `8_walk_in_events`): "ورود آزاد، بدون ثبت‌نام" in the event editor. The site shows
+  the time and place instead of a registration box and the API refuses registrations (`registration_walk_in`).
+- The event page lists the news posts written about the event and its photo albums ("گزارش‌ها و عکس‌ها").
 - `npm run db:content -w backend`: real site content shipped with the repo (`backend/prisma/content.ts`): the
-  Harekat 1405 and Science Night 1405 news posts with their albums, and the Science Night best-booth achievement.
+  Harekat 1405 and Science Night 1405 news posts with their albums, the Science Night best-booth achievement, and
+  the YOL talk series (open-entry event, first session with its speaker, report and album).
   Pictures go through the same pipeline as admin uploads; items that already exist are skipped.
 - Indexes for every foreign key (migration `7_fk_indexes`); `npm run db:drift` checks schema and migrations agree.
 - RBAC cache invalidation across API instances (Redis pub/sub).

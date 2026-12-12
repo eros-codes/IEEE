@@ -1,5 +1,6 @@
 import { type INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import sharp from 'sharp';
 import { TokensService } from '../src/auth/tokens.service';
 import { PiiService } from '../src/common/pii.service';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -7,7 +8,8 @@ import { RbacService } from '../src/rbac/rbac.service';
 import { lastMailCode, lastOtp, smsTo, login, makeApp, wait } from './helpers';
 
 const ADMIN = '09140000000';
-const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
+// PNG magic bytes and header, but pixel data that doesn't decode
+const BROKEN_PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
 
 let app: INestApplication;
 let prisma: PrismaService;
@@ -313,14 +315,43 @@ describe('profile, education, residence', () => {
       .expect(200);
   });
 
-  it('avatar: real PNG accepted, fake rejected, old file replaced', async () => {
+  it('avatar: real PNG accepted, fake or broken rejected, old file replaced', async () => {
     await agent.post('/api/me/avatar').attach('file', Buffer.from('not an image'), { filename: 'x.png', contentType: 'image/png' }).expect(400);
-    const a = await agent.post('/api/me/avatar').attach('file', PNG, { filename: 'a.png', contentType: 'image/png' }).expect(201);
-    expect(a.body.avatarUrl).toMatch(/\/files\/avatars\/\d{4}\/\d{2}\/.+\.png$/);
+    // a file that only looks like a PNG is refused instead of being published as it is
+    const broken = await agent.post('/api/me/avatar').attach('file', BROKEN_PNG, { filename: 'x.png', contentType: 'image/png' }).expect(400);
+    expect(broken.body.code).toBe('bad_image');
+    const png = await sharp({ create: { width: 64, height: 64, channels: 4, background: '#08c' } })
+      .png()
+      .toBuffer();
+    const a = await agent.post('/api/me/avatar').attach('file', png, { filename: 'a.png', contentType: 'image/png' }).expect(201);
+    expect(a.body.avatarUrl).toMatch(/\/files\/avatars\/\d{4}\/\d{2}\/.+\.webp$/);
     const path = new URL(a.body.avatarUrl).pathname;
     await http().get(path).expect(200);
-    await agent.post('/api/me/avatar').attach('file', PNG, { filename: 'b.png', contentType: 'image/png' }).expect(201);
+    await agent.post('/api/me/avatar').attach('file', png, { filename: 'b.png', contentType: 'image/png' }).expect(201);
     await http().get(path).expect(404);
+  });
+
+  it('avatar: a phone photo is re-encoded, so its GPS position is never published', async () => {
+    // a 1200×800 JPEG with a GPS position in its EXIF, like a photo taken with a phone
+    const photo = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#3a6' } })
+      .jpeg()
+      .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '38/1 4/1 0/1', GPSLongitudeRef: 'E', GPSLongitude: '46/1 17/1 0/1' } })
+      .toBuffer();
+    expect((await sharp(photo).metadata()).exif).toBeDefined();
+    const r = await agent.post('/api/me/avatar').attach('file', photo, { filename: 'me.jpg', contentType: 'image/jpeg' }).expect(201);
+    const served = await http()
+      .get(new URL(r.body.avatarUrl).pathname)
+      .buffer(true)
+      .parse((res, cb) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(served.status).toBe(200);
+    const meta = await sharp(served.body as Buffer).metadata();
+    expect(meta.format).toBe('webp');
+    expect([meta.width, meta.height]).toEqual([512, 512]);
+    expect(meta.exif).toBeUndefined();
   });
 
   describe('membership', () => {

@@ -15,7 +15,7 @@ export default defineConfig([
   },
   {
     // these controllers were made HTTP-only; keep them that way (the other modules follow in the next phase)
-    files: ['src/events/*.controller.ts', 'src/elections/*.controller.ts'],
+    files: ['src/events/*.controller.ts', 'src/elections/*.controller.ts', 'src/users/me.controller.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

@@ -15,9 +15,9 @@ import { RegisterModal, type Registered } from './RegisterModal';
 import styles from './RegisterBox.module.css';
 import { useApi } from '@/lib/query';
 
-export type BoxEvent = Omit<EventDetail, 'descriptionFa' | 'outcomesFa' | 'speakers' | 'sponsors'>;
+export type BoxEvent = Omit<EventDetail, 'descriptionFa' | 'outcomesFa' | 'speakers' | 'sponsors' | 'posts' | 'albums'>;
 
-const STATE_TONE: Record<string, Tone> = { open: 'ok', waitlist: 'copper', full: 'muted', closed: 'muted', not_open: 'brand', ended: 'muted', cancelled: 'danger' };
+const STATE_TONE: Record<string, Tone> = { open: 'ok', walk_in: 'ok', waitlist: 'copper', full: 'muted', closed: 'muted', not_open: 'brand', ended: 'muted', cancelled: 'danger' };
 
 /**
  * The sticky box beside an event: price, seats, dates and the one next step for this visitor.
@@ -65,7 +65,7 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
 
   const reg = ev.registration;
   const my = ev.myRegistration;
-  const s = seats(ev);
+  const s = reg.state === 'walk_in' ? null : seats(ev);
   const free = isFree(ev.price);
   const holdLeft = useCountdown(my?.status === 'pending_payment' && my.holdExpiresAt ? new Date(my.holdExpiresAt).getTime() : null);
   const deadline = reg.state === 'open' && now ? untilText(reg.closesAt, now) : null;
@@ -123,6 +123,8 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
       );
     if (status === 'guest') note = <>برای ثبت‌نام اول وارد حسابت شو؛ ثبت‌نام در سایت دو دقیقه طول می‌کشه.</>;
     else if (deadline) note = <>مهلت ثبت‌نام: {deadline} دیگه</>;
+  } else if (reg.state === 'walk_in') {
+    note = <>ثبت‌نام لازم نیست؛ ورود برای همه آزاده. کافیه سر وقت به محل برگزاری بیای.</>;
   } else if (reg.state === 'not_open' && ev.registrationOpensAt) {
     note = <>ثبت‌نام از {dateLong(ev.registrationOpensAt)} باز می‌شه.</>;
   }

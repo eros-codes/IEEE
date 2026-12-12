@@ -1,7 +1,7 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, readFile, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, normalize, resolve } from 'node:path';
 import { AppConfig } from '../config/app-config';
 import { randomToken } from '../common/utils/crypto';
@@ -181,6 +181,36 @@ export class StorageService {
       return;
     }
     await unlink(this.localPath(key)).catch(() => undefined);
+  }
+
+  /** Every stored file under a folder (e.g. 'images'), with its last-modified time; used by the orphan sweep. */
+  async *list(folder: string): AsyncGenerator<{ key: string; modified: Date }> {
+    if (this.s3) {
+      let token: string | undefined;
+      do {
+        const r = await this.s3.send(new ListObjectsV2Command({ Bucket: this.cfg.get('S3_BUCKET'), Prefix: `${folder}/`, ContinuationToken: token }));
+        for (const o of r.Contents ?? []) if (o.Key && o.LastModified) yield { key: o.Key, modified: o.LastModified };
+        token = r.IsTruncated ? r.NextContinuationToken : undefined;
+      } while (token);
+      return;
+    }
+    const root = resolve(this.cfg.get('LOCAL_STORAGE_DIR'));
+    const walk = async function* (dir: string): AsyncGenerator<{ key: string; modified: Date }> {
+      const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+      for (const e of entries) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) yield* walk(p);
+        else if (e.isFile())
+          yield {
+            key: p
+              .slice(root.length + 1)
+              .split('\\')
+              .join('/'),
+            modified: (await stat(p)).mtime,
+          };
+      }
+    };
+    yield* walk(this.localPath(folder));
   }
 
   /** Turns a stored public URL back into its key (for deleting old files). */

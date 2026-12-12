@@ -1296,6 +1296,10 @@
             "nullable": true,
             "type": "string"
           },
+          "registrationRequired": {
+            "description": "false = open entry: anyone can come, no registration (default true)",
+            "type": "boolean"
+          },
           "sessions": {
             "description": "at least one; event start/end come from them",
             "items": {

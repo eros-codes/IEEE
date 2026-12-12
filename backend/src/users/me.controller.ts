@@ -3,19 +3,14 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../common/decorators/auth.decorators';
-import { PrismaService } from '../prisma/prisma.service';
-import { StorageService, UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
+import { UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
 import { EducationDto, ResidenceDto, UpdateProfileDto } from './users.dto';
 import { ProfileService } from './profile.service';
 
 @ApiTags('me · profile')
 @Controller('me')
 export class MeController {
-  constructor(
-    private profile: ProfileService,
-    private prisma: PrismaService,
-    private storage: StorageService,
-  ) {}
+  constructor(private profile: ProfileService) {}
 
   @Get('profile')
   get(@CurrentUser() u: AuthUser) {
@@ -41,21 +36,12 @@ export class MeController {
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(FileInterceptor('file', { limits: uploadLimits(UPLOAD_KINDS.avatar.maxBytes) }))
-  async avatar(@CurrentUser() u: AuthUser, @UploadedFile() file: Express.Multer.File) {
-    const stored = await this.storage.upload('avatar', file);
-    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id }, select: { avatarUrl: true } });
-    await this.prisma.user.update({ where: { id: u.id }, data: { avatarUrl: stored.url, updatedAt: new Date() } });
-    const old = this.storage.keyFromUrl(before.avatarUrl);
-    if (old) await this.storage.remove(old).catch(() => undefined);
-    return { avatarUrl: stored.url };
+  avatar(@CurrentUser() u: AuthUser, @UploadedFile() file: Express.Multer.File) {
+    return this.profile.setAvatar(u.id, file);
   }
 
   @Delete('avatar')
-  async removeAvatar(@CurrentUser() u: AuthUser) {
-    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id }, select: { avatarUrl: true } });
-    await this.prisma.user.update({ where: { id: u.id }, data: { avatarUrl: null, updatedAt: new Date() } });
-    const old = this.storage.keyFromUrl(before.avatarUrl);
-    if (old) await this.storage.remove(old).catch(() => undefined);
-    return { avatarUrl: null };
+  removeAvatar(@CurrentUser() u: AuthUser) {
+    return this.profile.removeAvatar(u.id);
   }
 }

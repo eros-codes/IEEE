@@ -4,6 +4,8 @@ import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { PiiService } from '../common/pii.service';
 import { PUBLIC_USER } from '../auth/auth.service';
+import { ImagesService } from '../storage/images.service';
+import { StorageService, checkUpload } from '../storage/storage.service';
 import { EducationDto, ResidenceDto, UpdateProfileDto } from './users.dto';
 
 const named = { select: { id: true, nameFa: true, nameEn: true } };
@@ -14,7 +16,28 @@ export class ProfileService {
   constructor(
     private prisma: PrismaService,
     private pii: PiiService,
+    private storage: StorageService,
+    private images: ImagesService,
   ) {}
+
+  /** New profile picture: checked (size, real type), re-encoded by ImagesService; the old file is removed. */
+  async setAvatar(userId: bigint, file: Express.Multer.File | undefined) {
+    await checkUpload('avatar', file);
+    const stored = await this.images.avatar(file!.buffer);
+    return this.replaceAvatar(userId, stored.url);
+  }
+
+  removeAvatar(userId: bigint) {
+    return this.replaceAvatar(userId, null);
+  }
+
+  private async replaceAvatar(userId: bigint, avatarUrl: string | null) {
+    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { avatarUrl: true } });
+    await this.prisma.user.update({ where: { id: userId }, data: { avatarUrl, updatedAt: new Date() } });
+    const old = this.storage.keyFromUrl(before.avatarUrl);
+    if (old) await this.storage.remove(old).catch(() => undefined);
+    return { avatarUrl };
+  }
 
   /**
    * A value that no longer decrypts (PII_KEY changed, or the row was edited by hand) shows as empty instead of

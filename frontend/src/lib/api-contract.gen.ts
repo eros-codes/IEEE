@@ -4236,6 +4236,8 @@ export interface components {
             registrationClosesAt?: string | null;
             /** Format: date-time */
             registrationOpensAt?: string | null;
+            /** @description false = open entry: anyone can come, no registration (default true) */
+            registrationRequired?: boolean;
             /** @description at least one; event start/end come from them */
             sessions: components["schemas"]["SessionDto"][];
             slug?: string;

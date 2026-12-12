@@ -9,7 +9,8 @@ export interface Paged<T> {
 }
 
 export type EventType = 'workshop' | 'class' | 'conference' | 'competition' | 'webinar' | 'visit' | 'other';
-export type RegState = 'cancelled' | 'ended' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open';
+/** walk_in = open entry: the event takes no registrations, anyone can come */
+export type RegState = 'cancelled' | 'ended' | 'walk_in' | 'not_open' | 'closed' | 'full' | 'waitlist' | 'open';
 
 export interface EventCard {
   id: string;
@@ -30,6 +31,7 @@ export interface EventCard {
   registrationClosesAt: string | null;
   capacity: number | null;
   hasWaitlist: boolean;
+  registrationRequired: boolean;
   price: string;
   memberPrice: string | null;
   isTeamBased: boolean;
@@ -95,6 +97,10 @@ export interface EventDetail extends EventCard {
   sponsors: SponsorRow[];
   formFields: FormFieldRow[];
   myRegistration: { id: string; status: RegStatus; holdExpiresAt: string | null; amount: string; teamId: string | null } | null;
+  /** news posts whose "related event" is this one, newest first */
+  posts: PostListItem[];
+  /** its published photo albums */
+  albums: Omit<AlbumCard, 'event'>[];
 }
 
 export interface Leaderboard {

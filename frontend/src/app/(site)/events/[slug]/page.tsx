@@ -7,6 +7,7 @@ import { LEVEL_LABEL, PHASE_LABEL, SESSION_LABEL, TYPE_LABEL, eventHref, ongoing
 import { dateShort, faDigits, time, weekday } from '@/lib/fa';
 import { SITE_URL } from '@/lib/site';
 import { EventCard } from '@/components/events/EventCard';
+import { PostRow } from '@/components/news/PostRow';
 import { CompetitionTabs } from '@/components/events/CompetitionTabs';
 import { Leaderboard } from '@/components/events/Leaderboard';
 import { RegisterBox } from '@/components/events/RegisterBox';
@@ -213,6 +214,7 @@ export default async function EventPage({ params }: Params) {
                 </ul>
               </section>
             )}
+            {(e.posts.length > 0 || e.albums.length > 0) && <Reports e={e} />}
           </div>
 
           <aside className={styles.aside} aria-label="ثبت‌نام">
@@ -241,9 +243,43 @@ export default async function EventPage({ params }: Params) {
   );
 }
 
+/** What was published about the event afterwards: its news reports and photo albums. */
+function Reports({ e }: { e: EventDetail }) {
+  return (
+    <section className={styles.panel} aria-labelledby="reports">
+      <h2 id="reports">گزارش‌ها و عکس‌ها</h2>
+      {e.posts.length > 0 && (
+        <ul className={styles.reports}>
+          {e.posts.map((p) => (
+            <li key={p.id}>
+              <PostRow p={p} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {e.albums.length > 0 && (
+        <ul className={styles.albums}>
+          {e.albums.map((a) => (
+            <li key={a.id}>
+              <Link href={`/gallery/${encodeURIComponent(a.slug)}`} className={styles.album}>
+                <Cover src={a.coverUrl} label="" className={styles.albumCover} />
+                <span className={styles.albumTitle}>{a.titleFa}</span>
+                <span className={styles.albumMeta}>
+                  <Icon name="image" size={14} />
+                  {faDigits(a.photoCount)} عکس
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** Only what the registration box needs travels to the browser (the description HTML stays on the server). */
 function stripForClient(e: EventDetail) {
-  const { descriptionFa: _d, outcomesFa: _o, speakers: _s, sponsors: _sp, ...rest } = e;
+  const { descriptionFa: _d, outcomesFa: _o, speakers: _s, sponsors: _sp, posts: _p, albums: _a, ...rest } = e;
   return rest;
 }
 
@@ -382,7 +418,7 @@ function JsonLd({ e }: { e: EventDetail }) {
       url,
       price: e.price,
       priceCurrency: 'IRR',
-      availability: e.registration.state === 'open' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+      availability: e.registration.state === 'open' || e.registration.state === 'walk_in' ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
     },
   };
   // "<" is escaped so a title can never close the script tag

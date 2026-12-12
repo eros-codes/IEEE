@@ -539,6 +539,8 @@ model Event {
   submissionsCloseAt       DateTime? @map("submissions_close_at") @db.Timestamptz(6)
   capacity                 Int?
   hasWaitlist              Boolean   @default(false) @map("has_waitlist")
+  /// false = open entry (a talk anyone can walk into): no registration, the site shows the time and place only
+  registrationRequired     Boolean   @default(true) @map("registration_required")
   price                    BigInt    @default(0)
   memberPrice              BigInt?   @map("member_price")
   isTeamBased              Boolean   @default(false) @map("is_team_based")
