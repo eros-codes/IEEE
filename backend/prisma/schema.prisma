@@ -391,7 +391,7 @@ model TeamMember {
   userId      BigInt? @map("user_id")
   fullNameFa  String  @map("full_name_fa") @db.VarChar(200)
   fullNameEn  String? @map("full_name_en") @db.VarChar(200)
-  teamGroup   String  @map("team_group") @db.VarChar(20)
+  groupId     BigInt  @map("group_id")
   positionFa  String  @map("position_fa") @db.VarChar(150)
   positionEn  String? @map("position_en") @db.VarChar(150)
   committeeFa String? @map("committee_fa") @db.VarChar(100)
@@ -404,10 +404,37 @@ model TeamMember {
   githubUrl   String? @map("github_url") @db.VarChar(500)
   sortOrder   Int     @default(0) @map("sort_order")
 
-  user User? @relation(fields: [userId], references: [id], map: "fk_team_members_user_id", onDelete: NoAction, onUpdate: NoAction)
+  user  User?     @relation(fields: [userId], references: [id], map: "fk_team_members_user_id", onDelete: NoAction, onUpdate: NoAction)
+  group TeamGroup @relation(fields: [groupId], references: [id], map: "fk_team_members_group_id", onDelete: Restrict, onUpdate: NoAction)
 
   @@index([userId], map: "team_members_user_id_idx")
+  @@index([groupId, sortOrder], map: "team_members_group_id_sort_order_idx")
   @@map("team_members")
+}
+
+/// A section of the team page (central council, secretaries, a committee, advisors, an earlier year's council…).
+model TeamGroup {
+  id          BigInt   @id @default(autoincrement())
+  /// the section's anchor on /about (#council)
+  slug        String   @unique(map: "team_groups_slug_key") @db.VarChar(60)
+  nameFa      String   @map("name_fa") @db.VarChar(100)
+  nameEn      String?  @map("name_en") @db.VarChar(100)
+  introFa     String?  @map("intro_fa") @db.VarChar(300)
+  introEn     String?  @map("intro_en") @db.VarChar(300)
+  /// an optional link beside the heading (« انتخابات » → /elections)
+  linkLabelFa String?  @map("link_label_fa") @db.VarChar(60)
+  linkLabelEn String?  @map("link_label_en") @db.VarChar(60)
+  linkUrl     String?  @map("link_url") @db.VarChar(500)
+  /// its members appear in the home page's team section
+  onHome      Boolean  @default(false) @map("on_home")
+  /// smaller cards, more per row
+  compact     Boolean  @default(false)
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  teamMembers TeamMember[]
+
+  @@map("team_groups")
 }
 
 model Speaker {
@@ -1282,21 +1309,30 @@ model GalleryAlbum {
   @@map("gallery_albums")
 }
 
+/// An item of an album: a photo, an MP4 in public storage, or a video on Aparat (media_type).
 model GalleryPhoto {
-  id          BigInt   @id @default(autoincrement())
-  albumId     BigInt   @map("album_id")
-  urlOriginal String   @map("url_original") @db.VarChar(500)
-  urlMedium   String?  @map("url_medium") @db.VarChar(500)
-  urlThumb    String?  @map("url_thumb") @db.VarChar(500)
-  width       Int?
-  height      Int?
-  captionFa   String?  @map("caption_fa") @db.VarChar(300)
-  captionEn   String?  @map("caption_en") @db.VarChar(300)
-  sortOrder   Int      @default(0) @map("sort_order")
+  id              BigInt   @id @default(autoincrement())
+  albumId         BigInt   @map("album_id")
+  /// photo | video | aparat
+  mediaType       String   @default("photo") @map("media_type") @db.VarChar(10)
+  /// a photo's full-size file; null for a video (its poster is in urlMedium / urlThumb)
+  urlOriginal     String?  @map("url_original") @db.VarChar(500)
+  urlMedium       String?  @map("url_medium") @db.VarChar(500)
+  urlThumb        String?  @map("url_thumb") @db.VarChar(500)
+  width           Int?
+  height          Int?
+  /// media_type 'video': the MP4 (POST /admin/uploads/clip)
+  videoUrl        String?  @map("video_url") @db.VarChar(500)
+  /// media_type 'aparat': the video's id on aparat.com (aparat.com/v/<hash>)
+  aparatHash      String?  @map("aparat_hash") @db.VarChar(30)
+  durationSeconds Int?     @map("duration_seconds")
+  captionFa       String?  @map("caption_fa") @db.VarChar(300)
+  captionEn       String?  @map("caption_en") @db.VarChar(300)
+  sortOrder       Int      @default(0) @map("sort_order")
   /// processing | ready | failed (resized by the image queue)
-  status      String   @default("ready") @db.VarChar(20)
-  error       String?  @db.VarChar(300)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  status          String   @default("ready") @db.VarChar(20)
+  error           String?  @db.VarChar(300)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   album GalleryAlbum @relation(fields: [albumId], references: [id], map: "fk_gallery_photos_album_id", onDelete: NoAction, onUpdate: NoAction)
 

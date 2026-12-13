@@ -110,7 +110,7 @@ npm run env:check -w backend
 ### ۶. جدول‌ها و دادهٔ اولیه
 
 ```powershell
-npm run db:migrate -w backend   # migrationهای 0 تا 5 → اسکیمای v14
+npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 12 → اسکیمای v21)
 npm run db:seed -w backend      # استان/شهر، دانشکده/رشته، خوابگاه و… + مدیر ارشد
 npm run db:demo -w backend      # (اختیاری، فقط توسعه) رویداد، خبر، دوره، نشریه، تیم و حامی نمونه
 npm run db:demo-instructor -w backend   # (اختیاری، فقط توسعه) 09900000001 رو مدرس دورهٔ پایتون می‌کنه تا /teach رو ببینی
@@ -272,7 +272,7 @@ sudo -u ieee npm run build                       # backend + frontend
 sudo -u postgres createdb ieee_site
 # جدول‌ها با کاربر postgres ساخته می‌شن
 cd /srv/ieee/app/backend
-sudo -u postgres env DATABASE_URL="postgresql:///ieee_site?host=/var/run/postgresql" npx prisma migrate deploy
+sudo -u postgres env DATABASE_URL="postgresql:///ieee_site?host=/var/run/postgresql" npm run db:migrate
 # دو نقش: ieee_owner (فقط migration) و ieee_app (برنامه). دو رمز طولانی تصادفی بساز:
 OWNER_PW=$(openssl rand -base64 30 | tr -d '/+='); APP_PW=$(openssl rand -base64 30 | tr -d '/+=')
 sudo -u postgres psql -v db=ieee_site -v owner_pw="$OWNER_PW" -v app_pw="$APP_PW" -f /srv/ieee/app/database/security/db-hardening.sql
@@ -416,7 +416,7 @@ server {
   server_name api.ieee-tabriz.ir;
   # (certbot خطوط ssl_certificate رو اضافه می‌کنه)
   server_tokens off;
-  client_max_body_size 310m;          # بزرگ‌ترین آپلود عادی (پادکست ۳۰۰MB)
+  client_max_body_size 310m;          # بزرگ‌ترین آپلود عادی (پادکست و کلیپ گالری ۳۰۰MB)
   location /api/admin/lessons/ {      # ویدیوی دوره تا ۴GB
     client_max_body_size 4100m;
     proxy_request_buffering off;
@@ -527,7 +527,7 @@ sudo certbot --nginx -d ieee-tabriz.ir -d api.ieee-tabriz.ir
 
 ```bash
 cd /srv/ieee/app && sudo -u ieee git pull && sudo -u ieee npm ci && sudo -u ieee npm run build
-cd backend && sudo -u ieee env DATABASE_URL="postgresql://ieee_owner:<OWNER_PW>@localhost:5432/ieee_site" npx prisma migrate deploy
+cd backend && sudo -u ieee env DATABASE_URL="postgresql://ieee_owner:<OWNER_PW>@localhost:5432/ieee_site" npm run db:migrate
 sudo -u postgres psql -v db=ieee_site -v owner_pw="<OWNER_PW>" -v app_pw="<APP_PW>" -f /srv/ieee/app/database/security/db-hardening.sql   # دسترسی‌ها برای جدول‌های تازه
 sudo systemctl restart ieee-api ieee-web
 ```

@@ -68,12 +68,12 @@ export function SecurityPage() {
   );
 }
 
-interface Summary {
+export interface Summary {
   last24h: Record<string, number>;
   topFailingIps: { ip: string; failures: number }[];
   lockedAccounts: { target: string; retryAfterSec: number }[];
 }
-interface SecEvent {
+export interface SecEvent {
   id: string;
   eventType: string;
   target: string | null;
@@ -143,7 +143,7 @@ function SecurityLog({ canUnlock }: { canUnlock: boolean }) {
               <Icon name={x.icon} size={18} />
             </span>
             <strong>{faDigits(x.value)}</strong>
-            <small className={a.muted}>{x.note} · ۲۴ ساعت</small>
+            <small className={a.muted}>{x.note}، ۲۴ ساعت</small>
           </li>
         ))}
       </ul>
@@ -369,7 +369,7 @@ function UnlockDialog({
   );
 }
 
-interface AuditRow {
+export interface AuditRow {
   id: string;
   action: string;
   entityType: string;
@@ -378,7 +378,7 @@ interface AuditRow {
   createdAt: string;
   actor: { id: string; firstNameFa: string; lastNameFa: string } | null;
 }
-interface Facets {
+export interface Facets {
   actors: { id: string; name: string; count: number }[];
   entityTypes: { entityType: string; count: number }[];
 }
@@ -409,7 +409,7 @@ const detailText = (d: Record<string, unknown> | null) =>
     ? Object.entries(d)
         .filter(([, v]) => v !== null && v !== undefined && v !== '')
         .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
-        .join(' · ')
+        .join('، ')
     : '';
 
 function AuditLog() {
@@ -497,7 +497,7 @@ function AuditLog() {
       </div>
       {entity && (
         <p className={a.small}>
-          فقط رکوردهای «{entity}» ·{' '}
+          فقط رکوردهای «{entity}»،{' '}
           <button type="button" className={styles.linkBtn} onClick={() => setQuery({ entity: null, page: null })}>
             همه
           </button>
@@ -522,12 +522,12 @@ function AuditLog() {
                     <strong>{r.actor ? `${r.actor.firstNameFa} ${r.actor.lastNameFa}` : 'سیستم'}</strong> {AUDIT_LABEL[r.action] ?? <code dir="ltr">{r.action}</code>}
                   </span>
                   <small>
-                    {formatDateTime(r.createdAt)} ·{' '}
+                    {formatDateTime(r.createdAt)}،{' '}
                     <button type="button" className={styles.linkBtn} dir="ltr" title="فقط همین نوع رکورد" onClick={() => setQuery({ entity: r.entityType, page: null })}>
                       {r.entityType}
                       {r.entityId ? ` #${r.entityId}` : ''}
                     </button>
-                    {r.details && detailText(r.details) ? <span className={styles.details}> · {detailText(r.details)}</span> : null}
+                    {r.details && detailText(r.details) ? <span className={styles.details}>، {detailText(r.details)}</span> : null}
                   </small>
                 </span>
               </li>

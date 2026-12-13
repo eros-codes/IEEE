@@ -18,7 +18,7 @@ import { Crud, type CrudConfig, type Row } from '../crud/Crud';
 import styles from './Settings.module.css';
 import { useAdopt, useApi } from '@/lib/query';
 
-type Stored = Record<string, { fa: string | null; en: string | null; updatedAt?: string; updatedBy?: string | null }>;
+export type Stored = Record<string, { fa: string | null; en: string | null; updatedAt?: string; updatedBy?: string | null }>;
 type Lang = 'fa' | 'en';
 interface SettingField {
   key: string;
@@ -217,7 +217,7 @@ function SiteInfo() {
         {last && (
           <span className={a.small}>
             آخرین تغییر: {formatDateTime(last.updatedAt!)}
-            {last.updatedBy ? ` · ${last.updatedBy}` : ''}
+            {last.updatedBy ? `، ${last.updatedBy}` : ''}
           </span>
         )}
       </div>

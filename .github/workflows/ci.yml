@@ -72,7 +72,7 @@ jobs:
       - name: schema.prisma and the migrations agree
         run: |
           psql -h localhost -U postgres -c 'CREATE DATABASE ieee_drift'
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ieee_drift npx -w backend prisma migrate deploy
+          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ieee_drift npm run db:migrate -w backend
           DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ieee_drift npm run db:drift -w backend
         if: matrix.mode == 'plain'
       - name: tests

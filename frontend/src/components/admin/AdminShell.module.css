@@ -148,6 +148,12 @@
 }
 .crumbs a {
   color: inherit;
+  /* a 24px-tall target (WCAG 2.5.8) that looks the same: the padding is taken back by the margin */
+  display: inline-block;
+  min-width: 24px;
+  padding: 4px 3px;
+  margin: -4px -3px;
+  text-align: center;
 }
 .crumbs a:hover {
   color: var(--brand);

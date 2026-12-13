@@ -117,7 +117,7 @@
   margin-top: 3px;
   color: var(--brand);
 }
-.recent span {
+.recent li > span {
   display: flex;
   flex-direction: column;
   line-height: 1.6;
@@ -145,4 +145,9 @@
   .val {
     font-size: 10px;
   }
+}
+
+.times {
+  font-weight: 500;
+  color: var(--muted);
 }

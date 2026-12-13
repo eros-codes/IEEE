@@ -26,6 +26,7 @@ import { FormFields } from './EditorFormFields';
 import { Speakers, Sponsors, Staff } from './EditorPeople';
 import { RemoveActions } from './EditorRemove';
 import { StatusActions } from './EditorStatus';
+import { SaveBar } from '../SaveBar';
 import { BasicsSection, ExtrasSection, TextSection } from './EditorSections';
 
 /** The editor's route: a new event, or one that exists (loaded first). */
@@ -247,8 +248,8 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
               <p className={a.small}>
                 {event ? (
                   <>
-                    وضعیت: {EVENT_STATUS_LABEL[event.status]} · آخرین ذخیره {formatDateTime(event.updatedAt)}
-                    {isDirty && <strong className={styles.unsaved}> · تغییرات ذخیره‌نشده</strong>}
+                    وضعیت: {EVENT_STATUS_LABEL[event.status]}، آخرین ذخیره {formatDateTime(event.updatedAt)}
+                    {isDirty && <strong className={styles.unsaved}>، تغییرات ذخیره‌نشده</strong>}
                   </>
                 ) : (
                   'اول به‌شکل پیش‌نویس ذخیره می‌شه؛ بعد از بررسی منتشرش کن.'
@@ -273,7 +274,14 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
                     </Button>
                   )}
                 </div>
-                <input ref={cover} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && void sendCover(e.target.files[0])} />
+                <input
+                  ref={cover}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  aria-label="تصویر رویداد"
+                  onChange={(e) => e.target.files?.[0] && void sendCover(e.target.files[0])}
+                />
               </div>
               <p className={a.small}>نسبت ۱۶ به ۹، حداقل ۱۲۰۰ پیکسل عرض. همین عکس توی پیش‌نمایش لینک (تلگرام، واتس‌اپ) هم دیده می‌شه:</p>
               <div className={styles.og} aria-hidden="true">
@@ -297,6 +305,7 @@ function Editor({ initial }: { initial: AdminEvent | null }) {
               </section>
             )}
           </aside>
+          {event && <SaveBar show={isDirty} label="ذخیرهٔ تغییرات" busy={busy} onSave={() => void save()} />}
         </div>
       </div>
     </>

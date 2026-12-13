@@ -19,7 +19,7 @@ npm run test:ui          # تست‌های مرورگر (SETUP.md، بخش ۸)
 npm run lint             # ESLint، بدون warning
 npm run format           # Prettier
 npm run typecheck
-npm run api:contract     # بعد از تغییر DTO/route: قرارداد API و تایپ‌های فرانت رو دوباره بساز
+npm run api:contract     # بعد از تغییر DTO/route/پاسخ: قرارداد API و تایپ‌های فرانت (درخواست و پاسخ) رو دوباره بساز
 ```
 
 قبل از commit راهنمای **[CONTRIBUTING.md](CONTRIBUTING.md)** رو ببین؛ CI (`.github/workflows/ci.yml`) همهٔ این‌ها رو برای هر pull request اجرا می‌کنه. تغییرات نسخه‌ها: **[CHANGELOG.md](CHANGELOG.md)**. نگه‌داری روی سرور (لاگ، سلامت، پشتیبان، مانیتورینگ): **[OPERATIONS.md](OPERATIONS.md)**.
@@ -56,9 +56,9 @@ npm run security:secrets -w backend   # سکرت لورفته در کل تاری
 
 ## دیتابیس
 
-- آخرین نسخهٔ کامل اسکیما: `database/ieee-site-v14.sql`. v15 همون v14 به‌اضافهٔ `backend/prisma/migrations/6_security_hardening` است: چند ستون برای تشخیص توکن دزدیده‌شده و سقف پیامک. این فایل برای مرجع و import توی ERD Studio است؛ دیتابیس واقعی رو با migrationها بساز.
+- آخرین نسخهٔ کامل اسکیما: `database/ieee-site-v14.sql`. v15 همون v14 به‌اضافهٔ `backend/prisma/migrations/06_security_hardening` است: چند ستون برای تشخیص توکن دزدیده‌شده و سقف پیامک. این فایل برای مرجع و import توی ERD Studio است؛ دیتابیس واقعی رو با migrationها بساز.
 - `database/security/`: اسکریپت نقش‌های محدود دیتابیس (`db-hardening.sql`) و تنظیمات امن خود PostgreSQL.
-- migrationها توی `backend/prisma/migrations` هستن و `npm run db:migrate` همه‌شون رو به ترتیب اجرا می‌کنه. آخرینش `7_fk_indexes` است: ایندکس برای همهٔ ۶۶ ستون کلید خارجی که ایندکس نداشتن (فقط ایندکس اضافه می‌کنه، داده عوض نمی‌شه).
+- migrationها توی `backend/prisma/migrations` هستن و `npm run db:migrate` همه‌شون رو به ترتیب اجرا می‌کنه. آخرینش `12_gallery_videos` است: ویدیو (MP4 یا لینک آپارات) کنار عکس‌های آلبوم. اسم پوشه‌ها دو رقمیه؛ همیشه با `npm run db:migrate` اجراشون کن (توضیح در `backend/README.md`).
 - `npm run db:drift -w backend`: چک می‌کنه `schema.prisma` دقیقاً همون چیزیه که migrationها می‌سازن (CI هم اجراش می‌کنه).
 - پشتیبان و بازیابی: `ops/backup.sh` و `ops/restore.sh` (OPERATIONS.md، بخش ۳). **`PII_KEY` رو جدا از پشتیبان نگه دارید.**
 

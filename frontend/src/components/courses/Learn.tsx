@@ -155,7 +155,7 @@ export function Learn({ slug }: { slug: string }) {
             {data.sections.map((s, si) => (
               <div key={s.id}>
                 <span className={styles.secTitle}>
-                  بخش {faDigits(si + 1)} · {s.titleFa}
+                  بخش {faDigits(si + 1)}: {s.titleFa}
                 </span>
                 <ul>
                   {s.lessons.map((l) => {
@@ -198,7 +198,7 @@ function ExamCard({ data }: { data: LearnData }) {
             <Link href={`/certificates/${certificate.code}`}>گواهی {certificate.code}</Link>
             {certificate.pdfUrl && (
               <>
-                {' · '}
+                {'، '}
                 <a href={certificate.pdfUrl} target="_blank" rel="noopener noreferrer">
                   دانلود PDF
                 </a>
@@ -249,7 +249,7 @@ function ExamCard({ data }: { data: LearnData }) {
           {open
             ? 'یه آزمون نیمه‌کاره داری'
             : exam.attemptsLeft > 0
-              ? `${faDigits(exam.attemptsLeft)} فرصت باقی‌مونده · قبولی: ${faDigits(exam.passingScore)}٪`
+              ? `${faDigits(exam.attemptsLeft)} فرصت باقی‌مونده، قبولی: ${faDigits(exam.passingScore)}٪`
               : 'فرصت‌های آزمون تموم شده؛ با شاخه تماس بگیر.'}
         </span>
         {(open || exam.canStart) && (

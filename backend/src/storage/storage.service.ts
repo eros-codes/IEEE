@@ -14,7 +14,7 @@ export interface StoredFile {
 
 /**
  * Allowed upload kinds. `image` is resized right away (see ImagesService); `gallery` is stored raw under tmp/ and
- * resized by the image queue; pdf/audio are stored as they are.
+ * resized by the image queue; pdf/audio/clip are stored as they are.
  */
 export const UPLOAD_KINDS = {
   avatar: { folder: 'avatars', maxBytes: 2 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
@@ -22,6 +22,7 @@ export const UPLOAD_KINDS = {
   gallery: { folder: 'tmp/gallery', maxBytes: 25 * 1024 * 1024, mimes: ['image/jpeg', 'image/png', 'image/webp'] },
   pdf: { folder: 'pdf', maxBytes: 80 * 1024 * 1024, mimes: ['application/pdf'] },
   audio: { folder: 'audio', maxBytes: 300 * 1024 * 1024, mimes: ['audio/mpeg', 'audio/mp4'] },
+  clip: { folder: 'clips', maxBytes: 300 * 1024 * 1024, mimes: ['video/mp4'] }, // public gallery videos, served as they are
   // uploads by ordinary users
   form: { folder: 'forms', maxBytes: 10 * 1024 * 1024, mimes: ['application/pdf', 'image/jpeg', 'image/png'] }, // file fields of registration forms
   submission: { folder: 'submissions', maxBytes: 20 * 1024 * 1024, mimes: ['application/pdf'] }, // posters / abstracts

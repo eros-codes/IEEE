@@ -5,14 +5,21 @@ import { useToast } from '@/contexts/ToastContext';
 import type { Photo } from '@/lib/content-types';
 import { faDigits } from '@/lib/fa';
 import { copyText } from '@/lib/hooks';
+import { clockOf } from '@/lib/publications';
 import { Icon } from '@/components/ui/Icon';
 import styles from './PhotoGrid.module.css';
 
 /**
- * The album: photos in columns, each opening a full-screen viewer (arrows, swipe, Esc).
- * The address keeps ?photo=<id> so one photo can be shared.
+ * The album: photos and videos in columns, each opening a full-screen viewer (arrows, swipe, Esc).
+ * The address keeps ?photo=<id> so one item can be shared. A video plays in the viewer: our MP4 in <video>,
+ * a video on Aparat in Aparat's own player.
  */
 const noSubscribe = () => () => {};
+
+const APARAT = (hash: string) => `https://www.aparat.com/video/video/embed/videohash/${encodeURIComponent(hash)}/vt/frame`;
+const isVideo = (p: Photo) => p.mediaType !== 'photo';
+/** the player handles its own keys and drags (seek, volume): they don't move to the next item */
+const inPlayer = (t: EventTarget | null) => t instanceof Element && !!t.closest('video, iframe');
 
 export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string }) {
   const toast = useToast();
@@ -69,8 +76,10 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
     if (open === null) return;
     for (const by of [1, -1]) {
       const n = photos[(open + by + photos.length) % photos.length];
+      const src = n.urlMedium ?? n.urlOriginal;
+      if (!src) continue;
       const img = new Image();
-      img.src = n.urlMedium ?? n.urlOriginal;
+      img.src = src;
     }
   }, [open, photos]);
 
@@ -85,51 +94,60 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
         if ((e as Error).name === 'AbortError') return;
       }
     }
-    if (await copyText(url)) toast.ok('لینک این عکس کپی شد');
+    if (await copyText(url)) toast.ok(isVideo(p) ? 'لینک این ویدیو کپی شد' : 'لینک این عکس کپی شد');
   };
 
   return (
     <>
       <ul className={styles.grid}>
-        {photos.map((ph, i) => (
-          <li key={ph.id}>
-            <button
-              type="button"
-              className={styles.thumb}
-              onClick={(e) => {
-                opener.current = e.currentTarget;
-                show(i);
-              }}
-              aria-label={`نمایش عکس ${faDigits(i + 1)}${ph.captionFa ? `: ${ph.captionFa}` : ''}`}
-              style={ph.width && ph.height ? { aspectRatio: `${ph.width} / ${ph.height}` } : undefined}
-            >
-              <img
-                src={ph.urlThumb ?? ph.urlMedium ?? ph.urlOriginal}
-                alt={ph.captionFa ?? ''}
-                loading={i < 6 ? 'eager' : 'lazy'}
-                decoding="async"
-                width={ph.width ?? undefined}
-                height={ph.height ?? undefined}
-              />
-            </button>
-          </li>
-        ))}
+        {photos.map((ph, i) => {
+          const video = isVideo(ph);
+          const thumb = ph.urlThumb ?? ph.urlMedium ?? ph.urlOriginal;
+          const time = clockOf(ph.durationSeconds);
+          return (
+            <li key={ph.id}>
+              <button
+                type="button"
+                className={`${styles.thumb} ${video ? styles.video : ''}`}
+                onClick={(e) => {
+                  opener.current = e.currentTarget;
+                  show(i);
+                }}
+                aria-label={`${video ? 'پخش ویدیو' : 'نمایش عکس'} ${faDigits(i + 1)}${ph.captionFa ? `: ${ph.captionFa}` : ''}`}
+                style={ph.width && ph.height ? { aspectRatio: `${ph.width} / ${ph.height}` } : video ? { aspectRatio: '16 / 9' } : undefined}
+              >
+                {thumb ? (
+                  <img src={thumb} alt={ph.captionFa ?? ''} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" width={ph.width ?? undefined} height={ph.height ?? undefined} />
+                ) : (
+                  <span className={styles.noPoster} aria-hidden="true" />
+                )}
+                {video && (
+                  <span className={styles.badge} aria-hidden="true">
+                    <Icon name="play" size={14} />
+                    {time && <span className="ltr">{time}</span>}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       <dialog
         ref={dialog}
         className={styles.viewer}
-        aria-label={p ? `عکس ${faDigits((open ?? 0) + 1)} از ${faDigits(photos.length)}` : 'نمایش عکس'}
+        aria-label={p ? `${isVideo(p) ? 'ویدیو' : 'عکس'} ${faDigits((open ?? 0) + 1)} از ${faDigits(photos.length)}` : 'نمایش عکس'}
         onCancel={(e) => {
           e.preventDefault();
           show(null);
         }}
         onKeyDown={(e) => {
+          if (inPlayer(e.target)) return;
           // RTL: the next photo is to the left
           if (e.key === 'ArrowLeft') step(1);
           else if (e.key === 'ArrowRight') step(-1);
         }}
-        onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
+        onTouchStart={(e) => (touch.current = inPlayer(e.target) ? null : e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touch.current === null) return;
           const dx = e.changedTouches[0].clientX - touch.current;
@@ -144,26 +162,42 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
             </button>
             {photos.length > 1 && (
               <>
-                <button type="button" className={`${styles.nav} ${styles.prev}`} onClick={() => step(-1)} aria-label="عکس قبلی">
+                <button type="button" className={`${styles.nav} ${styles.prev}`} onClick={() => step(-1)} aria-label="قبلی">
                   <Icon name="arrowBack" size={22} />
                 </button>
-                <button type="button" className={`${styles.nav} ${styles.next}`} onClick={() => step(1)} aria-label="عکس بعدی">
+                <button type="button" className={`${styles.nav} ${styles.next}`} onClick={() => step(1)} aria-label="بعدی">
                   <Icon name="arrowNext" size={22} />
                 </button>
               </>
             )}
             <figure className={styles.figure}>
-              <img key={p.id} src={p.urlMedium ?? p.urlOriginal} alt={p.captionFa ?? ''} />
+              {p.mediaType === 'video' && p.videoUrl ? (
+                // key: moving to another item stops this one
+                <video key={p.id} className={styles.player} src={p.videoUrl} poster={p.urlMedium ?? undefined} controls playsInline preload="metadata" />
+              ) : p.mediaType === 'aparat' && p.aparatHash ? (
+                <span key={p.id} className={styles.frame}>
+                  <iframe src={APARAT(p.aparatHash)} title={p.captionFa ?? 'ویدیو در آپارات'} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
+                </span>
+              ) : (
+                <img key={p.id} src={p.urlMedium ?? p.urlOriginal ?? undefined} alt={p.captionFa ?? ''} />
+              )}
               <figcaption>
                 <span aria-live="polite">
-                  {p.captionFa && `${p.captionFa} · `}
+                  {p.captionFa && `${p.captionFa} — `}
                   {faDigits((open ?? 0) + 1)} از {faDigits(photos.length)}
                 </span>
                 <span className={styles.actions}>
-                  <a href={p.urlOriginal} download target="_blank" rel="noopener noreferrer">
-                    <Icon name="download" size={16} />
-                    دانلود
-                  </a>
+                  {p.mediaType === 'aparat' && p.aparatHash ? (
+                    <a href={`https://www.aparat.com/v/${encodeURIComponent(p.aparatHash)}`} target="_blank" rel="noopener noreferrer">
+                      <Icon name="link" size={16} />
+                      در آپارات
+                    </a>
+                  ) : (
+                    <a href={(p.mediaType === 'video' ? p.videoUrl : p.urlOriginal) ?? undefined} download target="_blank" rel="noopener noreferrer">
+                      <Icon name="download" size={16} />
+                      دانلود
+                    </a>
+                  )}
                   <button type="button" onClick={share}>
                     <Icon name="share" size={16} />
                     اشتراک

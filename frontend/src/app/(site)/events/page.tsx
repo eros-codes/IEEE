@@ -100,7 +100,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         {q && (
           <p className={styles.found} aria-live="polite">
             {data.total ? `${faDigits(data.total)} رویداد برای «${q}»` : `رویدادی برای «${q}» پیدا نشد`}
-            {' · '}
+            {'، '}
             <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
           </p>
         )}

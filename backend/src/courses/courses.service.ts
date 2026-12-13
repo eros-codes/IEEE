@@ -1,17 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { pageArgs, paged } from '../common/dto/common.dto';
+import { pageArgs, paged, PageQuery } from '../common/dto/common.dto';
 import { badRequest, forbidden, notFound } from '../common/errors';
 import { sanitizeBody } from '../common/utils/html';
-import { isOwnFileUrl } from '../storage/storage.service';
 import { uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { StorageService } from '../storage/storage.service';
+import { isOwnFileUrl, StorageService } from '../storage/storage.service';
 import { CourseAccess } from './course-access';
 import { AdminCoursesQuery, AttachmentDto, CourseDto, CoursesQuery, CurriculumDto, InstructorsDto, ReviewDto } from './courses.dto';
 import { VodService } from './vod.service';
+export const EDITORS = ['courses.manage', 'courses.manage_own'] as const;
 
 const CARD = {
   id: true,
@@ -32,22 +32,24 @@ const CARD = {
   courseInstructors: { orderBy: { sortOrder: 'asc' }, select: { speaker: { select: { id: true, fullNameFa: true, fullNameEn: true, photoUrl: true, headlineFa: true } } } },
 } satisfies Prisma.CourseSelect;
 
-/** Lessons & total minutes per course, counting only lessons whose video is ready. */
-async function stats(prisma: PrismaService, ids: bigint[]) {
-  if (!ids.length) return new Map<bigint, { lessons: number; seconds: number; students: number }>();
+/** Lessons & total minutes per course, counting only lessons whose video is ready. Every id gets an answer (zeros if none). */
+type CourseStats = { lessons: number; seconds: number; students: number };
+async function stats(prisma: PrismaService, ids: bigint[]): Promise<(id: bigint) => CourseStats> {
+  if (!ids.length) return () => ({ lessons: 0, seconds: 0, students: 0 });
   const rows = await prisma.$queryRaw<{ course_id: bigint; lessons: bigint; seconds: bigint | null }[]>`
     SELECT s.course_id, COUNT(l.id) AS lessons, SUM(l.duration_seconds) AS seconds
     FROM course_sections s JOIN course_lessons l ON l.section_id = s.id
     WHERE s.course_id = ANY(${ids}) AND l.video_status = 'ready' GROUP BY s.course_id`;
   const students = await prisma.enrollment.groupBy({ by: ['courseId'], where: { courseId: { in: ids }, status: 'active' }, _count: { _all: true } });
-  return new Map(
-    ids.map((id) => {
-      const r = rows.find((x) => x.course_id === id);
-      return [id, { lessons: Number(r?.lessons ?? 0), seconds: Number(r?.seconds ?? 0), students: students.find((s) => s.courseId === id)?._count._all ?? 0 }];
-    }),
-  );
+  return (id) => {
+    const r = rows.find((x) => x.course_id === id);
+    return { lessons: Number(r?.lessons ?? 0), seconds: Number(r?.seconds ?? 0), students: students.find((x) => x.courseId === id)?._count._all ?? 0 };
+  };
 }
-const shapeCard = <T extends { courseInstructors: { speaker: unknown }[] }>({ courseInstructors, ...c }: T) => ({ ...c, instructors: courseInstructors.map((i) => i.speaker) });
+const shapeCard = <T extends { courseInstructors: { speaker: unknown }[] }>({ courseInstructors, ...c }: T) => ({
+  ...c,
+  instructors: courseInstructors.map((i): T['courseInstructors'][number]['speaker'] => i.speaker),
+});
 
 @Injectable()
 export class CoursesService {
@@ -79,7 +81,7 @@ export class CoursesService {
       rows.map((r) => r.id),
     );
     return paged(
-      rows.map((r) => ({ ...shapeCard(r), ...st.get(r.id) })),
+      rows.map((r) => ({ ...shapeCard(r), ...st(r.id) })),
       total,
       q,
     );
@@ -125,7 +127,7 @@ export class CoursesService {
     const { courseSections, ...rest } = shapeCard(c);
     return {
       ...rest,
-      ...st.get(c.id),
+      ...st(c.id),
       sections: courseSections.map((s) => ({
         ...s,
         lessons: s.courseLessons.filter((l) => l.videoStatus === 'ready').map(({ videoStatus, ...l }) => l),
@@ -164,7 +166,7 @@ export class CoursesService {
     ]);
     return {
       ...paged(
-        rows.map((r) => ({ ...shapeCard(r), ...st.get(r.id), revenue: (revenue.find((x) => x.courseId === r.id)?._sum.amount ?? 0n).toString() })),
+        rows.map((r) => ({ ...shapeCard(r), ...st(r.id), revenue: (revenue.find((x) => x.courseId === r.id)?._sum.amount ?? 0n).toString() })),
         total,
         q,
       ),
@@ -387,5 +389,72 @@ export class CoursesService {
     await this.prisma.course.update({ where: { id }, data: { status: archived ? 'archived' : 'published' } });
     await this.audit.log({ actorId: u.id, action: archived ? 'course.archive' : 'course.unarchive', entityType: 'courses', entityId: id });
     return { ok: true };
+  }
+}
+
+@Injectable()
+export class AdminCoursesService {
+  constructor(
+    private access: CourseAccess,
+    private prisma: PrismaService,
+  ) {}
+
+  /**
+   * Students with progress, best exam score and last activity (courses.view_students for instructors), plus the
+   * course's funnel: enrolled → started → half way → all videos → passed the exam.
+   */
+  async students(u: AuthUser, id: bigint, q: PageQuery) {
+    await this.access.assertViewStudents(u, id);
+    const active = { courseId: id, status: 'active' };
+    const where = { ...active, ...(q.q ? { user: { OR: [{ firstNameFa: { contains: q.q } }, { lastNameFa: { contains: q.q } }] } } : {}) };
+    const total = await this.prisma.courseLesson.count({ where: { section: { courseId: id }, videoStatus: 'ready' } });
+    const pct = (done: number) => (total ? Math.min(100, Math.floor((done * 100) / total)) : 0);
+    const [rows, count, everyone, passed] = await Promise.all([
+      this.prisma.enrollment.findMany({
+        where,
+        orderBy: { enrolledAt: 'desc' },
+        ...pageArgs(q),
+        select: {
+          id: true,
+          enrolledAt: true,
+          videosCompletedAt: true,
+          completedAt: true,
+          amount: true,
+          // instructors see names, not contact details
+          user: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true, ...(this.access.isAdmin(u) ? { phone: true, email: true } : {}) } },
+          _count: { select: { lessonProgresses: { where: { completedAt: { not: null } } }, examAttempts: { where: { submittedAt: { not: null } } } } },
+          examAttempts: { where: { submittedAt: { not: null } }, orderBy: { scorePercent: 'desc' }, take: 1, select: { scorePercent: true, passed: true } },
+          lessonProgresses: { orderBy: { updatedAt: 'desc' }, take: 1, select: { updatedAt: true } },
+        },
+      }),
+      this.prisma.enrollment.count({ where }),
+      this.prisma.enrollment.findMany({
+        where: active,
+        select: { videosCompletedAt: true, _count: { select: { lessonProgresses: true } }, lessonProgresses: { where: { completedAt: { not: null } }, select: { id: true } } },
+      }),
+      this.prisma.examAttempt.findMany({ where: { passed: true, enrollment: active }, distinct: ['enrollmentId'], select: { enrollmentId: true } }),
+    ]);
+    const funnel = {
+      enrolled: everyone.length,
+      started: everyone.filter((e) => e._count.lessonProgresses > 0).length,
+      half: everyone.filter((e) => pct(e.lessonProgresses.length) >= 50).length,
+      videosDone: everyone.filter((e) => e.videosCompletedAt).length,
+      passed: passed.length,
+    };
+    return {
+      ...paged(
+        rows.map(({ _count, examAttempts, lessonProgresses, ...r }) => ({
+          ...r,
+          progressPercent: pct(_count.lessonProgresses),
+          attempts: _count.examAttempts,
+          bestScore: examAttempts[0]?.scorePercent ?? null,
+          passed: examAttempts[0]?.passed ?? null,
+          lastActivityAt: lessonProgresses[0]?.updatedAt ?? null,
+        })),
+        count,
+        q,
+      ),
+      funnel,
+    };
   }
 }

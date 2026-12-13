@@ -289,9 +289,16 @@ function AvatarRow({ user, onChange }: { user: Me; onChange: (url: string | null
             حذف عکس
           </Button>
         )}
-        <span className={styles.muted}>JPG، PNG یا WebP · حداکثر ۲ مگابایت</span>
+        <span className={styles.muted}>JPG، PNG یا WebP، حداکثر ۲ مگابایت</span>
       </div>
-      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        hidden
+        aria-label="عکس پروفایل"
+        onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
+      />
     </div>
   );
 }

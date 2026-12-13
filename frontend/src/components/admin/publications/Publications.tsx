@@ -190,7 +190,7 @@ const episodes = (pubId: string): CrudConfig => ({
         <span className={a.person}>
           <Cover src={(r.coverUrl as string | null) ?? null} className={c.thumb} label="" />
           <span className={c.stack}>
-            <strong>{r.isSpecial ? `ویژه · قسمت ${faDigits(r.episodeNumber as number)}` : `قسمت ${faDigits(r.episodeNumber as number)}`}</strong>
+            <strong>{r.isSpecial ? `ویژه، قسمت ${faDigits(r.episodeNumber as number)}` : `قسمت ${faDigits(r.episodeNumber as number)}`}</strong>
             <small className={c.clip}>{r.titleFa as string}</small>
           </span>
         </span>

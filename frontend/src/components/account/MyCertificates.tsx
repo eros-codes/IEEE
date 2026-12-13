@@ -12,7 +12,7 @@ import { PageHead } from './AccountShell';
 import styles from './MyCertificates.module.css';
 import { useApi } from '@/lib/query';
 
-interface MyCertificate {
+export interface MyCertificate {
   id: string;
   code: string;
   certType: 'attendance' | 'completion' | 'legacy';
@@ -72,7 +72,7 @@ export function MyCertificates() {
                 <h2 className={styles.title}>{c.titleFa ?? c.titleEn}</h2>
                 <p className={styles.meta}>
                   {dateLong(c.issuedAt)}
-                  {c.scorePercent !== null && ` · نمره ${faDigits(c.scorePercent)}٪`}
+                  {c.scorePercent !== null && `، نمره ${faDigits(c.scorePercent)}٪`}
                 </p>
                 <p className={`mono ltr ${styles.code}`}>{c.code}</p>
               </div>

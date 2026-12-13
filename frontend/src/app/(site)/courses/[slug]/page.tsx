@@ -58,7 +58,7 @@ export default async function CoursePage({ params }: Params) {
               <span>
                 <Icon name="book" size={16} />
                 {faDigits(c.lessons)} درس
-                {c.seconds > 0 && ` · ${videoTime(c.seconds)} ویدیو`}
+                {c.seconds > 0 && `، ${videoTime(c.seconds)} ویدیو`}
               </span>
             )}
             {c.level && <span className={styles.level}>{LEVEL_LABEL[c.level]}</span>}
@@ -88,7 +88,7 @@ export default async function CoursePage({ params }: Params) {
               <h2 id="curriculum">سرفصل‌ها</h2>
               {c.sections.length > 0 && (
                 <span className={styles.muted}>
-                  {faDigits(c.sections.length)} بخش · {faDigits(c.lessons)} درس
+                  {faDigits(c.sections.length)} بخش، {faDigits(c.lessons)} درس
                 </span>
               )}
             </div>

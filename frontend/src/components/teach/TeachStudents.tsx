@@ -21,7 +21,7 @@ import t from './teach.module.css';
 import styles from './TeachStudents.module.css';
 import { useApi } from '@/lib/query';
 
-interface Page {
+export interface Page {
   items: StudentRow[];
   total: number;
   page: number;
@@ -154,7 +154,7 @@ function ExamCell({ r }: { r: StudentRow }) {
   if (!r.attempts) return <Pill tone="muted">{r.progressPercent >= 100 ? 'هنوز شرکت نکرده' : '—'}</Pill>;
   return (
     <Pill tone={r.passed ? 'ok' : 'danger'}>
-      {r.passed ? 'قبول' : 'رد'} · {faDigits(r.bestScore ?? 0)}٪{r.attempts > 1 ? ` (${faDigits(r.attempts)} بار)` : ''}
+      {r.passed ? 'قبول' : 'رد'}، {faDigits(r.bestScore ?? 0)}٪{r.attempts > 1 ? ` (${faDigits(r.attempts)} بار)` : ''}
     </Pill>
   );
 }

@@ -21,7 +21,7 @@ import styles from '../Content.module.css';
 import { useSetQuery, useSearchBox } from '@/lib/hooks';
 import { useApi } from '@/lib/query';
 
-interface Page {
+export interface Page {
   items: AdminPostRow[];
   total: number;
   page: number;
@@ -180,7 +180,7 @@ export function PostsList() {
                         <td className={a.nowrap}>
                           <Pill tone={tone}>
                             {label}
-                            {tone === 'brand' && p.publishedAt ? ` · ${dateShort(p.publishedAt)}` : ''}
+                            {tone === 'brand' && p.publishedAt ? `، ${dateShort(p.publishedAt)}` : ''}
                           </Pill>
                         </td>
                         <td className={a.nowrap}>{p.publishedAt && postLive(p) ? dateShort(p.publishedAt) : '—'}</td>

@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { listAlbums } from '@/lib/content';
-import { faDigits, monthYear } from '@/lib/fa';
+import { monthYear } from '@/lib/fa';
 import { PageIntro } from '@/components/site/PageIntro';
 import { Pagination } from '@/components/site/Pagination';
 import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
+import { mediaCount } from '@/lib/gallery';
 import styles from './gallery.module.css';
 
 const PAGE_SIZE = 12;
@@ -42,7 +43,7 @@ export default async function GalleryPage({ searchParams }: { searchParams: Prom
                     <Cover src={a.coverUrl} label="" className={styles.cover} eager={i < 3} />
                     <span className={styles.count}>
                       <Icon name="image" size={14} />
-                      {faDigits(a.photoCount)} عکس
+                      {mediaCount(a)}
                     </span>
                   </span>
                   <span className={styles.body}>

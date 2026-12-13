@@ -125,3 +125,10 @@
     padding: 48px 0 64px;
   }
 }
+
+.intro {
+  margin: -8px 0 24px;
+  max-width: 70ch;
+  color: var(--muted);
+  line-height: 1.9;
+}

@@ -73,3 +73,17 @@ export async function login(app: INestApplication, phone: string, profile?: { fi
   agent.set('X-CSRF-Token', csrf!);
   return agent;
 }
+
+/** Minimal MP4: ftyp + moov/mvhd saying `seconds` long (enough for the duration reader and the stream endpoint). */
+export function mp4(seconds: number) {
+  const box = (type: string, body: Buffer) => {
+    const h = Buffer.alloc(8);
+    h.writeUInt32BE(8 + body.length);
+    h.write(type, 4, 'ascii');
+    return Buffer.concat([h, body]);
+  };
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(1000, 12); // timescale
+  mvhd.writeUInt32BE(seconds * 1000, 16); // duration
+  return Buffer.concat([box('ftyp', Buffer.from('isom\0\0\0\0isomiso2mp41')), box('moov', box('mvhd', mvhd)), box('mdat', Buffer.alloc(4096, 7))]);
+}

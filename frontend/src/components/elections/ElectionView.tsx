@@ -358,7 +358,7 @@ function CandidateList({ list, picked, onToggle, full }: { list: Candidate[]; pi
               </span>
               <span className={styles.cText}>
                 <strong>{c.fullNameFa}</strong>
-                {(c.major || c.entryYear) && <span className={styles.cMeta}>{[c.major, c.entryYear && `ورودی ${faDigits(c.entryYear)}`].filter(Boolean).join(' · ')}</span>}
+                {(c.major || c.entryYear) && <span className={styles.cMeta}>{[c.major, c.entryYear && `ورودی ${faDigits(c.entryYear)}`].filter(Boolean).join('، ')}</span>}
                 {c.statementFa && <span className={styles.statement}>{c.statementFa}</span>}
               </span>
               {onToggle && (

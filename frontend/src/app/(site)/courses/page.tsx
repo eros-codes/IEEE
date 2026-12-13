@@ -104,7 +104,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
         {q && (
           <p className={events.found} aria-live="polite">
-            {data.total ? `${faDigits(data.total)} دوره برای «${q}»` : `دوره‌ای برای «${q}» پیدا نشد`} · <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
+            {data.total ? `${faDigits(data.total)} دوره برای «${q}»` : `دوره‌ای برای «${q}» پیدا نشد`}، <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
           </p>
         )}
 

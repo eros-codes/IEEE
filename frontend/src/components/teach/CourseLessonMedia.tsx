@@ -150,6 +150,7 @@ export function LessonMedia({ lesson, editable, onChange, onPreview }: { lesson:
                   type="file"
                   accept="video/mp4,video/quicktime,.mp4,.mov,.m4v"
                   hidden
+                  aria-label="ویدیوی درس"
                   onChange={(e) => e.target.files?.[0] && void sendVideo(e.target.files[0])}
                 />
               </>
@@ -174,7 +175,14 @@ export function LessonMedia({ lesson, editable, onChange, onPreview }: { lesson:
               <Icon name="file" size={14} />
               افزودن پیوست
             </Button>
-            <input ref={file} type="file" accept=".pdf,.zip,application/pdf,application/zip" hidden onChange={(e) => e.target.files?.[0] && void sendFile(e.target.files[0])} />
+            <input
+              ref={file}
+              type="file"
+              accept=".pdf,.zip,application/pdf,application/zip"
+              hidden
+              aria-label="فایل پیوست درس"
+              onChange={(e) => e.target.files?.[0] && void sendFile(e.target.files[0])}
+            />
           </>
         )}
       </div>

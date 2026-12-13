@@ -12,7 +12,7 @@ import { ProtectedFiles } from '../storage/protected-files';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AnswerDto, RegisterDto } from './events.dto';
-import { regState } from './events.service';
+import { optionsOf, regState } from './events.service';
 import { occupied } from './seats';
 import { isOver } from './series';
 
@@ -150,7 +150,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         if (f.fieldType === 'checkbox' && raw !== undefined) out.push({ fieldId: f.id, value: 'false' });
         continue;
       }
-      const opts: string[] = f.options ? JSON.parse(f.options) : [];
+      const opts = optionsOf(f.options) ?? [];
       let value: string;
       switch (f.fieldType) {
         case 'text':

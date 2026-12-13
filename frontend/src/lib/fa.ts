@@ -132,7 +132,7 @@ export function describeAgent(ua: string | null): string {
             : /Linux/.test(ua)
               ? 'Linux'
               : '';
-  return os ? `${browser} · ${os}` : browser;
+  return os ? `${browser}، ${os}` : browser;
 }
 
 /* ------------------------------------------------------------------ money & dates for content pages */
@@ -171,7 +171,7 @@ const sameDay = (a: string, b: string) => F_DMY.format(new Date(a)) === F_DMY.fo
 
 /** "۲۸ آذر ۱۴۰۵ · ۹:۰۰" for one day, "۲ تا ۴ آذر ۱۴۰۵" for several, "۲۸ آبان تا ۳ آذر ۱۴۰۵" across months. */
 export function dateRange(startIso: string, endIso: string, withTime = true): string {
-  if (sameDay(startIso, endIso)) return withTime ? `${dateLong(startIso)} · ${time(startIso)}` : dateLong(startIso);
+  if (sameDay(startIso, endIso)) return withTime ? `${dateLong(startIso)}، ${time(startIso)}` : dateLong(startIso);
   const sameMonth = F_M.format(new Date(startIso)) === F_M.format(new Date(endIso)) && yearOf(startIso) === yearOf(endIso);
   if (sameMonth) return `${dayNum(startIso)} تا ${dayNum(endIso)} ${monthName(endIso)} ${yearOf(endIso)}`;
   return `${dateShort(startIso)} تا ${dateLong(endIso)}`;

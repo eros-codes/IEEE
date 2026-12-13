@@ -85,7 +85,7 @@ export function StatusActions({ event, dirty, save, onChange }: { event: AdminEv
       </Modal>
       {event.status === 'published' && (
         <p className={a.small}>
-          <Link href={`/admin/events/${event.id}/registrations`}>ثبت‌نام‌ها</Link> · <Link href={`/admin/events/${event.id}/attendance`}>حضور و غیاب</Link>
+          <Link href={`/admin/events/${event.id}/registrations`}>ثبت‌نام‌ها</Link>، <Link href={`/admin/events/${event.id}/attendance`}>حضور و غیاب</Link>
         </p>
       )}
     </>

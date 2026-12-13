@@ -157,7 +157,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
           <Pill tone={STATUS_TONE[r.status]}>{REG_STATUS_LABEL[r.status]}</Pill>
           {r.payment?.status === 'paid' && (
             <Pill tone="muted" dot={false}>
-              پرداخت‌شده · {toman(r.amount)}
+              پرداخت‌شده، {toman(r.amount)}
             </Pill>
           )}
           {r.discountCode && (

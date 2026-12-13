@@ -479,7 +479,14 @@ function FileQuestion({ f, value, error, onChange }: { f: FormFieldRow; value: s
             انتخاب فایل
           </Button>
         )}
-        <input ref={input} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" hidden onChange={(x) => void pick(x.target.files?.[0])} />
+        <input
+          ref={input}
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+          hidden
+          aria-label="انتخاب فایل"
+          onChange={(x) => void pick(x.target.files?.[0])}
+        />
       </div>
     </FieldSet>
   );

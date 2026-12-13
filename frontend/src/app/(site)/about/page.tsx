@@ -64,29 +64,20 @@ export default async function AboutPage() {
           )}
         </section>
 
-        {team.council.length > 0 && (
-          <section className={styles.sec} id="council" aria-labelledby="council-t">
+        {team.map((g) => (
+          <section key={g.id} className={styles.sec} id={g.slug} aria-labelledby={`${g.slug}-t`}>
             <div className={styles.head}>
-              <h2 id="council-t">شورای مرکزی</h2>
-              <Link href="/elections" className={styles.more}>
-                انتخابات <Icon name="arrowNext" size={16} />
-              </Link>
+              <h2 id={`${g.slug}-t`}>{g.nameFa}</h2>
+              {g.linkLabelFa && g.linkUrl && (
+                <SectionLink href={g.linkUrl}>
+                  {g.linkLabelFa} <Icon name="arrowNext" size={16} />
+                </SectionLink>
+              )}
             </div>
-            <TeamGrid list={team.council} />
+            {g.introFa && <p className={styles.intro}>{g.introFa}</p>}
+            <TeamGrid list={g.members} compact={g.compact} />
           </section>
-        )}
-
-        {team.secretary.length > 0 && (
-          <section className={styles.sec} id="secretaries" aria-labelledby="sec-t">
-            <div className={styles.head}>
-              <h2 id="sec-t">دبیرها</h2>
-              <Link href="/contact" className={styles.more}>
-                دبیر شو <Icon name="arrowNext" size={16} />
-              </Link>
-            </div>
-            <TeamGrid list={team.secretary} cols={6} />
-          </section>
-        )}
+        ))}
 
         <section className={styles.contact} id="contact">
           <div className={styles.contactForm}>
@@ -96,5 +87,18 @@ export default async function AboutPage() {
         </section>
       </div>
     </>
+  );
+}
+
+/** A page of this site through the router; any other address in a new tab. */
+function SectionLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return href.startsWith('/') ? (
+    <Link href={href} className={styles.more}>
+      {children}
+    </Link>
+  ) : (
+    <a href={href} className={styles.more} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
   );
 }

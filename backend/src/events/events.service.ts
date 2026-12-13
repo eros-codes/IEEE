@@ -8,6 +8,7 @@ import { uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { albumCards, FIRST_PICTURE, READY } from '../content/gallery.service';
 import { LIST_SELECT, shape, visiblePost } from '../content/posts.service';
 import { EventAccess } from './event-access.service';
 import { AdminEventsQuery, EventDto, EventSpeakersDto, EventSponsorsDto, EventStaffDto, FormFieldsDto, PublicEventsQuery, SetStatusDto } from './events.dto';
@@ -46,6 +47,9 @@ const LIST = {
 type Row = Prisma.EventGetPayload<{ select: typeof LIST }>;
 
 /** What the public site may show: published or cancelled, and not archived. */
+/** A select/multiselect field's choices: stored as a JSON array of strings (written only by updateFormFields). */
+export const optionsOf = (stored: string | null): string[] | null => (stored ? (JSON.parse(stored) as string[]) : null);
+
 export const PUBLIC = { status: { in: ['published', 'cancelled'] }, archivedAt: null } satisfies Prisma.EventWhereInput;
 
 /** What an event has gathered: any of it means the event can't be deleted, only archived. */
@@ -192,7 +196,7 @@ export class EventsService {
       sessions: eventSessions.map((s) => ({ ...s, onlineLink: confirmed ? s.onlineLink : null })),
       speakers: eventSpeakers.map((s) => ({ ...s.speaker, role: s.role, sessionId: s.sessionId })),
       sponsors: eventSponsors.map((s) => ({ ...s.sponsor, tier: s.tier })),
-      formFields: eventFormFields.map((f) => ({ ...f, options: f.options ? (JSON.parse(f.options) as string[]) : null })),
+      formFields: eventFormFields.map((f) => ({ ...f, options: optionsOf(f.options) })),
       registration: regState(e, taken),
       myRegistration: mine && mine.status !== 'cancelled' ? mine : null,
       posts,
@@ -202,7 +206,6 @@ export class EventsService {
 
   /** What was published about an event afterwards: news posts that name it, and its photo albums. */
   private async reports(eventId: bigint) {
-    const READY = { status: 'ready' };
     const [posts, albums] = await Promise.all([
       this.prisma.post.findMany({
         where: { AND: [visiblePost(), { relatedEventId: eventId }] },
@@ -221,15 +224,11 @@ export class EventsService {
           titleEn: true,
           coverUrl: true,
           takenAt: true,
-          _count: { select: { galleryPhotos: { where: READY } } },
-          galleryPhotos: { where: READY, orderBy: { sortOrder: 'asc' }, take: 1, select: { urlThumb: true } },
+          galleryPhotos: FIRST_PICTURE,
         },
       }),
     ]);
-    return {
-      posts: posts.map(shape),
-      albums: albums.map(({ _count, galleryPhotos, ...a }) => ({ ...a, coverUrl: a.coverUrl ?? galleryPhotos[0]?.urlThumb ?? null, photoCount: _count.galleryPhotos })),
-    };
+    return { posts: posts.map(shape), albums: await albumCards(this.prisma, albums) };
   }
 
   // ───────── admin ─────────
@@ -273,7 +272,7 @@ export class EventsService {
     ]);
     return {
       ...e,
-      eventFormFields: e.eventFormFields.map((f) => ({ ...f, options: f.options ? JSON.parse(f.options) : null })),
+      eventFormFields: e.eventFormFields.map((f) => ({ ...f, options: optionsOf(f.options) })),
       registration: regState(e, taken),
       registrations: Object.fromEntries(counts.map((c) => [c.status, c._count._all])) as Record<string, number>,
       history,

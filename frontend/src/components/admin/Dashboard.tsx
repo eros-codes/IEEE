@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { AUDIT_ICON, AUDIT_LABEL, has } from '@/lib/admin';
+import { AUDIT_ICON, AUDIT_LABEL, collapseRuns, has } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
 import { JALALI_MONTHS, dateShort, faDigits, jalaliMonthOf, lastJalaliMonths, timeAgo, tomanShort } from '@/lib/fa';
 import { Avatar } from '../layout/Avatar';
@@ -25,7 +25,7 @@ interface Person {
   lastNameFa: string;
   avatarUrl: string | null;
 }
-interface Data {
+export interface Data {
   members: {
     approved: number;
     approvedRecent: number;
@@ -125,7 +125,7 @@ function Body({ d, reload }: { d: Data; reload: () => Promise<void> }) {
       label: 'درآمد این ماه (تومان)',
       icon: 'card',
       value: tomanShort(all.toString()),
-      note: all ? `دوره‌ها ${pct(co)}٪ · رویدادها ${pct(ev)}٪` : 'هنوز پرداختی ثبت نشده',
+      note: all ? `دوره‌ها ${pct(co)}٪، رویدادها ${pct(ev)}٪` : 'هنوز پرداختی ثبت نشده',
       tone: all ? undefined : 'muted',
     });
   }
@@ -250,7 +250,7 @@ function Queue({ queue, pending, reload }: { queue: NonNullable<Data['members']>
             const name = `${m.user.firstNameFa} ${m.user.lastNameFa}`;
             const line = [m.user.userEducation?.major?.nameFa, m.user.userEducation?.universityName, m.user.userResidence?.city.nameFa, timeAgo(m.createdAt)]
               .filter(Boolean)
-              .join(' · ');
+              .join('، ');
             return (
               <li key={m.id}>
                 <Link href={`/admin/members?id=${m.id}`} className={a.person}>
@@ -329,7 +329,7 @@ function Upcoming({ list }: { list: NonNullable<Data['upcoming']> }) {
                     <td className={a.num}>
                       {faDigits(e.registered)}
                       {e.capacity ? `/${faDigits(e.capacity)}` : ''}
-                      {e.teams !== null ? ` · ${faDigits(e.teams)} تیم` : ''}
+                      {e.teams !== null ? `، ${faDigits(e.teams)} تیم` : ''}
                     </td>
                     <td>
                       <Pill tone={tone}>{label}</Pill>
@@ -356,12 +356,13 @@ function Recent({ list }: { list: NonNullable<Data['recent']> }) {
         <p className={a.small}>هنوز فعالیتی ثبت نشده.</p>
       ) : (
         <ul className={styles.recent}>
-          {list.map((r) => (
+          {collapseRuns(list).map((r) => (
             <li key={r.id}>
               <Icon name={AUDIT_ICON(r.action)} size={17} />
               <span>
                 <strong>
                   {r.actor ? `${r.actor.firstNameFa} ${r.actor.lastNameFa}` : 'سیستم'} {AUDIT_LABEL[r.action] ?? 'تغییری ثبت کرد'}
+                  {r.times > 1 && <span className={styles.times}> ({faDigits(r.times)} بار)</span>}
                 </strong>
                 <small>{timeAgo(r.createdAt)}</small>
               </span>

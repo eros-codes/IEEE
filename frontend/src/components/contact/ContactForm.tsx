@@ -105,7 +105,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
           <p>
             {sent && (
               <>
-                شمارهٔ پیگیری: <span className="mono ltr">MSG-{faDigits(sent)}</span> ·{' '}
+                شمارهٔ پیگیری: <span className="mono ltr">MSG-{faDigits(sent)}</span>،{' '}
               </>
             )}
             {partner ? 'دبیر مالی شاخه تا چند روز کاری باهات تماس می‌گیره.' : email.trim() ? 'جواب رو به ایمیلت می‌فرستیم.' : 'برای جواب باهات تماس می‌گیریم.'}

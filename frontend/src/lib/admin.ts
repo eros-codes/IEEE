@@ -229,3 +229,18 @@ export const AUDIT_ICON = (action: string): IconName =>
                               action.startsWith('speaker')
                             ? 'layers'
                             : 'newspaper';
+
+/**
+ * The same thing done several times in a row (one person adding nine photos) as one row with a count: the activity
+ * feed shows what happened, not each click. Rows are newest first; a run keeps its newest row.
+ */
+export function collapseRuns<T extends { action: string; actor: { firstNameFa: string; lastNameFa: string } | null }>(rows: T[]): (T & { times: number })[] {
+  const who = (r: T) => (r.actor ? `${r.actor.firstNameFa} ${r.actor.lastNameFa}` : '');
+  const out: (T & { times: number })[] = [];
+  for (const r of rows) {
+    const last = out.at(-1);
+    if (last && last.action === r.action && who(last) === who(r)) last.times++;
+    else out.push({ ...r, times: 1 });
+  }
+  return out;
+}

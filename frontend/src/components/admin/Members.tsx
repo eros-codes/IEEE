@@ -50,14 +50,14 @@ interface Row {
   user: Applicant;
   reviewedBy2: { firstNameFa: string; lastNameFa: string } | null;
 }
-interface Page {
+export interface Page {
   items: Row[];
   total: number;
   page: number;
   pages: number;
   counts: Partial<Record<MembershipStatus, number>>;
 }
-type UserDetail = Profile & { membership: unknown };
+export type UserDetail = Profile & { membership: unknown };
 
 const STATUSES: MembershipStatus[] = ['pending', 'approved', 'rejected'];
 const name = (u: { firstNameFa: string; lastNameFa: string }) => `${u.firstNameFa} ${u.lastNameFa}`;
@@ -241,7 +241,7 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
         <Avatar user={row.user} size={52} />
         <span>
           <strong style={{ fontSize: 17 }}>{name(row.user)}</strong>
-          <small>{[e?.major?.nameFa, e?.specialization?.nameFa].filter(Boolean).join(' · ') || '—'}</small>
+          <small>{[e?.major?.nameFa, e?.specialization?.nameFa].filter(Boolean).join('، ') || '—'}</small>
         </span>
       </div>
       {!p && !pFailed ? (
@@ -292,12 +292,12 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
           )}
           <div>
             <dt>رشته و گرایش</dt>
-            <dd>{[e?.major?.nameFa, e?.specialization?.nameFa].filter(Boolean).join(' · ') || '—'}</dd>
+            <dd>{[e?.major?.nameFa, e?.specialization?.nameFa].filter(Boolean).join('، ') || '—'}</dd>
           </div>
           {(e?.degreeLevel || e?.entryYear) && (
             <div>
               <dt>مقطع</dt>
-              <dd>{[e.degreeLevel && DEGREE_LABEL[e.degreeLevel], e.entryYear && `ورودی ${faDigits(e.entryYear)}`].filter(Boolean).join(' · ')}</dd>
+              <dd>{[e.degreeLevel && DEGREE_LABEL[e.degreeLevel], e.entryYear && `ورودی ${faDigits(e.entryYear)}`].filter(Boolean).join('، ')}</dd>
             </div>
           )}
           {e?.studentId && (
@@ -317,7 +317,7 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
           {r && (r.residency || r.dormitory || r.dormitoryOther) && (
             <div>
               <dt>سکونت</dt>
-              <dd>{[r.residency && RESIDENCY_LABEL[r.residency], r.dormitory?.nameFa ?? r.dormitoryOther].filter(Boolean).join(' · ')}</dd>
+              <dd>{[r.residency && RESIDENCY_LABEL[r.residency], r.dormitory?.nameFa ?? r.dormitoryOther].filter(Boolean).join('، ')}</dd>
             </div>
           )}
           {r?.poBox && (

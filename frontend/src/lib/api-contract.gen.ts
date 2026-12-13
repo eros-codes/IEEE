@@ -1060,6 +1060,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/gallery/albums/{id}/videos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminGalleryController_addVideo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/gallery/photos/{id}": {
         parameters: {
             query?: never;
@@ -2082,6 +2098,54 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/admin/team-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AdminSiteController_teamGroups"];
+        put?: never;
+        post: operations["AdminSiteController_addTeamGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/team-groups/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AdminSiteController_orderTeamGroups"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/team-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["AdminSiteController_delTeamGroup"];
+        options?: never;
+        head?: never;
+        patch: operations["AdminSiteController_editTeamGroup"];
         trace?: never;
     };
     "/api/admin/team/order": {
@@ -4470,6 +4534,11 @@ export interface components {
         PhotoDto: {
             captionEn?: string | null;
             captionFa?: string | null;
+            /**
+             * Format: uri
+             * @description a video's poster (POST /admin/uploads/image); null removes it
+             */
+            posterUrl?: string | null;
         };
         PostDto: {
             bodyEn?: string | null;
@@ -4740,6 +4809,35 @@ export interface components {
             /** @description create: team name */
             name?: string;
         };
+        TeamGroupDto: {
+            /** @description smaller cards, more per row */
+            compact?: boolean;
+            introEn?: string | null;
+            /** @description one line under the heading */
+            introFa?: string | null;
+            linkLabelEn?: string | null;
+            /**
+             * @description a link beside the heading: its text…
+             * @example انتخابات
+             */
+            linkLabelFa?: string | null;
+            /**
+             * @description …and where it goes (both or neither)
+             * @example /elections
+             */
+            linkUrl?: string | null;
+            nameEn?: string | null;
+            /** @example شورای مرکزی */
+            nameFa: string;
+            /** @description its members appear in the home page's team section */
+            onHome?: boolean;
+            /**
+             * @description its anchor on /about (#council)
+             * @example council
+             */
+            slug: string;
+            sortOrder?: number;
+        };
         TeamMemberDto: {
             bioEn?: string | null;
             bioFa?: string | null;
@@ -4751,6 +4849,8 @@ export interface components {
             fullNameFa: string;
             /** Format: uri */
             githubUrl?: string | null;
+            /** @description the team section (GET /admin/team-groups) */
+            groupId: string;
             /** Format: uri */
             linkedinUrl?: string | null;
             /** Format: uri */
@@ -4759,11 +4859,6 @@ export interface components {
             /** @example رئیس */
             positionFa: string;
             sortOrder?: number;
-            /**
-             * @description council = شورا, secretary = دبیرخانه
-             * @enum {string}
-             */
-            teamGroup: "council" | "secretary";
             /** @description link to an account (optional) */
             userId?: string | null;
         };
@@ -4820,6 +4915,27 @@ export interface components {
             code: string;
             /** @example 09121234567 */
             phone: string;
+        };
+        VideoDto: {
+            /**
+             * @description its page, its embed link or just its id (or videoUrl)
+             * @example https://www.aparat.com/v/abc12
+             */
+            aparatUrl?: string | null;
+            captionEn?: string | null;
+            captionFa?: string | null;
+            /** @description from POST /admin/uploads/clip */
+            durationSeconds?: number | null;
+            /**
+             * Format: uri
+             * @description from POST /admin/uploads/image
+             */
+            posterUrl?: string | null;
+            /**
+             * Format: uri
+             * @description from POST /admin/uploads/clip (or aparatUrl)
+             */
+            videoUrl?: string | null;
         };
         VoteDto: {
             candidateIds: string[];
@@ -6623,6 +6739,29 @@ export interface operations {
                 "multipart/form-data": {
                     files?: string[];
                 };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminGalleryController_addVideo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VideoDto"];
             };
         };
         responses: {
@@ -8472,6 +8611,107 @@ export interface operations {
             };
         };
     };
+    AdminSiteController_teamGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSiteController_addTeamGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSiteController_orderTeamGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSiteController_delTeamGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminSiteController_editTeamGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminSiteController_orderTeam: {
         parameters: {
             query?: never;
@@ -8540,7 +8780,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "image" | "pdf" | "audio" | "attachment";
+                kind: "image" | "pdf" | "audio" | "attachment" | "clip";
             };
             cookie?: never;
         };

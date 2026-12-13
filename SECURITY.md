@@ -25,7 +25,7 @@
   - سه حالت اجرا: عادی، با Redis، و با نقش محدود دیتابیس (`TEST_DB_HARDEN=1`).
 - **`npm audit`:** ۰ آسیب‌پذیری (قبلاً ۲۲ تا بود، یکی بحرانی).
 - **تاریخچهٔ گیت:** همهٔ کامیت‌ها اسکن شدن. کلید واقعی‌ای لو نرفته. فقط یک رمز نمونهٔ دیتابیس تست توی `backend/README.md` بود (پایین ببینید).
-- **migration جدید:** `6_security_hardening`. قبل از بالا آوردن نسخهٔ جدید `npm run db:migrate -w backend` بزنید.
+- **migration جدید:** `06_security_hardening` (تا v19 اسمش `6_security_hardening` بود). قبل از بالا آوردن نسخهٔ جدید `npm run db:migrate -w backend` بزنید.
 
 ### مشکلاتی که پیدا و رفع شدن
 

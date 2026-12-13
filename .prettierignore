@@ -11,3 +11,4 @@ package-lock.json
 *.md
 backend/openapi.json
 frontend/src/lib/api-contract.gen.ts
+frontend/src/lib/api-responses.gen.ts

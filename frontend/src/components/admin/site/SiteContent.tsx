@@ -5,22 +5,28 @@ import { dateShort, faDigits, formatDateTime, formatJalali } from '@/lib/fa';
 import { Cover } from '../../ui/Cover';
 import { Pill, type Tone } from '../../ui/Pill';
 import { AdminHead } from '../AdminShell';
-import { Crud, type CrudConfig, type Draft } from '../crud/Crud';
+import { useApi } from '@/lib/query';
+import { Loading } from '../../ui/Spinner';
+import { Failed } from '../Failed';
+import { Crud, type CrudConfig, type Draft, type Row } from '../crud/Crud';
 import styles from '../crud/Crud.module.css';
 import a from '../admin.module.css';
 
 type R = Record<string, unknown>;
 const str = (r: R, k: string) => (r[k] as string | null) ?? '';
 
-const TEAM: CrudConfig = {
+/** Members, split by section in the sections' order; the section list comes from the sections box below. */
+const teamConfig = (groups: Row[], onChanged: () => void): CrudConfig => ({
   list: '/admin/team',
   create: '/admin/team',
   item: (id) => `/admin/team/${id}`,
   reorder: '/admin/team/order',
   noun: 'عضو',
-  empty: 'هنوز کسی به صفحهٔ «اعضای شورا و دبیرخانه» اضافه نشده.',
-  groupBy: { key: 'teamGroup', labels: { council: 'شورای مرکزی', secretary: 'دبیرخانه' } },
-  defaults: { teamGroup: 'council' },
+  empty: 'هنوز کسی به صفحهٔ «درباره‌ی ما» اضافه نشده.',
+  groupBy: { key: 'groupId', labels: Object.fromEntries(groups.map((g) => [g.id, str(g, 'nameFa')])), order: groups.map((g) => g.id) },
+  defaults: { groupId: groups[0]?.id ?? null },
+  locked: groups.length ? null : 'اول یه بخش بساز',
+  onChanged,
   columns: [
     {
       label: 'نام',
@@ -37,20 +43,11 @@ const TEAM: CrudConfig = {
   ],
   fields: [
     { key: 'fullNameFa', label: 'نام و نام خانوادگی', type: 'text', required: true, max: 200 },
-    {
-      key: 'teamGroup',
-      label: 'بخش',
-      type: 'select',
-      required: true,
-      options: [
-        { value: 'council', label: 'شورای مرکزی' },
-        { value: 'secretary', label: 'دبیرخانه' },
-      ],
-    },
+    { key: 'groupId', label: 'بخش', type: 'select', required: true, options: groups.map((g) => ({ value: g.id, label: str(g, 'nameFa') })) },
     { key: 'positionFa', label: 'سمت', type: 'text', required: true, max: 150, hint: 'مثلاً «رئیس» یا «دبیر کمیتهٔ آموزش»' },
     { key: 'committeeFa', label: 'کمیته', type: 'text', max: 100 },
     { key: 'photoUrl', label: 'عکس', type: 'image', hint: 'مربعی بهتره؛ گرد نمایش داده می‌شه' },
-    { key: 'bioFa', label: 'معرفی کوتاه', type: 'textarea', max: 3000 },
+    { key: 'bioFa', label: 'معرفی کوتاه', type: 'textarea', max: 3000, hint: 'سه خط اولش روی کارت میاد؛ بقیه‌ش با «بیشتر»' },
     { key: 'email', label: 'ایمیل', type: 'email', hint: 'روی سایت نمایش داده نمی‌شه' },
     { key: 'linkedinUrl', label: 'لینکدین', type: 'url' },
     { key: 'githubUrl', label: 'گیت‌هاب', type: 'url' },
@@ -59,7 +56,63 @@ const TEAM: CrudConfig = {
     { key: 'committeeEn', label: 'Committee', type: 'text', en: true, max: 100 },
     { key: 'bioEn', label: 'Bio', type: 'textarea', en: true, max: 3000 },
   ],
-};
+});
+
+/** The sections of the team page (council, secretaries, a committee…): name, anchor, heading link, where they show. */
+const teamGroupsConfig = (onChanged: () => void): CrudConfig => ({
+  list: '/admin/team-groups',
+  create: '/admin/team-groups',
+  item: (id) => `/admin/team-groups/${id}`,
+  reorder: '/admin/team-groups/order',
+  noun: 'بخش',
+  empty: 'هنوز بخشی نیست.',
+  defaults: { onHome: false, compact: false },
+  onChanged,
+  canDelete: (r) => {
+    const n = (r._count as { teamMembers?: number } | undefined)?.teamMembers ?? 0;
+    return n ? `${faDigits(n)} عضو داره؛ اول اعضاش رو به بخش دیگه‌ای ببر یا حذف کن` : true;
+  },
+  check: (b) => (!b.linkLabelFa !== !b.linkUrl ? 'برای لینک کنار عنوان، هم متن و هم نشانی لازمه (یا هیچ‌کدوم)' : null),
+  columns: [
+    { label: 'بخش', render: (r) => <strong>{str(r, 'nameFa')}</strong> },
+    { label: 'نشانی', render: (r) => <span className="mono ltr">/about#{str(r, 'slug')}</span> },
+    { label: 'اعضا', render: (r) => faDigits((r._count as { teamMembers?: number } | undefined)?.teamMembers ?? 0) },
+    {
+      label: 'نمایش',
+      render: (r) => (
+        <>
+          {r.onHome ? <Pill tone="ok">صفحهٔ اول</Pill> : null} {r.compact ? <Pill tone="muted">کارت کوچک</Pill> : null}
+        </>
+      ),
+    },
+  ],
+  fields: [
+    { key: 'nameFa', label: 'عنوان', type: 'text', required: true, max: 100, hint: 'مثلاً «شورای مرکزی»، «کمیتهٔ فنی» یا «شورای ۱۴۰۳»' },
+    { key: 'slug', label: 'شناسه', type: 'text', required: true, max: 60, ltr: true, hint: 'حروف کوچک انگلیسی، عدد و خط تیره؛ لینک این بخش می‌شه /about#شناسه' },
+    { key: 'introFa', label: 'یک خط توضیح', type: 'textarea', max: 300, wide: true, hint: 'زیر عنوان میاد (اختیاری)' },
+    { key: 'linkLabelFa', label: 'متن لینک کنار عنوان', type: 'text', max: 60, hint: 'مثلاً «انتخابات» (اختیاری)' },
+    { key: 'linkUrl', label: 'نشانی لینک', type: 'text', max: 500, ltr: true, hint: 'صفحه‌ای از سایت (/elections) یا نشانی کامل با https' },
+    { key: 'onHome', label: 'اعضاش توی صفحهٔ اول هم بیان', type: 'switch' },
+    { key: 'compact', label: 'کارت‌های کوچک‌تر (شش‌تا در هر ردیف)', type: 'switch' },
+    { key: 'nameEn', label: 'Title', type: 'text', en: true, max: 100 },
+    { key: 'introEn', label: 'One line', type: 'textarea', en: true, max: 300 },
+    { key: 'linkLabelEn', label: 'Link text', type: 'text', en: true, max: 60 },
+  ],
+});
+
+/** Members and the sections they're in; each box refreshes the other (section names, member counts). */
+function TeamTab() {
+  const groups = useApi<Row[]>('/admin/team-groups');
+  const members = useApi<Row[]>('/admin/team');
+  if (groups.failed) return <Failed text={groups.failed} retry={groups.reload} />;
+  if (!groups.data) return <Loading />;
+  return (
+    <>
+      <Crud key={groups.data.map((g) => g.id + str(g, 'nameFa')).join()} config={teamConfig(groups.data, () => void groups.reload())} title={<h2>اعضا</h2>} />
+      <Crud config={teamGroupsConfig(() => void members.reload())} title={<h2>بخش‌ها</h2>} />
+    </>
+  );
+}
 
 const ACHIEVEMENTS: CrudConfig = {
   list: '/admin/achievements',
@@ -203,7 +256,7 @@ const BANNERS: CrudConfig = {
   ],
   fields: [
     { key: 'kind', label: 'نوع بنر', type: 'select', required: true, options: KINDS },
-    { key: 'tagFa', label: 'برچسب کوچک', type: 'text', max: 150, hint: 'مثلاً «فراخوان · همایش AI»' },
+    { key: 'tagFa', label: 'برچسب کوچک', type: 'text', max: 150, hint: 'مثلاً «فراخوان، همایش AI»' },
     { key: 'titleFa', label: 'عنوان', type: 'text', required: true, max: 300, wide: true },
     { key: 'bodyFa', label: 'متن', type: 'textarea', max: 500 },
     { key: 'buttonLabelFa', label: 'متن دکمه', type: 'text', max: 50 },
@@ -227,7 +280,7 @@ const BANNERS: CrudConfig = {
 };
 
 const TABS = [
-  { key: 'team', label: 'شورا و دبیرخانه', config: TEAM, note: 'صفحهٔ «درباره‌ی ما». ترتیب با فلش‌ها؛ هر بخش جدا.' },
+  { key: 'team', label: 'تیم', config: null, note: 'صفحهٔ «درباره‌ی ما»، بخش به بخش. ترتیب اعضا و بخش‌ها با فلش‌ها.' },
   { key: 'achievements', label: 'افتخارات', config: ACHIEVEMENTS, note: 'صفحهٔ «افتخارات»؛ موارد ویژه در صفحهٔ اول هم میان.' },
   { key: 'sponsors', label: 'حامیان', config: SPONSORS, note: 'حامی‌ای که توی رویدادی آمده حذف نمی‌شه؛ غیرفعالش کن تا از سایت برداشته بشه.' },
   { key: 'banners', label: 'بنر صفحهٔ اول', config: BANNERS, note: 'از بین بنرهای فعالی که زمانشون رسیده، اونی که اولویتش کمتره نمایش داده می‌شه.' },
@@ -251,7 +304,7 @@ export function SiteContent() {
           ))}
         </div>
         <p className={a.small}>{tab.note}</p>
-        <Crud key={tab.key} config={tab.config} title={<h2>{tab.label}</h2>} />
+        {tab.config ? <Crud key={tab.key} config={tab.config} title={<h2>{tab.label}</h2>} /> : <TeamTab />}
       </div>
     </>
   );

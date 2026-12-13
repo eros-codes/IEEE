@@ -22,7 +22,7 @@ import { QrScanner } from './QrScanner';
 import { useNow } from '@/lib/hooks';
 import { useApi } from '@/lib/query';
 
-interface CheckinResult {
+export interface CheckinResult {
   alreadyCheckedIn: boolean;
   attendee: { firstNameFa: string; lastNameFa: string; team: string | null };
   session: { id: string; titleFa: string | null; startsAt: string };
@@ -105,7 +105,7 @@ function Board({ event }: { event: AdminEvent }) {
             <Input type="search" aria-label="جستجوی شرکت‌کننده" placeholder="نام، موبایل یا تیم" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
           </div>
           <span className={a.grow} />
-          <span className={a.small}>برای ثبت یا حذف حضور روی هر خونه بزن · {rule}</span>
+          <span className={a.small}>برای ثبت یا حذف حضور روی هر خونه بزن، {rule}</span>
         </div>
         {sessions.length === 0 && (
           <div className={a.note} role="status">
@@ -218,7 +218,7 @@ function Board({ event }: { event: AdminEvent }) {
                   {faDigits(focus.present)} از {faDigits(data.confirmed)}
                 </strong>
                 <small>
-                  {focus.titleFa ?? SESSION_LABEL[focus.sessionType]} · {dateShort(focus.startsAt)} {time(focus.startsAt)}
+                  {focus.titleFa ?? SESSION_LABEL[focus.sessionType]}، {dateShort(focus.startsAt)} {time(focus.startsAt)}
                 </small>
               </span>
             </div>
@@ -323,7 +323,7 @@ function CheckinBox({
         {sessions.map((s, i) => (
           <option key={s.id} value={s.id}>
             جلسهٔ {faDigits(i + 1)} — {dateShort(s.startsAt)}
-            {s.titleFa ? ` · ${s.titleFa}` : ''}
+            {s.titleFa ? `، ${s.titleFa}` : ''}
           </option>
         ))}
       </Select>

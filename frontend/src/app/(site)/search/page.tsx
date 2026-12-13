@@ -58,14 +58,14 @@ function hits(r: SearchResult): Hit[] {
       href: itemHref(i.publication.slug, i.slug),
       title: i.titleFa,
       label: 'نشریه',
-      meta: `${i.publication.nameFa} · شمارهٔ ${faDigits(i.issueNumber)}`,
+      meta: `${i.publication.nameFa}، شمارهٔ ${faDigits(i.issueNumber)}`,
     })),
     ...r.episodes.map((e) => ({
       kind: 'episodes' as const,
       href: itemHref(e.publication.slug, e.slug),
       title: e.titleFa,
       label: 'پادکست',
-      meta: `${e.publication.nameFa} · قسمت ${faDigits(e.episodeNumber)}`,
+      meta: `${e.publication.nameFa}، قسمت ${faDigits(e.episodeNumber)}`,
     })),
     ...r.albums.map((a) => ({ kind: 'albums' as const, href: `/gallery/${encodeURIComponent(a.slug)}`, title: a.titleFa, label: 'آلبوم', meta: monthYear(a.takenAt) })),
   ];

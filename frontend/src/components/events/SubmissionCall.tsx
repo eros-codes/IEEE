@@ -15,7 +15,7 @@ import { Modal } from '@/components/ui/Modal';
 import styles from './SubmissionCall.module.css';
 import { useApi } from '@/lib/query';
 
-interface Submission {
+export interface Submission {
   id: string;
   title: string;
   authors: string | null;
@@ -129,8 +129,8 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
     try {
       const json = { title: title.trim(), authors: authors.trim() || null, abstract: abstract.trim(), fileUrl: fileUrl || null };
       const s = current
-        ? await api<Submission>(`/me/submissions/${current.id}`, { method: 'PATCH', json })
-        : await api<Submission>(`/events/${encodeURIComponent(slug)}/submissions`, { json });
+        ? await api<Omit<Submission, 'event'>>(`/me/submissions/${current.id}`, { method: 'PATCH', json })
+        : await api<Omit<Submission, 'event'>>(`/events/${encodeURIComponent(slug)}/submissions`, { json });
       onSaved({ ...s, event: { slug } });
       toast.ok(current ? 'تغییرات ذخیره شد' : 'اثرت فرستاده شد؛ نتیجهٔ داوری پیامک می‌شه');
       onClose();
@@ -185,7 +185,7 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
                 انتخاب PDF
               </Button>
             )}
-            <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => void upload(e.target.files?.[0])} />
+            <input ref={input} type="file" accept="application/pdf,.pdf" hidden aria-label="فایل اثر (PDF)" onChange={(e) => void upload(e.target.files?.[0])} />
           </div>
         </FieldSet>
         <FormError>{err}</FormError>

@@ -90,7 +90,7 @@ function Board({ event }: { event: AdminEvent }) {
             key: `t${t.id}`,
             teamId: t.id,
             name: t.name,
-            sub: `${faDigits(t.eventRegistrations.filter((r) => r.status === 'confirmed').length)} عضو قطعی · سرپرست ${t.leaderUser.firstNameFa} ${t.leaderUser.lastNameFa}`,
+            sub: `${faDigits(t.eventRegistrations.filter((r) => r.status === 'confirmed').length)} عضو قطعی، سرپرست ${t.leaderUser.firstNameFa} ${t.leaderUser.lastNameFa}`,
           }))
         : (people ?? []).map((p) => ({ key: `r${p.registrationId}`, registrationId: p.registrationId, name: `${p.user.firstNameFa} ${p.user.lastNameFa}`, sub: p.user.phone })),
     [event.isTeamBased, teams, people],

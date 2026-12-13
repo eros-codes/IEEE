@@ -24,7 +24,7 @@ import { ReviewButtons } from './Review';
 import { useAll, useApi } from '@/lib/query';
 import { useDebounced } from '@/lib/hooks';
 
-interface Stats {
+export interface Stats {
   students: number;
   refunded: number;
   completed: number;
@@ -358,7 +358,7 @@ function Instructors({ course, onSaved }: { course: AdminCourse; onSaved: (c: Ad
               <div className={styles.personTop}>
                 <span>
                   {r.name}
-                  {!r.userId && <small className={a.small}> · حساب کاربری نداره</small>}
+                  {!r.userId && <small className={a.small}>، حساب کاربری نداره</small>}
                 </span>
                 <button
                   type="button"
@@ -389,7 +389,7 @@ function Instructors({ course, onSaved }: { course: AdminCourse; onSaved: (c: Ad
         </ul>
       )}
       <p className={`${styles.sum} ${total > 100 ? styles.bad : ''}`}>
-        جمع سهم مدرس‌ها: {faDigits(total)}٪ · سهم شاخه: {faDigits(Math.max(0, 100 - total))}٪
+        جمع سهم مدرس‌ها: {faDigits(total)}٪، سهم شاخه: {faDigits(Math.max(0, 100 - total))}٪
       </p>
       <div className={styles.actions}>
         <Button variant="secondary" size="sm" onClick={() => (setQ(''), setOpen(true))}>

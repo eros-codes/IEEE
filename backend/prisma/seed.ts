@@ -1,6 +1,6 @@
 /**
  * Reference data + first super admin. Safe to run again (everything is upsert / skip-if-exists).
- * Roles, permissions and certificate settings come from migration 0_init itself.
+ * Roles, permissions and certificate settings come from migration 00_init itself.
  * Faculties, majors and dormitories below are a starting point — edit them in the admin panel.
  */
 import 'dotenv/config';

@@ -34,7 +34,7 @@ export default async function ElectionsPage() {
                   </span>
                   <h2>{e.titleFa}</h2>
                   <span className={styles.meta}>
-                    {faDigits(e.seats)} کرسی · رأی‌گیری {dateRange(e.votingStartsAt, e.votingEndsAt)}
+                    {faDigits(e.seats)} کرسی، رأی‌گیری {dateRange(e.votingStartsAt, e.votingEndsAt)}
                   </span>
                   <span className={styles.go}>
                     {e.phase === 'voting' ? 'رأی بده' : e.phase === 'candidacy' ? 'نامزدها و ثبت‌نام' : 'جزئیات'} <Icon name="arrowNext" size={16} />

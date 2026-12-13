@@ -15,7 +15,7 @@ import type {
   Publication,
   Settings,
   SponsorRow,
-  TeamMember,
+  TeamGroup,
   UsefulLink,
   Certificate,
   CourseDetail,
@@ -97,7 +97,7 @@ export async function homeData() {
     soft(getContent<Paged<PostCard>>('/posts?type=news&pageSize=4', { tags: ['posts'] }), emptyPage<PostCard>()),
     soft(getContent<Paged<PostCard>>('/posts?type=news&featured=true&pageSize=1', { tags: ['posts'] }), emptyPage<PostCard>()),
     soft(getContent<Publication[]>('/publications', { tags: ['publications', 'podcasts'] }), []),
-    soft(getContent<{ council: TeamMember[] }>('/team', { tags: ['team'] }), { council: [] }),
+    getTeam(),
     soft(getContent<SponsorRow[]>('/sponsors', { tags: ['sponsors'] }), []),
   ]);
   const magazine = publications.find((p) => p.pubType === 'magazine');
@@ -114,7 +114,7 @@ export async function homeData() {
     news: homeNews(news.items, pinned.items[0]),
     magazine: magazine && issue ? { pub: magazine, issue } : null,
     podcast: podcast && episode ? { pub: podcast, episode } : null,
-    team: team.council,
+    team: team.filter((g) => g.onHome).flatMap((g) => g.members),
     sponsors,
   };
 }
@@ -179,7 +179,7 @@ export function getPostCategories(type: 'news' | 'blog') {
 
 /* ------------------------------------------------------------------ about / team / achievements */
 
-export const getTeam = cache(() => soft(getContent<{ council: TeamMember[]; secretary: TeamMember[] }>('/team', { tags: ['team'] }), { council: [], secretary: [] }));
+export const getTeam = cache(() => soft(getContent<TeamGroup[]>('/team', { tags: ['team'] }), []));
 export const getAchievements = cache(() => soft(getContent<Achievement[]>('/achievements', { tags: ['achievements'] }), []));
 export const getSponsors = cache(() => soft(getContent<SponsorRow[]>('/sponsors', { tags: ['sponsors'] }), []));
 

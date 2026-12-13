@@ -315,6 +315,15 @@ async function main() {
       },
     ],
   });
+  // the two sections every database has from migration 11
+  const group = async (slug: string) => (await prisma.teamGroup.findUniqueOrThrow({ where: { slug }, select: { id: true } })).id;
+  const [council, secretary] = [await group('council'), await group('secretary')];
+  const bios: Record<string, string> = {
+    'علی رضایی':
+      'دانشجوی کارشناسی ارشد مهندسی برق، گرایش مخابرات. از سال اول عضو شاخه بوده و دو دوره مسئول برگزاری مسابقات رباتیک. پروژهٔ کارشناسی‌اش یه گیرندهٔ نرم‌افزاری رادیو بود و حالا روی آنتن‌های آرایه‌ای کار می‌کنه. اگه سؤالی دربارهٔ مسابقه‌ها یا همکاری با شاخه داری، بهش پیام بده.',
+    'مریم نوری': 'دانشجوی مهندسی کامپیوتر؛ کارگاه‌های پایتون و یادگیری ماشین شاخه رو راه انداخته.',
+    'حسین مرادی': 'زیرساخت و سایت شاخه با اونه. اگه چیزی کار نمی‌کنه، احتمالاً خبر داره.',
+  };
   await prisma.teamMember.createMany({
     data: [
       ['علی رضایی', 'رئیس شاخه'],
@@ -322,7 +331,7 @@ async function main() {
       ['امیر کاظمی', 'دبیر آموزش'],
       ['زهرا صادقی', 'دبیر رسانه و نشریه'],
       ['حسین مرادی', 'دبیر فنی'],
-    ].map(([fullNameFa, positionFa], i) => ({ fullNameFa, positionFa, teamGroup: 'council', sortOrder: i })),
+    ].map(([fullNameFa, positionFa], i) => ({ fullNameFa, positionFa, bioFa: bios[fullNameFa] ?? null, groupId: council, sortOrder: i })),
   });
   await prisma.teamMember.createMany({
     data: [
@@ -332,7 +341,7 @@ async function main() {
       ['سارا اکبری', 'دبیر رویدادها'],
       ['پارسا قاسمی', 'دبیر وب‌سایت'],
       ['نیلوفر کریمی', 'دبیر نشریه'],
-    ].map(([fullNameFa, positionFa], i) => ({ fullNameFa, positionFa, teamGroup: 'secretary', sortOrder: i })),
+    ].map(([fullNameFa, positionFa], i) => ({ fullNameFa, positionFa, groupId: secretary, sortOrder: i })),
   });
   await prisma.banner.create({
     data: {

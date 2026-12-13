@@ -6,6 +6,42 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- A UI and privacy review of every page (visitor, member, instructor, admin; phone and desktop; measured in the
+  browser: overflow, names and labels, target size, text contrast, console errors). Found and fixed:
+  - **«·» between facts beside Persian digits read as a zero** («بخش ۲ · ۱۰ درس» looked like «بخش ۲۰۱۰ درس»); Persian
+    text now uses «،» (page titles «—», labels «:»). English text keeps «·». The home page takes it from its locale.
+  - The signup page was 240px wider than a phone (a flex column that couldn't shrink).
+  - The latest issue's drawn cover on a magazine's archive page: its text took the grey of the card's date line
+    (1.25:1 on blue, nearly invisible); the date line has a class of its own now.
+  - Copper text on its own tints was 3.9–4.3:1; `--copper` is now #a04a0d (4.7:1 or more). The sponsor tiers'
+    silver was 4.4:1 (now `--muted`) and bronze under 3:1 in the dark theme (now has a dark value).
+  - Small targets (WCAG 2.5.8, 24px): breadcrumbs in the panel and on the site, the panel boxes' header links,
+    «نمایش» on a member's identity number, the banner's second link and the instructor's LinkedIn icon now have a
+    24px target without changing how they look.
+  - Every hidden file input has a name (they're opened by buttons; tests and assistive tech can address them).
+  - On a phone, the event and post editors' save button was below the whole form: unsaved changes now show a bar
+    at the bottom of the screen with the save button (only when the panel is one column wide). The post editor
+    turns one column by the panel's width, like the event editor.
+  - The panel's recent activity shows the same thing done several times in a row once, with a count.
+- Privacy: a participant's own submissions no longer say which staff account reviewed them (an explicit list of
+  fields instead of the whole row); an invite shows only the last four digits of the invited number
+  (`09*****1234`, was `0912***1234`).
+- Migrations ran out of order on a fresh database: Prisma applies migration folders by their names as text, so
+  `10_event_archive` ran before `2_content_rules` (harmless by luck; `11_` wouldn't have been). The folders are now
+  zero-padded (`00_init` … `11_team_groups`). `npm run db:migrate` (now `scripts/migrate.js`) renames the old names
+  in `_prisma_migrations` of an existing database first (same files, same checksums), so nothing is applied twice;
+  on a new or already-renamed database it changes nothing. Both test harnesses apply migrations in Prisma's order,
+  CI's schema check uses `db:migrate`, and a unit test fails if a folder name breaks the order again. Docker:
+  `node scripts/migrate.js --no-generate`. Never run a bare `prisma migrate deploy` on an existing database.
+- Banner links (`linkUrl`, `secondaryUrl`) accepted any text, e.g. `javascript:`; they now take only a page of the
+  site (`/events/x`) or an http(s) address, like the new section links (`OptLink`).
+- The public team list names the fields it sends instead of omitting the private ones, so a column added later
+  stays private by default (and the response type no longer claims `email` and `userId`, which were never sent).
+- Found by the typed responses: on the certificate check page a pre-site certificate may carry only an English
+  name or title (the page handled it; its type didn't). Admin form fields, earnings and balances per status, course
+  lesson/student counts, audit and security `details`, the dashboard's sections and the security summary's IPs now
+  have exact types in the API instead of `any`, `string`-keyed maps or "maybe missing". The dashboard queries each
+  section only for someone allowed to see it, in one block per section.
 - English landing: the console error "Encountered a script tag while rendering React component" on switching to
   English. The script that marks the page English before the first paint moved from the /en layout (React never runs
   a `<script>` it renders on the client) to the root layout's `<head>`, where it checks the path.
@@ -38,6 +74,33 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `backend/Dockerfile` referenced a workspace that no longer exists.
 
 ### Added
+- Videos in gallery albums (migration `12_gallery_videos`, schema v21), in the same ordered list as the photos. Two
+  kinds: a link to a video on **Aparat** (its page, its embed link or just its id; played in Aparat's own player —
+  no storage or traffic on our server, the way for long videos; YouTube is filtered in Iran), or an **MP4** uploaded
+  here (`POST /admin/uploads/clip`, ≤300MB, served as it is with ranges, so short clips). An optional poster shows on
+  the tile and can be the album's cover. The viewer plays a video in place; its keys and swipes stay with the
+  player. Album cards say what's inside («۱۲ عکس · ۲ ویدیو»). The API takes only its own uploads (of the right
+  kind) as a video or poster, and only aparat.com as a link; the database checks each kind has exactly its own
+  source.
+- Team sections of the admin's own choosing (migration `11_team_groups`, schema v20). The team page had exactly two
+  fixed sections (council, secretaries); a section is now a row the panel manages (site pages → «تیم» → «بخش‌ها»): a
+  committee, advisors, an earlier year's council. Each has a name (fa/en), its anchor on /about (`#council`), an
+  optional line of introduction, an optional link beside its heading, whether its members appear on the home page,
+  and smaller cards. Council and secretaries became two such sections with their anchors, links and look; every
+  member keeps its section and order. A section with members isn't deleted (409 `group_has_members`; the database
+  refuses too). A member moved to another section goes to its end.
+- Team cards show the start of the member's introduction (three lines); «بیشتر» opens all of it. Whether the text
+  runs longer is measured in the browser, so it works at every card width.
+- Typed API responses. `npm run api:contract` now also writes `frontend/src/lib/api-responses.gen.ts`: what each of
+  the 302 routes returns, read with the TypeScript compiler from the controllers' own return types and turned into
+  its JSON form (ids and dates as strings). `frontend/src/lib/api-contract.check.ts` holds each of the ~105 response
+  types the pages declare to its route, so a field the frontend reads that is renamed, removed, made nullable or
+  retyped on the API fails `npm run typecheck`, naming the route; `api:contract:check` in CI fails when the file is
+  stale. New code can use `Res<'GET /api/events/{slug}'>` directly. No hand-kept OpenAPI response DTOs: the types
+  come from the code that builds the response, so they can't drift from it.
+- Unit tests for the site (Vitest, `npm run test:unit -w frontend`; the root `npm run test:unit` and CI run both
+  workspaces): event phases, series, the next-session date, Persian and English dates and prices, what the English
+  home page shows, award lines, the home news order, the panel's event labels and the language script.
 - Removing events. **Delete** (panel → event → "بایگانی و حذف") for an event that has gathered nothing: no
   registrations, certificates, submissions, scores or attendance. Its sessions, form, speakers, sponsors, staff and
   own discount codes go with it; news posts and albums about it stay, unlinked; the audit log keeps who did it.
@@ -71,6 +134,19 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - ESLint (flat config) and Prettier for every workspace, CI (GitHub Actions), commit conventions, `CONTRIBUTING.md`.
 
 ### Changed
+- `GET /api/team` returns the sections in order, each with its `members` (`[{ slug, nameFa, …, members: […] }]`)
+  instead of `{ council, secretary }`; sections with nobody in them aren't listed. Members take `groupId` (from
+  `GET /api/admin/team-groups`) instead of `teamGroup`. The secretaries' anchor on /about is `#secretary`
+  (was `#secretaries`).
+- Controllers only route (permissions, parsing, the HTTP response); every query and rule is in a service. The 20
+  controllers that still used Prisma were moved: their DTOs to `*.dto.ts`, their queries and helpers to services
+  (new ones registered in their modules; Audit, Payments and Rbac got the methods in their existing services). The
+  lint rule that refuses `this.prisma` now covers `src/**/*.controller.ts`. Routes, DTOs and the API contract are
+  unchanged; all backend tests pass as before.
+- The Persian and English home pages are one page (`components/home/HomePage.tsx`) with a locale per language
+  (`components/home/locale.tsx`: words, formats, which field of an item is read, which items the English page lists).
+  The two route files only hold their metadata. A change to the home page is now made once; screenshots of both
+  pages before and after are pixel-identical apart from the running countdowns.
 - A cancelled event is no longer listed as upcoming or ongoing: it goes with the past events whatever its date, and
   its own page still says it was cancelled. Editing, archiving or deleting an event also refreshes the gallery
   pages, which link to it.

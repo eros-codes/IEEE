@@ -6,7 +6,7 @@ import { csvCell } from '../../src/events/registrations-admin.service';
 import { regState } from '../../src/events/events.service';
 import { isOver, seriesOpenFor } from '../../src/events/series';
 import { priceAfterDiscount } from '../../src/events/registrations.service';
-import { isValidIban } from '../../src/earnings/earnings.controller';
+import { isValidIban } from '../../src/earnings/earnings.service';
 import { frozen, phase, shuffle, stored, tieAtLastSeat, type Election } from '../../src/elections/election-rules';
 import { isValidNationalCode, isValidPostalCode, normalizeIranMobile, toLatinDigits } from '../../src/common/validators/iran';
 import { slugify, SLUG_RE } from '../../src/common/utils/slug';

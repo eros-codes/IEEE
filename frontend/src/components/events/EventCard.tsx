@@ -36,7 +36,7 @@ export function EventCard({ e, now }: { e: Ev; now: number }) {
       <div className={styles.body}>
         <span className={styles.type}>
           {typeLine(e)}
-          {e.plannedSessions ? ` · ${seriesLine(e)}` : ''}
+          {e.plannedSessions ? `، ${seriesLine(e)}` : ''}
         </span>
         <h3 className={styles.title}>{e.titleFa}</h3>
         <span className={styles.meta}>

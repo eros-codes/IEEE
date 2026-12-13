@@ -1,33 +1,38 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { AppController } from './app.controller';
-import { AppConfig } from './config/app-config';
-import { SecurityModule } from './security/security.module';
-import { ThrottleStore } from './security/throttle-store';
-import { ThrottleStoreModule } from './security/throttle-store.module';
 import { AdminModule } from './admin/admin.module';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
 import { AuditModule } from './audit/audit.module';
-import { CommonModule } from './common/common.module';
 import { AuthModule } from './auth/auth.module';
+import { CommonModule } from './common/common.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { AuthGuard } from './common/guards/auth.guard';
+import { AppConfig } from './config/app-config';
 import { AppConfigModule } from './config/config.module';
 import { ContentModule } from './content/content.module';
-import { JobsModule } from './jobs/jobs.module';
-import { EventsModule } from './events/events.module';
-import { PaymentsModule } from './payments/payments.module';
 import { CoursesModule } from './courses/courses.module';
 import { EarningsModule } from './earnings/earnings.module';
 import { ElectionsModule } from './elections/elections.module';
+import { EventsModule } from './events/events.module';
 import { FrontendModule } from './frontend/frontend.module';
 import { InvitesController } from './invites/invites.controller';
+import { InvitesService } from './invites/invites.service';
+import { JobsModule } from './jobs/jobs.module';
 import { MembershipsController } from './memberships/memberships.controller';
+import { MembershipsService } from './memberships/memberships.service';
 import { NotifyModule } from './notify/notify.module';
+import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RbacModule } from './rbac/rbac.module';
 import { AdminReferenceController, ReferenceController } from './reference/reference.controller';
+import { AdminReferenceService, ReferenceService } from './reference/reference.service';
+import { SecurityModule } from './security/security.module';
+import { ThrottleStore } from './security/throttle-store';
+import { ThrottleStoreModule } from './security/throttle-store.module';
 import { SettingsController } from './settings/settings.controller';
+import { SettingsService } from './settings/settings.service';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 
@@ -65,6 +70,12 @@ import { UsersModule } from './users/users.module';
   ],
   controllers: [AppController, InvitesController, ReferenceController, AdminReferenceController, MembershipsController, SettingsController],
   providers: [
+    InvitesService,
+    AdminReferenceService,
+    ReferenceService,
+    MembershipsService,
+    SettingsService,
+    AppService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

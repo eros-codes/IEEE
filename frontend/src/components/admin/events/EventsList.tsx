@@ -21,7 +21,7 @@ import styles from './Events.module.css';
 import { useSetQuery, useSearchBox } from '@/lib/hooks';
 import { useApi } from '@/lib/query';
 
-interface Page {
+export interface Page {
   items: AdminEventRow[];
   total: number;
   page: number;
@@ -142,8 +142,8 @@ export function EventsList() {
                         </td>
                         <td className={a.nowrap}>
                           {TYPE_LABEL[e.eventType]}
-                          {e.isTeamBased ? ' · تیمی' : ''}
-                          {e.isOnline ? ' · آنلاین' : ''}
+                          {e.isTeamBased ? '، تیمی' : ''}
+                          {e.isOnline ? '، آنلاین' : ''}
                         </td>
                         <td className={a.nowrap}>{dateRange(e.startsAt, e.endsAt, false)}</td>
                         <td className={a.num}>
@@ -186,7 +186,7 @@ export function EventsList() {
               </table>
             </div>
             <div className={a.foot}>
-              <span>{faDigits(data.total)} رویداد · قیمت‌ها به تومان</span>
+              <span>{faDigits(data.total)} رویداد، قیمت‌ها به تومان</span>
               <Pagination page={data.page} pages={data.pages} href={href} />
             </div>
           </>

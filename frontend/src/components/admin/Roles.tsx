@@ -16,7 +16,7 @@ import a from './admin.module.css';
 import styles from './Roles.module.css';
 import { useAdopt, useAll, useApi } from '@/lib/query';
 
-interface Perm {
+export interface Perm {
   id: string;
   permKey: string;
   groupKey: string;

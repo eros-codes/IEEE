@@ -53,8 +53,8 @@ export interface CrudConfig {
   empty: string;
   /** extra request fields (e.g. publicationId) */
   extra?: Record<string, unknown>;
-  /** rows split into groups (team: council / secretary) */
-  groupBy?: { key: string; labels: Record<string, string> };
+  /** rows split into groups (team members by section); `order` = the groups' order when it isn't the labels' own */
+  groupBy?: { key: string; labels: Record<string, string>; order?: string[] };
   /** check the body before sending; return a message to stop */
   check?: (body: Record<string, unknown>) => string | null;
   canDelete?: (r: Row) => string | true;
@@ -177,7 +177,7 @@ export function Crud({ config, title, actions }: { config: CrudConfig; title?: R
   const groups: [string | null, Row[]][] = !rows
     ? []
     : config.groupBy
-      ? Object.keys(config.groupBy.labels).map((g) => [g, rows.filter((r) => r[config.groupBy!.key] === g)])
+      ? (config.groupBy.order ?? Object.keys(config.groupBy.labels)).map((g) => [g, rows.filter((r) => r[config.groupBy!.key] === g)])
       : [[null, rows]];
 
   return (

@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getAlbum } from '@/lib/content';
 import { eventHref } from '@/lib/events';
-import { faDigits, monthYear } from '@/lib/fa';
+import { monthYear } from '@/lib/fa';
 import { PhotoGrid } from '@/components/gallery/PhotoGrid';
 import { Breadcrumb } from '@/components/site/PageIntro';
 import { Icon } from '@/components/ui/Icon';
+import { countItems, mediaCount } from '@/lib/gallery';
 import styles from './album.module.css';
 
 export const revalidate = 600;
@@ -21,8 +22,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!a) return { title: 'آلبوم پیدا نشد' };
   const href = `/gallery/${encodeURIComponent(a.slug)}`;
   return {
-    title: `${a.titleFa} · گالری`,
-    description: `${faDigits(a.photos.length)} عکس از ${a.titleFa}`,
+    title: `${a.titleFa} — گالری`,
+    description: `${mediaCount(countItems(a.photos))} از ${a.titleFa}`,
     alternates: { canonical: href },
     openGraph: { type: 'website', url: href, title: a.titleFa, images: a.coverUrl ? [{ url: a.coverUrl }] : undefined },
   };
@@ -40,7 +41,7 @@ export default async function AlbumPage({ params }: Params) {
           <p className={styles.meta}>
             <span>
               <Icon name="image" size={15} />
-              {faDigits(a.photos.length)} عکس
+              {mediaCount(countItems(a.photos))}
             </span>
             {a.takenAt && (
               <span>
@@ -56,7 +57,7 @@ export default async function AlbumPage({ params }: Params) {
           </Link>
         )}
       </div>
-      {a.photos.length ? <PhotoGrid photos={a.photos} title={a.titleFa} /> : <p className={styles.empty}>عکس‌های این آلبوم به‌زودی اضافه می‌شن.</p>}
+      {a.photos.length ? <PhotoGrid photos={a.photos} title={a.titleFa} /> : <p className={styles.empty}>عکس‌ها و ویدیوهای این آلبوم به‌زودی اضافه می‌شن.</p>}
       <Link href="/gallery" className={styles.back}>
         همهٔ آلبوم‌ها
       </Link>

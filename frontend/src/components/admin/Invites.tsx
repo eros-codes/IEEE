@@ -31,7 +31,7 @@ interface Invite {
   invitedBy2: { firstNameFa: string; lastNameFa: string } | null;
   acceptedUser: { firstNameFa: string; lastNameFa: string } | null;
 }
-interface Page {
+export interface Page {
   items: Invite[];
   total: number;
   page: number;

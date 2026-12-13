@@ -1,9 +1,8 @@
-import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { AppService } from './app.service';
 import { Public } from './common/decorators/auth.decorators';
-import { JobsService } from './jobs/jobs.service';
-import { PrismaService } from './prisma/prisma.service';
 
 /**
  * Health checks for the orchestrator / load balancer / uptime monitor:
@@ -18,10 +17,7 @@ import { PrismaService } from './prisma/prisma.service';
 @Public()
 @SkipThrottle()
 export class AppController {
-  constructor(
-    private prisma: PrismaService,
-    private jobs: JobsService,
-  ) {}
+  constructor(private app: AppService) {}
 
   @Get('live')
   live() {
@@ -29,16 +25,7 @@ export class AppController {
   }
 
   @Get(['', 'ready'])
-  async ready() {
-    const [db, redis] = await Promise.all([
-      this.prisma.$queryRaw`SELECT 1`.then(
-        () => true,
-        () => false,
-      ),
-      this.jobs.ping(),
-    ]);
-    const checks = { database: db ? 'up' : 'down', redis: this.jobs.mode === 'redis' ? (redis ? 'up' : 'down') : 'not_used' };
-    if (!db || !redis) throw new HttpException({ statusCode: 503, code: 'not_ready', message: 'service unavailable', checks }, HttpStatus.SERVICE_UNAVAILABLE);
-    return { ok: true, time: new Date().toISOString(), checks };
+  ready() {
+    return this.app.ready();
   }
 }

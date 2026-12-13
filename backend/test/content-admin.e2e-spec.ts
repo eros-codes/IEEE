@@ -50,17 +50,18 @@ describe('admin content (panel part 4)', () => {
   });
 
   it('team, sponsors: new rows go last in their group; a sponsor used by an event is not deleted; edits are audited', async () => {
-    const last = await prisma.teamMember.aggregate({ where: { teamGroup: 'secretary' }, _max: { sortOrder: true } });
+    const secretary = (await prisma.teamGroup.findUniqueOrThrow({ where: { slug: 'secretary' } })).id.toString();
+    const last = await prisma.teamMember.aggregate({ where: { groupId: BigInt(secretary) }, _max: { sortOrder: true } });
     const m = (
       await admin
         .post('/api/admin/team')
-        .send({ fullNameFa: `${T} عضو`, teamGroup: 'secretary', positionFa: 'دبیر' })
+        .send({ fullNameFa: `${T} عضو`, groupId: secretary, positionFa: 'دبیر' })
         .expect(201)
     ).body;
-    expect(m.sortOrder).toBe((last._max.sortOrder ?? -1) + 1);
+    expect(m.sortOrder).toBe((last._max?.sortOrder ?? -1) + 1);
     await admin
       .patch(`/api/admin/team/${m.id}`)
-      .send({ fullNameFa: `${T} عضو`, teamGroup: 'secretary', positionFa: 'دبیر ۲' })
+      .send({ fullNameFa: `${T} عضو`, groupId: secretary, positionFa: 'دبیر ۲' })
       .expect(200);
     expect(await prisma.auditLog.count({ where: { action: 'team.update', entityId: BigInt(m.id) } })).toBe(1);
 

@@ -19,7 +19,7 @@ import a from '../admin.module.css';
 import styles from './Money.module.css';
 import { useAll, useApi } from '@/lib/query';
 
-interface Balance {
+export interface Balance {
   speakerId: string;
   fullNameFa: string;
   photoUrl: string | null;
@@ -33,7 +33,7 @@ interface Balance {
   paid: string;
   reversed: string;
 }
-interface Payout {
+export interface Payout {
   id: string;
   speakerId: string;
   amount: string;
@@ -76,7 +76,7 @@ export function Payouts() {
   const create = async (b: Balance) => {
     setBusy(b.speakerId);
     try {
-      const p = await api<Payout>('/admin/payouts', { method: 'POST', json: { speakerId: b.speakerId } });
+      const p = await api<Pick<Payout, 'id' | 'amount'>>('/admin/payouts', { method: 'POST', json: { speakerId: b.speakerId } });
       toast.ok(`پیش‌نویس تسویهٔ ${b.fullNameFa} ساخته شد: ${toman(p.amount)}`);
       await load();
     } catch (e) {
@@ -309,7 +309,7 @@ function Draft({ payout, busy, onPaid, onCancel }: { payout: Payout; busy: boole
         <span>
           <strong>{payout.speaker.fullNameFa}</strong>
           <small>
-            {faDigits(payout._count.instructorEarnings)} قلم · ساخته‌شده {formatDateTime(payout.createdAt)}
+            {faDigits(payout._count.instructorEarnings)} قلم، ساخته‌شده {formatDateTime(payout.createdAt)}
           </small>
         </span>
         <strong className={styles.money}>{toman(payout.amount)}</strong>

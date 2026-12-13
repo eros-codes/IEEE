@@ -99,7 +99,7 @@ export function typeLine(e: Pick<EventCard, 'eventType' | 'isTeamBased' | 'isOnl
   else parts.push(TYPE_LABEL[e.eventType]);
   if (e.isTeamBased) parts.push('تیمی');
   if (e.isOnline) parts.push('آنلاین');
-  return parts.join(' · ');
+  return parts.join('، ');
 }
 
 /** "رایگان", "۱۵۰,۰۰۰ تومان", "۱۲۵,۰۰۰ تومان / نفر" (team events: every member registers and pays for themselves). */

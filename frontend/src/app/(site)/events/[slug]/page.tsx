@@ -18,6 +18,7 @@ import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
 import { Pill } from '@/components/ui/Pill';
 import styles from './detail.module.css';
+import { mediaCount } from '@/lib/gallery';
 import { renderTime } from '@/lib/render-time';
 
 export const revalidate = 600;
@@ -94,7 +95,7 @@ export default async function EventPage({ params }: Params) {
           {(phase !== 'upcoming' || day) && (
             <Pill tone={phase === 'ongoing' ? 'ok' : phase === 'cancelled' ? 'danger' : 'muted'} className={styles.coverPill}>
               {PHASE_LABEL[phase]}
-              {day && ` · ${day}`}
+              {day && `، ${day}`}
             </Pill>
           )}
         </div>
@@ -272,7 +273,7 @@ function Reports({ e }: { e: EventDetail }) {
                 <span className={styles.albumTitle}>{a.titleFa}</span>
                 <span className={styles.albumMeta}>
                   <Icon name="image" size={14} />
-                  {faDigits(a.photoCount)} عکس
+                  {mediaCount(a)}
                 </span>
               </Link>
             </li>
@@ -330,8 +331,8 @@ function Sessions({
               <div className={styles.sessionBody}>
                 <strong>{s.titleFa || `${planned ? 'قسمت' : 'جلسهٔ'} ${faDigits(i + 1)}`}</strong>
                 <span>
-                  {dateShort(s.startsAt)} · {weekday(s.startsAt)} {time(s.startsAt)} تا {time(s.endsAt)}
-                  {s.venueFa && ` · ${s.venueFa}`}
+                  {dateShort(s.startsAt)}، {weekday(s.startsAt)} {time(s.startsAt)} تا {time(s.endsAt)}
+                  {s.venueFa && `، ${s.venueFa}`}
                 </span>
                 {names && <span>{names}</span>}
               </div>

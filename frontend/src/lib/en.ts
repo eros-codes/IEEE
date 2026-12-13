@@ -35,6 +35,12 @@ export function whenLineEn(e: Pick<EventCard, 'seriesOpen' | 'nextSessionAt' | '
   return enRange(e.startsAt, e.endsAt);
 }
 
+/** Jalali founding year (1388) → Gregorian (2009); a Gregorian year passes through; null when there is none. */
+export function gregorianYear(y: string): number | null {
+  const n = Number(y);
+  return n > 1300 && n < 1500 ? n + 621 : n || null;
+}
+
 /** Rials (bigint as string) → "890,000 Toman". */
 export function enToman(rials: string | number | bigint): string {
   return `${(BigInt(rials) / 10n).toLocaleString('en-US')} Toman`;

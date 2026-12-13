@@ -295,14 +295,35 @@ export interface TeamMember {
   id: string;
   fullNameFa: string;
   fullNameEn?: string | null;
-  teamGroup?: 'council' | 'secretary';
   positionFa: string;
   positionEn?: string | null;
   committeeFa: string | null;
+  committeeEn?: string | null;
   bioFa?: string | null;
+  bioEn?: string | null;
   photoUrl: string | null;
   linkedinUrl?: string | null;
   githubUrl?: string | null;
+}
+
+/** A section of the team page (GET /team), in order, with its members. Sections with nobody in them aren't sent. */
+export interface TeamGroup {
+  id: string;
+  /** its anchor on /about (#council) */
+  slug: string;
+  nameFa: string;
+  nameEn: string | null;
+  introFa: string | null;
+  introEn: string | null;
+  /** a link beside the heading: both or neither */
+  linkLabelFa: string | null;
+  linkLabelEn: string | null;
+  linkUrl: string | null;
+  /** its members appear in the home page's team section */
+  onHome: boolean;
+  /** smaller cards, more per row */
+  compact: boolean;
+  members: TeamMember[];
 }
 
 export interface UsefulLink {
@@ -317,9 +338,10 @@ export interface Certificate {
   code: string;
   valid: boolean;
   certType: string;
-  recipientNameFa: string;
+  /** a certificate from before the site may carry only one of the two names, and only one of the two titles */
+  recipientNameFa: string | null;
   recipientNameEn: string | null;
-  titleFa: string;
+  titleFa: string | null;
   titleEn: string | null;
   scorePercent: number | null;
   issuedAt: string;
@@ -495,16 +517,25 @@ export interface AlbumCard {
   coverUrl: string | null;
   takenAt: string | null;
   photoCount: number;
+  videoCount: number;
   event: { slug: string; titleFa: string } | null;
 }
 
+/** An item of an album: a photo, an MP4 of ours, or a video on Aparat. A video's poster (if any) is urlMedium / urlThumb. */
 export interface Photo {
   id: string;
-  urlOriginal: string;
+  mediaType: 'photo' | 'video' | 'aparat';
+  /** a photo's full-size file (null for a video) */
+  urlOriginal: string | null;
   urlMedium: string | null;
   urlThumb: string | null;
   width: number | null;
   height: number | null;
+  /** 'video': the MP4 */
+  videoUrl: string | null;
+  /** 'aparat': its id (aparat.com/v/<hash>) */
+  aparatHash: string | null;
+  durationSeconds: number | null;
   captionFa: string | null;
 }
 

@@ -14,7 +14,7 @@
   --brand-soft: #e3eef6;
   --brand-tint: rgba(0, 98, 155, 0.12);
   --navy: #002855;
-  --copper: #b4530f;
+  --copper: #a04a0d; /* 4.7:1 or more on its own tints (#b4530f was 3.9–4.3 on them) */
   --copper-soft: #fbe6d6;
   --ok: #1a7a45;
   --ok-soft: #e1f1e7;

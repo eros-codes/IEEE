@@ -39,7 +39,7 @@ export function Curriculum({ sections }: { slug: string; sections: CourseDetail[
                     {total > 0 && (
                       <span className="mono" dir="ltr">
                         {' '}
-                        · {clock(total)}
+                        ، {clock(total)}
                       </span>
                     )}
                   </span>

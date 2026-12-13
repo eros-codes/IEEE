@@ -23,7 +23,7 @@ import { EventFrame } from './EventFrame';
 import { useSetQuery, useSearchBox } from '@/lib/hooks';
 import { useApi } from '@/lib/query';
 
-interface Page {
+export interface Page {
   items: AdminRegistration[];
   total: number;
   page: number;
@@ -110,7 +110,7 @@ function List({ event, reloadEvent }: { event: AdminEvent; reloadEvent: () => Pr
       </div>
       <p className={a.small}>
         ظرفیت: {event.capacity ? `${faDigits(event.capacity - (event.registration.seatsLeft ?? 0))} از ${faDigits(event.capacity)}` : 'نامحدود'}
-        {event.isTeamBased ? ' · رویداد تیمی' : ''} · مبلغ‌ها به تومان
+        {event.isTeamBased ? '، رویداد تیمی' : ''}، مبلغ‌ها به تومان
       </p>
       {failed ? (
         <Failed text={failed} retry={load} />
@@ -154,7 +154,7 @@ function List({ event, reloadEvent }: { event: AdminEvent; reloadEvent: () => Pr
                       {event.isTeamBased && <td className={a.nowrap}>{r.team?.name ?? '—'}</td>}
                       <td className={a.num}>
                         {isFree(r.amount) ? 'رایگان' : toman(r.amount, false)}
-                        {r.discountCode && <small className={a.small}> · {r.discountCode.code}</small>}
+                        {r.discountCode && <small className={a.small}>، {r.discountCode.code}</small>}
                       </td>
                       <td className={a.num}>{faDigits(r._count.sessionAttendances)}</td>
                       <td className={a.num} title={formatDateTime(r.createdAt)}>
@@ -272,7 +272,7 @@ function Detail({
           <dt>مبلغ</dt>
           <dd>
             {isFree(reg.amount) ? 'رایگان' : toman(reg.amount)}
-            {reg.discountCode ? ` · کد ${reg.discountCode.code}` : ''}
+            {reg.discountCode ? `، کد ${reg.discountCode.code}` : ''}
           </dd>
         </div>
         {reg.payment && (
@@ -280,7 +280,7 @@ function Detail({
             <dt>پرداخت</dt>
             <dd>
               {reg.payment.status === 'paid' ? 'پرداخت‌شده' : reg.payment.status === 'refunded' ? 'برگشت‌خورده' : 'ناتمام'}
-              {reg.payment.refId ? <span className="mono"> · {reg.payment.refId}</span> : null}
+              {reg.payment.refId ? <span className="mono">، {reg.payment.refId}</span> : null}
             </dd>
           </div>
         )}

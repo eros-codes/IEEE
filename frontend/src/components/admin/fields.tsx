@@ -122,11 +122,12 @@ export function DateField({
 
 /* ───────────── uploads ───────────── */
 
-export type UploadKind = 'image' | 'pdf' | 'audio';
+export type UploadKind = 'image' | 'pdf' | 'audio' | 'clip';
 const RULES: Record<UploadKind, { accept: string; types: RegExp; max: number; label: string }> = {
   image: { accept: 'image/jpeg,image/png,image/webp', types: /^image\/(jpeg|png|webp)$/, max: 10 * 1024 ** 2, label: 'عکس JPG، PNG یا WebP تا ۱۰ مگابایت' },
   pdf: { accept: 'application/pdf', types: /^application\/pdf$/, max: 80 * 1024 ** 2, label: 'PDF تا ۸۰ مگابایت' },
   audio: { accept: 'audio/mpeg,audio/mp4,audio/x-m4a,.mp3,.m4a', types: /^audio\/(mpeg|mp4|x-m4a|mp3)$/, max: 300 * 1024 ** 2, label: 'MP3 یا M4A تا ۳۰۰ مگابایت' },
+  clip: { accept: 'video/mp4,.mp4', types: /^video\/mp4$/, max: 300 * 1024 ** 2, label: 'ویدیوی MP4 (کدک H.264) تا ۳۰۰ مگابایت' },
 };
 
 /**
@@ -142,6 +143,7 @@ export function UploadField({
   hint,
   error,
   onFile,
+  onResult,
   wide,
 }: {
   kind: UploadKind;
@@ -152,6 +154,8 @@ export function UploadField({
   hint?: string;
   error?: string | null;
   onFile?: (f: File) => void;
+  /** what the upload answered besides the URL (a clip's length) */
+  onResult?: (r: { url: string; durationSeconds?: number | null }) => void;
   wide?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -167,8 +171,9 @@ export function UploadField({
     abort.current = new AbortController();
     setProgress(0);
     try {
-      const up = await upload<{ url: string }>(`/admin/uploads/${kind}`, f, { onProgress: setProgress, signal: abort.current.signal });
+      const up = await upload<{ url: string; durationSeconds?: number | null }>(`/admin/uploads/${kind}`, f, { onProgress: setProgress, signal: abort.current.signal });
       onChange(up.url);
+      onResult?.(up);
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setErr(errorText(e));
     } finally {
@@ -185,7 +190,7 @@ export function UploadField({
           <Cover src={value} className={styles.preview} label="" />
         ) : value ? (
           <a href={value} target="_blank" rel="noopener noreferrer" className={styles.fileLink}>
-            <Icon name={kind === 'pdf' ? 'file' : 'mic'} size={18} />
+            <Icon name={kind === 'pdf' ? 'file' : kind === 'clip' ? 'play' : 'mic'} size={18} />
             <span className="ltr">{decodeURIComponent(value.split('/').pop() ?? '')}</span>
           </a>
         ) : (

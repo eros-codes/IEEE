@@ -5,12 +5,11 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { diskStorage } from 'multer';
 import { tmpdir } from 'node:os';
-import { clientIp } from '../auth/tokens.service';
 import type { AuthUser } from '../auth/auth.types';
+import { clientIp } from '../auth/tokens.service';
 import { CurrentUser, Public, RequireAnyPermission } from '../common/decorators/auth.decorators';
-import { pageArgs, paged, PageQuery } from '../common/dto/common.dto';
+import { PageQuery } from '../common/dto/common.dto';
 import { ParseBigIntPipe } from '../common/pipes';
-import { PrismaService } from '../prisma/prisma.service';
 import { UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
 import { CourseAccess } from './course-access';
 import {
@@ -27,7 +26,7 @@ import {
   QuestionDto,
   ReviewDto,
 } from './courses.dto';
-import { CoursesService } from './courses.service';
+import { AdminCoursesService, CoursesService, EDITORS } from './courses.service';
 import { EnrollmentsService } from './enrollments.service';
 import { ExamsService } from './exams.service';
 import { VodService } from './vod.service';
@@ -94,8 +93,6 @@ export class CoursesController {
   }
 }
 
-const EDITORS = ['courses.manage', 'courses.manage_own'] as const;
-
 @ApiTags('admin · courses')
 @Controller('admin')
 export class AdminCoursesController {
@@ -104,7 +101,7 @@ export class AdminCoursesController {
     private exams: ExamsService,
     private vod: VodService,
     private access: CourseAccess,
-    private prisma: PrismaService,
+    private adminCourses: AdminCoursesService,
   ) {}
 
   @RequireAnyPermission(...EDITORS) @Get('courses') list(@CurrentUser() u: AuthUser, @Query() q: AdminCoursesQuery) {
@@ -170,63 +167,12 @@ export class AdminCoursesController {
    * Students with progress, best exam score and last activity (courses.view_students for instructors), plus the
    * course's funnel: enrolled → started → half way → all videos → passed the exam.
    */
-  @RequireAnyPermission('courses.manage', 'courses.view_students') @Get('courses/:id/students') async students(
+  @RequireAnyPermission('courses.manage', 'courses.view_students') @Get('courses/:id/students') students(
     @CurrentUser() u: AuthUser,
     @Param('id', ParseBigIntPipe) id: bigint,
     @Query() q: PageQuery,
   ) {
-    await this.access.assertViewStudents(u, id);
-    const active = { courseId: id, status: 'active' };
-    const where = { ...active, ...(q.q ? { user: { OR: [{ firstNameFa: { contains: q.q } }, { lastNameFa: { contains: q.q } }] } } : {}) };
-    const total = await this.prisma.courseLesson.count({ where: { section: { courseId: id }, videoStatus: 'ready' } });
-    const pct = (done: number) => (total ? Math.min(100, Math.floor((done * 100) / total)) : 0);
-    const [rows, count, everyone, passed] = await Promise.all([
-      this.prisma.enrollment.findMany({
-        where,
-        orderBy: { enrolledAt: 'desc' },
-        ...pageArgs(q),
-        select: {
-          id: true,
-          enrolledAt: true,
-          videosCompletedAt: true,
-          completedAt: true,
-          amount: true,
-          // instructors see names, not contact details
-          user: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true, ...(this.access.isAdmin(u) ? { phone: true, email: true } : {}) } },
-          _count: { select: { lessonProgresses: { where: { completedAt: { not: null } } }, examAttempts: { where: { submittedAt: { not: null } } } } },
-          examAttempts: { where: { submittedAt: { not: null } }, orderBy: { scorePercent: 'desc' }, take: 1, select: { scorePercent: true, passed: true } },
-          lessonProgresses: { orderBy: { updatedAt: 'desc' }, take: 1, select: { updatedAt: true } },
-        },
-      }),
-      this.prisma.enrollment.count({ where }),
-      this.prisma.enrollment.findMany({
-        where: active,
-        select: { videosCompletedAt: true, _count: { select: { lessonProgresses: true } }, lessonProgresses: { where: { completedAt: { not: null } }, select: { id: true } } },
-      }),
-      this.prisma.examAttempt.findMany({ where: { passed: true, enrollment: active }, distinct: ['enrollmentId'], select: { enrollmentId: true } }),
-    ]);
-    const funnel = {
-      enrolled: everyone.length,
-      started: everyone.filter((e) => e._count.lessonProgresses > 0).length,
-      half: everyone.filter((e) => pct(e.lessonProgresses.length) >= 50).length,
-      videosDone: everyone.filter((e) => e.videosCompletedAt).length,
-      passed: passed.length,
-    };
-    return {
-      ...paged(
-        rows.map(({ _count, examAttempts, lessonProgresses, ...r }) => ({
-          ...r,
-          progressPercent: pct(_count.lessonProgresses),
-          attempts: _count.examAttempts,
-          bestScore: examAttempts[0]?.scorePercent ?? null,
-          passed: examAttempts[0]?.passed ?? null,
-          lastActivityAt: lessonProgresses[0]?.updatedAt ?? null,
-        })),
-        count,
-        q,
-      ),
-      funnel,
-    };
+    return this.adminCourses.students(u, id, q);
   }
 
   // exams

@@ -10,7 +10,7 @@ NestJS 11 · Prisma 7 · PostgreSQL 16 · TypeScript
 npm install                        # هر سه بخش؛ prisma generate خودکار اجرا می‌شه
 npm run env:init -w backend        # backend/.env با سکرت‌ها و PII_KEY تصادفی؛ بعد DATABASE_URL رو درست کن
 npm run env:check -w backend       # همون قوانینی که موقع بالا اومدن چک می‌شه
-npm run db:migrate -w backend      # = prisma migrate deploy → 0_init (v9) … 4 (v13) → 5 (v14)
+npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 12_gallery_videos → v21) + generate
 npm run db:seed -w backend         # استان/شهر، دانشکده/رشته، خوابگاه، لینک‌ها + مدیر ارشد از SEED_SUPER_ADMIN_PHONE
 npm run dev:backend                # http://localhost:3000/api   ·   Swagger: /api/docs
 ```
@@ -212,22 +212,22 @@ TEST_DATABASE_URL=postgresql://ieee_app:<یک_رمز_تصادفی>@localhost:543
 
 ## Migrationها — مهم
 
-- `0_init` همون فایل v9 است.
-- `1_encrypt_identity_numbers` ستون‌های `national_code` و `foreign_id` رو برمی‌داره و جاشون جفت `*_enc` (متن رمزشده با AES-256-GCM) و `*_hash` (HMAC، برای UNIQUE و جستجو) می‌ذاره. نتیجه با `ieee-site-v10.sql` یکیه.
-- `2_content_rules`:
+- `00_init` همون فایل v9 است.
+- `01_encrypt_identity_numbers` ستون‌های `national_code` و `foreign_id` رو برمی‌داره و جاشون جفت `*_enc` (متن رمزشده با AES-256-GCM) و `*_hash` (HMAC، برای UNIQUE و جستجو) می‌ذاره. نتیجه با `ieee-site-v10.sql` یکیه.
+- `02_content_rules`:
   - CHECK برای مقادیر ثابت جدول‌های محتوا (نوع و وضعیت پست، نوع نشریه، گروه تیم، سطح اسپانسر، نوع و وضعیت پیام)
   - ستون `status` برای `gallery_photos`، چون حالا تغییر اندازه توی صف انجام می‌شه
   - چند ایندکس
-- `3_events_payments`:
+- `03_events_payments`:
   - CHECK برای رویدادها، ثبت‌نام‌ها، پرداخت‌ها، کدهای تخفیف و گواهی‌ها
   - دو ستون جدید در `payments`: `card_pan_masked` و `fee`
   - ایندکس‌های ظرفیت و callback
   - یه UNIQUE که جلوی صدور دو گواهی برای یه نفر در یه رویداد رو می‌گیره
-- `4_courses_elections`:
+- `04_courses_elections`:
   - CHECK برای دوره‌ها، آزمون‌ها، درآمد و تسویهٔ مدرس‌ها، و انتخابات
   - ستون `video_error` برای خطای پردازش ویدیو
   - `election_votes.id` حالا UUID تصادفی است، و `election_voters.voted_at` فقط روز رو نگه می‌داره (رأی مخفی)
-- `5_single_answer_security` (v14):
+- `05_single_answer_security` (v14):
   - `exam_questions.question_type` حذف شد؛ `exam_answers` یه جواب برای هر سؤال؛ ایندکس partial «یه گزینهٔ درست برای هر سؤال». اگه سؤال چندجوابی توی دیتابیس باشه migration با خطا متوقف می‌شه.
   - `instructor_earnings.kind` (`sale` | `clawback`) با CHECKهای علامت مبلغ، و UNIQUE جدید `(enrollment_id, speaker_id, kind)`
   - جدول `security_events`، دسترسی‌های `security.view` و `security.manage`، و نقش `event_organizer` (برای `events.manage_own` که قبلاً به هیچ نقشی داده نشده بود)
@@ -242,4 +242,6 @@ npx prisma migrate dev --create-only --name xyz   # بعد فایل SQL رو ب�
 ```
 
 و هر `DROP INDEX` یا `DROP CONSTRAINT`ی که Prisma خودش اضافه کرده و مربوط به اون چیزهاست رو پاک کن. `migrate dev` بدون `--create-only` نزن.
-روی سرور فقط `npm run db:migrate` (یعنی `migrate deploy`) اجرا کن، با `DATABASE_URL` نقش `ieee_owner`.
+روی سرور فقط `npm run db:migrate` اجرا کن، با `DATABASE_URL` نقش `ieee_owner`؛ `prisma migrate deploy` خالی نزن.
+
+**اسم پوشهٔ migrationها دو رقمیه (`00_` … `12_`، بعدی `13_`).** Prisma پوشه‌ها رو به ترتیب حروف اسمشون اجرا می‌کنه، نه عددشون؛ تا v19 اسم‌ها یک‌رقمی بودن و روی دیتابیس خالی `10_event_archive` قبل از `2_content_rules` اجرا می‌شد. `scripts/migrate.js` اسم‌های قدیمی رو توی `_prisma_migrations` دیتابیس‌های قبلی به اسم جدید عوض می‌کنه (فایل‌ها و checksumها همون‌ان)، و تست `migrations.spec.ts` نمی‌ذاره اسمی ترتیب رو دوباره به هم بزنه.

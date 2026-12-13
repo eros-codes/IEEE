@@ -14,8 +14,8 @@ export default defineConfig([
     },
   },
   {
-    // these controllers were made HTTP-only; keep them that way (the other modules follow in the next phase)
-    files: ['src/events/*.controller.ts', 'src/elections/*.controller.ts', 'src/users/me.controller.ts'],
+    // controllers only route: permissions, parsing and the HTTP response. Queries and rules live in services.
+    files: ['src/**/*.controller.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

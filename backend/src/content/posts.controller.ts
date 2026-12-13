@@ -1,15 +1,11 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { Throttle } from '@nestjs/throttler';
 import { ApiTags } from '@nestjs/swagger';
-import { AuditService } from '../audit/audit.service';
+import { Throttle } from '@nestjs/throttler';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Public, RequirePermission } from '../common/decorators/auth.decorators';
-import { badRequest, notFound } from '../common/errors';
 import { ParseBigIntPipe } from '../common/pipes';
-import { uniqueSlug } from '../common/utils/slug';
-import { PrismaService } from '../prisma/prisma.service';
 import { AdminPostsQuery, CategoryDto, PostDto, PublicPostsQuery, TagDto, UpdatePostDto } from './posts.dto';
-import { PostsService, visiblePost } from './posts.service';
+import { AdminPostsService, PostsService, PublicPostsService } from './posts.service';
 
 @ApiTags('posts (news & blog)')
 @Public()
@@ -17,7 +13,7 @@ import { PostsService, visiblePost } from './posts.service';
 export class PublicPostsController {
   constructor(
     private posts: PostsService,
-    private prisma: PrismaService,
+    private publicPosts: PublicPostsService,
   ) {}
 
   @Get('posts') list(@Query() q: PublicPostsQuery) {
@@ -31,20 +27,11 @@ export class PublicPostsController {
     await this.posts.countView(slug);
   }
   /** Categories with how many visible posts each has. */
-  @Get('post-categories') async categories(@Query('type') type?: string) {
-    const rows = await this.prisma.postCategory.findMany({
-      where: { postType: type === 'news' || type === 'blog' ? type : undefined },
-      orderBy: { nameFa: 'asc' },
-      include: { _count: { select: { posts: { where: visiblePost() } } } },
-    });
-    return rows.map(({ _count, ...c }) => ({ ...c, postCount: _count.posts }));
+  @Get('post-categories') categories(@Query('type') type?: string) {
+    return this.publicPosts.categories(type);
   }
-  @Get('tags') async tags() {
-    const rows = await this.prisma.tag.findMany({ include: { _count: { select: { postTags: { where: { post: visiblePost() } } } } } });
-    return rows
-      .map(({ _count, ...t }) => ({ ...t, postCount: _count.postTags }))
-      .filter((t) => t.postCount > 0)
-      .sort((a, b) => b.postCount - a.postCount);
+  @Get('tags') tags() {
+    return this.publicPosts.tags();
   }
 }
 
@@ -54,8 +41,7 @@ export class PublicPostsController {
 export class AdminPostsController {
   constructor(
     private posts: PostsService,
-    private prisma: PrismaService,
-    private audit: AuditService,
+    private adminPosts: AdminPostsService,
   ) {}
 
   @Get('posts') list(@Query() q: AdminPostsQuery) {
@@ -75,33 +61,25 @@ export class AdminPostsController {
   }
 
   @Get('post-categories') categories() {
-    return this.prisma.postCategory.findMany({ orderBy: [{ postType: 'asc' }, { nameFa: 'asc' }], include: { _count: { select: { posts: true } } } });
+    return this.adminPosts.categories();
   }
-  @Post('post-categories') async addCategory(@Body() d: CategoryDto) {
-    const slug = d.slug ?? (await uniqueSlug(d.nameEn || d.nameFa, async (s) => !!(await this.prisma.postCategory.findUnique({ where: { slug: s } })), 'category'));
-    return this.prisma.postCategory.create({ data: { postType: d.postType, slug, nameFa: d.nameFa, nameEn: d.nameEn ?? null } });
+  @Post('post-categories') addCategory(@Body() d: CategoryDto) {
+    return this.adminPosts.addCategory(d);
   }
-  @Patch('post-categories/:id') async editCategory(@Param('id', ParseBigIntPipe) id: bigint, @Body() d: CategoryDto) {
-    const cur = await this.prisma.postCategory.findUnique({ where: { id }, include: { _count: { select: { posts: true } } } });
-    if (!cur) throw notFound();
-    if (d.postType !== cur.postType && cur._count.posts) throw badRequest('category_in_use', 'این دسته‌بندی مطلب دارد؛ نوعش عوض نمی‌شود');
-    return this.prisma.postCategory.update({ where: { id }, data: { postType: d.postType, slug: d.slug ?? cur.slug, nameFa: d.nameFa, nameEn: d.nameEn ?? null } });
+  @Patch('post-categories/:id') editCategory(@Param('id', ParseBigIntPipe) id: bigint, @Body() d: CategoryDto) {
+    return this.adminPosts.editCategory(id, d);
   }
-  @Delete('post-categories/:id') async delCategory(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
-    // posts keep existing, just without a category
-    await this.prisma.$transaction([this.prisma.post.updateMany({ where: { categoryId: id }, data: { categoryId: null } }), this.prisma.postCategory.delete({ where: { id } })]);
-    await this.audit.log({ actorId: me.id, action: 'post_category.delete', entityType: 'post_categories', entityId: id });
-    return { ok: true };
+  @Delete('post-categories/:id') delCategory(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    return this.adminPosts.delCategory(me, id);
   }
 
   @Get('tags') tags() {
-    return this.prisma.tag.findMany({ orderBy: { nameFa: 'asc' }, include: { _count: { select: { postTags: true } } } });
+    return this.adminPosts.tags();
   }
   @Patch('tags/:id') editTag(@Param('id', ParseBigIntPipe) id: bigint, @Body() d: TagDto) {
-    return this.prisma.tag.update({ where: { id }, data: { nameFa: d.nameFa, nameEn: d.nameEn ?? null, ...(d.slug ? { slug: d.slug } : {}) } });
+    return this.adminPosts.editTag(id, d);
   }
-  @Delete('tags/:id') async delTag(@Param('id', ParseBigIntPipe) id: bigint) {
-    await this.prisma.$transaction([this.prisma.postTag.deleteMany({ where: { tagId: id } }), this.prisma.tag.delete({ where: { id } })]);
-    return { ok: true };
+  @Delete('tags/:id') delTag(@Param('id', ParseBigIntPipe) id: bigint) {
+    return this.adminPosts.delTag(id);
   }
 }

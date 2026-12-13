@@ -13,7 +13,7 @@ import { Loading } from '../ui/Spinner';
 import styles from './InviteAccept.module.css';
 import { useApi } from '@/lib/query';
 
-interface Preview {
+export interface Preview {
   fullNameFa: string;
   phoneHint: string;
   role: { roleKey: string; nameFa: string };

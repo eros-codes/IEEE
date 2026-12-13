@@ -129,7 +129,7 @@ export function PersonalFields({
       )}
       <div className={styles.grid2}>
         {p.foreign ? (
-          <Field label="شماره اتباع یا گذرنامه" required error={errors.foreignId} hint={identityLocked ? 'قابل تغییر نیست · برای اصلاح به ادمین پیام بده' : undefined}>
+          <Field label="شماره اتباع یا گذرنامه" required error={errors.foreignId} hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : undefined}>
             {({ id, invalid, describedBy }) => (
               <Input
                 id={id}
@@ -143,12 +143,7 @@ export function PersonalFields({
             )}
           </Field>
         ) : (
-          <Field
-            label="کد ملی"
-            required
-            error={errors.nationalCode}
-            hint={identityLocked ? 'قابل تغییر نیست · برای اصلاح به ادمین پیام بده' : 'بدون خط تیره · رقم کنترلی چک می‌شه'}
-          >
+          <Field label="کد ملی" required error={errors.nationalCode} hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : 'بدون خط تیره، رقم کنترلی چک می‌شه'}>
             {({ id, invalid, describedBy }) => (
               <Input
                 id={id}

@@ -16,7 +16,7 @@ import t from './teach.module.css';
 import styles from './TeachProfile.module.css';
 import { useApi } from '@/lib/query';
 
-interface Speaker {
+export interface Speaker {
   id: string;
   fullNameFa: string;
   fullNameEn: string | null;
@@ -162,7 +162,14 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
                     حذف عکس
                   </Button>
                 )}
-                <input ref={photo} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && void sendPhoto(e.target.files[0])} />
+                <input
+                  ref={photo}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  aria-label="عکس مدرس"
+                  onChange={(e) => e.target.files?.[0] && void sendPhoto(e.target.files[0])}
+                />
                 <small>عکس مربعی با صورت واضح؛ JPG یا PNG</small>
               </span>
             </div>

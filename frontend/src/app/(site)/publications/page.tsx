@@ -72,13 +72,13 @@ function Magazine({ m }: { m: PublicationDetail }) {
             <div className={styles.featureBody}>
               <span className={styles.kicker}>
                 شمارهٔ {faDigits(latest.issueNumber)}
-                {latest.publishedAt && ` · ${season(latest.publishedAt)}`}
+                {latest.publishedAt && `، ${season(latest.publishedAt)}`}
               </span>
               <h3>
                 <Link href={itemHref(m.slug, latest.slug)}>{latest.titleFa}</Link>
               </h3>
               {latest.descriptionFa && <p>{latest.descriptionFa}</p>}
-              {latest.pageCount && <span className={styles.facts}>{faDigits(latest.pageCount)} صفحه · PDF</span>}
+              {latest.pageCount && <span className={styles.facts}>{faDigits(latest.pageCount)} صفحه، PDF</span>}
               <div className={styles.actions}>
                 <a href={downloadHref(latest.slug)} className={styles.primary}>
                   <Icon name="download" size={16} />
@@ -97,7 +97,7 @@ function Magazine({ m }: { m: PublicationDetail }) {
                   <Link href={itemHref(m.slug, i.slug)} className={styles.issue}>
                     <IssueCover issue={i} name={m.nameFa} size="sm" />
                     <strong>{i.titleFa}</strong>
-                    {i.publishedAt && <span>{season(i.publishedAt)}</span>}
+                    {i.publishedAt && <span className={styles.issueDate}>{season(i.publishedAt)}</span>}
                   </Link>
                 </li>
               ))}
@@ -129,7 +129,7 @@ function Podcast({ p }: { p: PublicationDetail }) {
           <article className={styles.podFeature}>
             <span className={styles.kicker}>
               قسمت {faDigits(latest.episodeNumber)}
-              {latest.durationSeconds ? ` · ${minutes(latest.durationSeconds)}` : ''}
+              {latest.durationSeconds ? `، ${minutes(latest.durationSeconds)}` : ''}
             </span>
             <h3>
               <Link href={itemHref(p.slug, latest.slug)}>{latest.titleFa}</Link>

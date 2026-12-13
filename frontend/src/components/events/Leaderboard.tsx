@@ -32,7 +32,7 @@ export function Leaderboard({ slug, initial, live }: { slug: string; initial: Bo
         </h2>
         <span className={styles.meta} aria-live="polite">
           {at && `به‌روزرسانی: ${time(at)}`}
-          {at && rounds.length > 0 && ' · '}
+          {at && rounds.length > 0 && '، '}
           {rounds.length > 0 && `${faDigits(rounds.length)} راند`}
         </span>
       </div>

@@ -247,7 +247,7 @@ function PasswordRow({ user, onUser }: { user: Me; onUser: (u: Me) => void }) {
       <div className={styles.rowHead}>
         <div>
           <span className={styles.label}>رمز عبور</span>
-          <span className={styles.value}>{user.hasPassword ? 'گذاشته شده' : 'نداری · ورود فقط با کد پیامکی'}</span>
+          <span className={styles.value}>{user.hasPassword ? 'گذاشته شده' : 'نداری، ورود فقط با کد پیامکی'}</span>
         </div>
         {!open && (
           <Button variant="secondary" onClick={() => setOpen(true)}>

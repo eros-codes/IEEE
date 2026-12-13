@@ -1,16 +1,33 @@
 import { Module } from '@nestjs/common';
 import { ContactController } from './contact.controller';
+import { ContactService } from './contact.service';
 import { AdminGalleryController, PublicGalleryController } from './gallery.controller';
-import { GalleryService } from './gallery.service';
+import { AdminGalleryService, GalleryService, PublicGalleryService } from './gallery.service';
 import { AdminPostsController, PublicPostsController } from './posts.controller';
-import { PostsService } from './posts.service';
+import { AdminPostsService, PostsService, PublicPostsService } from './posts.service';
 import { AdminPublicationsController, PublicPublicationsController } from './publications.controller';
+import { AdminPublicationsService, PublicPublicationsService } from './publications.service';
 import { SearchController } from './search.controller';
+import { SearchService } from './search.service';
 import { AdminSiteController, PublicSiteController } from './site.controller';
+import { AdminSiteService, PublicSiteService } from './site.service';
 import { UploadsController } from './uploads.controller';
 
 @Module({
-  providers: [PostsService, GalleryService],
+  providers: [
+    AdminGalleryService,
+    PublicGalleryService,
+    AdminPostsService,
+    PublicPostsService,
+    AdminPublicationsService,
+    PublicPublicationsService,
+    AdminSiteService,
+    PublicSiteService,
+    ContactService,
+    SearchService,
+    PostsService,
+    GalleryService,
+  ],
   controllers: [
     UploadsController,
     PublicPostsController,

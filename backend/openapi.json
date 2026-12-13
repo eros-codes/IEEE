@@ -372,8 +372,8 @@
           "linkUrl": {
             "description": "absolute URL or a site path like /events/x",
             "maxLength": 500,
-            "minLength": 1,
             "nullable": true,
+            "pattern": "^(\\/(?!\\/)\\S*|https?:\\/\\/\\S+)$",
             "type": "string"
           },
           "priority": {
@@ -394,8 +394,8 @@
           },
           "secondaryUrl": {
             "maxLength": 500,
-            "minLength": 1,
             "nullable": true,
+            "pattern": "^(\\/(?!\\/)\\S*|https?:\\/\\/\\S+)$",
             "type": "string"
           },
           "showFrom": {
@@ -2073,6 +2073,13 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "posterUrl": {
+            "description": "a video's poster (POST /admin/uploads/image); null removes it",
+            "format": "uri",
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -3018,6 +3025,79 @@
         ],
         "type": "object"
       },
+      "TeamGroupDto": {
+        "properties": {
+          "compact": {
+            "description": "smaller cards, more per row",
+            "type": "boolean"
+          },
+          "introEn": {
+            "maxLength": 300,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "introFa": {
+            "description": "one line under the heading",
+            "maxLength": 300,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "linkLabelEn": {
+            "maxLength": 60,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "linkLabelFa": {
+            "description": "a link beside the heading: its text…",
+            "example": "انتخابات",
+            "maxLength": 60,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "linkUrl": {
+            "description": "…and where it goes (both or neither)",
+            "example": "/elections",
+            "maxLength": 500,
+            "nullable": true,
+            "pattern": "^(\\/(?!\\/)\\S*|https?:\\/\\/\\S+)$",
+            "type": "string"
+          },
+          "nameEn": {
+            "maxLength": 100,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "nameFa": {
+            "example": "شورای مرکزی",
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string"
+          },
+          "onHome": {
+            "description": "its members appear in the home page's team section",
+            "type": "boolean"
+          },
+          "slug": {
+            "description": "its anchor on /about (#council)",
+            "example": "council",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "slug",
+          "nameFa"
+        ],
+        "type": "object"
+      },
       "TeamMemberDto": {
         "properties": {
           "bioEn": {
@@ -3066,6 +3146,10 @@
             "nullable": true,
             "type": "string"
           },
+          "groupId": {
+            "description": "the team section (GET /admin/team-groups)",
+            "type": "string"
+          },
           "linkedinUrl": {
             "format": "uri",
             "maxLength": 500,
@@ -3093,14 +3177,6 @@
           "sortOrder": {
             "type": "number"
           },
-          "teamGroup": {
-            "description": "council = شورا, secretary = دبیرخانه",
-            "enum": [
-              "council",
-              "secretary"
-            ],
-            "type": "string"
-          },
           "userId": {
             "description": "link to an account (optional)",
             "nullable": true,
@@ -3109,7 +3185,7 @@
         },
         "required": [
           "fullNameFa",
-          "teamGroup",
+          "groupId",
           "positionFa"
         ],
         "type": "object"
@@ -3293,6 +3369,50 @@
           "phone",
           "code"
         ],
+        "type": "object"
+      },
+      "VideoDto": {
+        "properties": {
+          "aparatUrl": {
+            "description": "its page, its embed link or just its id (or videoUrl)",
+            "example": "https://www.aparat.com/v/abc12",
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "captionEn": {
+            "maxLength": 300,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "captionFa": {
+            "maxLength": 300,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "durationSeconds": {
+            "description": "from POST /admin/uploads/clip",
+            "nullable": true,
+            "type": "number"
+          },
+          "posterUrl": {
+            "description": "from POST /admin/uploads/image",
+            "format": "uri",
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          },
+          "videoUrl": {
+            "description": "from POST /admin/uploads/clip (or aparatUrl)",
+            "format": "uri",
+            "maxLength": 500,
+            "nullable": true,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "VoteDto": {
@@ -5579,6 +5699,40 @@
         ]
       }
     },
+    "/api/admin/gallery/albums/{id}/videos": {
+      "post": {
+        "operationId": "AdminGalleryController_addVideo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · gallery"
+        ]
+      }
+    },
     "/api/admin/gallery/photos/{id}": {
       "delete": {
         "operationId": "AdminGalleryController_removePhoto",
@@ -7774,6 +7928,122 @@
         ]
       }
     },
+    "/api/admin/team-groups": {
+      "get": {
+        "operationId": "AdminSiteController_teamGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      },
+      "post": {
+        "operationId": "AdminSiteController_addTeamGroup",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamGroupDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      }
+    },
+    "/api/admin/team-groups/order": {
+      "put": {
+        "operationId": "AdminSiteController_orderTeamGroups",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      }
+    },
+    "/api/admin/team-groups/{id}": {
+      "delete": {
+        "operationId": "AdminSiteController_delTeamGroup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminSiteController_editTeamGroup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamGroupDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      }
+    },
     "/api/admin/team/order": {
       "put": {
         "operationId": "AdminSiteController_orderTeam",
@@ -7867,7 +8137,8 @@
                 "image",
                 "pdf",
                 "audio",
-                "attachment"
+                "attachment",
+                "clip"
               ],
               "type": "string"
             }

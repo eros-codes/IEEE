@@ -24,7 +24,7 @@ export function CourseCard({ c }: { c: CourseListItem }) {
         )}
       </div>
       <div className={styles.body}>
-        <span className={styles.kind}>{[c.level && LEVEL_LABEL[c.level], 'ویدیویی', c.contentLang === 'en' && 'انگلیسی'].filter(Boolean).join(' · ')}</span>
+        <span className={styles.kind}>{[c.level && LEVEL_LABEL[c.level], 'ویدیویی', c.contentLang === 'en' && 'انگلیسی'].filter(Boolean).join('، ')}</span>
         <h3 className={styles.title}>{c.titleFa}</h3>
         {who && (
           <span className={styles.who}>

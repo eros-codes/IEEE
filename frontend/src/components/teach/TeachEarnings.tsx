@@ -21,7 +21,7 @@ import styles from './TeachEarnings.module.css';
 import { useApi } from '@/lib/query';
 
 const NO_SPEAKER = 'پروفایل مدرس تو هنوز به حسابت وصل نشده؛ با ادمین شاخه هماهنگ کن.';
-type PayoutInfo = { iban: string | null; holderName: string | null };
+export type PayoutInfo = { iban: string | null; holderName: string | null };
 const why = (e: unknown) => (e instanceof ApiError && e.code === 'no_speaker_profile' ? NO_SPEAKER : errorText(e));
 
 /** «درآمد و تسویه»: my share of each sale, what can be paid out now, past payouts and the account they go to. */

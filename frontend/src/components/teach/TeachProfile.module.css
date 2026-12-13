@@ -139,6 +139,8 @@
 }
 .li {
   display: inline-flex;
+  padding: 4px; /* the icon is 18px: a 26px target */
+  margin: -4px;
   color: var(--muted);
 }
 .li:hover {

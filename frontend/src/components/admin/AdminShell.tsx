@@ -17,7 +17,7 @@ import { Loading } from '../ui/Spinner';
 import styles from './AdminShell.module.css';
 import { usePageToggle } from '@/lib/hooks';
 
-type Badges = Record<BadgeKey, number>;
+export type Badges = Record<BadgeKey, number>;
 const BadgeCtx = createContext<{ badges: Badges | null; refresh: () => void }>({ badges: null, refresh: () => {} });
 /** Pages call refresh() after an action that changes a sidebar counter (approving a membership…). */
 export const useBadges = () => useContext(BadgeCtx);

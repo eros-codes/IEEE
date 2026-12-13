@@ -41,8 +41,11 @@
 .bronze h3 {
   color: #a05a2c;
 }
+:global([data-theme='dark']) .bronze h3 {
+  color: #d9925f; /* #a05a2c is under 3:1 on the dark surface */
+}
 .silver h3 {
-  color: #6b7a8a;
+  color: var(--muted); /* #6b7a8a was 4.4:1 on white */
 }
 .gold h3 {
   color: var(--copper);

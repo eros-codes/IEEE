@@ -41,7 +41,7 @@ export interface CourseRow {
   students: number;
   revenue: string;
 }
-interface Page {
+export interface Page {
   items: CourseRow[];
   total: number;
   page: number;
@@ -116,7 +116,7 @@ export function CoursesList() {
                           </Link>
                           <small>
                             {c.instructors.map((i) => i.fullNameFa).join('، ') || 'بدون مدرس'}
-                            {c.submittedAt ? ` · ارسال: ${timeAgo(c.submittedAt)}` : ''}
+                            {c.submittedAt ? `، ارسال: ${timeAgo(c.submittedAt)}` : ''}
                           </small>
                         </span>
                       </div>

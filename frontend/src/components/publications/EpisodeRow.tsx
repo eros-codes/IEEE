@@ -20,7 +20,7 @@ export function EpisodeRow({ e, pub, special }: { e: Episode; pub: string; speci
       </span>
       <span className={`${styles.meta} mono`} dir="ltr" aria-label={`قسمت ${faDigits(e.episodeNumber)}`}>
         EP {String(e.episodeNumber).padStart(2, '0')}
-        {e.durationSeconds ? ` · ${clockOf(e.durationSeconds)}` : ''}
+        {e.durationSeconds ? `، ${clockOf(e.durationSeconds)}` : ''}
       </span>
     </Link>
   );

@@ -159,7 +159,14 @@ export function RichEditor({
           <Icon name="x" size={15} />
         </button>
         {busy && <span className={styles.busy}>در حال آپلود عکس…</span>}
-        <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && void addImage(e.target.files[0])} />
+        <input
+          ref={file}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          aria-label="تصویر برای متن"
+          onChange={(e) => e.target.files?.[0] && void addImage(e.target.files[0])}
+        />
       </div>
       {link !== null && (
         <div className={styles.linkRow} id={linkId}>

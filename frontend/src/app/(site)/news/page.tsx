@@ -97,7 +97,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
 
           {filtered && (
             <p className={events.found} aria-live="polite">
-              {[catName && `دسته‌بندی «${catName}»`, tagName && `برچسب «${tagName}»`, q && `جستجوی «${q}»`].filter(Boolean).join(' · ')}: {faDigits(data.total)} مطلب ·{' '}
+              {[catName && `دسته‌بندی «${catName}»`, tagName && `برچسب «${tagName}»`, q && `جستجوی «${q}»`].filter(Boolean).join('، ')}: {faDigits(data.total)} مطلب،{' '}
               <Link href={href({ category: '', tag: '', q: '' })}>نمایش همه</Link>
             </p>
           )}
@@ -161,7 +161,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
                 {other.items.map((p) => (
                   <li key={p.id}>
                     <Link href={postHref(p.slug)}>{p.titleFa}</Link>
-                    <span>{[type === 'news' ? authorName(p) : postDate(p), readTime(p)].filter(Boolean).join(' · ')}</span>
+                    <span>{[type === 'news' ? authorName(p) : postDate(p), readTime(p)].filter(Boolean).join('، ')}</span>
                   </li>
                 ))}
               </ul>
@@ -177,7 +177,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
 }
 
 function Lead({ p }: { p: PostListItem }) {
-  const line = [p.category?.nameFa, postDate(p)].filter(Boolean).join(' · ');
+  const line = [p.category?.nameFa, postDate(p)].filter(Boolean).join('، ');
   return (
     <Link href={postHref(p.slug)} className={styles.lead}>
       <Cover src={p.coverUrl} label="عکس خبر" className={styles.leadCover} eager />
@@ -188,7 +188,7 @@ function Lead({ p }: { p: PostListItem }) {
         {p.postType === 'blog' && p.author && (
           <span className={styles.by}>
             {authorName(p)}
-            {p.readingMinutes ? ` · ${readTime(p)}` : ''}
+            {p.readingMinutes ? `، ${readTime(p)}` : ''}
           </span>
         )}
       </span>

@@ -19,6 +19,7 @@ import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateTimeField, UploadField, fromDateTime, toDateTime, type DateTime } from '../fields';
 import styles from '../Content.module.css';
+import { SaveBar } from '../SaveBar';
 import { useAdopt, useApi } from '@/lib/query';
 
 interface Form {
@@ -281,6 +282,7 @@ export function PostEditor({ id }: { id?: string }) {
             </section>
           </div>
 
+          {post && <SaveBar show={dirty} label={saveLabel} busy={busy} onSave={() => void save()} />}
           <div className={styles.sideCol}>
             <section className={a.box} aria-labelledby="pub-t">
               <div className={a.boxHead}>

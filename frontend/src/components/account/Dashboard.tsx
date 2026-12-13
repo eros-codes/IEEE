@@ -87,7 +87,7 @@ export function Dashboard() {
                 <span className={styles.upText}>
                   {r.event.archivedAt ? r.event.titleFa : <Link href={eventHref(r.event.slug)}>{r.event.titleFa}</Link>}
                   <span>
-                    {weekday(r.event.startsAt)} {time(r.event.startsAt)} · {r.event.isOnline ? 'آنلاین' : r.event.venueFa}
+                    {weekday(r.event.startsAt)} {time(r.event.startsAt)}، {r.event.isOnline ? 'آنلاین' : r.event.venueFa}
                   </span>
                 </span>
                 <span className={r.status === 'confirmed' ? styles.ok : styles.wait}>{REG_STATUS_LABEL[r.status]}</span>
@@ -109,7 +109,7 @@ export function Dashboard() {
                 <span className={styles.upText}>
                   <Link href={learnHref(c.course.slug, c.nextLesson?.id)}>{c.course.titleFa}</Link>
                   <span>
-                    {c.nextLesson ? `درس بعدی: ${c.nextLesson.titleFa}` : 'همهٔ درس‌ها دیده شد · نوبت آزمونه'} · {faDigits(c.lessonsDone)} از {faDigits(c.lessonsTotal)}
+                    {c.nextLesson ? `درس بعدی: ${c.nextLesson.titleFa}` : 'همهٔ درس‌ها دیده شد، نوبت آزمونه'}، {faDigits(c.lessonsDone)} از {faDigits(c.lessonsTotal)}
                   </span>
                 </span>
               </li>

@@ -3,6 +3,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { SmsService } from '../notify/sms.service';
+import type { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProtectedFiles } from '../storage/protected-files';
 import { EventAccess } from './event-access.service';
@@ -19,6 +20,19 @@ export class SubmissionsService {
     private files: ProtectedFiles,
   ) {}
 
+  /** What a participant sees of their own submission (not who reviewed it: that's the staff's business). */
+  private static readonly OWN = {
+    id: true,
+    title: true,
+    authors: true,
+    abstract: true,
+    fileUrl: true,
+    status: true,
+    reviewNote: true,
+    reviewedAt: true,
+    createdAt: true,
+  } satisfies Prisma.EventSubmissionSelect;
+
   /** A submission may only carry a file this same user uploaded as a submission. */
   private ownFile(u: AuthUser, url?: string | null) {
     if (url && !this.files.ownedBy(url, u.id, 'submission')) throw badRequest('bad_file', 'فایل را از طریق آپلود سایت بفرستید');
@@ -34,6 +48,7 @@ export class SubmissionsService {
       throw conflict('already_submitted', 'قبلاً اثری فرستاده‌اید؛ همان را ویرایش کنید');
     return this.prisma.eventSubmission.create({
       data: { eventId: e.id, userId: u.id, title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null },
+      select: SubmissionsService.OWN,
     });
   }
 
@@ -41,7 +56,7 @@ export class SubmissionsService {
     return this.prisma.eventSubmission.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
-      include: { event: { select: { slug: true, titleFa: true, submissionsCloseAt: true } } },
+      select: { ...SubmissionsService.OWN, event: { select: { slug: true, titleFa: true, submissionsCloseAt: true } } },
     });
   }
 
@@ -51,7 +66,11 @@ export class SubmissionsService {
     if (s.status !== 'submitted') throw badRequest('not_editable', 'فقط اثرِ در حال بررسی ویرایش می‌شود');
     if (!s.event.submissionsCloseAt || s.event.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');
     if (d.fileUrl !== s.fileUrl) this.ownFile(u, d.fileUrl); // keeping the file already attached is fine
-    return this.prisma.eventSubmission.update({ where: { id }, data: { title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null } });
+    return this.prisma.eventSubmission.update({
+      where: { id },
+      data: { title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null },
+      select: SubmissionsService.OWN,
+    });
   }
 
   async withdraw(u: AuthUser, id: bigint) {

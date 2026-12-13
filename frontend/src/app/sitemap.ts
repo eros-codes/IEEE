@@ -11,7 +11,7 @@ import { SITE_URL } from '@/lib/site';
 export const revalidate = 3600;
 
 type When = string | null;
-interface Listing {
+export interface Listing {
   posts: { slug: string; updatedAt: When }[];
   events: { slug: string; updatedAt: When }[];
   courses: { slug: string; updatedAt: When }[];

@@ -55,9 +55,9 @@ export default async function PublicationPage({ params }: Params) {
                   <Link href={itemHref(p.slug, i.slug)} className={styles.issue}>
                     <IssueCover issue={i} name={p.nameFa} size="sm" accent={n === 0} />
                     <strong>{i.titleFa}</strong>
-                    <span>
+                    <span className={styles.issueDate}>
                       شمارهٔ {faDigits(i.issueNumber)}
-                      {i.publishedAt && ` · ${season(i.publishedAt)}`}
+                      {i.publishedAt && `، ${season(i.publishedAt)}`}
                     </span>
                   </Link>
                 </li>

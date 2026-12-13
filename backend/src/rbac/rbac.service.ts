@@ -1,9 +1,11 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import IORedis from 'ioredis';
+import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { forbidden } from '../common/errors';
+import { badRequest, forbidden, notFound } from '../common/errors';
 import { AppConfig } from '../config/app-config';
 import { PrismaService } from '../prisma/prisma.service';
+import { CreateRoleDto, GrantRoleDto, SetRolePermissionsDto, UpdateRoleDto } from './rbac.dto';
 
 export interface Access {
   roles: string[];
@@ -29,6 +31,7 @@ export class RbacService implements OnModuleDestroy {
   constructor(
     private prisma: PrismaService,
     cfg: AppConfig,
+    private audit: AuditService,
   ) {
     const url = cfg.get('REDIS_URL');
     if (!url) return;
@@ -92,5 +95,113 @@ export class RbacService implements OnModuleDestroy {
   private drop(userId?: string) {
     if (userId === undefined) this.cache.clear();
     else this.cache.delete(userId);
+  }
+
+  permissions() {
+    return this.prisma.permission.findMany({ orderBy: [{ groupKey: 'asc' }, { permKey: 'asc' }] });
+  }
+
+  async roles() {
+    const roles = await this.prisma.role.findMany({
+      orderBy: { id: 'asc' },
+      include: { rolePermissions: { select: { permission: { select: { permKey: true } } } }, _count: { select: { userRoles: true } } },
+    });
+    return roles.map(({ rolePermissions, _count, ...r }) => ({ ...r, permissions: rolePermissions.map((p) => p.permission.permKey).sort(), userCount: _count.userRoles }));
+  }
+
+  async createRole(me: AuthUser, dto: CreateRoleDto) {
+    const r = await this.prisma.role.create({
+      data: { roleKey: dto.roleKey, nameFa: dto.nameFa, nameEn: dto.nameEn ?? null, descriptionFa: dto.descriptionFa ?? null, isSystem: false },
+    });
+    await this.audit.log({ actorId: me.id, action: 'role.create', entityType: 'roles', entityId: r.id, details: { roleKey: r.roleKey } });
+    return r;
+  }
+
+  async updateRole(me: AuthUser, id: bigint, dto: UpdateRoleDto) {
+    const r = await this.prisma.role.update({ where: { id }, data: dto });
+    await this.audit.log({ actorId: me.id, action: 'role.update', entityType: 'roles', entityId: id, details: { ...dto } });
+    return r;
+  }
+
+  async deleteRole(me: AuthUser, id: bigint) {
+    const r = await this.prisma.role.findUnique({ where: { id }, include: { _count: { select: { userRoles: true, staffInvites: true } } } });
+    if (!r) throw notFound();
+    if (r.isSystem) throw badRequest('system_role', 'نقش‌های سیستمی حذف نمی‌شوند');
+    if (r._count.userRoles || r._count.staffInvites) throw badRequest('role_in_use', 'این نقش هنوز به کاربر یا دعوت‌نامه‌ای داده شده است');
+    await this.prisma.$transaction([this.prisma.rolePermission.deleteMany({ where: { roleId: id } }), this.prisma.role.delete({ where: { id } })]);
+    await this.audit.log({ actorId: me.id, action: 'role.delete', entityType: 'roles', entityId: id, details: { roleKey: r.roleKey } });
+    this.invalidate();
+    return { ok: true };
+  }
+
+  /** Replaces the permission list of a role. super_admin's list is fixed (it always has everything). */
+  async setPermissions(me: AuthUser, id: bigint, dto: SetRolePermissionsDto) {
+    const role = await this.prisma.role.findUnique({ where: { id } });
+    if (!role) throw notFound();
+    if (role.roleKey === 'super_admin') throw badRequest('super_admin_fixed', 'دسترسی‌های مدیر ارشد قابل تغییر نیست');
+    const perms = await this.prisma.permission.findMany({ where: { permKey: { in: dto.permissions } } });
+    const unknown = dto.permissions.filter((k) => !perms.some((p) => p.permKey === k));
+    if (unknown.length) throw badRequest('unknown_permission', 'دسترسی ناشناخته', { unknown });
+    // only permissions being added need to be held; removing ones you don't have is fine
+    const before = await this.rolePermissionKeys(id);
+    this.assertCanHandOut(
+      me,
+      dto.permissions.filter((k) => !before.includes(k)),
+    );
+    await this.prisma.$transaction([
+      this.prisma.rolePermission.deleteMany({ where: { roleId: id } }),
+      this.prisma.rolePermission.createMany({ data: perms.map((p) => ({ roleId: id, permissionId: p.id })) }),
+    ]);
+    await this.audit.log({ actorId: me.id, action: 'role.set_permissions', entityType: 'roles', entityId: id, details: { permissions: dto.permissions } });
+    this.invalidate();
+    return { ok: true };
+  }
+
+  userRoles(id: bigint) {
+    return this.prisma.userRole.findMany({
+      where: { userId: id },
+      include: { role: true, grantedBy2: { select: { id: true, firstNameFa: true, lastNameFa: true } } },
+      orderBy: { grantedAt: 'asc' },
+    });
+  }
+
+  async grant(me: AuthUser, userId: bigint, dto: GrantRoleDto) {
+    const role = await this.prisma.role.findUnique({ where: { roleKey: dto.roleKey } });
+    if (!role) throw badRequest('unknown_role', 'نقش ناشناخته');
+    if (role.roleKey === 'super_admin' && !me.isSuperAdmin) throw forbidden('super_admin_only', 'فقط مدیر ارشد می‌تواند این نقش را بدهد');
+    if (dto.expiresAt && dto.expiresAt <= new Date()) throw badRequest('bad_expiry', 'تاریخ پایان باید در آینده باشد');
+    await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true } });
+    this.assertCanHandOut(me, await this.rolePermissionKeys(role.id));
+    await this.assertNotSuperAdminTarget(me, userId);
+    const ur = await this.prisma.userRole.upsert({
+      where: { userId_roleId: { userId, roleId: role.id } },
+      create: { userId, roleId: role.id, grantedBy: me.id, expiresAt: dto.expiresAt ?? null },
+      update: { grantedBy: me.id, grantedAt: new Date(), expiresAt: dto.expiresAt ?? null },
+    });
+    await this.audit.log({
+      actorId: me.id,
+      action: 'role.grant',
+      entityType: 'user_roles',
+      entityId: ur.id,
+      details: { userId: userId.toString(), roleKey: role.roleKey, expiresAt: dto.expiresAt ?? null },
+    });
+    this.invalidate(userId);
+    return ur;
+  }
+
+  async revoke(me: AuthUser, userId: bigint, roleKey: string) {
+    const role = await this.prisma.role.findUnique({ where: { roleKey } });
+    if (!role) throw notFound();
+    await this.assertNotSuperAdminTarget(me, userId);
+    if (roleKey === 'super_admin') {
+      if (!me.isSuperAdmin) throw forbidden('super_admin_only', 'فقط مدیر ارشد می‌تواند این نقش را بگیرد');
+      const left = await this.prisma.userRole.count({ where: { roleId: role.id, userId: { not: userId }, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] } });
+      if (left === 0) throw badRequest('last_super_admin', 'حداقل یک مدیر ارشد باید باقی بماند');
+    }
+    const r = await this.prisma.userRole.deleteMany({ where: { userId, roleId: role.id } });
+    if (!r.count) throw notFound();
+    await this.audit.log({ actorId: me.id, action: 'role.revoke', entityType: 'user_roles', details: { userId: userId.toString(), roleKey } });
+    this.invalidate(userId);
+    return { ok: true };
   }
 }

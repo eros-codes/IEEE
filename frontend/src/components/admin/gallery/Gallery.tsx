@@ -18,8 +18,10 @@ import { Loading, Spinner } from '../../ui/Spinner';
 import { AdminHead } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
-import { DateField, dayToText, textToDay } from '../fields';
+import { DateField, dayToText, textToDay, UploadField } from '../fields';
 import styles from './Gallery.module.css';
+import { mediaCount } from '@/lib/gallery';
+import { clockOf } from '@/lib/publications';
 import { useApi, useAdopt } from '@/lib/query';
 
 type EventOption = { id: string; titleFa: string };
@@ -55,7 +57,7 @@ function EventSelect({
   );
 }
 
-interface Page {
+export interface Page {
   items: AdminAlbumRow[];
   total: number;
   page: number;
@@ -130,9 +132,9 @@ export function Albums() {
                       <span className={styles.albumBody}>
                         <strong>{al.titleFa}</strong>
                         <small>
-                          {faDigits(al.photoCount)} عکس
-                          {al.event ? ` · ${al.event.titleFa}` : al.takenAt ? ` · ${formatJalali(al.takenAt)}` : ''}
-                          {busyN ? ` · ${faDigits(busyN)} در حال پردازش` : ''}
+                          {mediaCount(al)}
+                          {al.event ? `، ${al.event.titleFa}` : al.takenAt ? `، ${formatJalali(al.takenAt)}` : ''}
+                          {busyN ? `، ${faDigits(busyN)} در حال پردازش` : ''}
                         </small>
                         {failedN > 0 && <small className={styles.bad}>{faDigits(failedN)} عکس خطا داره</small>}
                       </span>
@@ -192,6 +194,7 @@ export function AlbumPage({ id }: { id: string }) {
   const [rejected, setRejected] = useState<{ name: string; reason: string }[]>([]);
   const [drag, setDrag] = useState(false);
   const [caption, setCaption] = useState<AdminPhoto | null>(null);
+  const [addingVideo, setAddingVideo] = useState(false);
   const [confirm, setConfirm] = useState<'photos' | 'album' | null>(null);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -330,7 +333,7 @@ export function AlbumPage({ id }: { id: string }) {
 
         <section className={a.box} aria-labelledby="photos-t">
           <div className={a.boxHead}>
-            <h2 id="photos-t">عکس‌ها · {faDigits(album.photos.length)}</h2>
+            <h2 id="photos-t">عکس‌ها، {faDigits(album.photos.length)}</h2>
             <div className={a.actions}>
               <Button size="sm" variant="secondary" disabled={!one || one.status !== 'ready'} onClick={() => one && void setCover(one.id)} title="یک عکس آماده رو انتخاب کن">
                 <Icon name="image" size={15} />
@@ -370,9 +373,15 @@ export function AlbumPage({ id }: { id: string }) {
                 <Icon name="upload" size={26} />
                 <strong>عکس‌ها رو بکش و اینجا رها کن</strong>
                 <span>JPG، PNG یا WebP تا ۲۵ مگابایت؛ سه اندازه (کوچک، متوسط، اصلی) خودکار ساخته می‌شه.</span>
-                <Button size="sm" variant="secondary" onClick={() => input.current?.click()}>
-                  انتخاب عکس‌ها
-                </Button>
+                <span className={styles.pick}>
+                  <Button size="sm" variant="secondary" onClick={() => input.current?.click()}>
+                    انتخاب عکس‌ها
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setAddingVideo(true)}>
+                    <Icon name="play" size={15} />
+                    افزودن ویدیو
+                  </Button>
+                </span>
               </>
             )}
             <input
@@ -392,7 +401,7 @@ export function AlbumPage({ id }: { id: string }) {
             </div>
           )}
           {album.photos.length === 0 ? (
-            <p className={a.small}>آلبوم هنوز عکسی نداره.</p>
+            <p className={a.small}>آلبوم هنوز عکس یا ویدیویی نداره.</p>
           ) : (
             <ul className={styles.grid}>
               {album.photos.map((p, i) => {
@@ -400,8 +409,17 @@ export function AlbumPage({ id }: { id: string }) {
                 const sel = selected.has(p.id);
                 return (
                   <li key={p.id} className={styles.photo} data-selected={sel || undefined}>
-                    {p.status === 'ready' ? (
-                      <img src={p.urlThumb ?? p.urlMedium ?? p.urlOriginal} alt={p.captionFa ?? ''} loading="lazy" />
+                    {p.status === 'ready' && p.mediaType !== 'photo' ? (
+                      <span className={styles.videoTile}>
+                        {p.urlThumb ? <img src={p.urlThumb} alt={p.captionFa ?? ''} loading="lazy" /> : <span className={styles.noPoster} aria-hidden="true" />}
+                        <span className={styles.videoTag}>
+                          <Icon name="play" size={12} />
+                          {p.mediaType === 'aparat' ? 'آپارات' : 'ویدیو'}
+                          {p.durationSeconds ? <span className="ltr"> {clockOf(p.durationSeconds)}</span> : null}
+                        </span>
+                      </span>
+                    ) : p.status === 'ready' ? (
+                      <img src={p.urlThumb ?? p.urlMedium ?? p.urlOriginal ?? undefined} alt={p.captionFa ?? ''} loading="lazy" />
                     ) : p.status === 'processing' ? (
                       <span className={styles.state}>
                         <Spinner size={20} />
@@ -417,7 +435,7 @@ export function AlbumPage({ id }: { id: string }) {
                       </span>
                     )}
                     <label className={styles.check}>
-                      <input type="checkbox" checked={sel} onChange={() => toggle(p.id)} aria-label={`انتخاب عکس ${faDigits(i + 1)}`} />
+                      <input type="checkbox" checked={sel} onChange={() => toggle(p.id)} aria-label={`انتخاب ${p.mediaType === 'photo' ? 'عکس' : 'ویدیو'} ${faDigits(i + 1)}`} />
                     </label>
                     {isCover && <span className={styles.coverTag}>کاور</span>}
                     <span className={styles.tools}>
@@ -427,7 +445,12 @@ export function AlbumPage({ id }: { id: string }) {
                       <button type="button" aria-label="عقب‌تر" title="عقب‌تر" disabled={i === album.photos.length - 1} onClick={() => void move(i, 1)}>
                         <Icon name="arrowNext" size={14} />
                       </button>
-                      <button type="button" aria-label={`توضیح عکس ${faDigits(i + 1)}`} title="توضیح عکس" onClick={() => setCaption(p)}>
+                      <button
+                        type="button"
+                        aria-label={p.mediaType === 'photo' ? `توضیح عکس ${faDigits(i + 1)}` : `توضیح و کاور ویدیو ${faDigits(i + 1)}`}
+                        title={p.mediaType === 'photo' ? 'توضیح عکس' : 'توضیح و کاور'}
+                        onClick={() => setCaption(p)}
+                      >
                         <Icon name="edit" size={14} />
                       </button>
                     </span>
@@ -440,6 +463,9 @@ export function AlbumPage({ id }: { id: string }) {
         </section>
       </div>
       {caption && <CaptionDialog photo={caption} onClose={() => setCaption(null)} onSaved={async () => (setCaption(null), await load())} />}
+      {addingVideo && (
+        <VideoDialog albumId={album.id} onClose={() => setAddingVideo(false)} onSaved={async () => (setAddingVideo(false), toast.ok('ویدیو اضافه شد'), await load())} />
+      )}
       <Modal
         open={!!confirm}
         onClose={() => setConfirm(null)}
@@ -552,14 +578,19 @@ function AlbumInfo({ album, events, onSaved, onDelete, ready }: { album: AdminAl
 }
 
 function CaptionDialog({ photo, onClose, onSaved }: { photo: AdminPhoto; onClose: () => void; onSaved: () => Promise<void> }) {
+  const video = photo.mediaType !== 'photo';
   const [fa, setFa] = useState(photo.captionFa ?? '');
   const [en, setEn] = useState(photo.captionEn ?? '');
+  const [poster, setPoster] = useState(photo.urlMedium);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      await api(`/admin/gallery/photos/${photo.id}`, { method: 'PATCH', json: { captionFa: fa.trim() || null, captionEn: en.trim() || null } });
+      await api(`/admin/gallery/photos/${photo.id}`, {
+        method: 'PATCH',
+        json: { captionFa: fa.trim() || null, captionEn: en.trim() || null, ...(video ? { posterUrl: poster } : {}) },
+      });
       await onSaved();
     } catch (e) {
       setErr(errorText(e));
@@ -571,7 +602,7 @@ function CaptionDialog({ photo, onClose, onSaved }: { photo: AdminPhoto; onClose
       open
       onClose={onClose}
       busy={busy}
-      title="توضیح عکس"
+      title={video ? 'توضیح و کاور ویدیو' : 'توضیح عکس'}
       footer={
         <>
           <Button onClick={() => void save()} loading={busy}>
@@ -583,11 +614,98 @@ function CaptionDialog({ photo, onClose, onSaved }: { photo: AdminPhoto; onClose
         </>
       }
     >
-      {photo.urlThumb && <img src={photo.urlMedium ?? photo.urlThumb} alt="" className={styles.captionImg} />}
+      {!video && photo.urlThumb && <img src={photo.urlMedium ?? photo.urlThumb} alt="" className={styles.captionImg} />}
       <div className={styles.form}>
-        <Field label="توضیح" hint="زیر عکس در نمایش بزرگ؛ برای نابیناها هم خونده می‌شه">
+        {video && (
+          <UploadField kind="image" label="تصویر کاور" value={poster} onChange={setPoster} hint="توی آلبوم روی ویدیو میاد؛ بدونش یه کاشی تیره با علامت پخش نشون داده می‌شه" />
+        )}
+        <Field label="توضیح" hint={video ? 'زیر ویدیو در نمایش بزرگ' : 'زیر عکس در نمایش بزرگ؛ برای نابیناها هم خونده می‌شه'}>
           {({ id, describedBy }) => <Input id={id} value={fa} maxLength={300} aria-describedby={describedBy} onChange={(e) => setFa(e.target.value)} />}
         </Field>
+        <Field label="Caption (English)">{({ id }) => <Input id={id} dir="ltr" value={en} maxLength={300} onChange={(e) => setEn(e.target.value)} />}</Field>
+      </div>
+      <FormError>{err}</FormError>
+    </Modal>
+  );
+}
+
+/**
+ * A video for the album: an MP4 uploaded here (short clips; served by this site) or a video on Aparat (long ones;
+ * Aparat streams it). An optional poster shows on its tile.
+ */
+function VideoDialog({ albumId, onClose, onSaved }: { albumId: string; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [source, setSource] = useState<'aparat' | 'upload'>('aparat');
+  const [aparat, setAparat] = useState('');
+  const [clip, setClip] = useState<string | null>(null);
+  const [seconds, setSeconds] = useState<number | null>(null);
+  const [poster, setPoster] = useState<string | null>(null);
+  const [fa, setFa] = useState('');
+  const [en, setEn] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setErr(null);
+    if (source === 'aparat' && !aparat.trim()) return setErr('لینک ویدیو در آپارات رو بده');
+    if (source === 'upload' && !clip) return setErr('اول فایل ویدیو رو آپلود کن');
+    setBusy(true);
+    try {
+      await api(`/admin/gallery/albums/${albumId}/videos`, {
+        json: {
+          ...(source === 'aparat' ? { aparatUrl: aparat.trim() } : { videoUrl: clip, durationSeconds: seconds }),
+          posterUrl: poster,
+          captionFa: fa.trim() || null,
+          captionEn: en.trim() || null,
+        },
+      });
+      await onSaved();
+    } catch (e) {
+      setErr(errorText(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      busy={busy}
+      title="افزودن ویدیو"
+      footer={
+        <>
+          <Button onClick={() => void save()} loading={busy}>
+            افزودن
+          </Button>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            انصراف
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.form}>
+        <div className={a.tabs} role="group" aria-label="منبع ویدیو">
+          <button type="button" aria-pressed={source === 'aparat'} onClick={() => setSource('aparat')}>
+            لینک آپارات
+          </button>
+          <button type="button" aria-pressed={source === 'upload'} onClick={() => setSource('upload')}>
+            فایل MP4
+          </button>
+        </div>
+        {source === 'aparat' ? (
+          <Field label="لینک ویدیو در آپارات" required hint="مثلاً https://www.aparat.com/v/abc12 — ویدیو با پخش‌کنندهٔ خود آپارات نمایش داده می‌شه؛ برای ویدیوهای بلند بهترین راهه">
+            {({ id, describedBy }) => <Input id={id} dir="ltr" value={aparat} aria-describedby={describedBy} onChange={(e) => setAparat(e.target.value)} />}
+          </Field>
+        ) : (
+          <UploadField
+            kind="clip"
+            label="فایل ویدیو"
+            required
+            value={clip}
+            onChange={(u) => (setClip(u), u || setSeconds(null))}
+            onResult={(r) => setSeconds(r.durationSeconds ?? null)}
+            hint="MP4 با کدک H.264 تا ۳۰۰ مگابایت؛ همون‌طور که هست پخش می‌شه، پس کلیپ‌های کوتاه. ویدیوی بلند رو توی آپارات بذار."
+          />
+        )}
+        <UploadField kind="image" label="تصویر کاور" value={poster} onChange={setPoster} hint="اختیاری؛ توی آلبوم روی ویدیو میاد" />
+        <Field label="توضیح">{({ id }) => <Input id={id} value={fa} maxLength={300} onChange={(e) => setFa(e.target.value)} />}</Field>
         <Field label="Caption (English)">{({ id }) => <Input id={id} dir="ltr" value={en} maxLength={300} onChange={(e) => setEn(e.target.value)} />}</Field>
       </div>
       <FormError>{err}</FormError>

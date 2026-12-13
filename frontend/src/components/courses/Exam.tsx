@@ -197,7 +197,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
           <strong>{courseTitle}</strong>
         </div>
         <span className={styles.meta}>
-          تلاش {faDigits(attempt.attemptNumber)} از {faDigits(maxAttempts)} · قبولی: {faDigits(attempt.passingScore)}٪
+          تلاش {faDigits(attempt.attemptNumber)} از {faDigits(maxAttempts)}، قبولی: {faDigits(attempt.passingScore)}٪
         </span>
         {left !== null && (
           <span className={`${styles.timer} ${left < 60 ? styles.hurry : ''}`} role="timer" aria-label="زمان باقی‌مانده">
@@ -210,7 +210,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
         <section className={styles.card} aria-labelledby={`q-${q.id}`}>
           <div className={styles.qHead}>
             <span className={styles.points}>
-              سؤال {faDigits(i + 1)} از {faDigits(attempt.questions.length)} · {faDigits(q.points)} نمره
+              سؤال {faDigits(i + 1)} از {faDigits(attempt.questions.length)}، {faDigits(q.points)} نمره
             </span>
             <span className={styles.saved} aria-live="polite">
               {saving ? 'در حال ذخیره…' : picks[q.id] ? 'ذخیره شد' : ''}

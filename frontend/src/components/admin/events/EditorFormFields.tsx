@@ -48,7 +48,7 @@ export function FormFields({
                   <strong>{x.labelFa || <em className={styles.muted}>سؤال بدون متن</em>}</strong>
                   <small>
                     {FIELD_LABEL[x.fieldType]}
-                    {x.answers ? ` · ${faDigits(x.answers)} جواب` : ''}
+                    {x.answers ? `، ${faDigits(x.answers)} جواب` : ''}
                   </small>
                 </span>
                 <Switch checked={x.isRequired} onChange={(v) => update(x.key, { isRequired: v })}>

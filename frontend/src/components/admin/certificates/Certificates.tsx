@@ -40,13 +40,13 @@ interface Cert {
   event: { id: string; titleFa: string } | null;
   course: { id: string; titleFa: string } | null;
 }
-interface Page {
+export interface Page {
   items: Cert[];
   total: number;
   page: number;
   pages: number;
 }
-interface Stats {
+export interface Stats {
   valid: number;
   attendance: number;
   completion: number;
@@ -201,7 +201,7 @@ export function Certificates() {
                             </td>
                             <td className={styles.title}>
                               {title}
-                              {c.scorePercent !== null ? ` · ${faDigits(c.scorePercent)}٪` : ''}
+                              {c.scorePercent !== null ? `، ${faDigits(c.scorePercent)}٪` : ''}
                             </td>
                             <td className={a.nowrap}>{formatJalali(c.issuedAt)}</td>
                             <td>
@@ -301,7 +301,7 @@ function Revoke({ cert, onClose, onDone }: { cert: Cert; onClose: () => void; on
       }
     >
       <p className={a.small}>
-        {cert.recipientNameFa ?? cert.recipientNameEn} · {cert.event?.titleFa ?? cert.course?.titleFa ?? cert.titleFa ?? ''} · صادرشده {formatJalali(cert.issuedAt)}
+        {cert.recipientNameFa ?? cert.recipientNameEn}، {cert.event?.titleFa ?? cert.course?.titleFa ?? cert.titleFa ?? ''}، صادرشده {formatJalali(cert.issuedAt)}
       </p>
       <Field
         label="دلیل ابطال"
@@ -589,7 +589,14 @@ function Legacy({ next, onAdded }: { next: string | null; onAdded: () => Promise
         <label className={styles.drop}>
           <Icon name="upload" size={20} />
           <span>{busy ? 'در حال ورود…' : 'انتخاب فایل CSV'}</span>
-          <input type="file" accept=".csv,text/csv" hidden disabled={busy} onChange={(e) => (e.target.files?.[0] && void importCsv(e.target.files[0]), (e.target.value = ''))} />
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            aria-label="فایل CSV گواهی‌ها"
+            disabled={busy}
+            onChange={(e) => (e.target.files?.[0] && void importCsv(e.target.files[0]), (e.target.value = ''))}
+          />
         </label>
         <button
           type="button"

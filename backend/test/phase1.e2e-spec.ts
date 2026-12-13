@@ -474,7 +474,7 @@ describe('staff invites', () => {
     expect(await smsTo(app, '09134444444')).toContain(token);
     const pv = await http().get(`/api/invites/${token}`).expect(200);
     expect(pv.body.role.roleKey).toBe('instructor');
-    expect(pv.body.phoneHint).toBe('0913***4444');
+    expect(pv.body.phoneHint).toBe('09*****4444');
 
     const wrong = await login(app, '09134444445');
     const w = await wrong.post(`/api/invites/${token}/accept`).expect(403);

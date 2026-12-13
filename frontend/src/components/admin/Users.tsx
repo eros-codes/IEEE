@@ -47,13 +47,13 @@ interface UserRow {
   userRoles: { expiresAt: string | null; role: { roleKey: string; nameFa: string } }[];
   userEducation: { studentStatus: string; studentId: string | null; major: { nameFa: string } | null } | null;
 }
-interface Page {
+export interface Page {
   items: UserRow[];
   total: number;
   page: number;
   pages: number;
 }
-type Detail = Profile & {
+export type Detail = Profile & {
   roles: { expiresAt: string | null; grantedAt: string; role: { roleKey: string; nameFa: string } }[];
   membership: { id: string; status: MembershipStatus } | null;
 };
@@ -318,7 +318,7 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
         </div>
         <div>
           <dt>وضعیت تحصیل</dt>
-          <dd>{e ? [STUDENT_STATUS_LABEL[e.studentStatus], e.major?.nameFa].filter(Boolean).join(' · ') : 'پروفایل تکمیل نشده'}</dd>
+          <dd>{e ? [STUDENT_STATUS_LABEL[e.studentStatus], e.major?.nameFa].filter(Boolean).join('، ') : 'پروفایل تکمیل نشده'}</dd>
         </div>
         <div>
           <dt>عضویت</dt>

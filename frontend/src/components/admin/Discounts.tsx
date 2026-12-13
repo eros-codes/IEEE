@@ -17,7 +17,7 @@ import { useAll, useApi } from '@/lib/query';
 import { type Body } from '@/lib/api-contract';
 
 type Scope = 'all' | 'events' | 'courses' | 'one_event' | 'one_course';
-interface Code {
+export interface Code {
   id: string;
   code: string;
   percentOff: number | null;
@@ -34,7 +34,7 @@ interface Code {
   createdAt: string;
   event: { id: string; titleFa: string } | null;
 }
-interface Targets {
+export interface Targets {
   events: { id: string; titleFa: string; startsAt: string; price: string; status: string }[];
   courses: { id: string; titleFa: string; price: string }[];
 }
@@ -143,7 +143,7 @@ export function Discounts() {
                             <td className={a.nowrap}>{c.percentOff !== null ? `${faDigits(c.percentOff)}٪` : toman(c.amountOff)}</td>
                             <td>
                               {c.appliesTo === 'one_event' ? c.event?.titleFa : c.appliesTo === 'one_course' ? courseName(c.courseId) : SCOPE_LABEL[c.appliesTo]}
-                              {c.membersOnly && <small className={a.small}> · فقط اعضا</small>}
+                              {c.membersOnly && <small className={a.small}>، فقط اعضا</small>}
                             </td>
                             <td className={a.num}>
                               {faDigits(c.usedCount)}

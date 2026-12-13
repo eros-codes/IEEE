@@ -151,7 +151,7 @@ export function Sessions({
             </div>
             {(err(`s.${s.key}.date`) || err(`s.${s.key}.start`) || err(`s.${s.key}.end`)) && (
               <p className={styles.rowErr} role="alert">
-                {[err(`s.${s.key}.date`), err(`s.${s.key}.start`), err(`s.${s.key}.end`)].filter(Boolean).join(' · ')}
+                {[err(`s.${s.key}.date`), err(`s.${s.key}.start`), err(`s.${s.key}.end`)].filter(Boolean).join('، ')}
               </p>
             )}
             {s.more && (

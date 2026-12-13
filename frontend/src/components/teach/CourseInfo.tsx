@@ -186,7 +186,14 @@ export function Info({ course, editable, onSaved }: { course: AdminCourse; edita
                   حذف
                 </Button>
               )}
-              <input ref={cover} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && void sendCover(e.target.files[0])} />
+              <input
+                ref={cover}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                aria-label="تصویر کاور دوره"
+                onChange={(e) => e.target.files?.[0] && void sendCover(e.target.files[0])}
+              />
             </span>
           )}
         </div>

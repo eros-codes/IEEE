@@ -2,7 +2,7 @@ import { type INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { JobsService } from '../src/jobs/jobs.service';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { smsTo, login, makeApp } from './helpers';
+import { login, makeApp, mp4, smsTo } from './helpers';
 
 let app: INestApplication;
 let prisma: PrismaService;
@@ -13,19 +13,6 @@ const meId = async (a: Agent) => (await a.get('/api/auth/me')).body.id as string
 const H = 3_600_000;
 const at = (h: number) => new Date(Date.now() + h * H).toISOString();
 
-/** Minimal MP4: ftyp + moov/mvhd saying `seconds` long (enough for the duration reader and the stream endpoint). */
-function mp4(seconds: number) {
-  const box = (type: string, body: Buffer) => {
-    const h = Buffer.alloc(8);
-    h.writeUInt32BE(8 + body.length);
-    h.write(type, 4, 'ascii');
-    return Buffer.concat([h, body]);
-  };
-  const mvhd = Buffer.alloc(100);
-  mvhd.writeUInt32BE(1000, 12); // timescale
-  mvhd.writeUInt32BE(seconds * 1000, 16); // duration
-  return Buffer.concat([box('ftyp', Buffer.from('isom\0\0\0\0isomiso2mp41')), box('moov', box('mvhd', mvhd)), box('mdat', Buffer.alloc(4096, 7))]);
-}
 async function payVia(payUrl: string) {
   return http()
     .get(`/api/payments/callback?Authority=${payUrl.split('/').pop()}&Status=OK`)

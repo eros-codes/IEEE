@@ -94,7 +94,7 @@ export function TeachExam() {
           <div className={styles.grid}>
             <aside className={styles.list} aria-label="سؤال‌ها">
               <p className={styles.listHead}>
-                {faDigits(qs.length)} سؤال · هر آزمون {exam.questionsPerAttempt ? `${faDigits(Math.min(exam.questionsPerAttempt, qs.length))} تا تصادفی` : 'همهٔ سؤال‌ها'} · قبولی{' '}
+                {faDigits(qs.length)} سؤال، هر آزمون {exam.questionsPerAttempt ? `${faDigits(Math.min(exam.questionsPerAttempt, qs.length))} تا تصادفی` : 'همهٔ سؤال‌ها'}، قبولی{' '}
                 {faDigits(exam.passingScore)}٪
               </p>
               {qs.length === 0 ? (
@@ -416,7 +416,14 @@ function QuestionEditor({
               حذف تصویر
             </Button>
           )}
-          <input ref={image} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => e.target.files?.[0] && void sendImage(e.target.files[0])} />
+          <input
+            ref={image}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            aria-label="تصویر سؤال"
+            onChange={(e) => e.target.files?.[0] && void sendImage(e.target.files[0])}
+          />
         </span>
       </div>
 

@@ -5,7 +5,7 @@ import request from 'supertest';
 import { JobsService } from '../src/jobs/jobs.service';
 import { mailOutbox } from '../src/notify/mail.service';
 import { PrismaService } from '../src/prisma/prisma.service';
-import { login, makeApp } from './helpers';
+import { login, makeApp, mp4 } from './helpers';
 
 let app: INestApplication;
 let prisma: PrismaService;
@@ -219,7 +219,7 @@ describe('gallery', () => {
       .expect(201);
     expect(up.body.queued).toHaveLength(2);
     expect(up.body.rejected).toEqual([{ name: 'evil.jpg', reason: 'file_type' }]);
-    const tmpPath = local((await prisma.galleryPhoto.findFirstOrThrow({ where: { albumId: BigInt(album.id) }, orderBy: { id: 'asc' } })).urlOriginal);
+    const tmpPath = local((await prisma.galleryPhoto.findFirstOrThrow({ where: { albumId: BigInt(album.id) }, orderBy: { id: 'asc' } })).urlOriginal!);
     await app.get(JobsService).drain();
     const a = await editor.get(`/api/admin/gallery/albums/${album.id}`).expect(200);
     expect(a.body.photos.map((p: { status: string }) => p.status)).toEqual(['ready', 'ready']);
@@ -263,23 +263,116 @@ describe('gallery', () => {
     expect(existsSync(local(p2.urlThumb))).toBe(false);
     expect((await http().get(`/api/gallery/albums/${album.slug}`)).body.coverUrl).toBe(p1.urlThumb);
   });
+
+  it('videos: an uploaded MP4 and an Aparat link, in the same order as the photos; poster; deleted with its file', async () => {
+    const clip = (await editor.post('/api/admin/uploads/clip').attach('file', mp4(95), 'clip.mp4').expect(201)).body;
+    expect(clip).toMatchObject({ mime: 'video/mp4', durationSeconds: 95 });
+    expect(clip.url).toMatch(/\/files\/clips\//);
+    await editor.post('/api/admin/uploads/clip').attach('file', Buffer.from('not a video at all'), 'x.mp4').expect(400);
+    const poster = (
+      await editor
+        .post('/api/admin/uploads/image')
+        .attach('file', await photo(1280, 720), 'p.jpg')
+        .expect(201)
+    ).body.url;
+
+    const add = (body: object) => editor.post(`/api/admin/gallery/albums/${album.id}/videos`).send(body);
+    expect((await add({}).expect(400)).body.code).toBe('video_source');
+    expect((await add({ videoUrl: clip.url, aparatUrl: 'https://www.aparat.com/v/abc12' }).expect(400)).body.code).toBe('video_source');
+    expect((await add({ aparatUrl: 'https://evil.example/v/abc12' }).expect(400)).body.code).toBe('bad_aparat');
+    expect((await add({ videoUrl: 'https://evil.example/x.mp4' }).expect(400)).body.code).toBe('bad_file'); // only our own uploads
+    expect((await add({ videoUrl: poster }).expect(400)).body.code).toBe('bad_file'); // …of the right kind
+    const v = (await add({ videoUrl: clip.url, durationSeconds: clip.durationSeconds, posterUrl: poster, captionFa: 'گزارش تصویری' }).expect(201)).body;
+    const ap = (await add({ aparatUrl: 'https://www.aparat.com/video/video/embed/videohash/Ab3dE/vt/frame' }).expect(201)).body;
+    expect(ap).toMatchObject({ mediaType: 'aparat', aparatHash: 'Ab3dE', videoUrl: null, urlThumb: null });
+
+    const pub = (await http().get(`/api/gallery/albums/${album.slug}`).expect(200)).body;
+    expect(pub.photos.map((p: { mediaType: string }) => p.mediaType)).toEqual(['photo', 'video', 'aparat']);
+    expect(pub.photos[1]).toMatchObject({ videoUrl: clip.url, durationSeconds: 95, urlThumb: poster, captionFa: 'گزارش تصویری' });
+    const list = (await http().get('/api/gallery/albums').expect(200)).body.items.find((x: { id: string }) => x.id === album.id);
+    expect(list).toMatchObject({ photoCount: 1, videoCount: 2 });
+
+    // the uploaded file is served with ranges (seeking in the player)
+    const part = await http().get(new URL(clip.url).pathname).set('Range', 'bytes=0-15').expect(206);
+    expect(part.body.length ?? part.text.length).toBe(16);
+
+    // poster: set on a video, not on a photo; a video without one can't be the cover
+    await editor.patch(`/api/admin/gallery/photos/${pub.photos[0].id}`).send({ posterUrl: poster }).expect(400);
+    await editor.patch(`/api/admin/gallery/albums/${album.id}`).send({ titleFa: 'IEEE Day 2025', coverPhotoId: ap.id }).expect(400);
+    await editor.patch(`/api/admin/gallery/photos/${ap.id}`).send({ posterUrl: poster }).expect(200);
+    await editor.patch(`/api/admin/gallery/albums/${album.id}`).send({ titleFa: 'IEEE Day 2025', coverPhotoId: ap.id }).expect(200);
+
+    await editor.delete(`/api/admin/gallery/photos/${v.id}`).expect(200);
+    expect(existsSync(local(clip.url))).toBe(false);
+    await editor.delete(`/api/admin/gallery/photos/${ap.id}`).expect(200);
+  });
 });
 
 describe('team, achievements, sponsors, speakers', () => {
   it('team grouped and ordered; private fields hidden', async () => {
-    const a = await editor.post('/api/admin/team').send({ fullNameFa: 'کیا فرید طالب‌نیا', teamGroup: 'council', positionFa: 'رئیس', email: 'kia@test.local' }).expect(201);
-    const b = await editor.post('/api/admin/team').send({ fullNameFa: 'سارا احمدی', teamGroup: 'council', positionFa: 'نایب‌رئیس' }).expect(201);
-    await editor.post('/api/admin/team').send({ fullNameFa: 'رضا موسوی', teamGroup: 'secretary', positionFa: 'دبیر آموزش', committeeFa: 'آموزش' }).expect(201);
-    await editor.post('/api/admin/team').send({ fullNameFa: 'x y z', teamGroup: 'board', positionFa: 'x' }).expect(400);
+    const groups = (await editor.get('/api/admin/team-groups').expect(200)).body as { id: string; slug: string }[];
+    const council = groups.find((g) => g.slug === 'council')!.id;
+    const secretary = groups.find((g) => g.slug === 'secretary')!.id;
+    const a = await editor
+      .post('/api/admin/team')
+      .send({ fullNameFa: 'کیا فرید طالب‌نیا', groupId: council, positionFa: 'رئیس', email: 'kia@test.local', bioFa: 'دانشجوی برق' })
+      .expect(201);
+    const b = await editor.post('/api/admin/team').send({ fullNameFa: 'سارا احمدی', groupId: council, positionFa: 'نایب‌رئیس' }).expect(201);
+    await editor.post('/api/admin/team').send({ fullNameFa: 'رضا موسوی', groupId: secretary, positionFa: 'دبیر آموزش', committeeFa: 'آموزش' }).expect(201);
+    expect((await editor.post('/api/admin/team').send({ fullNameFa: 'x y z', groupId: '999999', positionFa: 'عضو' }).expect(400)).body.code).toBe('bad_group');
+    await editor.post('/api/admin/team').send({ fullNameFa: 'x y z', teamGroup: 'council', positionFa: 'x' }).expect(400); // the old field is gone
     await editor
       .put('/api/admin/team/order')
       .send({ ids: [b.body.id, a.body.id] })
       .expect(200);
-    const t = await http().get('/api/team').expect(200);
-    expect(t.body.council.map((m: { positionFa: string }) => m.positionFa)).toEqual(['نایب‌رئیس', 'رئیس']);
-    expect(t.body.secretary).toHaveLength(1);
-    expect(t.body.council[1]).not.toHaveProperty('email');
+    const t = (await http().get('/api/team').expect(200)).body as { slug: string; onHome: boolean; members: { positionFa: string; bioFa: string | null }[] }[];
+    expect(t.map((g) => g.slug)).toEqual(['council', 'secretary']);
+    expect(t[0].onHome).toBe(true);
+    expect(t[0].members.map((m) => m.positionFa)).toEqual(['نایب‌رئیس', 'رئیس']);
+    expect(t[0].members[1].bioFa).toBe('دانشجوی برق');
+    expect(t[0].members[1]).not.toHaveProperty('email');
+    expect(t[0].members[1]).not.toHaveProperty('userId');
+    expect(t[1].members).toHaveLength(1);
   });
+
+  it('team sections: added, renamed, reordered; an empty one is hidden; one with members is not deleted', async () => {
+    await editor.post('/api/admin/team-groups').send({ slug: 'Advisors!', nameFa: 'مشاوران' }).expect(400);
+    expect((await editor.post('/api/admin/team-groups').send({ slug: 'council', nameFa: 'تکراری' }).expect(409)).body.code).toBe('slug_taken');
+    // a heading link needs both its text and its address, and only a site page or http(s)
+    expect((await editor.post('/api/admin/team-groups').send({ slug: 'advisors', nameFa: 'مشاوران', linkUrl: '/contact' }).expect(400)).body.code).toBe('group_link');
+    await editor.post('/api/admin/team-groups').send({ slug: 'advisors', nameFa: 'مشاوران', linkLabelFa: 'تماس', linkUrl: 'javascript:alert(1)' }).expect(400);
+    await editor.post('/api/admin/team-groups').send({ slug: 'advisors', nameFa: 'مشاوران', linkLabelFa: 'تماس', linkUrl: '//evil.example' }).expect(400);
+    const g = (
+      await editor
+        .post('/api/admin/team-groups')
+        .send({ slug: ' Advisors ', nameFa: 'مشاوران', introFa: 'استادهایی که کنار شاخه‌اند', linkLabelFa: 'تماس', linkUrl: '/contact', compact: true })
+        .expect(201)
+    ).body;
+    expect(g.slug).toBe('advisors');
+    expect(g.sortOrder).toBeGreaterThan(1); // new sections go last
+    expect((await http().get('/api/team')).body.map((x: { slug: string }) => x.slug)).not.toContain('advisors'); // nobody in it yet
+
+    const m = (await editor.post('/api/admin/team').send({ fullNameFa: 'دکتر نمونه', groupId: g.id, positionFa: 'مشاور علمی' }).expect(201)).body;
+    const ids = ((await editor.get('/api/admin/team-groups')).body as { id: string; slug: string; _count: { teamMembers: number } }[]).map((x) => x.id);
+    await editor
+      .put('/api/admin/team-groups/order')
+      .send({ ids: [g.id, ...ids.filter((x) => x !== g.id)] })
+      .expect(200);
+    const pub = (await http().get('/api/team')).body as { slug: string; introFa: string; compact: boolean; linkUrl: string }[];
+    expect(pub[0]).toMatchObject({ slug: 'advisors', introFa: 'استادهایی که کنار شاخه‌اند', compact: true, linkUrl: '/contact' });
+
+    const del = await editor.delete(`/api/admin/team-groups/${g.id}`).expect(409);
+    expect(del.body).toMatchObject({ code: 'group_has_members', details: { members: 1 } });
+    // moved to another section → goes to its end, and the empty section can go
+    const council = ((await editor.get('/api/admin/team-groups')).body as { id: string; slug: string }[]).find((x) => x.slug === 'council')!.id;
+    const moved = (await editor.patch(`/api/admin/team/${m.id}`).send({ fullNameFa: 'دکتر نمونه', groupId: council, positionFa: 'مشاور علمی' }).expect(200)).body;
+    const max = await prisma.teamMember.aggregate({ where: { groupId: BigInt(council) }, _max: { sortOrder: true } });
+    expect(moved.sortOrder).toBe(max._max?.sortOrder);
+    await editor.delete(`/api/admin/team-groups/${g.id}`).expect(200);
+    expect(await prisma.auditLog.count({ where: { action: { startsWith: 'team_group.' }, entityId: BigInt(g.id) } })).toBe(2);
+    await editor.delete(`/api/admin/team/${m.id}`).expect(200);
+  });
+
   it('achievements + sponsors', async () => {
     await editor.post('/api/admin/achievements').send({ titleFa: 'مقام اول مسابقات رباتیک', rankLabelFa: 'مقام اول', achievedAt: '2025-05-01', isFeatured: true }).expect(201);
     expect((await http().get('/api/achievements?featured=true')).body).toHaveLength(1);

@@ -86,11 +86,17 @@ export interface AdminAlbumRow {
   takenAt: string | null;
   status: 'draft' | 'published';
   photoCount: number;
+  videoCount: number;
   notReady: { processing?: number; failed?: number };
 }
 export interface AdminPhoto {
   id: string;
-  urlOriginal: string;
+  mediaType: 'photo' | 'video' | 'aparat';
+  /** a photo's full-size file (null for a video; its poster is urlMedium / urlThumb) */
+  urlOriginal: string | null;
+  videoUrl: string | null;
+  aparatHash: string | null;
+  durationSeconds: number | null;
   urlMedium: string | null;
   urlThumb: string | null;
   width: number | null;
@@ -101,7 +107,7 @@ export interface AdminPhoto {
   error: string | null;
   sortOrder: number;
 }
-export interface AdminAlbum extends Omit<AdminAlbumRow, 'photoCount' | 'notReady' | 'thumbUrl'> {
+export interface AdminAlbum extends Omit<AdminAlbumRow, 'photoCount' | 'videoCount' | 'notReady' | 'thumbUrl'> {
   photos: AdminPhoto[];
 }
 

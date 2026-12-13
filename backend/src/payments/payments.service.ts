@@ -1,11 +1,27 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/auth.types';
 import { AfterCommit } from '../common/after-commit';
+import { PageQuery, pageArgs, paged } from '../common/dto/common.dto';
 import { badRequest, notFound } from '../common/errors';
 import { AppConfig } from '../config/app-config';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { MockGateway, PaymentGateway, ZarinpalGateway } from './gateway';
+import { AdminPaymentsQuery } from './payments.dto';
+export const SAFE = {
+  id: true,
+  amount: true,
+  purpose: true,
+  gateway: true,
+  status: true,
+  refId: true,
+  cardPanMasked: true,
+  createdAt: true,
+  paidAt: true,
+  refundedAt: true,
+  failureReason: true,
+} as const;
 
 export type Purpose = 'event' | 'course';
 /** Zarinpal's smallest payment: 1,000 tomans. Prices are stored in rials. */
@@ -151,5 +167,53 @@ export class PaymentsService {
     });
     await after.run();
     return { ok: true };
+  }
+
+  /** Development only (PAYMENT_DRIVER=mock): a fake bank page. */
+  async mock(authority: string) {
+    if (this.gateway.name !== 'mock') throw notFound();
+    const p = await this.prisma.payment.findUnique({ where: { authority } });
+    if (!p) throw notFound();
+    const cb = `${this.cfg.get('API_PUBLIC_URL')}/payments/callback?Authority=${encodeURIComponent(authority)}`;
+    return `<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><title>درگاه آزمایشی</title>
+<body style="font-family:system-ui;max-width:420px;margin:80px auto;text-align:center">
+<h2>درگاه پرداخت آزمایشی</h2><p>مبلغ: ${Number(p.amount).toLocaleString('fa-IR')} ریال</p>
+<p><a href="${cb}&Status=OK" style="padding:10px 24px;background:#00629B;color:#fff;border-radius:6px;text-decoration:none">پرداخت موفق</a>
+&nbsp; <a href="${cb}&Status=NOK">انصراف</a></p></body></html>`;
+  }
+
+  async mine(me: AuthUser, q: PageQuery) {
+    const where = { userId: me.id };
+    const [items, total] = await Promise.all([
+      this.prisma.payment.findMany({ where, select: SAFE, orderBy: { createdAt: 'desc' }, ...pageArgs(q) }),
+      this.prisma.payment.count({ where }),
+    ]);
+    return paged(items, total, q);
+  }
+
+  async list(q: AdminPaymentsQuery) {
+    const where: Prisma.PaymentWhereInput = {
+      status: q.status,
+      purpose: q.purpose,
+      userId: q.userId,
+      ...(q.q ? { OR: [{ refId: q.q }, { authority: q.q }, { user: { phone: { contains: q.q } } }] } : {}),
+    };
+    const [items, total, sums] = await Promise.all([
+      this.prisma.payment.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        ...pageArgs(q),
+        include: {
+          user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true } },
+          refundedBy2: { select: { firstNameFa: true, lastNameFa: true } },
+          // what was bought
+          eventRegistrations: { select: { id: true, status: true, event: { select: { id: true, titleFa: true } }, team: { select: { name: true } } } },
+          enrollments: { select: { id: true, status: true, course: { select: { id: true, titleFa: true } } } },
+        },
+      }),
+      this.prisma.payment.count({ where }),
+      this.prisma.payment.groupBy({ by: ['status'], where: { purpose: q.purpose, userId: q.userId }, _sum: { amount: true, fee: true }, _count: { _all: true } }),
+    ]);
+    return { ...paged(items, total, q), totals: Object.fromEntries(sums.map((s) => [s.status, { count: s._count._all, amount: s._sum.amount ?? 0n, fee: s._sum.fee ?? 0n }])) };
   }
 }

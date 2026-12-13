@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { Request } from 'express';
+import { withDetails } from '../common/details';
 import { tooMany } from '../common/errors';
 import { AppConfig } from '../config/app-config';
 import { Prisma } from '../generated/prisma/client';
@@ -185,7 +186,7 @@ export class SecurityService {
       }),
       this.prisma.securityEvent.count({ where }),
     ]);
-    return { items, total };
+    return { items: items.map(withDetails), total };
   }
 
   /** Last 24h at a glance: counts per type, noisiest IPs, accounts locked right now. */
@@ -215,7 +216,7 @@ export class SecurityService {
     }
     return {
       last24h: Object.fromEntries(byType.map((x) => [x.eventType, x._count._all])),
-      topFailingIps: ips.map((x) => ({ ip: x.ip, failures: x._count._all })),
+      topFailingIps: ips.flatMap((x) => (x.ip ? [{ ip: x.ip, failures: x._count._all }] : [])), // the query already skips rows with no ip
       lockedAccounts: locked,
     };
   }

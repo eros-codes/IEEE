@@ -39,11 +39,11 @@ interface Msg {
   handledBy2: Person;
   _count?: { contactMessageReplies: number };
 }
-interface Detail extends Msg {
+export interface Detail extends Msg {
   user: { id: string; firstNameFa: string; lastNameFa: string; phone: string } | null;
   contactMessageReplies: { id: string; kind: 'reply' | 'note'; body: string; sentAt: string | null; createdAt: string; author: Person }[];
 }
-interface Page {
+export interface Page {
   items: Msg[];
   total: number;
   page: number;
@@ -163,7 +163,7 @@ export function Inbox() {
                         <span className={styles.itemTop}>
                           <strong>
                             {m.status === 'new' && <span className={styles.dot} aria-label="تازه" />}
-                            {m.organization ? `${m.organization} · ${m.fullName}` : m.fullName}
+                            {m.organization ? `${m.organization}، ${m.fullName}` : m.fullName}
                           </strong>
                           <small>{timeAgo(m.createdAt)}</small>
                         </span>
@@ -175,8 +175,8 @@ export function Inbox() {
                         {(m.assignedTo2 || m.status !== 'new') && (
                           <span className={styles.meta}>
                             {m.status !== 'new' && STATUS[m.status][0]}
-                            {m.assignedTo2 ? ` · ارجاع به ${name(m.assignedTo2)}` : ''}
-                            {m._count?.contactMessageReplies ? ` · ${faDigits(m._count.contactMessageReplies)} پاسخ/یادداشت` : ''}
+                            {m.assignedTo2 ? `، ارجاع به ${name(m.assignedTo2)}` : ''}
+                            {m._count?.contactMessageReplies ? `، ${faDigits(m._count.contactMessageReplies)} پاسخ/یادداشت` : ''}
                           </span>
                         )}
                       </Link>
@@ -286,7 +286,7 @@ function MessageView({ id, manager, staff, onBack, onChanged }: { id: string; ma
             {m.fullName}
             {m.user && users && (
               <>
-                {' · '}
+                {'، '}
                 <Link href={`/admin/users?id=${m.user.id}`} className={styles.link}>
                   حساب سایت
                 </Link>
@@ -363,7 +363,7 @@ function MessageView({ id, manager, staff, onBack, onChanged }: { id: string; ma
               <span className={styles.threadHead}>
                 <strong>{r.kind === 'reply' ? 'پاسخ ایمیلی' : 'یادداشت داخلی'}</strong>
                 <small>
-                  {name(r.author)} · {formatDateTime(r.createdAt)}
+                  {name(r.author)}، {formatDateTime(r.createdAt)}
                 </small>
               </span>
               <p>{r.body}</p>

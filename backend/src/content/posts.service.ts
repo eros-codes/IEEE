@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged } from '../common/dto/common.dto';
 import { badRequest, notFound } from '../common/errors';
 import { readingMinutes, sanitizeBody } from '../common/utils/html';
 import { slugify, uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { AdminPostsQuery, PostDto, PublicPostsQuery, UpdatePostDto } from './posts.dto';
+import { AdminPostsQuery, CategoryDto, PostDto, PublicPostsQuery, TagDto, UpdatePostDto } from './posts.dto';
 
 /** What the public site may see: published, or scheduled whose time has come. */
 export const visiblePost = (): Prisma.PostWhereInput => ({ status: { in: ['published', 'scheduled'] }, publishedAt: { lte: new Date() } });
@@ -31,7 +32,7 @@ export const LIST_SELECT = {
 } satisfies Prisma.PostSelect;
 
 type ListRow = Prisma.PostGetPayload<{ select: typeof LIST_SELECT }>;
-export const shape = <T extends { postTags: { tag: unknown }[] }>({ postTags, ...p }: T) => ({ ...p, tags: postTags.map((t) => t.tag) });
+export const shape = <T extends { postTags: { tag: unknown }[] }>({ postTags, ...p }: T) => ({ ...p, tags: postTags.map((t): T['postTags'][number]['tag'] => t.tag) });
 
 @Injectable()
 export class PostsService {
@@ -213,3 +214,70 @@ export class PostsService {
 }
 
 export type PostListItem = ReturnType<typeof shape<ListRow>>;
+
+@Injectable()
+export class PublicPostsService {
+  constructor(private prisma: PrismaService) {}
+
+  /** Categories with how many visible posts each has. */
+  async categories(type?: string) {
+    const rows = await this.prisma.postCategory.findMany({
+      where: { postType: type === 'news' || type === 'blog' ? type : undefined },
+      orderBy: { nameFa: 'asc' },
+      include: { _count: { select: { posts: { where: visiblePost() } } } },
+    });
+    return rows.map(({ _count, ...c }) => ({ ...c, postCount: _count.posts }));
+  }
+
+  async tags() {
+    const rows = await this.prisma.tag.findMany({ include: { _count: { select: { postTags: { where: { post: visiblePost() } } } } } });
+    return rows
+      .map(({ _count, ...t }) => ({ ...t, postCount: _count.postTags }))
+      .filter((t) => t.postCount > 0)
+      .sort((a, b) => b.postCount - a.postCount);
+  }
+}
+
+@Injectable()
+export class AdminPostsService {
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+  ) {}
+
+  categories() {
+    return this.prisma.postCategory.findMany({ orderBy: [{ postType: 'asc' }, { nameFa: 'asc' }], include: { _count: { select: { posts: true } } } });
+  }
+
+  async addCategory(d: CategoryDto) {
+    const slug = d.slug ?? (await uniqueSlug(d.nameEn || d.nameFa, async (s) => !!(await this.prisma.postCategory.findUnique({ where: { slug: s } })), 'category'));
+    return this.prisma.postCategory.create({ data: { postType: d.postType, slug, nameFa: d.nameFa, nameEn: d.nameEn ?? null } });
+  }
+
+  async editCategory(id: bigint, d: CategoryDto) {
+    const cur = await this.prisma.postCategory.findUnique({ where: { id }, include: { _count: { select: { posts: true } } } });
+    if (!cur) throw notFound();
+    if (d.postType !== cur.postType && cur._count.posts) throw badRequest('category_in_use', 'این دسته‌بندی مطلب دارد؛ نوعش عوض نمی‌شود');
+    return this.prisma.postCategory.update({ where: { id }, data: { postType: d.postType, slug: d.slug ?? cur.slug, nameFa: d.nameFa, nameEn: d.nameEn ?? null } });
+  }
+
+  async delCategory(me: AuthUser, id: bigint) {
+    // posts keep existing, just without a category
+    await this.prisma.$transaction([this.prisma.post.updateMany({ where: { categoryId: id }, data: { categoryId: null } }), this.prisma.postCategory.delete({ where: { id } })]);
+    await this.audit.log({ actorId: me.id, action: 'post_category.delete', entityType: 'post_categories', entityId: id });
+    return { ok: true };
+  }
+
+  tags() {
+    return this.prisma.tag.findMany({ orderBy: { nameFa: 'asc' }, include: { _count: { select: { postTags: true } } } });
+  }
+
+  editTag(id: bigint, d: TagDto) {
+    return this.prisma.tag.update({ where: { id }, data: { nameFa: d.nameFa, nameEn: d.nameEn ?? null, ...(d.slug ? { slug: d.slug } : {}) } });
+  }
+
+  async delTag(id: bigint) {
+    await this.prisma.$transaction([this.prisma.postTag.deleteMany({ where: { tagId: id } }), this.prisma.tag.delete({ where: { id } })]);
+    return { ok: true };
+  }
+}

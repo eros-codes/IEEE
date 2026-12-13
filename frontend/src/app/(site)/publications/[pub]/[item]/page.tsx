@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!d) return { title: 'پیدا نشد' };
   const x = d.kind === 'issue' ? d.i : d.e;
   const href = itemHref(d.p.slug, x.slug);
-  const title = d.kind === 'issue' ? `${d.p.nameFa} ${faDigits(d.i.issueNumber)}: ${x.titleFa}` : `${x.titleFa} · پادکست ${d.p.nameFa}`;
+  const title = d.kind === 'issue' ? `${d.p.nameFa} ${faDigits(d.i.issueNumber)}: ${x.titleFa}` : `${x.titleFa} — پادکست ${d.p.nameFa}`;
   return {
     title,
     description: x.descriptionFa ?? undefined,
@@ -75,7 +75,7 @@ function IssuePage({ p, i }: { p: PublicationDetail; i: IssueDetail }) {
       <article className={styles.issue}>
         <div className={styles.issueBody}>
           <span className={list.kicker}>
-            {p.nameFa} · شمارهٔ {faDigits(i.issueNumber)}
+            {p.nameFa}، شمارهٔ {faDigits(i.issueNumber)}
           </span>
           <h1>{i.titleFa}</h1>
           {i.descriptionFa && <p className={styles.lead}>{i.descriptionFa}</p>}
@@ -145,7 +145,7 @@ function IssuePage({ p, i }: { p: PublicationDetail; i: IssueDetail }) {
 
 function EpisodePage({ p, e }: { p: PublicationDetail; e: EpisodeDetail }) {
   const others = (p.items as EpisodeFull[]).filter((x) => x.id !== e.id).slice(0, 5);
-  const meta = [e.guests && `مهمان: ${e.guests}`, minutes(e.durationSeconds), e.publishedAt && dateLong(e.publishedAt)].filter(Boolean).join(' · ');
+  const meta = [e.guests && `مهمان: ${e.guests}`, minutes(e.durationSeconds), e.publishedAt && dateLong(e.publishedAt)].filter(Boolean).join('، ');
   return (
     <div className={`wrap ${styles.page}`}>
       <JsonLd
@@ -172,7 +172,7 @@ function EpisodePage({ p, e }: { p: PublicationDetail; e: EpisodeDetail }) {
           <div>
             <span className={list.kicker}>
               قسمت {faDigits(e.episodeNumber)}
-              {e.isSpecial && ' · ویژه‌نامه'}
+              {e.isSpecial && '، ویژه‌نامه'}
             </span>
             <h1>{e.titleFa}</h1>
             {meta && <p className={styles.epMeta}>{meta}</p>}

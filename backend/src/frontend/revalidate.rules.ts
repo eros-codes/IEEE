@@ -19,6 +19,7 @@ export const TAG_RULES: Record<string, readonly string[]> = {
   gallery: ['gallery'],
   achievements: ['achievements'],
   team: ['team'],
+  'team-groups': ['team'],
   sponsors: ['sponsors', 'events'],
   banners: ['site'],
   settings: ['site'],

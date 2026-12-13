@@ -13,6 +13,6 @@ export default defineConfig([
       '@next/next/no-img-element': 'off',
     },
   },
-  globalIgnores(['src/lib/api-contract.gen.ts', '.next/**', '.next-*/**', 'out/**', 'build/**', 'next-env.d.ts']),
+  globalIgnores(['src/lib/api-contract.gen.ts', 'src/lib/api-responses.gen.ts', '.next/**', '.next-*/**', 'out/**', 'build/**', 'next-env.d.ts']),
   prettier,
 ]);

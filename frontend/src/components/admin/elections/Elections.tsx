@@ -185,7 +185,7 @@ export function ElectionPage({ id }: { id: string }) {
   const live = LIVE.includes(e.phase);
   const sub = [
     e.phase === 'draft' ? 'هنوز روی سایت نیست' : 'انجام شد',
-    e.candidacyOpensAt ? `${faDigits(cands.approved ?? 0)} تأیید · ${faDigits(cands.pending ?? 0)} در انتظار · ${faDigits(cands.rejected ?? 0)} رد` : 'نامزدها دستی اضافه می‌شن',
+    e.candidacyOpensAt ? `${faDigits(cands.approved ?? 0)} تأیید، ${faDigits(cands.pending ?? 0)} در انتظار، ${faDigits(cands.rejected ?? 0)} رد` : 'نامزدها دستی اضافه می‌شن',
     e.phase === 'voting'
       ? `باز تا ${formatDateTime(e.votingEndsAt)}`
       : Date.parse(e.votingStartsAt) > now
@@ -399,7 +399,7 @@ function Candidates({ election, onChanged }: { election: AdminElection; onChange
           </span>
         ),
       },
-      { label: 'رشته · ورودی', render: (r) => [r.major, r.entryYear ? faDigits(r.entryYear as number) : null].filter(Boolean).join(' · ') || '—', className: a.nowrap },
+      { label: 'رشته، ورودی', render: (r) => [r.major, r.entryYear ? faDigits(r.entryYear as number) : null].filter(Boolean).join('، ') || '—', className: a.nowrap },
       {
         label: 'حساب',
         className: a.nowrap,
@@ -409,7 +409,7 @@ function Candidates({ election, onChanged }: { election: AdminElection; onChange
           return (
             <span>
               <span dir="ltr">{faDigits(u.phone)}</span>
-              {election.membersOnly && u.membership?.status !== 'approved' ? <small className={styles.warn}> · عضو تأییدشده نیست</small> : null}
+              {election.membersOnly && u.membership?.status !== 'approved' ? <small className={styles.warn}>، عضو تأییدشده نیست</small> : null}
             </span>
           );
         },
@@ -452,7 +452,7 @@ function Candidates({ election, onChanged }: { election: AdminElection; onChange
         {view && (
           <div className={styles.statement}>
             {view.photoUrl && <Cover src={view.photoUrl} className={styles.photo} label="" />}
-            <p className={a.small}>{[view.major, view.entryYear ? `ورودی ${faDigits(view.entryYear)}` : null].filter(Boolean).join(' · ')}</p>
+            <p className={a.small}>{[view.major, view.entryYear ? `ورودی ${faDigits(view.entryYear)}` : null].filter(Boolean).join('، ')}</p>
             {view.statementFa ? <p className={styles.pre}>{view.statementFa}</p> : <p className={a.small}>برنامه‌ای ننوشته.</p>}
           </div>
         )}
@@ -504,8 +504,8 @@ function Results({ election, onPublished }: { election: AdminElection; onPublish
         )}
       </div>
       <p className={a.small}>
-        {faDigits(r.voters)} نفر رأی دادند{r.turnoutPercent !== null ? ` (مشارکت ${faDigits(r.turnoutPercent)}٪)` : ''} · {faDigits(total)} رأی به {faDigits(r.rows.length)} نامزد
-        تأییدشده · {faDigits(r.seats)} کرسی
+        {faDigits(r.voters)} نفر رأی دادند{r.turnoutPercent !== null ? ` (مشارکت ${faDigits(r.turnoutPercent)}٪)` : ''}، {faDigits(total)} رأی به {faDigits(r.rows.length)} نامزد
+        تأییدشده، {faDigits(r.seats)} کرسی
       </p>
       {r.tieAtLastSeat && !published && (
         <div className={a.note} role="status">

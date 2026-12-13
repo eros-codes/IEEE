@@ -42,7 +42,7 @@ interface Payment {
   eventRegistrations: { id: string; status: string; event: { id: string; titleFa: string }; team: { name: string } | null }[];
   enrollments: { id: string; status: string; course: { id: string; titleFa: string } }[];
 }
-interface Page {
+export interface Page {
   items: Payment[];
   total: number;
   page: number;
@@ -58,9 +58,9 @@ const reasonText = (r: string) => (/cancel/i.test(r) ? 'انصراف در درگ
 /** What a payment was for: the event (and team) or the course. */
 function item(p: Payment): { label: string; href: string | null } {
   const r = p.eventRegistrations[0];
-  if (r) return { label: `رویداد · ${r.event.titleFa}${r.team ? ` (تیم ${r.team.name})` : ''}`, href: `/admin/events/${r.event.id}/registrations` };
+  if (r) return { label: `رویداد: ${r.event.titleFa}${r.team ? ` (تیم ${r.team.name})` : ''}`, href: `/admin/events/${r.event.id}/registrations` };
   const e = p.enrollments[0];
-  if (e) return { label: `دوره · ${e.course.titleFa}`, href: `/admin/courses/${e.course.id}` };
+  if (e) return { label: `دوره: ${e.course.titleFa}`, href: `/admin/courses/${e.course.id}` };
   return { label: p.purpose === 'event' ? 'رویداد' : 'دوره', href: null };
 }
 
@@ -137,7 +137,7 @@ export function Payments() {
                 </li>
               ))}
             </ul>
-            <p className={a.small}>{purpose ? `فقط ${purpose === 'event' ? 'رویدادها' : 'دوره‌ها'} · ` : ''}جمع‌ها همهٔ زمان‌ها رو می‌شمرن.</p>
+            <p className={a.small}>{purpose ? `فقط ${purpose === 'event' ? 'رویدادها' : 'دوره‌ها'}، ` : ''}جمع‌ها همهٔ زمان‌ها رو می‌شمرن.</p>
             <div className={a.toolbar}>
               <div className={a.tabs} role="group" aria-label="وضعیت پرداخت">
                 <button type="button" aria-pressed={!status} onClick={() => setQuery({ status: null, page: null })}>
@@ -224,7 +224,7 @@ export function Payments() {
                               {p.status === 'refunded' && p.refundedAt && (
                                 <small className={a.small} title={p.failureReason ?? undefined}>
                                   {formatJalali(p.refundedAt)}
-                                  {p.refundedBy2 ? ` · ${p.refundedBy2.firstNameFa} ${p.refundedBy2.lastNameFa}` : ''}
+                                  {p.refundedBy2 ? `، ${p.refundedBy2.firstNameFa} ${p.refundedBy2.lastNameFa}` : ''}
                                 </small>
                               )}
                             </td>

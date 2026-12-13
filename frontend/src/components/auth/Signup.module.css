@@ -4,6 +4,7 @@
 }
 .formCol {
   flex: 1;
+  min-width: 0; /* a flex item shrinks no narrower than its content otherwise: the page scrolled sideways on phones */
   display: flex;
   justify-content: center;
   padding: 56px var(--gutter) 64px;
@@ -28,6 +29,7 @@
 }
 .steps li {
   flex: 1;
+  min-width: 0;
   display: flex;
 }
 .step {

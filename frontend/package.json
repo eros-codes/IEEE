@@ -6,6 +6,7 @@
     "build": "next build",
     "start": "next start --port 3001 --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "api:types": "node scripts/api-types.mjs",
@@ -32,6 +33,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.1",
     "openapi-typescript": "^7.13.0",
-    "typescript": "~5.8"
+    "typescript": "~5.8",
+    "vitest": "^5.1.2"
   }
 }

@@ -4,6 +4,7 @@ import { BASE, LA as L, jdate, media, session, takeErrors } from '../support/hel
 
 const ADMIN = '09120000000';
 const TAG = String(Date.now()).slice(-6);
+const LONG_BIO = 'دانشجوی مهندسی برق که در کارگاه‌ها و رویدادهای شاخه فعال است. '.repeat(8) + 'پایان معرفی آزمونی.';
 
 /** Status and HTML of a public page as a guest sees it (after the site rebuilt its cache). */
 async function publicPage(path: string) {
@@ -147,7 +148,7 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
     await expect(dlg.getByText('«نام و نام خانوادگی» رو وارد کن.')).toBeVisible();
     await L(dlg, 'نام و نام خانوادگی').fill('عضو آزمون');
-    await L(dlg, 'بخش').selectOption('secretary');
+    await L(dlg, 'بخش').selectOption({ label: 'دبیرها' });
     await L(dlg, 'سمت').fill('دبیر آزمون');
     await L(dlg, 'ایمیل').fill('bad');
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
@@ -164,8 +165,11 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
     await toast('عضو اضافه شد');
     const TM = await sql("select id from team_members where full_name_fa='عضو آزمون'");
-    await expectSql(`select team_group, email, full_name_en, photo_url like 'http%' from team_members where id=${TM}`, 'secretary|t@example.com|Test Member|t');
-    const rows = pg.locator('h3', { hasText: 'دبیرخانه' }).locator('xpath=..').locator('tbody tr');
+    await expectSql(
+      `select g.slug, m.email, m.full_name_en, m.photo_url like 'http%' from team_members m join team_groups g on g.id = m.group_id where m.id=${TM}`,
+      'secretary|t@example.com|Test Member|t',
+    );
+    const rows = pg.locator('h3', { hasText: 'دبیرها' }).locator('xpath=..').locator('tbody tr');
     await expect(rows.filter({ hasText: 'عضو آزمون' })).toHaveCount(1);
     const n = await rows.count();
     await expect(rows.nth(n - 1)).toContainText('عضو آزمون');
@@ -175,7 +179,11 @@ test('content panel: posts, site pages, publications, gallery, elections', async
       .click();
     await expect(rows.nth(n - 2)).toContainText('عضو آزمون');
     await expect
-      .poll(async () => (await sql("select string_agg(id::text, ',' order by sort_order, id) from team_members where team_group='secretary'")).split(',').at(-2))
+      .poll(async () =>
+        (await sql("select string_agg(m.id::text, ',' order by m.sort_order, m.id) from team_members m join team_groups g on g.id = m.group_id where g.slug='secretary'"))
+          .split(',')
+          .at(-2),
+      )
       .toBe(TM);
     await rows
       .nth(n - 2)
@@ -192,6 +200,74 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
     await toast('عضو حذف شد');
     await expectSql(`select count(*) from team_members where id=${TM}`, '0');
+  });
+
+  await test.step('site: team sections (add, a member moved in, shown on /about, not deleted while it has members); bios', async () => {
+    await pg.goto('/admin/site');
+    const box = pg.locator('section', { has: pg.getByRole('heading', { name: 'بخش‌ها' }) });
+    await box.getByRole('button', { name: 'بخش جدید' }).click();
+    let dlg = pg.getByRole('dialog');
+    await L(dlg, 'عنوان').fill('کمیتهٔ آزمون');
+    await L(dlg, 'شناسه').fill('Test Committee');
+    await dlg.getByRole('button', { name: 'ذخیره' }).click();
+    await expect(dlg.getByText('شناسه فقط حروف کوچک انگلیسی، عدد و خط تیره')).toBeVisible();
+    await L(dlg, 'شناسه').fill(`test-${TAG}`);
+    await L(dlg, 'یک خط توضیح').fill('بخشی برای آزمون');
+    await L(dlg, 'نشانی لینک').fill('/contact');
+    await dlg.getByRole('button', { name: 'ذخیره' }).click();
+    await expect(dlg.getByText('هم متن و هم نشانی لازمه')).toBeVisible();
+    await L(dlg, 'متن لینک کنار عنوان').fill('تماس');
+    await dlg.getByRole('button', { name: 'ذخیره' }).click();
+    await toast('بخش اضافه شد');
+    const G = await sql(`select id from team_groups where slug='test-${TAG}'`);
+
+    // a member goes into it: the members box offers the new section at once
+    await pg.getByRole('button', { name: 'عضو جدید' }).click();
+    dlg = pg.getByRole('dialog');
+    await L(dlg, 'نام و نام خانوادگی').fill('عضو بخش آزمون');
+    await L(dlg, 'بخش').selectOption({ label: 'کمیتهٔ آزمون' });
+    await L(dlg, 'سمت').fill('عضو');
+    await L(dlg, 'معرفی کوتاه').fill(LONG_BIO);
+    await dlg.getByRole('button', { name: 'ذخیره' }).click();
+    await toast('عضو اضافه شد');
+    await expect(box.locator('tbody tr').filter({ hasText: 'کمیتهٔ آزمون' })).toContainText('۱');
+
+    await expect.poll(async () => (await publicPage('/about')).html.includes('بخشی برای آزمون'), { timeout: 20_000 }).toBe(true);
+    const about = await ctx.newPage();
+    await about.goto(`/about#test-${TAG}`);
+    const sec = about.locator(`section#test-${TAG}`);
+    await expect(sec.getByRole('heading', { name: 'کمیتهٔ آزمون' })).toBeVisible();
+    await expect(sec.getByRole('link', { name: 'تماس' })).toHaveAttribute('href', '/contact');
+    await expect(sec.locator('strong', { hasText: 'عضو بخش آزمون' })).toBeVisible();
+    // a long introduction: three lines on the card, all of it behind «بیشتر»; a short one has no button
+    await sec.getByRole('button', { name: /بیشتر.*عضو بخش آزمون/ }).click();
+    const bio = about.getByRole('dialog', { name: 'عضو بخش آزمون' });
+    await expect(bio).toContainText('پایان معرفی آزمونی');
+    await bio.getByRole('button', { name: 'بستن' }).click();
+    await expect(bio).toBeHidden();
+    const short = about.locator('li', { hasText: 'حسین مرادی' });
+    await expect(short.getByText('زیرساخت و سایت شاخه با اونه')).toBeVisible();
+    await expect(short.getByRole('button', { name: /بیشتر/ })).toHaveCount(0);
+    await about.close();
+
+    // a section with members isn't deleted
+    await expect(box.locator('tbody tr').filter({ hasText: 'کمیتهٔ آزمون' }).getByRole('button', { name: 'حذف بخش' })).toBeDisabled();
+    const r = await pg.evaluate(async (id) => {
+      const c = decodeURIComponent(document.cookie.match(/(?:^|; )(?:__Host-)?csrf_token=([^;]+)/)?.[1] ?? '');
+      const r = await fetch(`/api/admin/team-groups/${id}`, { method: 'DELETE', headers: { 'X-CSRF-Token': c } });
+      return [r.status, (await r.json()).code];
+    }, G);
+    expect(r).toEqual([409, 'group_has_members']);
+    await expectSql(`select count(*) from team_groups where id=${G}`, '1');
+
+    // emptied, it goes
+    await pg.locator('tbody tr').filter({ hasText: 'عضو بخش آزمون' }).getByRole('button', { name: 'حذف عضو' }).click();
+    await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
+    await toast('عضو حذف شد');
+    await box.locator('tbody tr').filter({ hasText: 'کمیتهٔ آزمون' }).getByRole('button', { name: 'حذف بخش' }).click();
+    await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
+    await toast('بخش حذف شد');
+    await expectSql(`select count(*) from team_groups where id=${G}`, '0');
   });
 
   await test.step('site: sponsors (one in use cannot be deleted, not even through the API)', async () => {
@@ -358,6 +434,30 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await toast('۱ عکس حذف شد');
     await expect(grid.locator('img')).toHaveCount(2);
     expect(await sql(`select cover_url is null from gallery_albums where id=${AID}`), 'removing the cover photo clears the cover').toBe('t');
+
+    // videos: a link on Aparat (a wrong link is refused) and an MP4 uploaded here
+    await pg.getByRole('button', { name: 'افزودن ویدیو' }).click();
+    dlg = pg.getByRole('dialog');
+    await L(dlg, 'لینک ویدیو در آپارات').fill('https://example.com/v/abc12');
+    await dlg.getByRole('button', { name: 'افزودن', exact: true }).click();
+    await expect(dlg.getByText('این لینک ویدیوی آپارات نیست')).toBeVisible();
+    await L(dlg, 'لینک ویدیو در آپارات').fill('https://www.aparat.com/v/Ab3dE');
+    await L(dlg, 'توضیح').fill('ویدیوی آپارات آزمون');
+    await dlg.getByRole('button', { name: 'افزودن', exact: true }).click();
+    await toast('ویدیو اضافه شد');
+    await pg.getByRole('button', { name: 'افزودن ویدیو' }).click();
+    dlg = pg.getByRole('dialog');
+    await dlg.getByRole('button', { name: 'فایل MP4' }).click();
+    await dlg.locator('input[type=file][aria-label="فایل ویدیو"]').setInputFiles(media('lesson.mp4'));
+    await expect(dlg.getByRole('button', { name: 'تغییر' }).first()).toBeVisible({ timeout: 30_000 });
+    await dlg.getByRole('button', { name: 'افزودن', exact: true }).click();
+    await toast('ویدیو اضافه شد');
+    await expectSql(
+      `select string_agg(media_type || ':' || coalesce(aparat_hash, ''), ',' order by sort_order) from gallery_photos where album_id=${AID}`,
+      'photo:,photo:,aparat:Ab3dE,video:',
+    );
+    await expect(grid.getByText('آپارات', { exact: true })).toBeVisible();
+
     await pg.getByRole('switch', { name: 'منتشر شده' }).check();
     await L(pg, 'نامک (slug)').fill('bad slug!');
     await pg.getByRole('button', { name: 'ذخیره', exact: true }).click();
@@ -376,6 +476,18 @@ test('content panel: posts, site pages, publications, gallery, elections', async
         { timeout: 15_000 },
       )
       .toBe(true);
+    // the public album: video tiles, our MP4 in a <video>, Aparat's own player in a frame
+    const pub = await ctx.newPage();
+    await pub.goto(`/gallery/test-album-${TAG}`);
+    await pub.getByRole('button', { name: /پخش ویدیو ۳/ }).click();
+    const viewer = pub.getByRole('dialog', { name: 'ویدیو ۳ از ۴' });
+    await expect(viewer.locator('iframe')).toHaveAttribute('src', 'https://www.aparat.com/video/video/embed/videohash/Ab3dE/vt/frame');
+    await expect(viewer.getByRole('link', { name: 'در آپارات' })).toHaveAttribute('href', 'https://www.aparat.com/v/Ab3dE');
+    await viewer.getByRole('button', { name: 'بعدی' }).click();
+    const player = pub.getByRole('dialog', { name: 'ویدیو ۴ از ۴' }).locator('video');
+    await expect(player).toHaveAttribute('src', /\/files\/clips\/.+\.mp4$/);
+    await expect.poll(() => player.evaluate((v: HTMLVideoElement) => v.readyState >= 1 && v.duration > 0)).toBe(true); // the file loads and plays
+    await pub.close();
     await pg.getByRole('button', { name: 'حذف آلبوم' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'حذف شود' }).click();
     await expect(pg).toHaveURL(/\/admin\/gallery$/);

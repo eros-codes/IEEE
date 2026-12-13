@@ -140,7 +140,7 @@ function Review({ event }: { event: AdminEvent }) {
                       <span>
                         <strong>{s.title}</strong>
                         <small>
-                          {s.authors || `${s.user.firstNameFa} ${s.user.lastNameFa}`} · {dateShort(s.createdAt)}
+                          {s.authors || `${s.user.firstNameFa} ${s.user.lastNameFa}`}، {dateShort(s.createdAt)}
                         </small>
                       </span>
                       <Pill tone={SUBMISSION_TONE[s.status]}>{SUBMISSION_LABEL[s.status]}</Pill>
@@ -156,7 +156,7 @@ function Review({ event }: { event: AdminEvent }) {
                 <div>
                   <h2 id="sub-t">{current.title}</h2>
                   <p className={a.small}>
-                    {current.authors ? `${current.authors} · ` : ''}ارسال {current.user.firstNameFa} {current.user.lastNameFa} (<span className="ltr">{current.user.phone}</span>) ·{' '}
+                    {current.authors ? `${current.authors}، ` : ''}ارسال {current.user.firstNameFa} {current.user.lastNameFa} (<span className="ltr">{current.user.phone}</span>)،{' '}
                     {formatDateTime(current.createdAt)}
                   </p>
                 </div>

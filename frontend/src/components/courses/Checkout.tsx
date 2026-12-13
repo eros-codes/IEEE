@@ -15,7 +15,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Loading } from '@/components/ui/Spinner';
 import styles from './Checkout.module.css';
 
-interface CourseQuote extends Quote {
+export interface CourseQuote extends Quote {
   listPrice: string | null;
 }
 
@@ -122,7 +122,7 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
               <Cover src={c.coverUrl} label="" className={styles.thumb} />
               <div>
                 <strong>{c.titleFa}</strong>
-                <span>{[c.instructor, c.lessons && `${faDigits(c.lessons)} درس`, c.seconds && videoTime(c.seconds)].filter(Boolean).join(' · ')}</span>
+                <span>{[c.instructor, c.lessons && `${faDigits(c.lessons)} درس`, c.seconds && videoTime(c.seconds)].filter(Boolean).join('، ')}</span>
               </div>
             </div>
             <dl className={styles.rows}>

@@ -86,14 +86,14 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
   let note: string;
   let action: React.ReactNode;
   if (pending) {
-    note = `در انتظار پرداخت · ${toman(m.amount)}`;
+    note = `در انتظار پرداخت، ${toman(m.amount)}`;
     action = (
       <Button onClick={pay} loading={paying}>
         پرداخت و شروع
       </Button>
     );
   } else if (m.certificate) {
-    note = 'تموم شده · گواهی صادر شد';
+    note = 'تموم شده، گواهی صادر شد';
     action = (
       <ButtonLink href={`/certificates/${m.certificate.code}`} variant="secondary">
         <Icon name="award" size={17} />
@@ -102,15 +102,14 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
     );
   } else if (!watched) {
     note = m.nextLesson
-      ? `درس بعدی: ${m.nextLesson.titleFa} · ${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`
+      ? `درس بعدی: ${m.nextLesson.titleFa}، ${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`
       : `${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`;
     action = <ButtonLink href={href}>{m.lessonsDone ? 'ادامهٔ یادگیری' : 'شروع دوره'}</ButtonLink>;
   } else if (m.exam && !m.exam.passed && (m.exam.open || m.exam.attemptsLeft > 0)) {
-    note = m.exam.open ? 'همهٔ درس‌ها دیده شد · آزمونت نیمه‌کاره مونده' : `همهٔ درس‌ها دیده شد · آزمون پایانی باز است (${faDigits(m.exam.attemptsLeft)} فرصت)`;
+    note = m.exam.open ? 'همهٔ درس‌ها دیده شد، آزمونت نیمه‌کاره مونده' : `همهٔ درس‌ها دیده شد، آزمون پایانی باز است (${faDigits(m.exam.attemptsLeft)} فرصت)`;
     action = <ButtonLink href={`/courses/${encodeURIComponent(slug)}/exam`}>{m.exam.open ? 'ادامهٔ آزمون' : 'شرکت در آزمون'}</ButtonLink>;
   } else {
-    note =
-      m.exam && !m.exam.passed ? 'همهٔ درس‌ها دیده شد · فرصت‌های آزمون تموم شده' : m.course.hasCertificate && m.exam?.passed ? 'تموم شده · گواهی در حال صدوره' : 'دوره تموم شده';
+    note = m.exam && !m.exam.passed ? 'همهٔ درس‌ها دیده شد، فرصت‌های آزمون تموم شده' : m.course.hasCertificate && m.exam?.passed ? 'تموم شده، گواهی در حال صدوره' : 'دوره تموم شده';
     action = (
       <ButtonLink href={learnHref(slug)} variant="secondary">
         مرور دوره

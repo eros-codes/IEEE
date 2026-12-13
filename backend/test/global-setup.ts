@@ -28,7 +28,8 @@ export default async function () {
   await db.connect();
   for (const m of readdirSync(join(__dirname, '../prisma/migrations'))
     .filter((d) => /^\d+_/.test(d))
-    .sort((a, b) => parseInt(a) - parseInt(b))) {
+    .sort()) {
+    // by name as text, like `prisma migrate deploy` (the names are zero-padded)
     await db.query(readFileSync(join(__dirname, '../prisma/migrations', m, 'migration.sql'), 'utf8'));
   }
   await db.end();
