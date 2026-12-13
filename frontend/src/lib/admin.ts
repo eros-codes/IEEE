@@ -128,6 +128,8 @@ export const AUDIT_LABEL: Record<string, string> = {
   'course.update': 'یک دوره رو ویرایش کرد',
   'course.submit': 'یک دوره رو برای بررسی فرستاد',
   'course.archive': 'یک دوره رو بایگانی کرد',
+  'course.announce': 'یک دوره رو «به‌زودی» توی سایت گذاشت',
+  'course.unannounce': 'یک دورهٔ «به‌زودی» رو از سایت برداشت',
   'course.unarchive': 'یک دوره رو از بایگانی درآورد',
   'course.instructors': 'مدرس‌های یک دوره رو تغییر داد',
   'course.approve': 'یک دوره رو تأیید و منتشر کرد',

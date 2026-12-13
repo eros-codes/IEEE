@@ -52,6 +52,14 @@ export class CourseDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() hasCertificate?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isFeatured?: boolean;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) sortOrder?: number;
+  @ApiPropertyOptional({ enum: ['video', 'in_person'], description: 'in_person: held in a classroom, no videos; courses.manage only' })
+  @IsOptional()
+  @IsIn(['video', 'in_person'])
+  delivery?: 'video' | 'in_person';
+}
+
+export class AnnounceDto {
+  @ApiProperty({ description: 'true: on the site as «به‌زودی» until it is published' }) @IsBoolean() on: boolean;
 }
 
 export class LessonItem {

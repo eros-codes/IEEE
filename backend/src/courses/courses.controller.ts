@@ -14,6 +14,7 @@ import { UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
 import { CourseAccess } from './course-access';
 import {
   AdminCoursesQuery,
+  AnnounceDto,
   AnswersDto,
   AttachmentDto,
   CourseDto,
@@ -62,6 +63,15 @@ export class CoursesController {
     return this.enrollments.enroll(u, slug, d.discountCode);
   }
 
+  @Get('me/courses/:slug/waitlist') waitlisted(@CurrentUser() u: AuthUser, @Param('slug') slug: string) {
+    return this.courses.waitlisted(u, slug);
+  }
+  @Throttle({ default: { limit: 20, ttl: 60_000 } }) @Post('me/courses/:slug/waitlist') @HttpCode(200) join(@CurrentUser() u: AuthUser, @Param('slug') slug: string) {
+    return this.courses.joinWaitlist(u, slug);
+  }
+  @Delete('me/courses/:slug/waitlist') leave(@CurrentUser() u: AuthUser, @Param('slug') slug: string) {
+    return this.courses.leaveWaitlist(u, slug);
+  }
   @Get('me/courses') mine(@CurrentUser() u: AuthUser) {
     return this.enrollments.listMine(u.id);
   }
@@ -138,6 +148,18 @@ export class AdminCoursesController {
     @Body() d: ReviewDto,
   ) {
     return this.courses.review(u, id, d);
+  }
+  /** On the site as «به‌زودی» (page, syllabus, «خبرم کن») until it's published, or off it. */
+  @RequireAnyPermission('courses.manage') @Post('courses/:id/announce') @HttpCode(200) announce(
+    @CurrentUser() u: AuthUser,
+    @Param('id', ParseBigIntPipe) id: bigint,
+    @Body() d: AnnounceDto,
+  ) {
+    return this.courses.announce(u, id, d.on);
+  }
+  /** «خبرم کن» on this course: names and numbers (for an in-person course, the pre-registration list). */
+  @RequireAnyPermission('courses.manage', 'courses.view_students') @Get('courses/:id/waitlist') waitlist(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    return this.courses.waitlist(u, id);
   }
   @RequireAnyPermission('courses.manage') @Post('courses/:id/archive') @HttpCode(200) archive(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
     return this.courses.archive(u, id, true);

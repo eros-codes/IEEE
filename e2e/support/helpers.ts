@@ -111,8 +111,16 @@ export interface Api {
 /** The API, signed in as `phone` through an SMS code, with the CSRF token on every request. */
 export async function apiAs(phone: string): Promise<Api> {
   const ctx = await request.newContext({ baseURL: API + '/', extraHTTPHeaders: { Origin: BASE } });
-  const pos = logPos();
-  const r = await ctx.post('auth/otp/request', { data: { phone } });
+  let pos = logPos();
+  let r = await ctx.post('auth/otp/request', { data: { phone } });
+  // the same phone signed in a moment ago (the previous spec): wait out the resend cooldown, like a person would
+  for (let i = 0; i < 3 && r.status() === 429; i++) {
+    const wait = Number((await r.json().catch(() => null))?.details?.retryAfter ?? 0);
+    if (!wait || wait > 90) break;
+    await new Promise((ok) => setTimeout(ok, wait * 1000 + 200));
+    pos = logPos();
+    r = await ctx.post('auth/otp/request', { data: { phone } });
+  }
   if (!r.ok()) throw new Error(`otp request ${phone}: ${r.status()} ${await r.text()}`);
   const v = await ctx.post('auth/otp/verify', { data: { phone, code: await otpFor(phone, pos) } });
   if (!v.ok()) throw new Error(`verify ${phone}: ${v.status()} ${await v.text()}`);

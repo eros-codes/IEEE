@@ -149,3 +149,21 @@
   background: var(--brand);
   color: var(--on-brand);
 }
+
+/* a course still to come */
+.soon {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--copper-soft);
+  color: var(--copper);
+  font-size: 12px;
+  font-weight: 700;
+}
+.tbd {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}

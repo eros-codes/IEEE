@@ -379,7 +379,12 @@ export interface CourseListItem {
   lessons: number;
   seconds: number;
   students: number;
+  /** announced, not published yet: page and syllabus, «خبرم کن», nothing to buy */
+  comingSoon: boolean;
+  delivery: CourseDelivery;
 }
+
+export type CourseDelivery = 'video' | 'in_person';
 
 export interface CourseDetail extends CourseListItem {
   descriptionFa: string | null;

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { badRequest } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
+import { VISIBLE } from '../courses/courses.service';
 import { visiblePost } from './posts.service';
 
 @Injectable()
@@ -16,9 +17,9 @@ export class SearchService {
     const live = { status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] };
     const [courses, events, posts, issues, episodes, albums] = await Promise.all([
       this.prisma.course.findMany({
-        where: { status: 'published', OR: [has('titleFa'), has('titleEn'), has('summaryFa')] },
+        where: { AND: [VISIBLE, { OR: [has('titleFa'), has('titleEn'), has('summaryFa')] }] },
         select: { slug: true, titleFa: true, titleEn: true, coverUrl: true, level: true },
-        orderBy: { publishedAt: 'desc' },
+        orderBy: { publishedAt: { sort: 'desc', nulls: 'last' } },
         take: 5,
       }),
       this.prisma.event.findMany({

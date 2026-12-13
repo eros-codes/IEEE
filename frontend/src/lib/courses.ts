@@ -19,7 +19,11 @@ export function clock(seconds: number | null | undefined): string {
 }
 
 /** The price lines of a course card: main price, the struck-through old one, and the member deal. */
-export function coursePrice(c: Pick<CourseListItem, 'price' | 'listPrice' | 'memberPrice'>) {
+/**
+ * How the price reads. A course still to come with no price yet (0) isn't free: its price is announced later.
+ */
+export function coursePrice(c: Pick<CourseListItem, 'price' | 'listPrice' | 'memberPrice'> & { comingSoon?: boolean }) {
+  if (c.comingSoon && isFree(c.price)) return { free: false, main: 'هزینه بعداً اعلام می‌شه', old: null, member: null, memberFree: false, tbd: true };
   const free = isFree(c.price);
   const memberFree = !free && c.memberPrice !== null && isFree(c.memberPrice);
   const memberCheaper = !free && c.memberPrice !== null && !memberFree && BigInt(c.memberPrice) < BigInt(c.price);
@@ -29,8 +33,12 @@ export function coursePrice(c: Pick<CourseListItem, 'price' | 'listPrice' | 'mem
     old: !free && c.listPrice && BigInt(c.listPrice) > BigInt(c.price) ? toman(c.listPrice) : null,
     member: memberCheaper ? `اعضا: ${toman(c.memberPrice)}` : memberFree ? `غیراعضا: ${toman(c.price)}` : null,
     memberFree,
+    tbd: false,
   };
 }
+
+/** «ویدیویی» or «حضوری». */
+export const deliveryLabel = (c: Pick<CourseListItem, 'delivery'>) => (c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی');
 
 export const courseHref = (slug: string) => `/courses/${encodeURIComponent(slug)}`;
 export const learnHref = (slug: string, lesson?: string) => `/courses/${encodeURIComponent(slug)}/learn${lesson ? `?lesson=${lesson}` : ''}`;

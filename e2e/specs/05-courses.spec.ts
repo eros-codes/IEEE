@@ -35,7 +35,7 @@ async function answerAll(pg: Page, table: Record<string, string>) {
 test('guest: course list, filters, detail, free previews play, buying asks to log in', async ({ browser }) => {
   const { ctx, pg } = await guest(browser);
   await pg.goto('/courses');
-  await expect(pg.getByRole('heading', { name: 'دوره‌های ویدیویی' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'دوره‌ها', exact: true })).toBeVisible();
   await pg.getByRole('link', { name: 'مقدماتی', exact: true }).click();
   await pg.waitForURL(/level=beginner/);
   await pg.goto('/courses?q=پایتون');

@@ -9,8 +9,11 @@ import { Modal } from '@/components/ui/Modal';
 import { VideoPlayer } from './VideoPlayer';
 import styles from './Curriculum.module.css';
 
-/** The course outline: sections that open and close, free previews that play in a dialog, the rest locked. */
-export function Curriculum({ sections }: { slug: string; sections: CourseDetail['sections'] }) {
+/**
+ * The course outline: sections that open and close, free previews that play in a dialog, the rest locked. `planned`:
+ * a course still to come, titles only.
+ */
+export function Curriculum({ sections, planned }: { slug: string; sections: CourseDetail['sections']; planned?: boolean }) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(sections[0] ? [sections[0].id] : []));
   const [preview, setPreview] = useState<{ id: string; title: string } | null>(null);
   const toggle = (id: string) =>
@@ -48,7 +51,12 @@ export function Curriculum({ sections }: { slug: string; sections: CourseDetail[
                 <ul id={`sec-${s.id}`} hidden={!isOpen} className={styles.lessons}>
                   {s.lessons.map((l) => (
                     <li key={l.id}>
-                      {l.isFreePreview ? (
+                      {planned ? (
+                        <div className={styles.row}>
+                          <span className={styles.bullet} aria-hidden="true" />
+                          <span className={styles.title}>{l.titleFa}</span>
+                        </div>
+                      ) : l.isFreePreview ? (
                         <button type="button" className={styles.row} onClick={() => setPreview({ id: l.id, title: l.titleFa })}>
                           <Icon name="play" size={15} className={styles.icPlay} />
                           <span className={styles.title}>{l.titleFa}</span>

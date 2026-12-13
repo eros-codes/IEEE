@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!c) return { title: 'دوره پیدا نشد' };
   return {
     title: c.titleFa,
-    description: c.summaryFa ?? 'دورهٔ ویدیویی شاخهٔ دانشجویی IEEE دانشگاه تبریز',
+    description: c.summaryFa ?? `دورهٔ ${c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی'} شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: courseHref(c.slug) },
     openGraph: { type: 'website', url: courseHref(c.slug), title: c.titleFa, description: c.summaryFa ?? undefined, images: c.coverUrl ? [{ url: c.coverUrl }] : undefined },
   };
@@ -37,7 +37,11 @@ export default async function CoursePage({ params }: Params) {
     .split('\n')
     .map((s) => s.trim())
     .filter(Boolean);
-  const preview = c.sections.flatMap((s) => s.lessons).find((l) => l.isFreePreview) ?? null;
+  // a course to come lists its planned lessons, whose videos (a free preview's too) aren't there yet
+  const preview = c.comingSoon ? null : (c.sections.flatMap((s) => s.lessons).find((l) => l.isFreePreview) ?? null);
+  const live = c.delivery === 'in_person';
+  // `lessons` counts lessons with a ready video; a course to come counts what's planned
+  const lessons = c.comingSoon ? c.sections.reduce((n, s) => n + s.lessons.length, 0) : c.lessons;
 
   return (
     <article>
@@ -54,10 +58,12 @@ export default async function CoursePage({ params }: Params) {
                 {faDigits(c.students)} دانشجو
               </span>
             )}
-            {c.lessons > 0 && (
+            {c.comingSoon && <span className={`${styles.level} ${styles.soon}`}>به‌زودی</span>}
+            {live && <span className={styles.level}>حضوری</span>}
+            {lessons > 0 && (
               <span>
                 <Icon name="book" size={16} />
-                {faDigits(c.lessons)} درس
+                {faDigits(lessons)} {c.comingSoon ? 'سرفصل' : 'درس'}
                 {c.seconds > 0 && `، ${videoTime(c.seconds)} ویدیو`}
               </span>
             )}
@@ -88,11 +94,15 @@ export default async function CoursePage({ params }: Params) {
               <h2 id="curriculum">سرفصل‌ها</h2>
               {c.sections.length > 0 && (
                 <span className={styles.muted}>
-                  {faDigits(c.sections.length)} بخش، {faDigits(c.lessons)} درس
+                  {faDigits(c.sections.length)} بخش، {faDigits(lessons)} {c.comingSoon ? 'سرفصل' : 'درس'}
                 </span>
               )}
             </div>
-            {c.sections.some((s) => s.lessons.length) ? <Curriculum slug={c.slug} sections={c.sections} /> : <p className={styles.muted}>ویدیوهای این دوره در حال آماده‌سازیه.</p>}
+            {c.sections.some((s) => s.lessons.length) ? (
+              <Curriculum slug={c.slug} sections={c.sections} planned={c.comingSoon} />
+            ) : (
+              <p className={styles.muted}>{c.comingSoon ? 'سرفصل‌ها به‌زودی اعلام می‌شه.' : 'ویدیوهای این دوره در حال آماده‌سازیه.'}</p>
+            )}
           </section>
 
           {c.hasCertificate && (
@@ -101,9 +111,11 @@ export default async function CoursePage({ params }: Params) {
               <div>
                 <h2 id="cert">گواهی دوره</h2>
                 <p>
-                  {c.exam
-                    ? `بعد از دیدن همهٔ ویدیوها آزمون پایانی (${faDigits(c.exam.questions)} سؤال${c.exam.timeLimitMinutes ? `، ${faDigits(c.exam.timeLimitMinutes)} دقیقه` : ''}) باز می‌شه. با نمرهٔ ${faDigits(c.exam.passingScore)}٪ یا بیشتر، گواهی PDF با کد استعلام صادر می‌شه؛ ${faDigits(c.exam.maxAttempts)} بار فرصت شرکت در آزمون داری.`
-                    : 'بعد از دیدن همهٔ ویدیوها، گواهی PDF با کد استعلام برات صادر می‌شه.'}
+                  {live
+                    ? 'در پایان کلاس، گواهی شرکت در دوره صادر می‌شه.'
+                    : c.exam
+                      ? `بعد از دیدن همهٔ ویدیوها آزمون پایانی (${faDigits(c.exam.questions)} سؤال${c.exam.timeLimitMinutes ? `، ${faDigits(c.exam.timeLimitMinutes)} دقیقه` : ''}) باز می‌شه. با نمرهٔ ${faDigits(c.exam.passingScore)}٪ یا بیشتر، گواهی PDF با کد استعلام صادر می‌شه؛ ${faDigits(c.exam.maxAttempts)} بار فرصت شرکت در آزمون داری.`
+                      : 'بعد از دیدن همهٔ ویدیوها، گواهی PDF با کد استعلام برات صادر می‌شه.'}
                 </p>
               </div>
             </section>
@@ -145,7 +157,7 @@ export default async function CoursePage({ params }: Params) {
           )}
         </div>
 
-        <aside className={styles.aside} aria-label="خرید دوره">
+        <aside className={styles.aside} aria-label={c.comingSoon ? 'ثبت‌نام دوره' : 'خرید دوره'}>
           <CourseBuyBox
             course={{
               id: c.id,
@@ -154,12 +166,14 @@ export default async function CoursePage({ params }: Params) {
               price: c.price,
               listPrice: c.listPrice,
               memberPrice: c.memberPrice,
-              lessons: c.lessons,
+              lessons,
               seconds: c.seconds,
               sections: c.sections.length,
               hasCertificate: c.hasCertificate,
               exam: c.exam,
               coverUrl: c.coverUrl,
+              comingSoon: c.comingSoon,
+              delivery: c.delivery,
             }}
             preview={preview}
           />
@@ -181,8 +195,14 @@ function JsonLd({ c }: { c: CourseDetail }) {
     image: c.coverUrl ? new URL(c.coverUrl, SITE_URL).toString() : undefined,
     provider: { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز', sameAs: SITE_URL },
     instructor: c.instructors.map((i) => ({ '@type': 'Person', name: i.fullNameFa })),
-    offers: { '@type': 'Offer', price: c.price, priceCurrency: 'IRR', category: BigInt(c.price) === 0n ? 'Free' : 'Paid', url },
-    hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'online', courseWorkload: c.seconds ? `PT${Math.max(1, Math.round(c.seconds / 60))}M` : undefined },
+    // a course to come with no price yet has no offer to describe
+    offers:
+      c.comingSoon && BigInt(c.price) === 0n ? undefined : { '@type': 'Offer', price: c.price, priceCurrency: 'IRR', category: BigInt(c.price) === 0n ? 'Free' : 'Paid', url },
+    hasCourseInstance: {
+      '@type': 'CourseInstance',
+      courseMode: c.delivery === 'in_person' ? 'onsite' : 'online',
+      courseWorkload: c.seconds ? `PT${Math.max(1, Math.round(c.seconds / 60))}M` : undefined,
+    },
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
 }

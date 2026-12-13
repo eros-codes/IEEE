@@ -38,6 +38,10 @@
   font-size: 13px;
   font-weight: 600;
 }
+.soon {
+  background: var(--copper-soft);
+  color: var(--copper);
+}
 .grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;

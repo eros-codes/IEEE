@@ -74,6 +74,29 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - `backend/Dockerfile` referenced a workspace that no longer exists.
 
 ### Added
+- **Courses announced before they're published («به‌زودی»)** (migration `13_course_announce`, schema v22). An admin
+  switch on a draft or in-review course puts it on the site with its page and the whole planned syllabus (titles
+  only), in the list, search and sitemap, with nothing to buy. Signed-in visitors press «خبرم کن» (and can undo
+  it); publishing the course sends them one SMS with its link (`course_waitlist.notified_at`, so never twice). The
+  admin course page lists who's waiting, with a CSV. Instructors with `courses.view_students` can read the list
+  through the API. Announcing, and publishing, refresh the site's course pages at once.
+- **In-person courses** (`courses.delivery`: `video` | `in_person`, set by admins). They're never published: they
+  stay «به‌زودی» and their «خبرم کن» list is the pre-registration («پیش‌ثبت‌نام (بدون پرداخت)»). The card and page
+  say «حضوری» and leave out the video facts. A course still to come with no price shows «هزینه بعداً اعلام می‌شه»
+  and isn't listed under «رایگان».
+- Content (`npm run db:content`): the courses of 1404–1405 as «به‌زودی» (MATLAB, LinkedIn, Raspberry Pi, ADS, CST
+  introductory and advanced, two PLC courses; their recordings are uploaded from the panel), the in-person
+  industrial electrics course with Pulse and the robotics course with Vira Fanavar Toral, the Resilient Cooling
+  talk (Dey 1404) and the pharmaceutical automation seminar (Azar 1405), and the «رزبری‌پای چیست؟» article. Speakers
+  are matched by name, so Dr. Sheikh Ahmadi is one speaker on three courses.
+- Content: the Resilient Cooling talk's report with its album (9 photos, on the event page too); the branch named one
+  of Iran's top student branches at the 23rd IEEE Iran Section annual meeting (15 Mehr 1405; news, album and a
+  featured achievement); Dr. Jafar Sobhi's Entrepreneurship Award at the same ceremony.
+
+### Fixed (content)
+- The Resilient Cooling talk was moved to Yasham Hall (channel post 1097); the Raspberry Pi article went out on
+  26 Azar 1404. `db:content` corrects both where a database still has the first values (`wrong`,
+  `wrongPublishedAt`), and leaves them alone if they were edited in the panel.
 - Videos in gallery albums (migration `12_gallery_videos`, schema v21), in the same ordered list as the photos. Two
   kinds: a link to a video on **Aparat** (its page, its embed link or just its id; played in Aparat's own player —
   no storage or traffic on our server, the way for long videos; YouTube is filtered in Iran), or an **MP4** uploaded
@@ -134,6 +157,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - ESLint (flat config) and Prettier for every workspace, CI (GitHub Actions), commit conventions, `CONTRIBUTING.md`.
 
 ### Changed
+- The course list is titled «دوره‌ها» (it lists in-person classes too). The UI tests' `apiAs` waits out the SMS
+  code's resend cooldown when the same phone signed in a moment earlier.
 - `GET /api/team` returns the sections in order, each with its `members` (`[{ slug, nameFa, …, members: […] }]`)
   instead of `{ council, secretary }`; sections with nobody in them aren't listed. Members take `groupId` (from
   `GET /api/admin/team-groups`) instead of `teamGroup`. The secretaries' anchor on /about is `#secretary`

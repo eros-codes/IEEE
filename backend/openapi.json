@@ -163,6 +163,18 @@
         ],
         "type": "object"
       },
+      "AnnounceDto": {
+        "properties": {
+          "on": {
+            "description": "true: on the site as «به‌زودی» until it is published",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
       "AnswerDto": {
         "properties": {
           "fieldId": {
@@ -717,6 +729,14 @@
             "format": "uri",
             "maxLength": 500,
             "nullable": true,
+            "type": "string"
+          },
+          "delivery": {
+            "description": "in_person: held in a classroom, no videos; courses.manage only",
+            "enum": [
+              "video",
+              "in_person"
+            ],
             "type": "string"
           },
           "descriptionEn": {
@@ -4073,6 +4093,40 @@
         ]
       }
     },
+    "/api/admin/courses/{id}/announce": {
+      "post": {
+        "operationId": "AdminCoursesController_announce",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnounceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · courses"
+        ]
+      }
+    },
     "/api/admin/courses/{id}/archive": {
       "post": {
         "operationId": "AdminCoursesController_archive",
@@ -4330,6 +4384,30 @@
     "/api/admin/courses/{id}/unarchive": {
       "post": {
         "operationId": "AdminCoursesController_unarchive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · courses"
+        ]
+      }
+    },
+    "/api/admin/courses/{id}/waitlist": {
+      "get": {
+        "operationId": "AdminCoursesController_waitlist",
         "parameters": [
           {
             "in": "path",
@@ -9662,6 +9740,71 @@
         ],
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/me/courses/{slug}/waitlist": {
+      "delete": {
+        "operationId": "CoursesController_leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "courses"
+        ]
+      },
+      "get": {
+        "operationId": "CoursesController_waitlisted",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "courses"
+        ]
+      },
+      "post": {
+        "operationId": "CoursesController_join",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
             "description": ""
           }
         },

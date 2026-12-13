@@ -1,9 +1,10 @@
 /**
- * Real site content that ships with the repo: events, news posts with their photo albums, and achievements.
+ * Real site content that ships with the repo: events, news posts with their photo albums, achievements, and courses
+ * announced before their videos are in (content-courses.ts).
  *
  *   npm run db:content -w backend
  *
- * Safe to run again: an event, post, album or achievement that already exists (same slug / same title and date) is skipped,
+ * Safe to run again: an event, post, album, achievement or course that already exists (same slug / same title and date) is skipped,
  * so content edited later in the admin panel is never overwritten. Pictures go through ImagesService exactly like
  * an admin upload (EXIF dropped, WebP, original/medium/thumb), into whatever storage the .env points at (local or S3).
  * Needs a super admin (npm run db:seed with SEED_SUPER_ADMIN_PHONE): posts are published under that account.
@@ -20,6 +21,7 @@ import { ImagesService } from '../src/storage/images.service';
 import { readingMinutes, sanitizeBody } from '../src/common/utils/html';
 import { signRevalidate } from '../src/frontend/revalidate.service';
 import { seriesOpenFor } from '../src/events/series';
+import { COURSES, type CourseItem, POSTS, TALKS } from './content-courses';
 
 const env = validateEnv(process.env);
 const prisma = new PrismaClient({ adapter: pgAdapter(env.DATABASE_URL) });
@@ -59,7 +61,9 @@ interface Achievement {
   isFeatured: boolean;
 }
 
-interface NewsItem {
+export interface NewsItem {
+  /** default news; blog = an article (#دانستنی_های_مهندسی) */
+  postType?: 'news' | 'blog';
   slug: string;
   titleFa: string;
   summaryFa: string;
@@ -70,6 +74,8 @@ interface NewsItem {
   bodyFa: string;
   cover: string;
   publishedAt: string; // Tehran local time
+  /** a date an earlier version of this file loaded by mistake: corrected if the post still has it */
+  wrongPublishedAt?: string;
   isFeatured: boolean;
   tags: [slug: string, nameFa: string][];
   /** the event (by slug) this post reports on; the event page lists it */
@@ -78,7 +84,16 @@ interface NewsItem {
   achievement?: Achievement;
 }
 
-interface EventItem {
+/** An instructor or speaker, matched by Persian name; what's missing on an existing one is filled in. */
+export interface SpeakerItem {
+  fullNameFa: string;
+  fullNameEn?: string;
+  headlineFa: string;
+  bioFa?: string;
+  photo?: string;
+}
+
+export interface EventItem {
   slug: string;
   eventType: 'workshop' | 'class' | 'conference' | 'competition' | 'webinar' | 'visit' | 'other';
   titleFa: string;
@@ -89,13 +104,15 @@ interface EventItem {
   descriptionFa: string;
   venueFa: string;
   venueEn?: string;
+  /** what an earlier version of this file loaded by mistake: corrected where the event still has it, never an edit made in the panel */
+  wrong?: { venueFa?: string; venueEn?: string };
   cover: string;
   /** false = open entry: no registration box, anyone can come */
   registrationRequired: boolean;
   /** a series: how many parts it will have; the later ones get their sessions from the admin panel once dated */
   plannedSessions?: number;
   sessions: { titleFa: string; startsAt: string; endsAt: string }[]; // Tehran local time
-  speakers: { fullNameFa: string; headlineFa: string; photo: string; session: number }[]; // session = index in sessions
+  speakers: (SpeakerItem & { session: number })[]; // session = index in sessions
 }
 
 // ─── content ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -354,12 +371,30 @@ async function author() {
   return r.userId;
 }
 
-async function newsCategory() {
-  for (const slug of ['event-news', 'news']) {
-    const c = await prisma.postCategory.findFirst({ where: { slug, postType: 'news' }, select: { id: true } });
+async function newsCategory(postType: 'news' | 'blog' = 'news') {
+  for (const slug of postType === 'news' ? ['event-news', 'news'] : ['engineering', 'articles']) {
+    const c = await prisma.postCategory.findFirst({ where: { slug, postType }, select: { id: true } });
     if (c) return c.id;
   }
+  if (postType === 'blog') return (await prisma.postCategory.findFirst({ where: { postType }, orderBy: { id: 'asc' }, select: { id: true } }))?.id ?? null;
   return null; // no category yet: pick one later in the panel
+}
+
+/** The speaker with this Persian name, created if new; an existing one only gets what it lacks (photo, English name…). */
+async function speaker(sp: SpeakerItem, authorId: bigint) {
+  const found = await prisma.speaker.findFirst({ where: { fullNameFa: sp.fullNameFa } });
+  if (found) {
+    const data: Prisma.SpeakerUpdateInput = missing(found, { fullNameEn: sp.fullNameEn, headlineFa: sp.headlineFa, bioFa: sp.bioFa });
+    if (sp.photo && !found.photoUrl) data.photoUrl = (await images.single(await photo(sp.photo))).url;
+    if (Object.keys(data).length) await prisma.speaker.update({ where: { id: found.id }, data });
+    return found.id;
+  }
+  const photoUrl = sp.photo ? (await images.single(await photo(sp.photo))).url : null;
+  const row = await prisma.speaker.create({
+    data: { fullNameFa: sp.fullNameFa, fullNameEn: sp.fullNameEn ?? null, headlineFa: sp.headlineFa, bioFa: sp.bioFa ?? null, photoUrl, createdBy: authorId },
+    select: { id: true },
+  });
+  return row.id;
 }
 
 /** id of an event created by this file (or before), by slug */
@@ -385,13 +420,21 @@ async function loadEvent(ev: EventItem, authorId: bigint) {
   if (existing) {
     const data: Prisma.EventUpdateInput = missing(existing, { titleEn: ev.titleEn, summaryEn: ev.summaryEn, venueEn: ev.venueEn });
     const english = { ...data };
+    const fixed: string[] = [];
+    if (ev.wrong?.venueFa && existing.venueFa === ev.wrong.venueFa) {
+      data.venueFa = ev.venueFa;
+      fixed.push('venue');
+    }
+    if (ev.wrong?.venueEn && existing.venueEn === ev.wrong.venueEn) data.venueEn = ev.venueEn ?? null;
     // loaded before series existed: make it one, unless someone has set the number of parts in the panel since
     const series = !!ev.plannedSessions && existing.plannedSessions === null;
     if (series) Object.assign(data, { plannedSessions: ev.plannedSessions, seriesOpen: seriesOpenFor(ev.plannedSessions, existing.eventSessions) });
     if (!Object.keys(data).length) return console.log(`  event ${ev.slug}: exists, skipped`);
     await prisma.event.update({ where: { id: existing.id }, data });
     changed = true;
-    return console.log(`  ${told(`event ${ev.slug}: exists${series ? `, now a series of ${ev.plannedSessions} parts` : ''}`, english)}`);
+    return console.log(
+      `  ${told(`event ${ev.slug}: exists${series ? `, now a series of ${ev.plannedSessions} parts` : ''}${fixed.length ? `, ${fixed.join(' and ')} corrected` : ''}`, english)}`,
+    );
   }
   const sessions = ev.sessions.map((x) => ({ titleFa: x.titleFa, startsAt: tehran(x.startsAt), endsAt: tehran(x.endsAt) }));
   const cover = await images.single(await photo(ev.cover));
@@ -422,12 +465,8 @@ async function loadEvent(ev: EventItem, authorId: bigint) {
     include: { eventSessions: { orderBy: { sortOrder: 'asc' }, select: { id: true } } },
   });
   for (const [i, sp] of ev.speakers.entries()) {
-    let speaker = await prisma.speaker.findFirst({ where: { fullNameFa: sp.fullNameFa }, select: { id: true } });
-    if (!speaker) {
-      const img = await images.single(await photo(sp.photo));
-      speaker = await prisma.speaker.create({ data: { fullNameFa: sp.fullNameFa, headlineFa: sp.headlineFa, photoUrl: img.url, createdBy: authorId }, select: { id: true } });
-    }
-    await prisma.eventSpeaker.create({ data: { eventId: event.id, speakerId: speaker.id, sessionId: event.eventSessions[sp.session].id, role: 'speaker', sortOrder: i } });
+    const speakerId = await speaker(sp, authorId);
+    await prisma.eventSpeaker.create({ data: { eventId: event.id, speakerId, sessionId: event.eventSessions[sp.session].id, role: 'speaker', sortOrder: i } });
   }
   changed = true;
   console.log(`  event ${ev.slug}: ${sessions.length} session(s), ${ev.speakers.length} speaker(s)`);
@@ -484,11 +523,14 @@ async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null
   const existing = await prisma.post.findUnique({ where: { slug: n.slug } });
   if (existing) {
     const english = missing(existing, { titleEn: n.titleEn, summaryEn: n.summaryEn });
-    if (Object.keys(english).length) {
-      await prisma.post.update({ where: { id: existing.id }, data: english });
+    const data: Prisma.PostUpdateInput = { ...english };
+    const redated = !!n.wrongPublishedAt && existing.publishedAt?.getTime() === tehran(n.wrongPublishedAt).getTime();
+    if (redated) data.publishedAt = data.createdAt = tehran(n.publishedAt);
+    if (Object.keys(data).length) {
+      await prisma.post.update({ where: { id: existing.id }, data });
       changed = true;
     }
-    return console.log(`  ${told(`post ${n.slug}: exists`, english)}${Object.keys(english).length ? '' : ', skipped'}`);
+    return console.log(`  ${told(`post ${n.slug}: exists${redated ? ', date corrected' : ''}`, english)}${Object.keys(data).length ? '' : ', skipped'}`);
   }
   const cover = await images.single(await photo(n.cover));
   const bodyFa = sanitizeBody(n.bodyFa.trim());
@@ -497,7 +539,7 @@ async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null
   const publishedAt = tehran(n.publishedAt);
   await prisma.post.create({
     data: {
-      postType: 'news',
+      postType: n.postType ?? 'news',
       slug: n.slug,
       titleFa: n.titleFa,
       titleEn: n.titleEn ?? null,
@@ -521,19 +563,74 @@ async function loadPost(n: NewsItem, authorId: bigint, categoryId: bigint | null
   console.log(`  post ${n.slug}`);
 }
 
+/**
+ * A course announced before it's published («به‌زودی»): draft, on the site with its planned syllabus and «خبرم کن».
+ * Its videos are uploaded in the panel, and publishing it texts everyone waiting. An existing course is left as
+ * it is (only empty English fields are filled), so nothing done in the panel since is undone.
+ */
+async function loadCourse(c: CourseItem, authorId: bigint) {
+  const existing = await prisma.course.findUnique({ where: { slug: c.slug } });
+  if (existing) {
+    // its instructors still get what they lack (a photo added to this file later), never what was edited in the panel
+    for (const sp of c.instructors) await speaker(sp, authorId);
+    const english = missing(existing, { titleEn: c.titleEn, summaryEn: c.summaryEn });
+    if (Object.keys(english).length) {
+      await prisma.course.update({ where: { id: existing.id }, data: english });
+      changed = true;
+    }
+    return console.log(`  ${told(`course ${c.slug}: exists`, english)}${Object.keys(english).length ? '' : ', skipped'}`);
+  }
+  for (const t of [c.summaryFa, c.summaryEn]) if (t.length > 500) throw new Error(`${c.slug}: summary is ${t.length} characters (max 500)`);
+  const instructors = [];
+  for (const sp of c.instructors) instructors.push(await speaker(sp, authorId));
+  const cover = await images.single(await photo(c.cover));
+  await prisma.course.create({
+    data: {
+      slug: c.slug,
+      titleFa: c.titleFa,
+      titleEn: c.titleEn,
+      summaryFa: c.summaryFa,
+      summaryEn: c.summaryEn,
+      descriptionFa: sanitizeBody(c.descriptionFa.trim()),
+      outcomesFa: c.outcomesFa ?? null,
+      prerequisitesFa: c.prerequisitesFa ?? null,
+      coverUrl: cover.url,
+      level: c.level,
+      contentLang: 'fa',
+      price: BigInt(c.priceToman) * 10n,
+      hasCertificate: c.hasCertificate,
+      delivery: c.delivery,
+      status: 'draft',
+      announcedAt: new Date(),
+      createdBy: authorId,
+      courseInstructors: { create: instructors.map((speakerId, i) => ({ speakerId, canEdit: false, sortOrder: i })) },
+      courseSections: {
+        create: c.sections.map((s, i) => ({ titleFa: s.titleFa, sortOrder: i, courseLessons: { create: s.lessons.map((titleFa, j) => ({ titleFa, sortOrder: j })) } })),
+      },
+    },
+  });
+  changed = true;
+  console.log(`  course ${c.slug}: «به‌زودی», ${c.sections.reduce((n, s) => n + s.lessons.length, 0)} planned lessons`);
+}
+
 async function main() {
   const authorId = await author();
   const categoryId = await newsCategory();
-  for (const ev of EVENTS) {
+  for (const ev of [...EVENTS, ...TALKS]) {
     console.log(ev.slug);
     await loadEvent(ev, authorId);
   }
-  for (const n of NEWS) {
+  const blogCategory = await newsCategory('blog');
+  for (const n of [...NEWS, ...POSTS]) {
     for (const t of [n.summaryFa, n.summaryEn ?? '']) if (t.length > 500) throw new Error(`${n.slug}: summary is ${t.length} characters (max 500)`);
     console.log(n.slug);
     if (n.album) await loadAlbum(n.album);
     if (n.achievement) await loadAchievement(n.achievement);
-    await loadPost(n, authorId, categoryId);
+    await loadPost(n, authorId, n.postType === 'blog' ? blogCategory : categoryId);
+  }
+  for (const c of COURSES) {
+    console.log(c.slug);
+    await loadCourse(c, authorId);
   }
   if (changed) await refreshSite();
   console.log('Done.');
@@ -544,7 +641,7 @@ async function refreshSite() {
   const url = env.FRONTEND_REVALIDATE_URL;
   const secret = env.FRONTEND_REVALIDATE_SECRET;
   if (!url || !secret) return console.log('FRONTEND_REVALIDATE_URL not set: the site shows the new content within an hour.');
-  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements'] });
+  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements', 'courses'] });
   try {
     const r = await fetch(url, {
       method: 'POST',

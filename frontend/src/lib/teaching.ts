@@ -1,3 +1,4 @@
+import type { CourseDelivery } from './content-types';
 /** Shapes and helpers for the instructor panel (/teach). Money is in rials, as strings. */
 import type { Me } from './types';
 
@@ -105,6 +106,18 @@ export interface AdminCourse {
   isFeatured?: boolean;
   sortOrder?: number;
   reviewedBy2?: { firstNameFa: string; lastNameFa: string } | null;
+  /** on the site as «به‌زودی» since then (until it's published), or null */
+  announcedAt: string | null;
+  delivery: CourseDelivery;
+  /** people who asked «خبرم کن» */
+  _count?: { waitlist: number };
+}
+
+/** GET /admin/courses/:id/waitlist */
+export interface WaitlistEntry {
+  createdAt: string;
+  notifiedAt: string | null;
+  user: { id: string; firstNameFa: string; lastNameFa: string; phone: string; email: string };
 }
 
 export interface ExamOption {

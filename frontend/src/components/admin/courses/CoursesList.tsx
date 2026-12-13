@@ -40,6 +40,9 @@ export interface CourseRow {
   seconds: number;
   students: number;
   revenue: string;
+  announcedAt: string | null;
+  delivery: 'video' | 'in_person';
+  _count: { waitlist: number };
 }
 export interface Page {
   items: CourseRow[];
@@ -190,6 +193,11 @@ export function CoursesList() {
                           <td>{c.instructors.map((i) => i.fullNameFa).join('، ') || '—'}</td>
                           <td>
                             <Pill tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status]}</Pill>
+                            {c.announcedAt && c.status !== 'published' && c.status !== 'archived' && (
+                              <Pill tone="copper" dot={false} className={styles.soonPill}>
+                                به‌زودی{c._count.waitlist ? ` · ${faDigits(c._count.waitlist)} منتظر` : ''}
+                              </Pill>
+                            )}
                           </td>
                           <td className={a.num}>{c.students ? faDigits(c.students) : '—'}</td>
                           <td className={a.num}>{BigInt(c.revenue) > 0n ? tomanShort(c.revenue) : '—'}</td>

@@ -61,6 +61,7 @@ model User {
   eventRegistrations    EventRegistration[]
   sessionAttendances    SessionAttendance[]
   enrollments           Enrollment[]
+  courseWaitlist        CourseWaitlist[]
   payments              Payment[]             @relation("Payment_userId")
   certificates          Certificate[]         @relation("Certificate_userId")
   certificates2         Certificate[]         @relation("Certificate_issuedBy")
@@ -787,6 +788,10 @@ model Course {
   reviewedBy      BigInt?   @map("reviewed_by")
   sortOrder       Int       @default(0) @map("sort_order")
   publishedAt     DateTime? @map("published_at") @db.Timestamptz(6)
+  /// shown on the site as «به‌زودی» (with «خبرم کن») until it's published; null = not announced
+  announcedAt     DateTime? @map("announced_at") @db.Timestamptz(6)
+  /// video | in_person — an in-person course has no videos; its waitlist is the pre-registration list
+  delivery        String    @default("video") @db.VarChar(10)
   createdBy       BigInt?   @map("created_by")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -800,6 +805,7 @@ model Course {
   discountCodes      DiscountCode[]
   certificates       Certificate[]
   instructorEarnings InstructorEarning[]
+  waitlist           CourseWaitlist[]
 
   @@index([createdBy], map: "courses_created_by_idx")
   @@index([reviewedBy], map: "courses_reviewed_by_idx")
@@ -1597,4 +1603,20 @@ model SecurityEvent {
   @@index([ip, createdAt(sort: Desc)], map: "security_events_ip_idx")
   @@index([userId], map: "security_events_user_id_idx")
   @@map("security_events")
+}
+
+/// «خبرم کن» on a course that isn't published yet: an SMS when it is.
+model CourseWaitlist {
+  courseId   BigInt    @map("course_id")
+  userId     BigInt    @map("user_id")
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// when the «published» SMS went out; null = still waiting
+  notifiedAt DateTime? @map("notified_at") @db.Timestamptz(6)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_course_waitlist_course_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_course_waitlist_user_id")
+
+  @@id([courseId, userId])
+  @@index([userId], map: "course_waitlist_user_id_idx")
+  @@map("course_waitlist")
 }

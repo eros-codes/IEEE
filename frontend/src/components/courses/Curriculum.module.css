@@ -96,3 +96,12 @@ button.row:hover .title {
   font-size: 12.5px;
   color: var(--muted);
 }
+
+.bullet {
+  width: 6px;
+  height: 6px;
+  margin-inline: 5px;
+  border-radius: 50%;
+  background: var(--line2);
+  flex: none;
+}

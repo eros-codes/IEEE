@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { visiblePost } from '../content/posts.service';
+import { VISIBLE } from '../courses/courses.service';
 import { PrismaService } from '../prisma/prisma.service';
 export const live = () => ({ status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }] });
 export const MAX = 5000;
@@ -18,7 +19,7 @@ export class SitemapService {
         orderBy: { startsAt: 'desc' },
         take: MAX,
       }),
-      p.course.findMany({ where: { status: 'published' }, select: { slug: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
+      p.course.findMany({ where: VISIBLE, select: { slug: true, updatedAt: true }, orderBy: { publishedAt: { sort: 'desc', nulls: 'last' } }, take: MAX }),
       p.publication.findMany({ select: { slug: true }, take: MAX }),
       p.publicationIssue.findMany({
         where: live(),

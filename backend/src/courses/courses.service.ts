@@ -4,8 +4,11 @@ import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged, PageQuery } from '../common/dto/common.dto';
 import { badRequest, forbidden, notFound } from '../common/errors';
 import { sanitizeBody } from '../common/utils/html';
+import { AppConfig } from '../config/app-config';
 import { uniqueSlug } from '../common/utils/slug';
 import { Prisma } from '../generated/prisma/client';
+import { RevalidateService } from '../frontend/revalidate.service';
+import { SmsService } from '../notify/sms.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { isOwnFileUrl, StorageService } from '../storage/storage.service';
 import { CourseAccess } from './course-access';
@@ -29,6 +32,8 @@ const CARD = {
   hasCertificate: true,
   isFeatured: true,
   publishedAt: true,
+  status: true,
+  delivery: true,
   courseInstructors: { orderBy: { sortOrder: 'asc' }, select: { speaker: { select: { id: true, fullNameFa: true, fullNameEn: true, photoUrl: true, headlineFa: true } } } },
 } satisfies Prisma.CourseSelect;
 
@@ -51,6 +56,20 @@ const shapeCard = <T extends { courseInstructors: { speaker: unknown }[] }>({ co
   instructors: courseInstructors.map((i): T['courseInstructors'][number]['speaker'] => i.speaker),
 });
 
+/**
+ * On the site: published courses, and those announced before they're published («به‌زودی»: page, syllabus and
+ * «خبرم کن», nothing to buy). An announced course stays on the site while it's in review.
+ */
+export const VISIBLE = {
+  OR: [{ status: 'published' }, { announcedAt: { not: null }, status: { in: ['draft', 'in_review', 'changes_requested'] } }],
+} satisfies Prisma.CourseWhereInput;
+
+/** A course card for visitors: `comingSoon` instead of the review status. */
+const publicCard = <T extends { status: string; courseInstructors: { speaker: unknown }[] }>(r: T) => {
+  const { status, ...c } = shapeCard(r);
+  return { ...c, comingSoon: status !== 'published' };
+};
+
 @Injectable()
 export class CoursesService {
   constructor(
@@ -59,21 +78,30 @@ export class CoursesService {
     private audit: AuditService,
     private vod: VodService,
     private storage: StorageService,
+    private sms: SmsService,
+    private cfg: AppConfig,
+    private rv: RevalidateService,
   ) {}
 
   // ───────── public ─────────
   async listPublic(q: CoursesQuery) {
     const where: Prisma.CourseWhereInput = {
-      status: 'published',
+      ...VISIBLE,
       level: q.level,
       isFeatured: q.featured,
-      ...(q.free ? { price: 0n } : {}),
+      ...(q.free ? { price: 0n, status: 'published' } : {}), // a course still to come has no price yet when it's 0
       ...(q.q
         ? { OR: [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }, { summaryFa: { contains: q.q, mode: 'insensitive' } }] }
         : {}),
     };
     const [rows, total] = await Promise.all([
-      this.prisma.course.findMany({ where, select: CARD, orderBy: [{ sortOrder: 'asc' }, { publishedAt: 'desc' }], ...pageArgs(q) }),
+      // the ones to come after those you can take now
+      this.prisma.course.findMany({
+        where,
+        select: CARD,
+        orderBy: [{ sortOrder: 'asc' }, { publishedAt: { sort: 'desc', nulls: 'last' } }, { announcedAt: 'desc' }],
+        ...pageArgs(q),
+      }),
       this.prisma.course.count({ where }),
     ]);
     const st = await stats(
@@ -81,16 +109,19 @@ export class CoursesService {
       rows.map((r) => r.id),
     );
     return paged(
-      rows.map((r) => ({ ...shapeCard(r), ...st(r.id) })),
+      rows.map((r) => ({ ...publicCard(r), ...st(r.id) })),
       total,
       q,
     );
   }
 
-  /** Course page: curriculum titles only (no video ids); free-preview lessons are marked. */
+  /**
+   * Course page: curriculum titles only (no video ids); free-preview lessons are marked. A course still to come
+   * shows every planned lesson (titles only); a published one only those whose video is ready.
+   */
   async getPublic(slug: string, viewer?: AuthUser) {
     const c = await this.prisma.course.findFirst({
-      where: { slug, status: 'published' },
+      where: { slug, ...VISIBLE },
       select: {
         ...CARD,
         descriptionFa: true,
@@ -124,13 +155,13 @@ export class CoursesService {
         ? this.prisma.enrollment.findUnique({ where: { courseId_userId: { courseId: c.id, userId: viewer.id } }, select: { id: true, status: true, completedAt: true } })
         : null,
     ]);
-    const { courseSections, ...rest } = shapeCard(c);
+    const { courseSections, ...rest } = publicCard(c);
     return {
       ...rest,
       ...st(c.id),
       sections: courseSections.map((s) => ({
         ...s,
-        lessons: s.courseLessons.filter((l) => l.videoStatus === 'ready').map(({ videoStatus, ...l }) => l),
+        lessons: s.courseLessons.filter((l) => rest.comingSoon || l.videoStatus === 'ready').map(({ videoStatus, ...l }) => l),
         courseLessons: undefined,
       })),
       exam: exam
@@ -151,7 +182,7 @@ export class CoursesService {
     const [rows, total] = await Promise.all([
       this.prisma.course.findMany({
         where,
-        select: { ...CARD, status: true, submittedAt: true, reviewNote: true, updatedAt: true },
+        select: { ...CARD, submittedAt: true, reviewNote: true, updatedAt: true, announcedAt: true, _count: { select: { waitlist: true } } },
         orderBy: { updatedAt: 'desc' },
         ...pageArgs(q),
       }),
@@ -204,11 +235,16 @@ export class CoursesService {
           },
         },
         reviewedBy2: { select: { firstNameFa: true, lastNameFa: true } },
+        _count: { select: { waitlist: true } },
       },
     });
   }
 
-  private data(d: CourseDto, admin: boolean, cur?: { price: bigint; listPrice: bigint | null; memberPrice: bigint | null; isFeatured: boolean; sortOrder: number }) {
+  private data(
+    d: CourseDto,
+    admin: boolean,
+    cur?: { price: bigint; listPrice: bigint | null; memberPrice: bigint | null; isFeatured: boolean; sortOrder: number; delivery: string },
+  ) {
     const price = admin ? (d.price ?? cur?.price ?? 0n) : (cur?.price ?? 0n);
     const memberPrice = admin ? (d.memberPrice === undefined ? (cur?.memberPrice ?? null) : d.memberPrice) : (cur?.memberPrice ?? null);
     const listPrice = admin ? (d.listPrice === undefined ? (cur?.listPrice ?? null) : d.listPrice) : (cur?.listPrice ?? null);
@@ -234,6 +270,7 @@ export class CoursesService {
       listPrice,
       isFeatured: admin ? (d.isFeatured ?? cur?.isFeatured ?? false) : (cur?.isFeatured ?? false),
       sortOrder: admin ? (d.sortOrder ?? cur?.sortOrder ?? 0) : (cur?.sortOrder ?? 0),
+      delivery: admin ? (d.delivery ?? cur?.delivery ?? 'video') : (cur?.delivery ?? 'video'),
     };
   }
 
@@ -376,7 +413,73 @@ export class CoursesService {
           : { status: 'changes_requested', reviewedBy: u.id, reviewNote: d.note },
     });
     await this.audit.log({ actorId: u.id, action: `course.${d.decision}`, entityType: 'courses', entityId: id, details: d.note ? { note: d.note } : undefined });
+    if (d.decision === 'approve') {
+      this.rv.queue(['courses']);
+      await this.notifyWaitlist(id);
+    }
     return { ok: true };
+  }
+
+  // ───────── «به‌زودی»: announcing, «خبرم کن» ─────────
+  /** courses.manage: put a course that isn't published on the site as «به‌زودی», or take it off. */
+  async announce(u: AuthUser, id: bigint, on: boolean) {
+    if (!this.access.isAdmin(u)) throw forbidden();
+    const c = await this.prisma.course.findUnique({ where: { id }, select: { status: true, announcedAt: true } });
+    if (!c) throw notFound();
+    if (on && ['published', 'archived'].includes(c.status)) throw badRequest('bad_status', 'دورهٔ منتشرشده یا بایگانی‌شده «به‌زودی» نمی‌شود');
+    if (!!c.announcedAt === on) return { ok: true };
+    await this.prisma.course.update({ where: { id }, data: { announcedAt: on ? new Date() : null } });
+    await this.audit.log({ actorId: u.id, action: on ? 'course.announce' : 'course.unannounce', entityType: 'courses', entityId: id });
+    this.rv.queue(['courses']);
+    return { ok: true };
+  }
+
+  private async comingSoon(slug: string) {
+    const c = await this.prisma.course.findFirst({ where: { slug, ...VISIBLE }, select: { id: true, status: true } });
+    if (!c) throw notFound('course_not_found', 'دوره پیدا نشد');
+    return c;
+  }
+
+  /** Whether this person is on the course's list. */
+  async waitlisted(u: AuthUser, slug: string) {
+    const c = await this.comingSoon(slug);
+    return { waitlisted: !!(await this.prisma.courseWaitlist.findUnique({ where: { courseId_userId: { courseId: c.id, userId: u.id } } })) };
+  }
+
+  /** «خبرم کن»: an SMS when the course is published (only while it's still to come). */
+  async joinWaitlist(u: AuthUser, slug: string) {
+    const c = await this.comingSoon(slug);
+    if (c.status === 'published') throw badRequest('already_published', 'این دوره منتشر شده؛ همین حالا ثبت‌نام کنید');
+    await this.prisma.courseWaitlist.upsert({ where: { courseId_userId: { courseId: c.id, userId: u.id } }, create: { courseId: c.id, userId: u.id }, update: {} });
+    return { waitlisted: true };
+  }
+
+  async leaveWaitlist(u: AuthUser, slug: string) {
+    const c = await this.comingSoon(slug);
+    await this.prisma.courseWaitlist.deleteMany({ where: { courseId: c.id, userId: u.id } });
+    return { waitlisted: false };
+  }
+
+  /** The list, for whoever may see the course's students (the organizers' pre-registration list too). */
+  async waitlist(u: AuthUser, id: bigint) {
+    await this.access.assertViewStudents(u, id);
+    const rows = await this.prisma.courseWaitlist.findMany({
+      where: { courseId: id },
+      orderBy: { createdAt: 'asc' },
+      select: { createdAt: true, notifiedAt: true, user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true, email: true } } },
+    });
+    return rows;
+  }
+
+  /** On publishing: one SMS to everyone still waiting, once. */
+  private async notifyWaitlist(id: bigint) {
+    const c = await this.prisma.course.findUniqueOrThrow({ where: { id }, select: { titleFa: true, slug: true } });
+    const waiting = await this.prisma.courseWaitlist.findMany({ where: { courseId: id, notifiedAt: null }, select: { userId: true, user: { select: { phone: true } } } });
+    if (!waiting.length) return;
+    const link = `${this.cfg.get('APP_URL').replace(/\/$/, '')}/courses/${encodeURIComponent(c.slug)}`;
+    // with Redis these are only queued; a failed one doesn't stop the rest
+    for (const w of waiting) await this.sms.notify(w.user.phone, `دورهٔ «${c.titleFa}» منتشر شد و ثبت‌نامش باز است: ${link}`).catch(() => undefined);
+    await this.prisma.courseWaitlist.updateMany({ where: { courseId: id, userId: { in: waiting.map((w) => w.userId) } }, data: { notifiedAt: new Date() } });
   }
 
   async archive(u: AuthUser, id: bigint, archived: boolean) {

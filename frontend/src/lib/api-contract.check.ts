@@ -9,7 +9,7 @@
 import type { Res, Route } from './api-contract';
 import type { AdminEvent, AdminRegistration, Attendance } from './admin-events';
 import type { AdminAlbum, AdminCategory, AdminElection, AdminPublication, ElectionResults } from './admin-content';
-import type { AdminCourse, AdminExam, Earnings, Teaching } from './teaching';
+import type { AdminCourse, AdminExam, Earnings, Teaching, WaitlistEntry } from './teaching';
 import type { AuthSessionRow, OtpShape, Profile, Session, VerifyOtpResult } from './types';
 import type {
   Achievement,
@@ -172,6 +172,10 @@ export type Checked = All<
     Fits<'GET /api/admin/courses/{id}/exam', AdminExam | null>,
     Fits<'GET /api/admin/courses/{id}/stats', CourseStats>,
     Fits<'GET /api/admin/courses/{id}/students', StudentsPage>,
+    Fits<'GET /api/admin/courses/{id}/waitlist', WaitlistEntry[]>,
+    Fits<'GET /api/me/courses/{slug}/waitlist', { waitlisted: boolean }>,
+    Fits<'POST /api/me/courses/{slug}/waitlist', { waitlisted: boolean }>,
+    Fits<'DELETE /api/me/courses/{slug}/waitlist', { waitlisted: boolean }>,
     Fits<'GET /api/admin/certificates', CertificatesPage>,
     Fits<'GET /api/admin/certificates/stats', CertificateStats>,
     Fits<'GET /api/admin/users', UsersPage>,

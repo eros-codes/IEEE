@@ -36,8 +36,8 @@ function parse(sp: Search) {
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Search> }): Promise<Metadata> {
   const { level, free, q, page } = parse(await searchParams);
   return {
-    title: 'دوره‌های ویدیویی',
-    description: 'دوره‌های ویدیویی برق و کامپیوتر از مدرس‌های دانشگاه و صنعت؛ با آزمون پایانی و گواهی دارای کد استعلام.',
+    title: 'دوره‌ها',
+    description: 'دوره‌های ویدیویی و کلاس‌های حضوری برق و کامپیوتر از مدرس‌های دانشگاه و صنعت؛ با آزمون پایانی و گواهی دارای کد استعلام.',
     alternates: { canonical: '/courses' },
     robots: level || free || q || page > 1 ? { index: false, follow: true } : undefined,
   };
@@ -61,9 +61,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageIntro
-        title="دوره‌های ویدیویی"
+        title="دوره‌ها"
         crumbs={[{ label: 'دوره‌ها' }]}
-        lead="هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن."
+        lead="هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن، به‌علاوهٔ کلاس‌های حضوری شاخه."
       />
       <div className="wrap">
         <ul className={styles.perks}>

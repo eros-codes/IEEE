@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { has } from '@/lib/admin';
+import { downloadCsv, has } from '@/lib/admin';
 import { ApiError, api, errorText } from '@/lib/api';
 import { courseHref } from '@/lib/courses';
 import { faDigits, formatDateTime, toLatinDigits, toman } from '@/lib/fa';
-import { STATUS_LABEL, STATUS_TONE, type AdminCourse } from '@/lib/teaching';
+import { STATUS_LABEL, STATUS_TONE, type AdminCourse, type WaitlistEntry } from '@/lib/teaching';
 import { CourseContent } from '../../teach/CourseEditor';
 import { Button, ButtonLink } from '../../ui/Button';
 import { Field, FormError, Input, Switch } from '../../ui/Form';
@@ -74,7 +74,7 @@ export function CoursePage({ id }: { id: string }) {
           <Icon name="users" size={15} />
           دانشجوها
         </ButtonLink>
-        {course.status === 'published' && (
+        {(course.status === 'published' || (course.announcedAt && course.status !== 'archived')) && (
           <ButtonLink href={courseHref(course.slug)} variant="secondary" size="sm" target="_blank">
             <Icon name="eye" size={15} />
             صفحهٔ دوره
@@ -88,7 +88,8 @@ export function CoursePage({ id }: { id: string }) {
           </div>
           <aside className={styles.side}>
             <StatusBox course={course} reload={load} />
-            <PriceBox key={`${course.price}-${course.memberPrice}-${course.listPrice}-${course.isFeatured}`} course={course} onSaved={setCourse} />
+            <PriceBox key={`${course.price}-${course.memberPrice}-${course.listPrice}-${course.isFeatured}-${course.delivery}`} course={course} onSaved={setCourse} />
+            {(course.announcedAt || !!course._count?.waitlist) && <Waitlist course={course} />}
             <Instructors key={course.courseInstructors.map((i) => `${i.speaker.id}:${i.revenueSharePercent}:${i.canEdit}`).join()} course={course} onSaved={setCourse} />
             <section className={a.box} aria-labelledby="st-t">
               <h2 id="st-t" className={styles.h2}>
@@ -144,6 +145,19 @@ function StatusBox({ course, reload }: { course: AdminCourse; reload: () => Prom
     }
   };
   const canPublish = has(user, 'courses.publish');
+  const announce = async (on: boolean) => {
+    setBusy(true);
+    try {
+      await api(`/admin/courses/${course.id}/announce`, { method: 'POST', json: { on } });
+      toast.ok(on ? 'دوره با برچسب «به‌زودی» توی سایت نشون داده می‌شه' : 'دوره از سایت برداشته شد');
+      await reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const canAnnounce = has(user, 'courses.manage') && (course.status === 'draft' || course.status === 'in_review' || course.status === 'changes_requested');
   return (
     <section className={a.box} aria-labelledby="cs-t">
       <div className={a.boxHead}>
@@ -182,7 +196,21 @@ function StatusBox({ course, reload }: { course: AdminCourse; reload: () => Prom
           />
         </div>
       )}
-      {canPublish && course.status !== 'published' && !ready && <p className={a.small}>برای انتشار حداقل یه درس با ویدیوی آماده لازمه.</p>}
+      {canPublish && course.status !== 'published' && !ready && (
+        <p className={a.small}>
+          {course.delivery === 'in_person' ? 'دورهٔ حضوری منتشر نمی‌شه؛ با «به‌زودی» صفحه و پیش‌ثبت‌نامش توی سایته.' : 'برای انتشار حداقل یه درس با ویدیوی آماده لازمه.'}
+        </p>
+      )}
+      {canAnnounce && (
+        <Switch
+          checked={!!course.announcedAt}
+          disabled={busy}
+          onChange={(v) => void announce(v)}
+          hint="صفحه و سرفصل‌ها توی سایت با «خبرم کن»؛ خرید از وقت انتشار. با انتشار به لیست انتظار پیامک می‌ره."
+        >
+          نمایش در سایت به‌عنوان «به‌زودی»
+        </Switch>
+      )}
       {course.status === 'published' && (
         <Button variant="secondary" full loading={busy} onClick={() => void archive(true)}>
           بایگانی (از فهرست سایت برداشته می‌شه)
@@ -197,6 +225,67 @@ function StatusBox({ course, reload }: { course: AdminCourse; reload: () => Prom
   );
 }
 
+/**
+ * «خبرم کن» on this course: who's waiting (for an in-person class, the pre-registration list), and whether the SMS
+ * on publishing has gone to them. A CSV for calling round.
+ */
+function Waitlist({ course }: { course: AdminCourse }) {
+  const q = useApi<WaitlistEntry[]>(`/admin/courses/${course.id}/waitlist`);
+  const rows = q.data;
+  const live = course.delivery === 'in_person';
+  const csv = () =>
+    downloadCsv(`waitlist-${course.slug}`, [
+      ['نام', 'نام خانوادگی', 'موبایل', 'ایمیل', 'زمان', 'پیامک انتشار'],
+      ...(rows ?? []).map((r) => [
+        r.user.firstNameFa,
+        r.user.lastNameFa,
+        r.user.phone,
+        r.user.email,
+        formatDateTime(r.createdAt),
+        r.notifiedAt ? formatDateTime(r.notifiedAt) : '',
+      ]),
+    ]);
+  return (
+    <section className={a.box} aria-labelledby="wl-t">
+      <div className={a.boxHead}>
+        <h2 id="wl-t">{live ? 'پیش‌ثبت‌نام' : 'لیست «خبرم کن»'}</h2>
+        {rows && (
+          <Pill tone="muted" dot={false}>
+            {faDigits(rows.length)} نفر
+          </Pill>
+        )}
+      </div>
+      {q.failed ? (
+        <Failed text={q.failed} retry={q.reload} />
+      ) : !rows ? (
+        <Loading />
+      ) : rows.length === 0 ? (
+        <p className={a.small}>هنوز کسی نیست.</p>
+      ) : (
+        <>
+          <ul className={styles.waitlist}>
+            {rows.slice(0, 8).map((r) => (
+              <li key={r.user.id}>
+                <span>
+                  {r.user.firstNameFa} {r.user.lastNameFa}
+                </span>
+                <span className="mono" dir="ltr">
+                  {r.user.phone}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {rows.length > 8 && <p className={a.small}>و {faDigits(rows.length - 8)} نفر دیگه؛ همه توی فایل.</p>}
+          <Button variant="secondary" full onClick={csv}>
+            <Icon name="download" size={15} />
+            دریافت فایل CSV
+          </Button>
+        </>
+      )}
+    </section>
+  );
+}
+
 const tomanOf = (rials: string | null) => (rials === null ? '' : (BigInt(rials) / 10n).toString());
 const rialsOf = (text: string) => {
   const t = toLatinDigits(text.trim()).replace(/[,٬\s]/g, '');
@@ -206,7 +295,13 @@ const rialsOf = (text: string) => {
 /** Price, members' price and the struck-through old price. The rest of the course goes back as it is (the API would clear what's left out). */
 function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: AdminCourse) => void }) {
   const toast = useToast();
-  const [f, setF] = useState({ price: tomanOf(course.price), memberPrice: tomanOf(course.memberPrice), listPrice: tomanOf(course.listPrice), isFeatured: !!course.isFeatured });
+  const [f, setF] = useState({
+    price: tomanOf(course.price),
+    memberPrice: tomanOf(course.memberPrice),
+    listPrice: tomanOf(course.listPrice),
+    isFeatured: !!course.isFeatured,
+    inPerson: course.delivery === 'in_person',
+  });
   const [dirty, setDirty] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -241,6 +336,7 @@ function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: Admin
           memberPrice,
           listPrice,
           isFeatured: f.isFeatured,
+          delivery: f.inPerson ? 'in_person' : 'video',
         },
       });
       onSaved(c);
@@ -277,6 +373,9 @@ function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: Admin
       </Field>
       <Switch checked={f.isFeatured} onChange={(v) => set('isFeatured', v)} hint="کارت دوره توی صفحهٔ اول سایت">
         نمایش در صفحهٔ اول
+      </Switch>
+      <Switch checked={f.inPerson} onChange={(v) => set('inPerson', v)} hint="کلاس توی کلاس درس برگزار می‌شه، نه ویدیویی؛ لیست انتظارش همون پیش‌ثبت‌نامه">
+        کلاس حضوری
       </Switch>
       <FormError>{err}</FormError>
       <Button full onClick={() => void save()} loading={busy} disabled={!dirty}>

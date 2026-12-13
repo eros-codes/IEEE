@@ -15,7 +15,10 @@ import { VideoPlayer } from './VideoPlayer';
 import styles from './CourseBuyBox.module.css';
 import { useApi } from '@/lib/query';
 
-type BoxCourse = Pick<CourseDetail, 'id' | 'slug' | 'titleFa' | 'price' | 'listPrice' | 'memberPrice' | 'lessons' | 'seconds' | 'hasCertificate' | 'exam' | 'coverUrl'> & {
+type BoxCourse = Pick<
+  CourseDetail,
+  'id' | 'slug' | 'titleFa' | 'price' | 'listPrice' | 'memberPrice' | 'lessons' | 'seconds' | 'hasCertificate' | 'exam' | 'coverUrl' | 'comingSoon' | 'delivery'
+> & {
   sections: number;
 };
 
@@ -24,6 +27,11 @@ type BoxCourse = Pick<CourseDetail, 'id' | 'slug' | 'titleFa' | 'price' | 'listP
  * enrolled is read here after the session check.
  */
 export function CourseBuyBox({ course: c, preview }: { course: BoxCourse; preview: { id: string; titleFa: string } | null }) {
+  if (c.comingSoon) return <SoonBox c={c} />;
+  return <BuyBox c={c} preview={preview} />;
+}
+
+function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: string } | null }) {
   const { status } = useAuth();
   const toast = useToast();
   const [playing, setPlaying] = useState(false);
@@ -132,6 +140,99 @@ export function CourseBuyBox({ course: c, preview }: { course: BoxCourse; previe
           اعضای شاخه تخفیف دارن. <Link href="/account/membership">عضویت رایگان</Link>
         </p>
       )}
+    </div>
+  );
+}
+
+/**
+ * A course still to come: nothing to buy. «خبرم کن» puts this person on the list for one SMS when it's published;
+ * for an in-person class the list is the pre-registration the organizers call from.
+ */
+function SoonBox({ c }: { c: BoxCourse }) {
+  const { status } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const p = coursePrice(c);
+  const live = c.delivery === 'in_person';
+  const path = `/me/courses/${encodeURIComponent(c.slug)}/waitlist`;
+  const q = useApi<{ waitlisted: boolean }>(status === 'user' ? path : null);
+  const on = status === 'guest' || q.failed ? false : q.data?.waitlisted;
+
+  const toggle = async (join: boolean) => {
+    setBusy(true);
+    try {
+      q.set(await api<{ waitlisted: boolean }>(path, { method: join ? 'POST' : 'DELETE' }));
+      if (join) toast.ok(live ? 'پیش‌ثبت‌نامت ثبت شد.' : 'با انتشار دوره بهت پیامک می‌دیم.');
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const label = live ? 'پیش‌ثبت‌نام (بدون پرداخت)' : 'خبرم کن';
+  let action: React.ReactNode;
+  if (status === 'guest')
+    action = (
+      <ButtonLink href={`/login?next=${encodeURIComponent(`/courses/${encodeURIComponent(c.slug)}`)}`} full size="lg">
+        <Icon name="bell" size={17} />
+        {label}
+      </ButtonLink>
+    );
+  else if (on === undefined) action = <Button full size="lg" loading />;
+  else if (on)
+    action = (
+      <>
+        <p className={styles.enrolled}>
+          <Icon name="check" size={16} />
+          {live ? 'پیش‌ثبت‌نام کردی؛ وقتی کلاس به حد نصاب برسه باهات تماس می‌گیریم.' : 'تو لیست انتظاری؛ با انتشار دوره پیامک می‌گیری.'}
+        </p>
+        <button type="button" className={styles.undo} onClick={() => toggle(false)} disabled={busy}>
+          {live ? 'لغو پیش‌ثبت‌نام' : 'دیگه خبرم نکن'}
+        </button>
+      </>
+    );
+  else
+    action = (
+      <Button full size="lg" onClick={() => toggle(true)} loading={busy}>
+        <Icon name="bell" size={17} />
+        {label}
+      </Button>
+    );
+
+  return (
+    <div className={styles.box}>
+      <div className={styles.media}>
+        <Cover src={c.coverUrl} label="" className={styles.cover} />
+      </div>
+      <div className={styles.price}>
+        {p.old && <s>{p.old}</s>}
+        <strong className={p.tbd ? styles.tbd : undefined}>{p.main}</strong>
+        {p.member && <span className={styles.member}>{`قیمت ویژهٔ ${p.member}`}</span>}
+      </div>
+      <p className={styles.soonNote}>
+        <Icon name="info" size={16} />
+        {live ? 'کلاس حضوریه و بعد از رسیدن به حد نصاب برگزار می‌شه. پیش‌ثبت‌نام پرداختی نداره.' : 'این دوره به‌زودی منتشر می‌شه؛ ثبت‌نام و خریدش از همون موقع باز می‌شه.'}
+      </p>
+      {action}
+      <ul className={styles.facts}>
+        {c.lessons > 0 && (
+          <li>
+            <Icon name="layers" size={17} />
+            {faDigits(c.lessons)} سرفصل در {faDigits(c.sections)} بخش
+          </li>
+        )}
+        {c.hasCertificate && (
+          <li>
+            <Icon name="award" size={17} />
+            گواهی پایان دوره
+          </li>
+        )}
+        <li>
+          <Icon name={live ? 'pin' : 'online'} size={17} />
+          {live ? 'کلاس حضوری' : 'ویدیویی، روی موبایل، تبلت و لپ‌تاپ'}
+        </li>
+      </ul>
     </div>
   );
 }
