@@ -229,7 +229,7 @@ export class EarningsService {
       const reversed = await tx.instructorEarning.findMany({ where: { payoutId: id, kind: 'sale', status: 'reversed' } });
       for (const x of reversed) {
         await tx.instructorEarning.upsert({
-          where: { enrollmentId_speakerId_kind: { enrollmentId: x.enrollmentId, speakerId: x.speakerId, kind: 'clawback' } },
+          where: { paymentId_speakerId_kind: { paymentId: x.paymentId, speakerId: x.speakerId, kind: 'clawback' } },
           create: {
             speakerId: x.speakerId,
             courseId: x.courseId,

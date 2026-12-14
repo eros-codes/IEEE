@@ -18,7 +18,8 @@ export class CompetitionService {
   /** Standings: disqualified last, then total (desc), then best time (asc); ties share a rank. */
   async leaderboard(eventId: bigint, round?: number) {
     const scores = await this.prisma.competitionScore.findMany({
-      where: { eventId, roundNo: round },
+      // a participant whose registration was cancelled afterwards drops off the board (a team stays: it's the team's result)
+      where: { eventId, roundNo: round, OR: [{ teamId: { not: null } }, { registration: { status: 'confirmed' } }] },
       include: { team: { select: { id: true, name: true } }, registration: { select: { id: true, user: { select: { firstNameFa: true, lastNameFa: true } } } } },
     });
     const rows = new Map<
@@ -93,11 +94,28 @@ export class CompetitionService {
     const regIds = d.entries.filter((s) => s.registrationId).map((s) => s.registrationId!);
     if (teamIds.length && (await this.prisma.eventTeam.count({ where: { id: { in: teamIds }, eventId } })) !== new Set(teamIds.map(String)).size)
       throw badRequest('bad_entrant', 'تیم متعلق به این رویداد نیست');
+    // a team under the minimum size doesn't compete: it gets no score (removing one or disqualifying it is fine)
+    const scored = d.entries.filter((s) => s.teamId && s.score !== null && !s.isDisqualified).map((s) => s.teamId!);
+    if (e.minTeamSize && scored.length) {
+      const teams = await this.prisma.eventTeam.findMany({
+        where: { id: { in: scored } },
+        select: { name: true, _count: { select: { eventRegistrations: { where: { status: 'confirmed' } } } } },
+      });
+      const bad = teams.find((t) => t._count.eventRegistrations < e.minTeamSize!);
+      if (bad) throw badRequest('team_incomplete', `تیم «${bad.name}» ${bad._count.eventRegistrations} عضو قطعی دارد؛ حداقل ${e.minTeamSize} نفر لازم است`);
+    }
     if (regIds.length && (await this.prisma.eventRegistration.count({ where: { id: { in: regIds }, eventId, status: 'confirmed' } })) !== new Set(regIds.map(String)).size)
       throw badRequest('bad_entrant', 'شرکت‌کننده متعلق به این رویداد نیست');
     await this.prisma.$transaction(async (tx) => {
+      // one save at a time per event (namespace 2 = scores): two judges saving the same round can't both insert a row for one entrant
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(2, ${Number(eventId)}::int)`;
       for (const s of d.entries) {
         const where = s.teamId ? { teamId: s.teamId, roundNo: s.roundNo } : { registrationId: s.registrationId, roundNo: s.roundNo };
+        if (s.score === null) {
+          // a score entered by mistake: the entrant isn't in this round at all (0 would still rank them)
+          await tx.competitionScore.deleteMany({ where: { ...where, eventId } });
+          continue;
+        }
         const data = {
           score: s.score,
           roundLabelFa: s.roundLabelFa ?? null,
@@ -111,6 +129,9 @@ export class CompetitionService {
         if (cur) await tx.competitionScore.update({ where: { id: cur.id }, data });
         else await tx.competitionScore.create({ data: { ...data, eventId, teamId: s.teamId ?? null, registrationId: s.registrationId ?? null, roundNo: s.roundNo } });
       }
+      // a round has one name: renaming it in this save renames it for everyone already in the round
+      for (const [roundNo, label] of new Map(d.entries.filter((s) => s.score !== null).map((s) => [s.roundNo, s.roundLabelFa ?? null])))
+        await tx.competitionScore.updateMany({ where: { eventId, roundNo }, data: { roundLabelFa: label } });
     });
     await this.audit.log({ actorId: u.id, action: 'event.scores', entityType: 'competition_scores', entityId: eventId, details: { entries: d.entries.length } });
     return { rows: await this.leaderboard(eventId) };

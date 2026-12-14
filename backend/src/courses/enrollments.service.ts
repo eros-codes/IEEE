@@ -78,6 +78,9 @@ export class EnrollmentsService implements OnModuleInit {
     const c = await this.course(slug);
     const existing = await this.prisma.enrollment.findUnique({ where: { courseId_userId: { courseId: c.id, userId: u.id } } });
     if (existing?.status === 'active') throw conflict('already_enrolled', 'در این دوره ثبت‌نام کرده‌اید');
+    // starting over from an unpaid attempt: its open payment is dropped (as when paying again)
+    if (existing?.status === 'pending_payment' && existing.paymentId)
+      await this.prisma.payment.updateMany({ where: { id: existing.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
     const member = await this.isMember(u.id);
     const priced = await applyDiscount(this.prisma, code, { userId: u.id, isMember: member, base: this.base(c, member), courseId: c.id });
     const status = priced.amount > 0n ? 'pending_payment' : 'active';
@@ -155,7 +158,8 @@ export class EnrollmentsService implements OnModuleInit {
     const availableAt = new Date(paidAt.getTime() + this.cfg.get('EARNINGS_HOLD_DAYS') * 86_400_000);
     for (const i of ins) {
       await tx.instructorEarning.upsert({
-        where: { enrollmentId_speakerId_kind: { enrollmentId, speakerId: i.speakerId, kind: 'sale' } },
+        // per payment: buying again after a refund is a new sale with its own share
+        where: { paymentId_speakerId_kind: { paymentId, speakerId: i.speakerId, kind: 'sale' } },
         create: {
           speakerId: i.speakerId,
           courseId,
@@ -177,12 +181,13 @@ export class EnrollmentsService implements OnModuleInit {
     await tx.enrollment.update({ where: { id: e.id }, data: { status: 'refunded' } });
     // not yet paid → reversed. One sitting on a draft payout turns into a clawback if that payout is then marked
     // paid (the money went out anyway), and simply leaves it if the draft is cancelled.
-    const r = await tx.instructorEarning.updateMany({ where: { enrollmentId: e.id, kind: 'sale', status: { in: ['pending', 'available'] } }, data: { status: 'reversed' } });
+    // (only this payment's shares: an earlier purchase that was refunded before has its own lines)
+    const r = await tx.instructorEarning.updateMany({ where: { paymentId, kind: 'sale', status: { in: ['pending', 'available'] } }, data: { status: 'reversed' } });
     // already paid out → a negative "clawback" line, netted against the instructor's next payout
-    const paid = await tx.instructorEarning.findMany({ where: { enrollmentId: e.id, kind: 'sale', status: 'paid' } });
+    const paid = await tx.instructorEarning.findMany({ where: { paymentId, kind: 'sale', status: 'paid' } });
     for (const x of paid) {
       await tx.instructorEarning.upsert({
-        where: { enrollmentId_speakerId_kind: { enrollmentId: e.id, speakerId: x.speakerId, kind: 'clawback' } },
+        where: { paymentId_speakerId_kind: { paymentId, speakerId: x.speakerId, kind: 'clawback' } },
         create: {
           speakerId: x.speakerId,
           courseId: x.courseId,
@@ -250,7 +255,7 @@ export class EnrollmentsService implements OnModuleInit {
           },
         },
         payment: { select: { id: true, status: true, refId: true, paidAt: true } },
-        examAttempts: { select: { submittedAt: true, passed: true } },
+        examAttempts: { select: { submittedAt: true, passed: true, keyShownAt: true } },
         lessonProgresses: { where: { completedAt: { not: null } }, select: { lessonId: true } },
       },
     });
@@ -281,7 +286,7 @@ export class EnrollmentsService implements OnModuleInit {
           ? {
               passed: examAttempts.some((a) => a.passed),
               open: examAttempts.some((a) => !a.submittedAt),
-              attemptsLeft: Math.max(0, exam.maxAttempts - used),
+              attemptsLeft: examAttempts.some((a) => a.keyShownAt) ? 0 : Math.max(0, exam.maxAttempts - used),
               maxAttempts: exam.maxAttempts,
             }
           : null,
@@ -327,9 +332,11 @@ export class EnrollmentsService implements OnModuleInit {
       ? await this.prisma.examAttempt.findMany({
           where: { examId: exam.id, enrollmentId: e.id },
           orderBy: { attemptNumber: 'asc' },
-          select: { id: true, attemptNumber: true, startedAt: true, deadlineAt: true, submittedAt: true, scorePercent: true, passed: true },
+          select: { id: true, attemptNumber: true, startedAt: true, deadlineAt: true, submittedAt: true, scorePercent: true, passed: true, keyShownAt: true },
         })
       : [];
+    // a student who has seen the answer key has no attempts left, whatever the limit is now
+    const keySeen = attempts.some((a) => a.keyShownAt);
     const byLesson = new Map(progress.map((p) => [p.lessonId.toString(), p]));
     return {
       enrollment: { id: e.id, enrolledAt: e.enrolledAt, videosCompletedAt: e.videosCompletedAt, completedAt: e.completedAt },
@@ -343,9 +350,9 @@ export class EnrollmentsService implements OnModuleInit {
       exam: exam
         ? {
             ...exam,
-            attempts,
-            attemptsLeft: Math.max(0, exam.maxAttempts - attempts.length),
-            canStart: !!e.videosCompletedAt && !attempts.some((a) => a.passed) && attempts.length < exam.maxAttempts,
+            attempts: attempts.map(({ keyShownAt: _, ...a }) => a),
+            attemptsLeft: keySeen ? 0 : Math.max(0, exam.maxAttempts - attempts.length),
+            canStart: !!e.videosCompletedAt && !attempts.some((a) => a.passed) && attempts.length < exam.maxAttempts && !keySeen,
           }
         : null,
       certificate: cert,
@@ -397,17 +404,26 @@ export class EnrollmentsService implements OnModuleInit {
       update: { watchedSeconds: watched, lastPositionSeconds: position, completedAt: done, updatedAt: new Date() },
     });
     const newlyDone = !!done && !cur?.completedAt;
-    if (newlyDone) await this.checkCompletion(e.id);
+    // also on a lesson finished before: the course may have become complete without a new lesson (a lesson whose
+    // length was unknown stopped holding it up, a lesson was removed)
+    if (newlyDone || (done && !e.videosCompletedAt)) await this.checkCompletion(e.id);
     return { watchedSeconds: row.watchedSeconds, completed: !!row.completedAt, justCompleted: newlyDone };
   }
 
-  /** All ready lessons watched → videos_completed_at; with no active exam that also completes the course. */
+  /**
+   * All ready lessons watched → videos_completed_at; with no active exam that also completes the course. A lesson whose
+   * video length is unknown can't be watched "to the end", so it doesn't hold the course up (the panel asks the course's
+   * editors to enter the length; from then on it counts).
+   */
   async checkCompletion(enrollmentId: bigint) {
     const e = await this.prisma.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } });
-    const total = await this.prisma.courseLesson.count({ where: { section: { courseId: e.courseId }, videoStatus: 'ready' } });
-    const done = await this.prisma.lessonProgress.count({ where: { enrollmentId, completedAt: { not: null }, lesson: { videoStatus: 'ready' } } });
+    const counted = { videoStatus: 'ready', durationSeconds: { gt: 0 } } as const;
+    const total = await this.prisma.courseLesson.count({ where: { section: { courseId: e.courseId }, ...counted } });
+    const done = await this.prisma.lessonProgress.count({ where: { enrollmentId, completedAt: { not: null }, lesson: counted } });
     if (!total || done < total || e.videosCompletedAt) return;
-    await this.prisma.enrollment.update({ where: { id: enrollmentId }, data: { videosCompletedAt: new Date() } });
+    // two lessons finishing at the same moment (two tabs): only one of them moves on
+    const r = await this.prisma.enrollment.updateMany({ where: { id: enrollmentId, videosCompletedAt: null }, data: { videosCompletedAt: new Date() } });
+    if (!r.count) return;
     const exam = await this.prisma.exam.findFirst({ where: { courseId: e.courseId, isActive: true } });
     if (!exam) await this.complete(enrollmentId, null, null);
   }
@@ -416,7 +432,9 @@ export class EnrollmentsService implements OnModuleInit {
   async complete(enrollmentId: bigint, attemptId: bigint | null, score: number | null) {
     const e = await this.prisma.enrollment.findUniqueOrThrow({ where: { id: enrollmentId }, include: { course: true, user: { select: { phone: true } } } });
     if (e.completedAt) return;
-    await this.prisma.enrollment.update({ where: { id: enrollmentId }, data: { completedAt: new Date() } });
+    // conditional: finishing twice at once (the last lesson and the exam, two tabs) gives one certificate and one SMS
+    const r = await this.prisma.enrollment.updateMany({ where: { id: enrollmentId, completedAt: null }, data: { completedAt: new Date() } });
+    if (!r.count) return;
     if (e.course.hasCertificate) await this.certs.issueForCourse(e.userId, e.course, attemptId, score);
     await this.sms.notify(e.user.phone, `تبریک! دورهٔ «${e.course.titleFa}» را به پایان رساندید.${e.course.hasCertificate ? ' گواهی شما در پنل کاربری است.' : ''}`);
   }

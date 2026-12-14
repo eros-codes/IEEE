@@ -144,6 +144,10 @@
   font-size: 12px;
   color: var(--muted);
 }
+.teams small.short {
+  color: var(--danger);
+  font-weight: 600;
+}
 .teams ul {
   margin: 0;
   padding-inline-start: 18px;

@@ -107,6 +107,13 @@
 .memberPending {
   color: var(--muted);
 }
+.short {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--danger);
+}
 .code {
   align-self: flex-start;
   display: inline-flex;

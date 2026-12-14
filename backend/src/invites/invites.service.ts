@@ -96,7 +96,7 @@ export class InvitesService {
   async preview(token: string) {
     const inv = await this.prisma.staffInvite.findUnique({
       where: { tokenHash: this.hash(token) },
-      select: { fullNameFa: true, phone: true, expiresAt: true, acceptedAt: true, role: { select: { roleKey: true, nameFa: true, nameEn: true } } },
+      select: { fullNameFa: true, phone: true, expiresAt: true, acceptedAt: true, invitedBy: true, roleId: true, role: { select: { roleKey: true, nameFa: true, nameEn: true } } },
     });
     if (!inv) throw notFound('invite_not_found', 'دعوت‌نامه پیدا نشد');
     return {
@@ -105,6 +105,8 @@ export class InvitesService {
       role: inv.role,
       expired: inv.expiresAt <= new Date(),
       accepted: !!inv.acceptedAt,
+      // the inviter can no longer give this role (removed, demoted): accepting would fail
+      revoked: !inv.acceptedAt && !(await this.inviterStillCan(inv.invitedBy, inv.roleId)),
     };
   }
 
@@ -116,6 +118,8 @@ export class InvitesService {
     if (inv.expiresAt <= new Date()) throw badRequest('invite_expired', 'مهلت دعوت‌نامه تمام شده');
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { phone: true } });
     if (user.phone !== inv.phone) throw forbidden('phone_mismatch', 'این دعوت‌نامه برای شمارهٔ دیگری است؛ با همان شماره وارد شوید');
+    if (!(await this.inviterStillCan(inv.invitedBy, inv.roleId)))
+      throw forbidden('invite_revoked', 'کسی که دعوت کرده دیگر اجازهٔ دادن این نقش را ندارد؛ از مدیران سایت دعوت‌نامهٔ تازه بگیرید');
 
     await this.prisma.$transaction(async (tx) => {
       const used = await tx.staffInvite.updateMany({ where: { id: inv.id, acceptedAt: null }, data: { acceptedAt: new Date(), acceptedUserId: me.id } });
@@ -133,6 +137,20 @@ export class InvitesService {
     });
     this.rbac.invalidate(me.id);
     return { ok: true, role: { roleKey: inv.role.roleKey, nameFa: inv.role.nameFa } };
+  }
+
+  /**
+   * The invite is the inviter's grant, made when it's accepted: it holds only while they could still make it themselves
+   * (account active, may hand out roles, has every permission the role carries now). Otherwise an inviter who was
+   * removed, or demoted, would keep handing out roles for up to a week.
+   */
+  private async inviterStillCan(inviterId: bigint, roleId: bigint) {
+    const by = await this.prisma.user.findUnique({ where: { id: inviterId }, select: { isActive: true } });
+    if (!by?.isActive) return false;
+    const acc = await this.rbac.access(inviterId);
+    if (acc.roles.includes('super_admin')) return true;
+    if (!acc.permissions.includes('users.manage_roles')) return false;
+    return (await this.rbac.rolePermissionKeys(roleId)).every((k) => acc.permissions.includes(k));
   }
 
   public hash(token: string) {

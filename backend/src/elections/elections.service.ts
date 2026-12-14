@@ -267,8 +267,29 @@ export class ElectionsService {
     return this.prisma.electionCandidate.create({ data: { ...d, electionId, status: 'approved' } });
   }
 
-  editCandidate(id: bigint, d: CandidateDto) {
-    return this.prisma.electionCandidate.update({ where: { id }, data: d });
+  /**
+   * Once voting has begun, who a candidate is (account, name, major, year) and where they stand on the ballot are
+   * fixed: renaming one would hand their votes to someone else. Their statement and photo can still be corrected.
+   */
+  async editCandidate(u: AuthUser, id: bigint, d: CandidateDto) {
+    const c = await this.prisma.electionCandidate.findUnique({ where: { id }, include: { election: true } });
+    if (!c) throw notFound();
+    if (frozen(phase(c.election))) {
+      // a field left out of the request isn't being changed
+      const same = (a: unknown, b: unknown) => a === undefined || (a ?? null) === (b ?? null);
+      const fixed = [
+        [d.userId, c.userId],
+        [d.fullNameFa, c.fullNameFa],
+        [d.fullNameEn, c.fullNameEn],
+        [d.major, c.major],
+        [d.entryYear, c.entryYear],
+        [d.sortOrder, c.sortOrder],
+      ];
+      if (fixed.some(([a, b]) => !same(a, b))) throw badRequest('election_frozen', 'بعد از شروع رأی‌گیری فقط بیانیه و عکس نامزد عوض می‌شود');
+    }
+    const r = await this.prisma.electionCandidate.update({ where: { id }, data: d });
+    await this.audit.log({ actorId: u.id, action: 'candidate.update', entityType: 'election_candidates', entityId: id });
+    return r;
   }
 
   async reviewCandidate(u: AuthUser, id: bigint, status: 'approved' | 'rejected') {
@@ -280,9 +301,14 @@ export class ElectionsService {
     return { ok: true };
   }
 
-  async deleteCandidate(id: bigint) {
+  async deleteCandidate(u: AuthUser, id: bigint) {
+    const c = await this.prisma.electionCandidate.findUnique({ where: { id }, include: { election: true } });
+    if (!c) throw notFound();
+    // the ballot is fixed once voting starts, even for a candidate nobody has voted for yet
+    if (frozen(phase(c.election))) throw badRequest('election_frozen', 'بعد از شروع رأی‌گیری فهرست نامزدها ثابت است');
     if (await this.prisma.electionVote.count({ where: { candidateId: id } })) throw badRequest('candidate_has_votes', 'این نامزد رأی دارد');
     await this.prisma.electionCandidate.delete({ where: { id } });
+    await this.audit.log({ actorId: u.id, action: 'candidate.delete', entityType: 'election_candidates', entityId: id, details: { fullNameFa: c.fullNameFa } });
     return { ok: true };
   }
 

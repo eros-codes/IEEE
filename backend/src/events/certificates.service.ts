@@ -14,6 +14,9 @@ import { isOver } from './series';
 
 const NOT_COUNTED = ['break']; // session types that don't count toward attendance
 
+/** One valid certificate per person and event / course is a unique index: losing that race is "already has one". */
+const alreadyIssued = (e: unknown) => e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002';
+
 /** certificate.colors setting: JSON like {"brand":"#00629B","ink":"#111111"} — only #rrggbb values are used. */
 function parseColors(v: string | null): Partial<CertColors> | null {
   if (!v) return null;
@@ -105,8 +108,62 @@ export class CertificatesService implements OnModuleInit {
     const s = await this.settings();
     const todo = rows.filter((r) => r.eligible && !r.certificateCode);
     const ids: bigint[] = [];
+    let raced = 0;
     for (const r of todo) {
-      const c = await this.prisma.$transaction(async (tx) =>
+      const c = await this.prisma
+        .$transaction(async (tx) =>
+          tx.certificate.create({
+            data: {
+              code: await this.nextCode(tx, s.prefix),
+              certType: 'attendance',
+              userId: r.userId,
+              eventId,
+              recipientNameFa: `${r.user.firstNameFa} ${r.user.lastNameFa}`,
+              recipientNameEn: r.user.firstNameEn && r.user.lastNameEn ? `${r.user.firstNameEn} ${r.user.lastNameEn}` : null,
+              titleFa: e.titleFa,
+              titleEn: e.titleEn,
+              signerNameFa: s.signerNameFa,
+              signerNameEn: s.signerNameEn,
+              signerTitleFa: s.signerTitleFa,
+              signerTitleEn: s.signerTitleEn,
+              signatureUrl: s.signatureUrl,
+              issuedBy: actor.id,
+            },
+          }),
+        )
+        // a second "issue" pressed at the same time got there first: that person has theirs
+        .catch((e: unknown) => {
+          if (alreadyIssued(e)) return null;
+          throw e;
+        });
+      if (!c) {
+        raced++;
+        continue;
+      }
+      ids.push(c.id);
+      await this.jobs.add('certificate.render', { id: c.id.toString() });
+    }
+    await this.audit.log({ actorId: actor.id, action: 'certificate.issue_event', entityType: 'events', entityId: eventId, details: { issued: ids.length } });
+    return { issued: ids.length, alreadyHad: rows.filter((r) => r.certificateCode).length + raced, notEligible: rows.filter((r) => !r.eligible).length };
+  }
+
+  /** One person by hand (attendance not recorded, or a late correction): any confirmed registration, eligible or not. */
+  async issueOne(actor: AuthUser, eventId: bigint, registrationId: bigint) {
+    const e = await this.prisma.event.findUnique({ where: { id: eventId } });
+    if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
+    if (!e.hasCertificate) throw badRequest('no_certificate', 'این رویداد گواهی ندارد');
+    if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده');
+    const r = await this.prisma.eventRegistration.findFirst({
+      where: { id: registrationId, eventId },
+      include: { user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } } },
+    });
+    if (!r) throw notFound('registration_not_found', 'این ثبت‌نام پیدا نشد');
+    if (r.status !== 'confirmed') throw badRequest('registration_not_confirmed', 'فقط برای ثبت‌نام قطعی گواهی صادر می‌شود');
+    const had = await this.prisma.certificate.findFirst({ where: { eventId, userId: r.userId, revokedAt: null }, select: { code: true } });
+    if (had) throw conflict('certificate_exists', `این شخص گواهی معتبر دارد: ${had.code}`);
+    const s = await this.settings();
+    const c = await this.prisma
+      .$transaction(async (tx) =>
         tx.certificate.create({
           data: {
             code: await this.nextCode(tx, s.prefix),
@@ -125,49 +182,12 @@ export class CertificatesService implements OnModuleInit {
             issuedBy: actor.id,
           },
         }),
-      );
-      ids.push(c.id);
-      await this.jobs.add('certificate.render', { id: c.id.toString() });
-    }
-    await this.audit.log({ actorId: actor.id, action: 'certificate.issue_event', entityType: 'events', entityId: eventId, details: { issued: ids.length } });
-    return { issued: ids.length, alreadyHad: rows.filter((r) => r.certificateCode).length, notEligible: rows.filter((r) => !r.eligible).length };
-  }
-
-  /** One person by hand (attendance not recorded, or a late correction): any confirmed registration, eligible or not. */
-  async issueOne(actor: AuthUser, eventId: bigint, registrationId: bigint) {
-    const e = await this.prisma.event.findUnique({ where: { id: eventId } });
-    if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
-    if (!e.hasCertificate) throw badRequest('no_certificate', 'این رویداد گواهی ندارد');
-    if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده');
-    const r = await this.prisma.eventRegistration.findFirst({
-      where: { id: registrationId, eventId },
-      include: { user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } } },
-    });
-    if (!r) throw notFound('registration_not_found', 'این ثبت‌نام پیدا نشد');
-    if (r.status !== 'confirmed') throw badRequest('registration_not_confirmed', 'فقط برای ثبت‌نام قطعی گواهی صادر می‌شود');
-    const had = await this.prisma.certificate.findFirst({ where: { eventId, userId: r.userId, revokedAt: null }, select: { code: true } });
-    if (had) throw conflict('certificate_exists', `این شخص گواهی معتبر دارد: ${had.code}`);
-    const s = await this.settings();
-    const c = await this.prisma.$transaction(async (tx) =>
-      tx.certificate.create({
-        data: {
-          code: await this.nextCode(tx, s.prefix),
-          certType: 'attendance',
-          userId: r.userId,
-          eventId,
-          recipientNameFa: `${r.user.firstNameFa} ${r.user.lastNameFa}`,
-          recipientNameEn: r.user.firstNameEn && r.user.lastNameEn ? `${r.user.firstNameEn} ${r.user.lastNameEn}` : null,
-          titleFa: e.titleFa,
-          titleEn: e.titleEn,
-          signerNameFa: s.signerNameFa,
-          signerNameEn: s.signerNameEn,
-          signerTitleFa: s.signerTitleFa,
-          signerTitleEn: s.signerTitleEn,
-          signatureUrl: s.signatureUrl,
-          issuedBy: actor.id,
-        },
-      }),
-    );
+      )
+      .catch(async (e: unknown) => {
+        if (!alreadyIssued(e)) throw e;
+        const won = await this.prisma.certificate.findFirst({ where: { eventId, userId: r.userId, revokedAt: null }, select: { code: true } });
+        throw conflict('certificate_exists', `این شخص گواهی معتبر دارد: ${won?.code ?? ''}`.trim());
+      });
     await this.jobs.add('certificate.render', { id: c.id.toString() });
     await this.audit.log({
       actorId: actor.id,
@@ -209,27 +229,33 @@ export class CertificatesService implements OnModuleInit {
       this.settings(),
       this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } }),
     ]);
-    const c = await this.prisma.$transaction(async (tx) =>
-      tx.certificate.create({
-        data: {
-          code: await this.nextCode(tx, s.prefix),
-          certType: 'completion',
-          userId,
-          courseId: course.id,
-          examAttemptId: attemptId,
-          scorePercent: score,
-          recipientNameFa: `${u.firstNameFa} ${u.lastNameFa}`,
-          recipientNameEn: u.firstNameEn && u.lastNameEn ? `${u.firstNameEn} ${u.lastNameEn}` : null,
-          titleFa: course.titleFa,
-          titleEn: course.titleEn,
-          signerNameFa: s.signerNameFa,
-          signerNameEn: s.signerNameEn,
-          signerTitleFa: s.signerTitleFa,
-          signerTitleEn: s.signerTitleEn,
-          signatureUrl: s.signatureUrl,
-        },
-      }),
-    );
+    const c = await this.prisma
+      .$transaction(async (tx) =>
+        tx.certificate.create({
+          data: {
+            code: await this.nextCode(tx, s.prefix),
+            certType: 'completion',
+            userId,
+            courseId: course.id,
+            examAttemptId: attemptId,
+            scorePercent: score,
+            recipientNameFa: `${u.firstNameFa} ${u.lastNameFa}`,
+            recipientNameEn: u.firstNameEn && u.lastNameEn ? `${u.firstNameEn} ${u.lastNameEn}` : null,
+            titleFa: course.titleFa,
+            titleEn: course.titleEn,
+            signerNameFa: s.signerNameFa,
+            signerNameEn: s.signerNameEn,
+            signerTitleFa: s.signerTitleFa,
+            signerTitleEn: s.signerTitleEn,
+            signatureUrl: s.signatureUrl,
+          },
+        }),
+      )
+      .catch((e: unknown) => {
+        if (alreadyIssued(e)) return null; // finished twice at the same moment: one certificate
+        throw e;
+      });
+    if (!c) return null;
     await this.jobs.add('certificate.render', { id: c.id.toString() });
     return c;
   }

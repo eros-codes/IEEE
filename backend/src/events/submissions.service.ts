@@ -44,11 +44,15 @@ export class SubmissionsService {
     if (!e.submissionsCloseAt) throw badRequest('no_call', 'این رویداد فراخوان ندارد');
     if (e.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');
     this.ownFile(u, d.fileUrl);
-    if (await this.prisma.eventSubmission.findFirst({ where: { eventId: e.id, userId: u.id, status: { not: 'withdrawn' } } }))
-      throw conflict('already_submitted', 'قبلاً اثری فرستاده‌اید؛ همان را ویرایش کنید');
-    return this.prisma.eventSubmission.create({
-      data: { eventId: e.id, userId: u.id, title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null },
-      select: SubmissionsService.OWN,
+    return this.prisma.$transaction(async (tx) => {
+      // one live submission per person and event: a double click mustn't send two (namespace 3 = submissions)
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(3, ${Number(u.id)}::int)`;
+      if (await tx.eventSubmission.findFirst({ where: { eventId: e.id, userId: u.id, status: { not: 'withdrawn' } } }))
+        throw conflict('already_submitted', 'قبلاً اثری فرستاده‌اید؛ همان را ویرایش کنید');
+      return tx.eventSubmission.create({
+        data: { eventId: e.id, userId: u.id, title: d.title, authors: d.authors ?? null, abstract: d.abstract, fileUrl: d.fileUrl ?? null },
+        select: SubmissionsService.OWN,
+      });
     });
   }
 
@@ -92,8 +96,12 @@ export class SubmissionsService {
     const s = await this.prisma.eventSubmission.findUnique({ where: { id }, include: { user: { select: { phone: true } }, event: { select: { titleFa: true } } } });
     if (!s) throw notFound();
     await this.access.assertManage(u, s.eventId);
-    if (s.status === 'withdrawn') throw badRequest('withdrawn', 'این اثر پس گرفته شده');
-    await this.prisma.eventSubmission.update({ where: { id }, data: { status: d.status, reviewNote: d.reviewNote ?? null, reviewedBy: u.id, reviewedAt: new Date() } });
+    // conditional: a withdrawal at the same moment wins (the author took it back), it isn't turned into a decision
+    const r = await this.prisma.eventSubmission.updateMany({
+      where: { id, status: { not: 'withdrawn' } },
+      data: { status: d.status, reviewNote: d.reviewNote ?? null, reviewedBy: u.id, reviewedAt: new Date() },
+    });
+    if (!r.count) throw badRequest('withdrawn', 'این اثر پس گرفته شده');
     await this.sms.notify(
       s.user.phone,
       d.status === 'accepted' ? `اثر شما «${s.title}» برای «${s.event.titleFa}» پذیرفته شد.` : `اثر شما «${s.title}» برای «${s.event.titleFa}» پذیرفته نشد. جزئیات در پنل کاربری.`,

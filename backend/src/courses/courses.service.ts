@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged, PageQuery } from '../common/dto/common.dto';
-import { badRequest, forbidden, notFound } from '../common/errors';
+import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { sanitizeBody } from '../common/utils/html';
 import { AppConfig } from '../config/app-config';
 import { uniqueSlug } from '../common/utils/slug';
@@ -331,6 +331,8 @@ export class CoursesService {
             descriptionEn: l.descriptionEn ?? null,
             isFreePreview: l.isFreePreview ?? false,
             sortOrder: li,
+            // entered by hand only where the video's own length is unknown: without a length a lesson can't count as watched
+            ...(l.durationSeconds && !curLessons.find((c) => c.id === l.id)?.durationSeconds ? { durationSeconds: l.durationSeconds } : {}),
           };
           if (l.id) await tx.courseLesson.update({ where: { id: l.id }, data });
           else await tx.courseLesson.create({ data });
@@ -408,13 +410,16 @@ export class CoursesService {
     if (d.decision === 'request_changes' && !d.note) throw badRequest('note_required', 'توضیح تغییرات لازم را بنویسید');
     if (d.decision === 'approve' && !(await this.prisma.courseLesson.count({ where: { section: { courseId: id }, videoStatus: 'ready' } })))
       throw badRequest('no_lessons', 'حداقل یک درس با ویدیوی آماده لازم است');
-    await this.prisma.course.update({
-      where: { id },
+    // conditional on the status read above: two reviewers deciding at once can't both go through (nor send the
+    // «published» SMS twice)
+    const r = await this.prisma.course.updateMany({
+      where: { id, status: c.status },
       data:
         d.decision === 'approve'
           ? { status: 'published', publishedAt: c.publishedAt ?? new Date(), reviewedBy: u.id, reviewNote: d.note ?? null }
           : { status: 'changes_requested', reviewedBy: u.id, reviewNote: d.note },
     });
+    if (!r.count) throw conflict('bad_status', 'وضعیت دوره همین الان عوض شد؛ صفحه را تازه کنید');
     await this.audit.log({ actorId: u.id, action: `course.${d.decision}`, entityType: 'courses', entityId: id, details: d.note ? { note: d.note } : undefined });
     if (d.decision === 'approve') {
       this.rv.queue(['courses']);

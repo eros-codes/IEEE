@@ -13,6 +13,8 @@ export interface LessonDraft {
   descriptionFa: string;
   descriptionEn: string | null;
   isFreePreview: boolean;
+  /** minutes typed for a video whose length the system couldn't read ('' = not entered) */
+  minutes: string;
 }
 export interface SectionDraft {
   key: string;
@@ -36,5 +38,9 @@ export const toTree = (c: AdminCourse): SectionDraft[] =>
       descriptionFa: l.descriptionFa ?? '',
       descriptionEn: l.descriptionEn,
       isFreePreview: l.isFreePreview,
+      minutes: '',
     })),
   }));
+
+/** A ready video with no known length: it can't count as watched until someone enters the length. */
+export const lengthUnknown = (l?: { videoStatus: string; durationSeconds: number | null }) => !!l && l.videoStatus === 'ready' && !l.durationSeconds;

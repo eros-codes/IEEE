@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccess } from './course-access';
 import { AnswersDto, ExamDto, QuestionDto } from './courses.dto';
@@ -174,19 +175,27 @@ export class ExamsService {
     if (open) return this.view(userId, open.id);
     if (attempts.some((a) => a.passed)) throw conflict('already_passed', 'این آزمون را قبول شده‌اید');
     if (attempts.length >= exam.maxAttempts) throw badRequest('no_attempts_left', 'فرصت‌های آزمون تمام شده');
+    // the limit was raised after this student had seen the answers: a new attempt would be taken with them in hand
+    if (attempts.some((a) => a.keyShownAt)) throw badRequest('answers_seen', 'پاسخ‌های درست آزمون را دیده‌اید؛ فرصت تازه‌ای ندارید');
     if (!exam.examQuestions.length) throw badRequest('exam_empty', 'آزمون هنوز سؤالی ندارد');
     const picked = shuffle(exam.examQuestions).slice(0, exam.questionsPerAttempt ?? exam.examQuestions.length);
     const now = new Date();
-    const a = await this.prisma.examAttempt.create({
-      data: {
-        examId: exam.id,
-        enrollmentId: e.id,
-        attemptNumber: attempts.length + 1,
-        startedAt: now,
-        deadlineAt: exam.timeLimitMinutes ? new Date(now.getTime() + exam.timeLimitMinutes * 60_000) : null,
-        examAttemptQuestions: { create: picked.map((q, i) => ({ questionId: q.id, sortOrder: i })) },
-      },
-    });
+    const a = await this.prisma.examAttempt
+      .create({
+        data: {
+          examId: exam.id,
+          enrollmentId: e.id,
+          attemptNumber: attempts.length + 1,
+          startedAt: now,
+          deadlineAt: exam.timeLimitMinutes ? new Date(now.getTime() + exam.timeLimitMinutes * 60_000) : null,
+          examAttemptQuestions: { create: picked.map((q, i) => ({ questionId: q.id, sortOrder: i })) },
+        },
+      })
+      .catch(async (err: unknown) => {
+        // «start» pressed twice at once: the other request made this attempt; both get the same one
+        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err;
+        return this.prisma.examAttempt.findFirstOrThrow({ where: { enrollmentId: e.id, attemptNumber: attempts.length + 1 } });
+      });
     return this.view(userId, a.id);
   }
 
@@ -275,8 +284,10 @@ export class ExamsService {
       a = await this.load(userId, attemptId);
     }
     const done = !!a.submittedAt;
-    const used = done ? await this.prisma.examAttempt.count({ where: { examId: a.examId, enrollmentId: a.enrollmentId } }) : 0;
-    const review = done && (!!a.passed || used >= a.exam.maxAttempts);
+    const mine = done ? await this.prisma.examAttempt.findMany({ where: { examId: a.examId, enrollmentId: a.enrollmentId }, select: { keyShownAt: true } }) : [];
+    const review = done && (!!a.passed || mine.length >= a.exam.maxAttempts || mine.some((x) => x.keyShownAt));
+    // remembered: raising the attempt limit later doesn't turn this student back into one who hasn't seen the answers
+    if (review && !a.passed && !mine.some((x) => x.keyShownAt)) await this.prisma.examAttempt.update({ where: { id: a.id }, data: { keyShownAt: new Date() } });
     const qs = await this.prisma.examAttemptQuestion.findMany({
       where: { attemptId },
       orderBy: { sortOrder: 'asc' },

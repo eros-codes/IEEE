@@ -10,6 +10,8 @@ import { isValidIban } from '../../src/earnings/earnings.service';
 import { frozen, phase, shuffle, stored, tieAtLastSeat, type Election } from '../../src/elections/election-rules';
 import { isValidNationalCode, isValidPostalCode, normalizeIranMobile, toLatinDigits } from '../../src/common/validators/iran';
 import { slugify, SLUG_RE } from '../../src/common/utils/slug';
+import { tehranToday } from '../../src/common/utils/date';
+import { live } from '../../src/content/publications.service';
 import { ipList } from '../../src/setup';
 import { MIN_PAYMENT_RIALS } from '../../src/payments/payments.service';
 
@@ -189,14 +191,12 @@ describe('ADMIN_ALLOWED_IPS', () => {
 
 describe('tehranToday', () => {
   it("is Tehran's date, also between 00:00 and 03:30 when the UTC date is still yesterday", () => {
-    const { tehranToday } = require('../../src/common/utils/date') as typeof import('../../src/common/utils/date');
     expect(tehranToday(new Date('2026-12-13T20:29:00Z')).toISOString()).toBe('2026-12-13T00:00:00.000Z'); // 23:59
     expect(tehranToday(new Date('2026-12-13T20:31:00Z')).toISOString()).toBe('2026-12-14T00:00:00.000Z'); // 00:01
     expect(tehranToday(new Date('2026-12-14T09:00:00Z')).toISOString()).toBe('2026-12-14T00:00:00.000Z');
   });
 
   it('an issue dated today is out from Tehran midnight: its day is compared with that date, not the UTC clock', () => {
-    const { live } = require('../../src/content/publications.service') as typeof import('../../src/content/publications.service');
     jest.useFakeTimers({ now: new Date('2026-12-13T21:00:00Z') }); // 00:30 on the 14th in Tehran
     try {
       expect(live().OR[1]).toEqual({ publishedAt: { lte: new Date('2026-12-14T00:00:00Z') } });

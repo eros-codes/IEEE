@@ -19,6 +19,8 @@ export interface Preview {
   role: { roleKey: string; nameFa: string };
   expired: boolean;
   accepted: boolean;
+  /** the inviter can no longer give this role */
+  revoked?: boolean;
 }
 
 /** The link an invited instructor or team member gets by SMS: sign in with the invited number, then accept. */
@@ -71,6 +73,8 @@ export function InviteAccept({ token }: { token: string }) {
         </>
       ) : p.expired ? (
         <p className={styles.muted}>مهلت این دعوت‌نامه تموم شده. از کسی که دعوتت کرده بخواه یه دعوت تازه بفرسته.</p>
+      ) : p.revoked ? (
+        <p className={styles.muted}>این دعوت‌نامه دیگه معتبر نیست، چون کسی که دعوتت کرده الان اجازهٔ دادن این نقش رو نداره. از مدیران سایت یه دعوت تازه بخواه.</p>
       ) : status !== 'user' || !user ? (
         <>
           <p>

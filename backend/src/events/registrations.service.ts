@@ -75,7 +75,8 @@ export async function applyDiscount(
   if (d.membersOnly && !ctx.isMember) throw bad('این کد فقط برای اعضای شاخه است');
   const usedByMe = forEvent
     ? await db.eventRegistration.count({ where: { userId: ctx.userId, discountCodeId: d.id, status: { not: 'cancelled' } } })
-    : await db.enrollment.count({ where: { userId: ctx.userId, discountCodeId: d.id } });
+    : // an enrollment still waiting for its payment hasn't used the code yet (it's counted when the payment settles)
+      await db.enrollment.count({ where: { userId: ctx.userId, discountCodeId: d.id, status: { not: 'pending_payment' } } });
   if (usedByMe) throw bad('این کد را قبلاً استفاده کرده‌اید');
   const amount = priceAfterDiscount(ctx.base, d);
   return { amount, discount: { id: d.id, code: d.code, off: ctx.base - amount } };
@@ -206,12 +207,18 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const res = await this.prisma.$transaction(
       async (tx) => {
         await this.lock(tx, e.id);
+        // read again under the lock: the event may have been cancelled, closed or resized since the read above
+        const ev = await tx.event.findUniqueOrThrow({ where: { id: e.id } });
+        if (ev.status === 'cancelled') throw conflict('registration_cancelled', 'رویداد لغو شده');
+        if (ev.status !== 'published' || ev.archivedAt) throw notFound('event_not_found', 'رویداد پیدا نشد');
         await this.releaseExpiredTx(tx, e.id, after);
+        // people already waiting get free seats (e.g. after the capacity was raised) before a newcomer does
+        await this.promoteTx(tx, e.id, after);
         const existing = await tx.eventRegistration.findUnique({ where: { eventId_userId: { eventId: e.id, userId: u.id } } });
         if (existing && existing.status !== 'cancelled')
           throw conflict('already_registered', existing.status === 'pending_payment' ? 'ثبت‌نام شما منتظر پرداخت است' : 'قبلاً ثبت‌نام کرده‌اید');
         const taken = (await occupied(tx, [e.id])).get(e.id) ?? 0;
-        const st = regState(e, taken);
+        const st = regState(ev, taken);
         if (!['open', 'waitlist'].includes(st.state)) {
           const msg: Record<string, string> = {
             cancelled: 'رویداد لغو شده',
@@ -224,7 +231,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
           throw conflict(`registration_${st.state}`, msg[st.state] ?? 'ثبت‌نام ممکن نیست');
         }
         const waitlisted = st.state === 'waitlist';
-        const base = this.basePrice(e, member);
+        const base = this.basePrice(ev, member);
         // no discount on the waitlist: the code is checked again when a seat opens
         const priced = waitlisted ? { amount: base, discount: null } : await applyDiscount(tx, d.discountCode, { userId: u.id, isMember: member, base, eventId: e.id });
 
@@ -242,7 +249,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
           const t = await tx.eventTeam.findFirst({ where: { eventId: e.id, inviteCode: (d.team.code ?? '').toUpperCase() } });
           if (!t) throw badRequest('team_code', 'کد تیم معتبر نیست');
           const size = await tx.eventRegistration.count({ where: { teamId: t.id, status: { not: 'cancelled' } } });
-          if (size >= e.maxTeamSize!) throw conflict('team_full', 'تیم کامل است');
+          if (ev.maxTeamSize !== null && size >= ev.maxTeamSize) throw conflict('team_full', 'تیم کامل است');
           teamId = t.id;
           team = { id: t.id, name: t.name, inviteCode: '' };
         }
@@ -306,8 +313,9 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     if (!reg.holdExpiresAt || reg.holdExpiresAt <= new Date()) {
       await this.prisma.$transaction(async (tx) => {
         await this.lock(tx, reg.eventId);
+        const ev = await tx.event.findUniqueOrThrow({ where: { id: reg.eventId } });
         const taken = (await occupied(tx, [reg.eventId])).get(reg.eventId) ?? 0;
-        if (!['open', 'waitlist'].includes(regState(reg.event, taken).state) || (reg.event.capacity !== null && taken >= reg.event.capacity))
+        if (!['open', 'waitlist'].includes(regState(ev, taken).state) || (ev.capacity !== null && taken >= ev.capacity))
           throw conflict('registration_full', 'مهلت پرداخت تمام شد و ظرفیت پر شده است');
         await tx.eventRegistration.update({ where: { id: regId }, data: { holdExpiresAt: new Date(Date.now() + this.cfg.get('PAYMENT_HOLD_MIN') * 60_000) } });
       });
@@ -362,8 +370,10 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
   private async onRefunded(tx: Tx, paymentId: bigint, actorId: bigint, after: AfterCommit) {
     const reg = await tx.eventRegistration.findFirst({ where: { paymentId } });
     if (!reg || reg.status === 'cancelled') return;
+    await this.lock(tx, reg.eventId);
     await tx.eventRegistration.update({ where: { id: reg.id }, data: { status: 'cancelled', cancelledAt: new Date(), checkinCode: null } });
     await this.audit.log({ actorId, action: 'registration.cancel_refund', entityType: 'event_registrations', entityId: reg.id }, tx);
+    await this.teamAfterLeave(tx, [reg.teamId], after);
     await this.promoteTx(tx, reg.eventId, after);
   }
 
@@ -390,6 +400,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
       if (!r.count) return;
       if (reg.discountCodeId && reg.status === 'pending_payment')
         await tx.$executeRaw`UPDATE discount_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = ${reg.discountCodeId}`;
+      await this.teamAfterLeave(tx, [reg.teamId], after);
       if (reg.status !== 'waitlisted') await this.promoteTx(tx, reg.eventId, after);
       this.log.debug(`registration ${regId} released (${why})`);
     });
@@ -417,18 +428,81 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
   private async releaseExpiredTx(tx: Tx, eventId: bigint, after: AfterCommit) {
     const expired = await tx.eventRegistration.findMany({
       where: { eventId, status: 'pending_payment', holdExpiresAt: { lte: new Date() } },
-      select: { id: true, discountCodeId: true },
+      select: { id: true, discountCodeId: true, teamId: true },
     });
     if (!expired.length) return;
     await tx.eventRegistration.updateMany({ where: { id: { in: expired.map((r) => r.id) } }, data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null } });
     for (const r of expired) if (r.discountCodeId) await tx.$executeRaw`UPDATE discount_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = ${r.discountCodeId}`;
+    await this.teamAfterLeave(
+      tx,
+      expired.map((r) => r.teamId),
+      after,
+    );
     await this.promoteTx(tx, eventId, after);
+  }
+
+  /**
+   * After people leave (cancel, refund, an expired payment hold): a team nobody is left in is removed, so its name
+   * can be used again, unless it already has scores. A team whose leader left gets the longest-standing member as
+   * its new leader (only the leader sees the invite code).
+   */
+  private async teamAfterLeave(tx: Tx, teamIds: (bigint | null)[], after: AfterCommit) {
+    for (const id of new Set(teamIds.filter((x): x is bigint => x !== null).map(String))) {
+      const teamId = BigInt(id);
+      const t = await tx.eventTeam.findUnique({
+        where: { id: teamId },
+        include: { _count: { select: { competitionScores: true } }, event: { select: { titleFa: true, minTeamSize: true } } },
+      });
+      if (!t) continue;
+      const left = await tx.eventRegistration.findMany({
+        where: { teamId, status: { not: 'cancelled' } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        select: { userId: true, status: true, user: { select: { phone: true } } },
+      });
+      if (!left.length) {
+        if (t._count.competitionScores) continue; // its results stay on the board
+        await tx.eventRegistration.updateMany({ where: { teamId }, data: { teamId: null } });
+        await tx.eventTeam.delete({ where: { id: teamId } });
+        continue;
+      }
+      let leader = left.find((m) => m.userId === t.leaderUserId);
+      if (!leader) {
+        leader = left[0];
+        const next = leader;
+        await tx.eventTeam.update({ where: { id: teamId }, data: { leaderUserId: next.userId } });
+        after.add(() => this.sms.notify(next.user.phone, `سرپرست تیم «${t.name}» در «${t.event.titleFa}» انصراف داد و شما سرپرست تیم شدید. کد دعوت در پنل کاربری است.`));
+      }
+      const confirmed = left.filter((m) => m.status === 'confirmed').length;
+      const min = t.event.minTeamSize;
+      if (min && confirmed < min) {
+        const phone = leader.user.phone;
+        after.add(() =>
+          this.sms.notify(phone, `تیم «${t.name}» در «${t.event.titleFa}» با رفتن یک عضو ${confirmed} عضو قطعی دارد؛ حداقل ${min} نفر لازم است و تیم ناقص امتیاز نمی‌گیرد.`),
+        );
+      }
+    }
+  }
+
+  /** Gives free seats to the waitlist now (after the organizers raised the capacity, say). Returns how many moved. */
+  async promote(eventId: bigint) {
+    const after = new AfterCommit();
+    const moved = await this.prisma.$transaction(async (tx) => {
+      await this.lock(tx, eventId);
+      const before = await tx.eventRegistration.count({ where: { eventId, status: 'waitlisted' } });
+      if (!before) return 0;
+      await this.promoteTx(tx, eventId, after);
+      return before - (await tx.eventRegistration.count({ where: { eventId, status: 'waitlisted' } }));
+    });
+    await after.run();
+    return moved;
   }
 
   /** Fills free seats from the waitlist, oldest first. Free events confirm; paid ones get a 24h payment hold. */
   private async promoteTx(tx: Tx, eventId: bigint, after: AfterCommit) {
     const e = await tx.event.findUniqueOrThrow({ where: { id: eventId } });
-    if (!e.hasWaitlist || e.status !== 'published' || e.startsAt <= new Date()) return;
+    // served while registration is open, even if the organizers have since turned the waitlist off (that only stops
+    // new people joining it): otherwise newcomers would take the seats of the people already waiting
+    if (e.status !== 'published' || (e.registrationClosesAt ?? e.startsAt) <= new Date()) return;
     let free = e.capacity === null ? Infinity : e.capacity - ((await occupied(tx, [eventId])).get(eventId) ?? 0);
     if (free <= 0) return;
     const next = await tx.eventRegistration.findMany({
@@ -513,6 +587,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const t = await this.prisma.eventTeam.findUniqueOrThrow({
       where: { id: reg.teamId },
       include: {
+        event: { select: { minTeamSize: true } },
         eventRegistrations: {
           where: { status: { not: 'cancelled' } },
           select: { status: true, user: { select: { id: true, firstNameFa: true, lastNameFa: true, avatarUrl: true } } },
@@ -524,6 +599,9 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
       name: t.name,
       inviteCode: t.leaderUserId === u.id ? t.inviteCode : null,
       members: t.eventRegistrations.map((r) => ({ ...r.user, status: r.status, isLeader: r.user.id === t.leaderUserId })),
+      // a team with fewer confirmed members than this gets no score (see CompetitionService.setScores)
+      minSize: t.event.minTeamSize,
+      confirmed: t.eventRegistrations.filter((r) => r.status === 'confirmed').length,
     };
   }
 
@@ -537,9 +615,18 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
       await this.release(regId, 'admin');
     } else {
       if (reg.status === 'confirmed') return { ok: true };
-      await this.prisma.eventRegistration.update({
-        where: { id: regId },
-        data: { status: 'confirmed', holdExpiresAt: null, cancelledAt: null, checkinCode: reg.checkinCode ?? ticketCode() },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.eventRegistration.update({
+          where: { id: regId },
+          data: { status: 'confirmed', holdExpiresAt: null, cancelledAt: null, checkinCode: reg.checkinCode ?? ticketCode() },
+        });
+        // paid in person: the online payment still open for it must not go through as well (the gateway gives
+        // unverified money back)
+        if (reg.paymentId)
+          await tx.payment.updateMany({
+            where: { id: reg.paymentId, status: 'pending' },
+            data: { status: 'failed', failureReason: 'confirmed by the organizers (paid in person)' },
+          });
       });
     }
     await this.audit.log({ actorId: actor.id, action: `registration.${status}`, entityType: 'event_registrations', entityId: regId, details: note ? { note } : undefined });

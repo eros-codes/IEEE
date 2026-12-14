@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { badRequest, forbidden, notFound } from '../common/errors';
+import { tehranToday } from '../common/utils/date';
 import { PrismaService } from '../prisma/prisma.service';
 import { CertificatesService } from './certificates.service';
 import { EventAccess } from './event-access.service';
@@ -47,17 +48,22 @@ export class AttendanceService {
     if (reg.status !== 'confirmed') throw badRequest('ticket_invalid', 'این ثبت‌نام قطعی نیست');
     const sessions = await this.prisma.eventSession.findMany({ where: { eventId: reg.eventId, sessionType: { not: 'break' } }, orderBy: { startsAt: 'asc' } });
     const now = Date.now();
+    const today = +tehranToday(new Date(now)); // "today" at the door is Tehran's day, not the server's
     const session = d.sessionId
       ? sessions.find((s) => s.id === d.sessionId)
       : (sessions.find((s) => s.startsAt.getTime() - 3_600_000 <= now && now <= s.endsAt.getTime()) ??
-        sessions.find((s) => s.startsAt.getTime() > now && s.startsAt.toDateString() === new Date(now).toDateString()));
+        sessions.find((s) => s.startsAt.getTime() > now && +tehranToday(s.startsAt) === today));
     if (!session)
       throw badRequest(d.sessionId ? 'bad_session' : 'no_session_now', d.sessionId ? 'جلسه متعلق به این رویداد نیست' : 'الان جلسه‌ای برای ورود نیست؛ جلسه را انتخاب کنید');
-    const before = await this.prisma.sessionAttendance.findUnique({ where: { sessionId_registrationId: { sessionId: session.id, registrationId: reg.id } } });
-    if (!before) await this.prisma.sessionAttendance.create({ data: { sessionId: session.id, registrationId: reg.id, checkedInBy: u.id } });
+    // the same ticket read twice at once (two doors, a camera reading twice) is one check-in, not an error
+    const made = await this.prisma.sessionAttendance.createMany({ data: [{ sessionId: session.id, registrationId: reg.id, checkedInBy: u.id }], skipDuplicates: true });
+    const row = await this.prisma.sessionAttendance.findUniqueOrThrow({
+      where: { sessionId_registrationId: { sessionId: session.id, registrationId: reg.id } },
+      select: { checkedInAt: true },
+    });
     return {
-      alreadyCheckedIn: !!before,
-      checkedInAt: before?.checkedInAt ?? new Date(),
+      alreadyCheckedIn: made.count === 0,
+      checkedInAt: row.checkedInAt,
       attendee: { ...reg.user, team: reg.team?.name ?? null },
       event: reg.event,
       session: { id: session.id, titleFa: session.titleFa, startsAt: session.startsAt },

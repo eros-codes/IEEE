@@ -4,6 +4,8 @@
  * Requests set X-Forwarded-Proto/For the way nginx would (the test client is on loopback, which is trusted).
  */
 import type { INestApplication } from '@nestjs/common';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
 
 const ENV = {
@@ -493,7 +495,7 @@ describe('environment checks', () => {
     expect(validateEnv({ ...base, ADMIN_ALLOWED_IPS: '' }).ADMIN_ALLOWED_IPS).toBe('');
   });
   it('backend/.env.example with the secrets env:init fills in starts as it is', () => {
-    const file = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '.env.example'), 'utf8') as string;
+    const file = readFileSync(join(__dirname, '..', '.env.example'), 'utf8');
     const ex: Record<string, string> = {};
     for (const line of file.split(/\r?\n/)) {
       const m = /^([A-Z0-9_]+)=(.*)$/.exec(line);

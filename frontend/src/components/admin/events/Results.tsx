@@ -31,6 +31,8 @@ interface Entrant {
   registrationId?: string;
   name: string;
   sub: string;
+  /** a team under the event's minimum size: it gets no score (shown, and checked again by the server) */
+  short?: string;
 }
 interface Row {
   score: string;
@@ -86,14 +88,18 @@ function Board({ event }: { event: AdminEvent }) {
   const entrants: Entrant[] = useMemo(
     () =>
       event.isTeamBased
-        ? (teams ?? []).map((t) => ({
-            key: `t${t.id}`,
-            teamId: t.id,
-            name: t.name,
-            sub: `${faDigits(t.eventRegistrations.filter((r) => r.status === 'confirmed').length)} عضو قطعی، سرپرست ${t.leaderUser.firstNameFa} ${t.leaderUser.lastNameFa}`,
-          }))
+        ? (teams ?? []).map((t) => {
+            const n = t.eventRegistrations.filter((r) => r.status === 'confirmed').length;
+            return {
+              key: `t${t.id}`,
+              teamId: t.id,
+              name: t.name,
+              sub: `${event.minTeamSize && n < event.minTeamSize ? `${faDigits(n)} از حداقل ${faDigits(event.minTeamSize)}` : faDigits(n)} عضو قطعی، سرپرست ${t.leaderUser.firstNameFa} ${t.leaderUser.lastNameFa}`,
+              short: event.minTeamSize && n < event.minTeamSize ? `${faDigits(n)} از حداقل ${faDigits(event.minTeamSize)} عضو قطعی` : undefined,
+            };
+          })
         : (people ?? []).map((p) => ({ key: `r${p.registrationId}`, registrationId: p.registrationId, name: `${p.user.firstNameFa} ${p.user.lastNameFa}`, sub: p.user.phone })),
-    [event.isTeamBased, teams, people],
+    [event.isTeamBased, event.minTeamSize, teams, people],
   );
   const rounds = useMemo(() => {
     const m = new Map<number, string | null>();
@@ -137,9 +143,19 @@ function Board({ event }: { event: AdminEvent }) {
       const r = rows[e.key];
       if (!r) continue;
       const had = !!scoreOf(e, round);
-      if (!r.score.trim() && !had && !r.dq) continue;
+      if (!r.score.trim() && !r.dq) {
+        // emptied: a score that was saved by mistake comes off the round (and the board)
+        if (had) entries.push({ ...(e.teamId ? { teamId: e.teamId } : { registrationId: e.registrationId }), roundNo: round, score: null });
+        continue;
+      }
       const score = Number(r.score.trim().replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)) || '0');
       if (!Number.isInteger(score) || Math.abs(score) > 1_000_000) return setErr(`امتیاز «${e.name}» عدد صحیح نیست.`);
+      if (e.short && !r.dq) {
+        // an incomplete team: a score it already had is left as it is; a new one isn't given
+        const s = scoreOf(e, round);
+        if (s && s.score === score && !s.isDisqualified) continue;
+        return setErr(`تیم «${e.name}» ناقصه (${e.short}) و امتیاز نمی‌گیره. می‌تونی ردصلاحیتش کنی یا خانه‌اش رو خالی بذاری.`);
+      }
       const ms = clockToMs(r.time);
       if (ms === 'bad') return setErr(`زمان «${e.name}» رو مثل ۰۲:۱۴ بنویس.`);
       entries.push({
@@ -262,6 +278,7 @@ function Board({ event }: { event: AdminEvent }) {
                       </td>
                       <td>
                         {saved ? <Pill tone={saved.isDisqualified ? 'danger' : 'ok'}>{saved.isDisqualified ? 'ردصلاحیت' : 'ثبت شد'}</Pill> : <Pill tone="copper">منتظر داور</Pill>}
+                        {e.short && <Pill tone="danger">تیم ناقص</Pill>}
                       </td>
                     </tr>
                   );
@@ -270,7 +287,7 @@ function Board({ event }: { event: AdminEvent }) {
             </table>
           </div>
         )}
-        {event.isTeamBased && teams && teams.length > 0 && <Teams teams={teams} />}
+        {event.isTeamBased && teams && teams.length > 0 && <Teams teams={teams} min={event.minTeamSize} />}
       </div>
 
       <aside className={styles.side}>
@@ -282,7 +299,9 @@ function Board({ event }: { event: AdminEvent }) {
             <span>اسم راند (اختیاری)</span>
             <Input value={label} maxLength={100} placeholder={`مثلاً «فینال»`} onChange={(e) => (setLabel(e.target.value), setDirty(true))} />
           </label>
-          <p className={a.small}>رتبه خودکار حساب می‌شه: امتیاز کل بیشتر، و با امتیاز برابر زمان کمتر. تیم ردصلاحیت‌شده ته جدول می‌آد. برای حذف امتیاز اشتباه، ۰ بذار.</p>
+          <p className={a.small}>
+            رتبه خودکار حساب می‌شه: امتیاز کل بیشتر، و با امتیاز برابر زمان کمتر. تیم ردصلاحیت‌شده ته جدول می‌آد. برای حذف امتیاز اشتباه، خانه‌اش رو خالی کن و ذخیره بزن.
+          </p>
           <FormError>{err}</FormError>
           <Button full onClick={() => void save()} loading={busy} disabled={!dirty || busy}>
             <Icon name="check" size={16} />
@@ -319,7 +338,7 @@ function Board({ event }: { event: AdminEvent }) {
   );
 }
 
-function Teams({ teams }: { teams: Team[] }) {
+function Teams({ teams, min }: { teams: Team[]; min: number | null }) {
   return (
     <section className={a.box} aria-labelledby="teams-t">
       <div className={a.boxHead}>
@@ -330,6 +349,9 @@ function Teams({ teams }: { teams: Team[] }) {
           <li key={t.id}>
             <div>
               <strong>{t.name}</strong>
+              {min && t.eventRegistrations.filter((r) => r.status === 'confirmed').length < min ? (
+                <small className={styles.short}>ناقص (حداقل {faDigits(min)} عضو قطعی)</small>
+              ) : null}
               <small>
                 کد دعوت <span className="mono">{t.inviteCode}</span>
               </small>

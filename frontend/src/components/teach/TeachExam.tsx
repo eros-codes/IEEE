@@ -244,7 +244,7 @@ function ExamForm({ course, exam, onSaved }: { course: TeachCourse; exam: AdminE
       </Field>
       <div className={styles.four}>
         {numField('passingScore', 'نمرهٔ قبولی (٪)')}
-        {numField('maxAttempts', 'دفعات مجاز')}
+        {numField('maxAttempts', 'دفعات مجاز', 'بیشتر کردنش به کسی که جواب‌ها رو دیده فرصت تازه نمی‌ده')}
         {numField('timeLimitMinutes', 'زمان (دقیقه)', 'خالی = بدون محدودیت')}
         {numField('questionsPerAttempt', 'سؤال هر آزمون', 'خالی = همه؛ وگرنه تصادفی از بانک')}
       </div>

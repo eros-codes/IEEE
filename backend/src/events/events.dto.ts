@@ -235,7 +235,13 @@ export class ScoreItem {
   @ApiPropertyOptional({ type: String }) @IsOptional() @BigIntField() registrationId?: bigint;
   @ApiProperty() @Type(() => Number) @IsInt() @Min(1) @Max(100) roundNo: number;
   @ApiPropertyOptional({ nullable: true }) @OptText(100) roundLabelFa?: string | null;
-  @ApiProperty() @Type(() => Number) @IsInt() @Min(-1_000_000) @Max(1_000_000) score: number;
+  @ApiProperty({ type: Number, nullable: true, description: 'null removes this entrant from the round' })
+  @ValidateIf((_, v) => v !== null)
+  @Type(() => Number)
+  @IsInt()
+  @Min(-1_000_000)
+  @Max(1_000_000)
+  score: number | null;
   @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @ValidateIf((_, v) => v !== null) @Type(() => Number) @IsInt() @Min(0) bestTimeMs?: number | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isDisqualified?: boolean;
   @ApiPropertyOptional({ nullable: true }) @OptText(300) note?: string | null;

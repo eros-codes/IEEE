@@ -262,7 +262,7 @@ test('events panel: list, editor, publish, registrations, attendance, submission
     await expect(pg.locator('tr', { hasText: 'PANELT25' }).getByText('غیرفعال')).toBeVisible();
   });
 
-  await test.step('results: competition scores (RoboTabriz round 1: +1, a bad time, back)', async () => {
+  await test.step('results: competition scores (RoboTabriz round 1: +1, a bad time, emptied, back)', async () => {
     const robo = await eventId('robotabriz-1405');
     const team = await sql(`select id from event_teams where event_id=${robo} and name='Volt Riders'`);
     const score = () => sql(`select score from competition_scores where event_id=${robo} and team_id=${team} and round_no=1`);
@@ -283,6 +283,12 @@ test('events panel: list, editor, publish, registrations, attendance, submission
     await pg.getByRole('button', { name: 'ذخیره و انتشار نتایج' }).click();
     await expect(pg.getByText('زمان «Volt Riders» رو مثل ۰۲:۱۴ بنویس.').first()).toBeVisible();
     await pg.getByRole('button', { name: 'بی‌خیال تغییرات' }).click();
+    // emptied and saved: the team comes off the round (no row, not a 0 that would still rank it)
+    await pg.getByLabel('امتیاز Volt Riders').fill('');
+    await pg.getByRole('button', { name: 'ذخیره و انتشار نتایج' }).click();
+    await expect(pg.getByText('نتایج راند ۱ ذخیره شد').first()).toBeVisible();
+    await expect.poll(score).toBe('');
+    await expect(pg.locator('tr', { hasText: 'Volt Riders' }).getByText('منتظر داور')).toBeVisible();
     await pg.getByLabel('امتیاز Volt Riders').fill(old);
     await pg.getByRole('button', { name: 'ذخیره و انتشار نتایج' }).click();
     await expect(pg.getByText('نتایج راند ۱ ذخیره شد').first()).toBeVisible();

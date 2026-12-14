@@ -6,6 +6,47 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- Four follow-ups from the phase 3 review (`logic.e2e-spec.ts` › follow-ups, 7 cases, all failing before). Migration
+  `15_exam_key_shown` (schema v24).
+  - **A lesson whose video length couldn't be read** no longer stops the course from ever completing: it doesn't
+    count until its length is known. The curriculum editor shows «مدت نامعلوم» and asks for the length in minutes; a
+    measured length is never replaced. A student who was stuck completes the next time they open a lesson.
+  - **The answer key and more attempts:** a student who has seen the right answers (after their last attempt) gets
+    no new attempt when the limit is raised later. The exam editor says so under «دفعات مجاز».
+  - **minTeamSize is enforced:** a team with fewer confirmed members than the minimum gets no score (it can still be
+    disqualified, or its score emptied); the results page marks it «تیم ناقص», its members see how many are missing,
+    and the leader gets an SMS when a member's leaving makes it incomplete. The demo's RoboTabriz teams now have two
+    members each (the event's minimum).
+  - **Invites follow their inviter:** an invite can only be accepted while the person who sent it could still give
+    that role (account active, may hand out roles, holds every permission the role has). The invite page says so.
+- Logic and concurrency review (phase 3; `backend/test/logic.e2e-spec.ts`, 20 cases, most of them failing on the code
+  before). Migration `14_earnings_per_payment` (schema v23).
+  - **Instructor shares after a refund:** a student refunded and buying the course again got no share for the
+    instructor (shares were keyed by enrollment, and the enrollment row is reused). They're keyed by payment now.
+  - **Waitlist order:** raising the capacity left the waitlist waiting while newcomers took the new seats. Saving the
+    event now promotes it, and every registration serves the waitlist first, also when the waitlist was turned off
+    meanwhile (that only stops new people joining it).
+  - **A registration racing a cancel:** the event is read again under the registration lock (cancelling takes it
+    too), so a registration that started before the cancel can't be confirmed, or paid, on a cancelled event.
+    Cancelling also gives unpaid holds their discount use back.
+  - **Paid in person:** an organizer confirming a registration closes its open online payment, so the person can't
+    be charged again by finishing it.
+  - **Teams:** when the leader leaves, the longest-standing member leads (and gets the invite code, by SMS); a team
+    everyone left is removed so its name is free again, unless it already has results.
+  - **Scores:** emptying a score removes the entrant from the round (saving 0 still ranked them); a round's name
+    applies to the whole round; two judges saving at once no longer collide (409); a participant whose registration
+    was cancelled drops off the public board.
+  - **Double clicks and double scans:** one ticket scanned twice at once, «issue certificates» pressed twice, «start
+    exam» pressed twice, a submission sent twice, two reviewers approving a course at once, finishing a course from
+    two tabs: each now has one result and no error (one check-in, one certificate per person, one attempt, one
+    submission, one «published» SMS, one completion certificate and SMS).
+  - **Withdrawn submissions:** an organizer's decision arriving at the same moment no longer turns a withdrawal back
+    into «accepted».
+  - **Enrolling again after an abandoned payment:** the discount code no longer counts as already used, and the old
+    unpaid payment is closed.
+  - **Elections:** once voting has begun, a candidate's name, account, details and ballot position can't be edited
+    and a candidate can't be deleted (only the statement and photo can change); edits and deletions are audited.
+  - Check-in's «next session today» uses Tehran's day.
 - Security review v17 (SECURITY.md has the table):
   - The site's server is no longer one IP to the API's rate limits. Its requests carry `X-Site-Key`, a hash of
     `REVALIDATE_SECRET`, and aren't counted per IP. Requests made for one visitor send the visitor's IP instead.

@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import { videoTime } from '@/lib/courses';
-import { faDigits } from '@/lib/fa';
+import { faDigits, toLatinDigits } from '@/lib/fa';
 import { type AdminCourse, type AdminLesson } from '@/lib/teaching';
 import { Button } from '@/components/ui/Button';
-import { Checkbox, Field, FormError, Textarea } from '@/components/ui/Form';
+import { Checkbox, Field, FormError, Input, Textarea } from '@/components/ui/Form';
 import { Icon } from '@/components/ui/Icon';
 import styles from './CourseEditor.module.css';
 import { useAdopt } from '@/lib/query';
-import { key, type SectionDraft, toTree } from './course-model';
+import { key, lengthUnknown, type SectionDraft, toTree } from './course-model';
 import { IconBtn, VideoBadge, LessonMedia } from './CourseLessonMedia';
 
 export function Curriculum({
@@ -52,7 +52,7 @@ export function Curriculum({
   const addLesson = (si: number) =>
     edit((x) => {
       const k = key();
-      x[si].lessons.push({ key: k, titleFa: 'درس جدید', titleEn: null, descriptionFa: '', descriptionEn: null, isFreePreview: false });
+      x[si].lessons.push({ key: k, titleFa: 'درس جدید', titleEn: null, descriptionFa: '', descriptionEn: null, isFreePreview: false, minutes: '' });
       setOpen(k);
       return x;
     });
@@ -90,6 +90,9 @@ export function Curriculum({
   const save = async () => {
     const bad = tree.find((s) => s.titleFa.trim().length < 2) ?? tree.flatMap((s) => s.lessons).find((l) => l.titleFa.trim().length < 2);
     if (bad) return setErr('اسم هر بخش و درس حداقل ۲ حرف باشه.');
+    const mins = (m: string) => Number(toLatinDigits(m.trim()));
+    const badLen = tree.flatMap((s) => s.lessons).find((l) => l.minutes.trim() && !(Number.isInteger(mins(l.minutes)) && mins(l.minutes) >= 1 && mins(l.minutes) <= 1440));
+    if (badLen) return setErr(`مدت ویدیوی «${badLen.titleFa}» رو به دقیقه بنویس (عدد صحیح، ۱ تا ۱۴۴۰).`);
     setBusy(true);
     try {
       const c = await api<AdminCourse>(`/admin/courses/${course.id}/curriculum`, {
@@ -106,6 +109,7 @@ export function Curriculum({
               descriptionFa: l.descriptionFa.trim() || null,
               descriptionEn: l.descriptionEn,
               isFreePreview: l.isFreePreview,
+              ...(l.minutes.trim() ? { durationSeconds: mins(l.minutes) * 60 } : {}),
             })),
           })),
         },
@@ -194,6 +198,8 @@ export function Curriculum({
                         <span className={`${styles.dur} mono`} dir="ltr">
                           {videoTime(srv.durationSeconds)}
                         </span>
+                      ) : lengthUnknown(srv) ? (
+                        <span className={styles.dur}>مدت نامعلوم</span>
                       ) : null}
                       <span className={styles.tools}>
                         {editable && (
@@ -235,6 +241,20 @@ export function Curriculum({
                             <Checkbox checked={l.isFreePreview} onChange={(v) => edit((x) => ((x[si].lessons[li].isFreePreview = v), x))}>
                               پیش‌نمایش رایگان (همه، حتی بدون ثبت‌نام، می‌بیننش)
                             </Checkbox>
+                            {lengthUnknown(srv) && (
+                              <Field label="مدت ویدیو (دقیقه)" hint="سیستم نتونست مدت این ویدیو رو بخونه. تا واردش نکنی، دیدن این درس برای تموم شدن دوره حساب نمی‌شه.">
+                                {({ id, describedBy }) => (
+                                  <Input
+                                    id={id}
+                                    inputMode="numeric"
+                                    ltr
+                                    aria-describedby={describedBy}
+                                    value={l.minutes}
+                                    onChange={(e) => edit((x) => ((x[si].lessons[li].minutes = e.target.value), x))}
+                                  />
+                                )}
+                              </Field>
+                            )}
                           </>
                         ) : (
                           l.descriptionFa && <p className={styles.small}>{l.descriptionFa}</p>

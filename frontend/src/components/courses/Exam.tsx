@@ -115,7 +115,13 @@ export function Exam({ slug }: { slug: string }) {
           ) : (
             <p className={styles.locked}>
               <Icon name="lock" size={18} />
-              {!info.enrollment.videosCompletedAt ? 'آزمون بعد از دیدن همهٔ درس‌ها باز می‌شه.' : 'فرصت‌های آزمون تموم شده؛ برای فرصت دوباره با شاخه تماس بگیر.'}
+              {!info.enrollment.videosCompletedAt
+                ? 'آزمون بعد از دیدن همهٔ درس‌ها باز می‌شه.'
+                : exam.attempts.some((a) => a.passed)
+                  ? 'این آزمون رو قبول شدی.'
+                  : exam.attempts.length < exam.maxAttempts
+                    ? 'جواب‌های درست این آزمون رو دیدی، برای همین فرصت تازه‌ای نداری.'
+                    : 'فرصت‌های آزمون تموم شده؛ برای فرصت دوباره با شاخه تماس بگیر.'}
             </p>
           )}
           <Link href={learnHref(slug)} className={styles.back}>

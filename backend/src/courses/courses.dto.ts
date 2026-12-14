@@ -69,6 +69,17 @@ export class LessonItem {
   @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionFa?: string | null;
   @ApiPropertyOptional({ nullable: true }) @OptText(5000) descriptionEn?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isFreePreview?: boolean;
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description: "the video's length, for a lesson whose video length couldn't be read (a measured length is never replaced)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(86_400)
+  durationSeconds?: number | null;
 }
 export class SectionItem {
   @ApiPropertyOptional({ type: String }) @IsOptional() @BigIntField() id?: bigint;

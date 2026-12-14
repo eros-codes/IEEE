@@ -207,10 +207,30 @@ async function main() {
     },
   });
   const teams = ['Volt Riders', 'Neon Ohm', 'BitBots', 'Arsham', 'Tesla Kids', 'Circuit Breakers', 'Mecha-Tabriz', 'Zanjan Robotics'];
+  // every team has its second member (the event's minimum is 2: a team below it gets no score)
+  const mates = [
+    ['امید', 'یزدانی'],
+    ['سارا', 'فرهادی'],
+    ['مهدی', 'نیک‌نام'],
+    ['الناز', 'شریفی'],
+    ['پارسا', 'رستمی'],
+    ['یاسمن', 'عباسی'],
+    ['نیما', 'اکبری'],
+    ['رها', 'کریمی'],
+  ];
   for (const [i, name] of teams.entries()) {
     const t = await prisma.eventTeam.create({ data: { eventId: robo.id, name, leaderUserId: people[i], inviteCode: `RT${String(1000 + i * 37)}` } });
-    await prisma.eventRegistration.create({
-      data: { eventId: robo.id, userId: people[i], teamId: t.id, status: 'confirmed', amount: toman(500_000), checkinCode: `DEMO${i}TICKET` },
+    const matePhone = `0990001${String(i + 1).padStart(4, '0')}`;
+    const mate = await prisma.user.upsert({
+      where: { phone: matePhone },
+      update: {},
+      create: { phone: matePhone, phoneVerifiedAt: new Date(), email: `demo-team${i + 1}@example.com`, firstNameFa: mates[i][0], lastNameFa: mates[i][1] },
+    });
+    await prisma.eventRegistration.createMany({
+      data: [
+        { eventId: robo.id, userId: people[i], teamId: t.id, status: 'confirmed', amount: toman(500_000), checkinCode: `DEMO${i}TICKET` },
+        { eventId: robo.id, userId: mate.id, teamId: t.id, status: 'confirmed', amount: toman(500_000), checkinCode: `DEMO${i}MATE` },
+      ],
     });
     const pts = [940, 905, 880, 812, 790, 745, 700, 655][i];
     const time = [134, 151, 129, 175, 182, 200, 221, null][i];

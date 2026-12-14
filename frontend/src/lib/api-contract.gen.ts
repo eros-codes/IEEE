@@ -4517,6 +4517,8 @@ export interface components {
         LessonItem: {
             descriptionEn?: string | null;
             descriptionFa?: string | null;
+            /** @description the video's length, for a lesson whose video length couldn't be read (a measured length is never replaced) */
+            durationSeconds?: number | null;
             id?: string;
             isFreePreview?: boolean;
             titleEn?: string | null;
@@ -4754,7 +4756,8 @@ export interface components {
             registrationId?: string;
             roundLabelFa?: string | null;
             roundNo: number;
-            score: number;
+            /** @description null removes this entrant from the round */
+            score: number | null;
             teamId?: string;
         };
         ScoresDto: {

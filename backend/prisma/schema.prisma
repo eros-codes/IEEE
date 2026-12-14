@@ -990,6 +990,7 @@ model ExamAttempt {
   submittedAt   DateTime? @map("submitted_at") @db.Timestamptz(6)
   scorePercent  Int?      @map("score_percent")
   passed        Boolean?
+  keyShownAt    DateTime? @map("key_shown_at") @db.Timestamptz(6)
 
   exam                 Exam                  @relation(fields: [examId], references: [id], map: "fk_exam_attempts_exam_id", onDelete: NoAction, onUpdate: NoAction)
   enrollment           Enrollment            @relation(fields: [enrollmentId], references: [id], map: "fk_exam_attempts_enrollment_id", onDelete: NoAction, onUpdate: NoAction)
@@ -1487,7 +1488,8 @@ model InstructorEarning {
   enrollment Enrollment        @relation(fields: [enrollmentId], references: [id], map: "fk_instructor_earnings_enrollment_id", onDelete: NoAction, onUpdate: NoAction)
   payment    Payment           @relation(fields: [paymentId], references: [id], map: "fk_instructor_earnings_payment_id", onDelete: NoAction, onUpdate: NoAction)
 
-  @@unique([enrollmentId, speakerId, kind], map: "instructor_earnings_enrollment_speaker_kind_key")
+  @@unique([paymentId, speakerId, kind], map: "instructor_earnings_payment_speaker_kind_key")
+  @@index([enrollmentId], map: "instructor_earnings_enrollment_id_idx")
   @@index([speakerId, status, availableAt], map: "earnings_speaker_idx")
   @@index([courseId], map: "instructor_earnings_course_id_idx")
   @@index([paymentId], map: "instructor_earnings_payment_id_idx")

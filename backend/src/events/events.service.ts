@@ -450,17 +450,26 @@ export class EventsService {
     if (cur.status === 'cancelled') throw badRequest('event_cancelled', 'رویداد لغوشده دوباره فعال نمی‌شود؛ رویداد جدید بسازید');
     if (d.status === 'draft' && (await this.prisma.eventRegistration.count({ where: { eventId: id, status: { not: 'cancelled' } } })))
       throw badRequest('has_registrations', 'رویداد ثبت‌نامی دارد؛ به پیش‌نویس برنمی‌گردد');
-    await this.prisma.event.update({ where: { id }, data: { status: d.status, updatedAt: new Date() } });
-    if (d.status === 'cancelled') {
-      const regs = await this.prisma.eventRegistration.findMany({ where: { eventId: id, status: { not: 'cancelled' } }, select: { user: { select: { phone: true } } } });
-      const text = d.message ?? `رویداد «${cur.titleFa}» لغو شد. ${cur.price > 0n ? 'برای بازگشت وجه با ما در تماس باشید.' : ''}`;
-      // one by one would keep the organizer waiting for hundreds of SMS: with Redis these are only queued
-      for (const r of regs) await this.sms.notify(r.user.phone, text);
-      // paid registrations stay confirmed until finance refunds them (refund cancels the seat)
-      await this.prisma.eventRegistration.updateMany({
+    // under the registration lock: a registration that started before this can't land after it on a cancelled event
+    const phones = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(1, ${Number(id)}::int)`;
+      await tx.event.update({ where: { id }, data: { status: d.status, updatedAt: new Date() } });
+      if (d.status !== 'cancelled') return [];
+      const regs = await tx.eventRegistration.findMany({ where: { eventId: id, status: { not: 'cancelled' } }, select: { user: { select: { phone: true } } } });
+      // paid registrations stay confirmed until finance refunds them (refund cancels the seat); unpaid holds give
+      // their discount use back
+      const holds = await tx.eventRegistration.findMany({ where: { eventId: id, status: 'pending_payment', discountCodeId: { not: null } }, select: { discountCodeId: true } });
+      for (const h of holds) await tx.$executeRaw`UPDATE discount_codes SET used_count = GREATEST(used_count - 1, 0) WHERE id = ${h.discountCodeId}`;
+      await tx.eventRegistration.updateMany({
         where: { eventId: id, status: { in: ['waitlisted', 'pending_payment'] } },
         data: { status: 'cancelled', cancelledAt: new Date(), holdExpiresAt: null },
       });
+      return regs.map((r) => r.user.phone);
+    });
+    if (d.status === 'cancelled') {
+      const text = d.message ?? `رویداد «${cur.titleFa}» لغو شد. ${cur.price > 0n ? 'برای بازگشت وجه با ما در تماس باشید.' : ''}`;
+      // one by one would keep the organizer waiting for hundreds of SMS: with Redis these are only queued
+      for (const phone of phones) await this.sms.notify(phone, text);
     }
     await this.audit.log({ actorId: u.id, action: `event.${d.status}`, entityType: 'events', entityId: id });
     return { ok: true };

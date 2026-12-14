@@ -173,6 +173,7 @@ const MANAGERS = ['events.manage', 'events.manage_own'] as const;
 export class AdminEventsController {
   constructor(
     private events: EventsService,
+    private regs: RegistrationsService,
     private regsAdmin: RegistrationsAdminService,
     private certs: CertificatesService,
     private attendance: AttendanceService,
@@ -190,8 +191,10 @@ export class AdminEventsController {
   @RequireAnyPermission(...MANAGERS) @Get('events/:id') one(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
     return this.events.getAdmin(u, id);
   }
-  @RequireAnyPermission(...MANAGERS) @Put('events/:id') update(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: EventDto) {
-    return this.events.update(u, id, d);
+  @RequireAnyPermission(...MANAGERS) @Put('events/:id') async update(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: EventDto) {
+    const r = await this.events.update(u, id, d);
+    // more seats (or no limit) now: people on the waitlist get them before anyone new
+    return (await this.regs.promote(id)) ? this.events.getAdmin(u, id) : r;
   }
   @RequireAnyPermission(...MANAGERS) @Post('events/:id/status') @HttpCode(200) status(
     @CurrentUser() u: AuthUser,

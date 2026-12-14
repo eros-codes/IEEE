@@ -59,8 +59,8 @@ export class ElectionsController {
   @RequirePermission('elections.manage') @Post('admin/elections/:id/candidates') addCandidate(@Param('id', ParseBigIntPipe) id: bigint, @Body() d: CandidateDto) {
     return this.elections.addCandidate(id, d);
   }
-  @RequirePermission('elections.manage') @Put('admin/candidates/:id') editCandidate(@Param('id', ParseBigIntPipe) id: bigint, @Body() d: CandidateDto) {
-    return this.elections.editCandidate(id, d);
+  @RequirePermission('elections.manage') @Put('admin/candidates/:id') editCandidate(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: CandidateDto) {
+    return this.elections.editCandidate(u, id, d);
   }
   @RequirePermission('elections.manage') @Post('admin/candidates/:id/review') @HttpCode(200) reviewCandidate(
     @CurrentUser() u: AuthUser,
@@ -69,8 +69,8 @@ export class ElectionsController {
   ) {
     return this.elections.reviewCandidate(u, id, d.status);
   }
-  @RequirePermission('elections.manage') @Delete('admin/candidates/:id') delCandidate(@Param('id', ParseBigIntPipe) id: bigint) {
-    return this.elections.deleteCandidate(id);
+  @RequirePermission('elections.manage') @Delete('admin/candidates/:id') delCandidate(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    return this.elections.deleteCandidate(u, id);
   }
 
   @RequirePermission('elections.manage') @Get('admin/elections/:id/results') results(@Param('id', ParseBigIntPipe) id: bigint) {

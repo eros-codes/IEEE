@@ -26,6 +26,8 @@ interface TeamInfo {
   name: string;
   inviteCode: string | null;
   members: { id: string; firstNameFa: string; lastNameFa: string; status: string; isLeader: boolean }[];
+  minSize: number | null;
+  confirmed: number;
 }
 
 /** «رویدادهای من»: one ticket per registration, with its QR, calendar file, payment and cancel actions. */
@@ -193,6 +195,12 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
                 </span>
               ))}
             </span>
+            {!past && team.minSize && team.confirmed < team.minSize ? (
+              <span className={styles.short}>
+                <Icon name="alert" size={15} />
+                تیم هنوز {faDigits(team.minSize - team.confirmed)} عضو قطعی کم داره (حداقل {faDigits(team.minSize)} نفر)؛ تیم ناقص امتیاز نمی‌گیره.
+              </span>
+            ) : null}
             {team.inviteCode && !past && (
               <button type="button" className={styles.code} onClick={async () => ((await copyText(team.inviteCode!)) ? toast.ok('کد دعوت کپی شد') : toast.error('کپی نشد'))}>
                 کد دعوت: <span className="mono ltr">{team.inviteCode}</span>

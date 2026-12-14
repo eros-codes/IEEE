@@ -1836,6 +1836,11 @@
             "nullable": true,
             "type": "string"
           },
+          "durationSeconds": {
+            "description": "the video's length, for a lesson whose video length couldn't be read (a measured length is never replaced)",
+            "nullable": true,
+            "type": "number"
+          },
           "id": {
             "type": "string"
           },
@@ -2630,6 +2635,8 @@
             "type": "number"
           },
           "score": {
+            "description": "null removes this entrant from the round",
+            "nullable": true,
             "type": "number"
           },
           "teamId": {
