@@ -233,14 +233,15 @@ function Waitlist({ course }: { course: AdminCourse }) {
   const q = useApi<WaitlistEntry[]>(`/admin/courses/${course.id}/waitlist`);
   const rows = q.data;
   const live = course.delivery === 'in_person';
+  // contact details come only to admins; the course's instructor gets the names
+  const contact = !!rows?.some((r) => r.user.phone);
   const csv = () =>
     downloadCsv(`waitlist-${course.slug}`, [
-      ['نام', 'نام خانوادگی', 'موبایل', 'ایمیل', 'زمان', 'پیامک انتشار'],
+      ['نام', 'نام خانوادگی', ...(contact ? ['موبایل', 'ایمیل'] : []), 'زمان', 'پیامک انتشار'],
       ...(rows ?? []).map((r) => [
         r.user.firstNameFa,
         r.user.lastNameFa,
-        r.user.phone,
-        r.user.email,
+        ...(contact ? [r.user.phone ?? '', r.user.email ?? ''] : []),
         formatDateTime(r.createdAt),
         r.notifiedAt ? formatDateTime(r.notifiedAt) : '',
       ]),
@@ -269,9 +270,11 @@ function Waitlist({ course }: { course: AdminCourse }) {
                 <span>
                   {r.user.firstNameFa} {r.user.lastNameFa}
                 </span>
-                <span className="mono" dir="ltr">
-                  {r.user.phone}
-                </span>
+                {r.user.phone && (
+                  <span className="mono" dir="ltr">
+                    {r.user.phone}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

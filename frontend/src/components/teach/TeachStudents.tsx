@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchBox } from '@/lib/hooks';
+import { downloadCsv } from '@/lib/admin';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
@@ -240,10 +241,6 @@ function CsvButton({ courseId, title, disabled }: { courseId: string; title: str
         if (stop.current) return;
         if (p >= r.pages) break;
       }
-      const cell = (v: string | number) => {
-        const s = String(v);
-        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-      };
       const lines = [
         ['نام', 'ثبت‌نام', 'پیشرفت ٪', 'بهترین نمره ٪', 'نتیجه', 'دفعات آزمون', 'آخرین فعالیت'],
         ...all.map((r) => [
@@ -256,12 +253,7 @@ function CsvButton({ courseId, title, disabled }: { courseId: string; title: str
           r.lastActivityAt ? toLatinDigits(formatJalali(r.lastActivityAt)) : '',
         ]),
       ];
-      const blob = new Blob(['\uFEFF' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `students-${title.replace(/[\\/:*?"<>|]+/g, '').slice(0, 60)}.csv`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      downloadCsv(`students-${title}`, lines); // same escaping (and formula guard) as every admin export
     } catch (e) {
       toast.error(errorText(e));
     } finally {

@@ -2,12 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { badRequest, conflict, notFound } from '../common/errors';
+import { tehranToday } from '../common/utils/date';
 import { uniqueSlug } from '../common/utils/slug';
 import { PrismaService } from '../prisma/prisma.service';
 import { EpisodeDto, IssueDto, LINK_KEYS, PublicationDto } from './publications.dto';
-/** Published items are visible once their date has come (no date = visible). */
-export const live = () => ({ status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }] });
-export const today = () => new Date(new Date().toISOString().slice(0, 10));
+
+/** Today in Tehran (an issue published at 01:00 is dated today, not yesterday as with the UTC date). */
+export const today = (now = new Date()) => tehranToday(now);
+/** Published issues and episodes are visible once their date has come (no date = visible). publishedAt is a calendar
+ * day, so it is compared with today's date in Tehran, not with the clock. */
+export const live = () => ({ status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: today() } }] });
+
 export function cleanLinks(l: Record<string, string> | null | undefined) {
   if (!l) return null;
   const out: Record<string, string> = {};

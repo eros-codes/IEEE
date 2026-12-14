@@ -352,7 +352,7 @@ test('content panel: posts, site pages, publications, gallery, elections', async
     await dlg.getByRole('button', { name: 'ذخیره' }).click();
     await toast('شماره اضافه شد');
     await expectSql(
-      "select issue_number, status, page_count, published_at = current_date, pdf_url like 'http%.pdf' from publication_issues where title_fa='شمارهٔ آزمون'",
+      "select issue_number, status, page_count, published_at = (now() at time zone 'Asia/Tehran')::date, pdf_url like 'http%.pdf' from publication_issues where title_fa='شمارهٔ آزمون'",
       '99|published|12|t|t',
     );
     await expect(pg.locator('tbody tr').first()).toContainText('شمارهٔ ۹۹');

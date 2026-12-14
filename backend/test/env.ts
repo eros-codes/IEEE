@@ -20,3 +20,7 @@ process.env.IP_BLOCK_MAX_FAILURES = '100000'; // all tests come from 127.0.0.1; 
 process.env.OTP_MAX_PER_IP_HOUR = '0'; // every test request comes from 127.0.0.1; hardening.e2e-spec tests the limit with its own value
 process.env.OTP_MAX_SMS_PER_DAY = '0';
 process.env.PRIVATE_STORAGE_DIR = '/tmp/ieee-test-private';
+// not the developer's own site from backend/.env: tests must not send revalidations to a running dev server
+// (frontend.e2e-spec points it at a receiver of its own)
+process.env.FRONTEND_REVALIDATE_URL = '';
+process.env.FRONTEND_REVALIDATE_SECRET = 'tst-rv-K9mQ2xW7pL4nB8vC1zR5tY3hJ6gF0dSa';

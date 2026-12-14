@@ -170,6 +170,7 @@ describe('CSV export cells', () => {
     expect(csvCell('say "hi"')).toBe('"say ""hi"""');
     expect(csvCell('=HYPERLINK("http://x")')).toBe(`"'=HYPERLINK(""http://x"")"`);
     expect(csvCell('+98912')).toBe(`"'+98912"`);
+    expect(csvCell('\t=1+1')).toBe(`"'\t=1+1"`); // Excel skips the tab and runs the rest
     expect(csvCell(null)).toBe('');
   });
 });
@@ -183,5 +184,24 @@ describe('ADMIN_ALLOWED_IPS', () => {
     expect(l.check('::1', 'ipv6')).toBe(true);
     expect(ipList('')).toBeNull();
     expect(() => ipList('10.0.0.0/8, not-an-ip')).toThrow(/ADMIN_ALLOWED_IPS/);
+  });
+});
+
+describe('tehranToday', () => {
+  it("is Tehran's date, also between 00:00 and 03:30 when the UTC date is still yesterday", () => {
+    const { tehranToday } = require('../../src/common/utils/date') as typeof import('../../src/common/utils/date');
+    expect(tehranToday(new Date('2026-12-13T20:29:00Z')).toISOString()).toBe('2026-12-13T00:00:00.000Z'); // 23:59
+    expect(tehranToday(new Date('2026-12-13T20:31:00Z')).toISOString()).toBe('2026-12-14T00:00:00.000Z'); // 00:01
+    expect(tehranToday(new Date('2026-12-14T09:00:00Z')).toISOString()).toBe('2026-12-14T00:00:00.000Z');
+  });
+
+  it('an issue dated today is out from Tehran midnight: its day is compared with that date, not the UTC clock', () => {
+    const { live } = require('../../src/content/publications.service') as typeof import('../../src/content/publications.service');
+    jest.useFakeTimers({ now: new Date('2026-12-13T21:00:00Z') }); // 00:30 on the 14th in Tehran
+    try {
+      expect(live().OR[1]).toEqual({ publishedAt: { lte: new Date('2026-12-14T00:00:00Z') } });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

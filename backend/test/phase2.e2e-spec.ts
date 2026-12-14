@@ -302,9 +302,17 @@ describe('gallery', () => {
     await editor.patch(`/api/admin/gallery/photos/${ap.id}`).send({ posterUrl: poster }).expect(200);
     await editor.patch(`/api/admin/gallery/albums/${album.id}`).send({ titleFa: 'IEEE Day 2025', coverPhotoId: ap.id }).expect(200);
 
+    // a second item playing the same MP4 (an editor added it twice)
+    const twin = (await add({ videoUrl: clip.url }).expect(201)).body;
     await editor.delete(`/api/admin/gallery/photos/${v.id}`).expect(200);
-    expect(existsSync(local(clip.url))).toBe(false);
+    // the poster is still the Aparat video's (and the album cover); the MP4 still plays in the twin
+    expect(existsSync(local(poster))).toBe(true);
+    expect((await http().get(`/api/gallery/albums/${album.slug}`)).body.coverUrl).toBe(poster);
+    expect(existsSync(local(clip.url))).toBe(true);
+    await editor.delete(`/api/admin/gallery/photos/${twin.id}`).expect(200);
+    expect(existsSync(local(clip.url))).toBe(false); // the last one takes the file with it
     await editor.delete(`/api/admin/gallery/photos/${ap.id}`).expect(200);
+    expect((await http().get(`/api/gallery/albums/${album.slug}`)).body.coverUrl).not.toBe(poster);
   });
 });
 

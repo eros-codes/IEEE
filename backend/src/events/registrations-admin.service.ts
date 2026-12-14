@@ -12,7 +12,7 @@ import { RegistrationsService } from './registrations.service';
 /** A CSV cell. Quotes when needed and defuses formula injection (=, +, -, @ at the start). */
 export function csvCell(v: unknown) {
   const s = v === null || v === undefined ? '' : String(v);
-  const formula = /^[=+\-@]/.test(s);
+  const formula = /^[=+\-@\t\r\n]/.test(s); // Excel skips a leading tab / line break before reading a formula
   return /[",\n\r]/.test(s) || formula ? `"${(formula ? "'" : '') + s.replace(/"/g, '""')}"` : s;
 }
 

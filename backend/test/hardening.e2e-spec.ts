@@ -358,6 +358,25 @@ describe('7. stored file URLs can not reach outside their file', () => {
     expect(isOwnFileUrl(st, st.url('attachments/../images/2026/01/AbCdEfGhIjKlMnOp.webp'), 'attachments')).toBe(false);
     expect(isOwnFileUrl(st, st.url('images/2026/01/AbCdEfGhIjKlMnOp.webp'), 'attachments')).toBe(false);
   });
+
+  it("removing an attachment doesn't delete a file another lesson (or another course) still uses", async () => {
+    const lesson = async (slug: string) => {
+      const c = await prisma.course.create({ data: { slug: `${slug}-${Date.now()}`, titleFa: 'دورهٔ آزمایشی پیوست', status: 'draft' } });
+      const sec = await prisma.courseSection.create({ data: { courseId: c.id, titleFa: 'بخش', sortOrder: 0 } });
+      return (await prisma.courseLesson.create({ data: { sectionId: sec.id, titleFa: 'درس', sortOrder: 0 } })).id;
+    };
+    const [a, b] = [await lesson('hard-att-a'), await lesson('hard-att-b')];
+    const up = await root.post('/api/admin/uploads/attachment').attach('file', Buffer.from('%PDF-1.7\nslides'), 'slides.pdf').expect(201);
+    const url = up.body.url as string;
+    const pathOf = (u: string) => new URL(u).pathname;
+    const ia = await root.post(`/api/admin/lessons/${a}/attachments`).send({ title: 'اسلاید', fileUrl: url }).expect(201);
+    // the same URL pasted into another course's lesson
+    const ib = await root.post(`/api/admin/lessons/${b}/attachments`).send({ title: 'اسلاید', fileUrl: url }).expect(201);
+    await root.delete(`/api/admin/attachments/${ib.body.id}`).expect(200);
+    await http().get(pathOf(url)).expect(200); // still served for lesson a
+    await root.delete(`/api/admin/attachments/${ia.body.id}`).expect(200);
+    await http().get(pathOf(url)).expect(404); // the last one takes the file with it
+  });
 });
 
 describe('8. discount codes: the last use is spent once', () => {

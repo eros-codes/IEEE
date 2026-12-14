@@ -377,8 +377,11 @@ export class CoursesService {
     if (!a) throw notFound();
     await this.access.assertEdit(u, await this.access.courseOfLesson(a.lessonId));
     await this.prisma.lessonAttachment.delete({ where: { id } });
+    // the same uploaded file can be attached to several lessons (or, pasted by its URL, to another course's lesson):
+    // the file goes only with the last attachment that uses it
+    const stillUsed = await this.prisma.lessonAttachment.count({ where: { fileUrl: a.fileUrl } });
     const k = this.storage.keyFromUrl(a.fileUrl);
-    if (k) await this.storage.remove(k).catch(() => undefined);
+    if (k && !stillUsed) await this.storage.remove(k).catch(() => undefined);
     return { ok: true };
   }
 
@@ -466,7 +469,12 @@ export class CoursesService {
     const rows = await this.prisma.courseWaitlist.findMany({
       where: { courseId: id },
       orderBy: { createdAt: 'asc' },
-      select: { createdAt: true, notifiedAt: true, user: { select: { id: true, firstNameFa: true, lastNameFa: true, phone: true, email: true } } },
+      // like the students list: an instructor sees names, contact details stay with the admins
+      select: {
+        createdAt: true,
+        notifiedAt: true,
+        user: { select: { id: true, firstNameFa: true, lastNameFa: true, ...(this.access.isAdmin(u) ? { phone: true, email: true } : {}) } },
+      },
     });
     return rows;
   }

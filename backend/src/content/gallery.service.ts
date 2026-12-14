@@ -175,9 +175,18 @@ export class GalleryService implements OnModuleInit {
     if (!p) throw notFound();
     await this.prisma.galleryPhoto.delete({ where: { id: photoId } });
     const album = await this.prisma.galleryAlbum.findUnique({ where: { id: p.albumId }, select: { coverUrl: true } });
-    if (album?.coverUrl && [p.urlThumb, p.urlMedium, p.urlOriginal].includes(album.coverUrl))
-      await this.prisma.galleryAlbum.update({ where: { id: p.albumId }, data: { coverUrl: null } });
-    for (const u of new Set([p.urlOriginal, p.urlMedium, p.urlThumb, p.videoUrl])) {
+    const cover = album?.coverUrl;
+    // a video's poster may be the cover through another video that has the same poster
+    if (cover && [p.urlThumb, p.urlMedium, p.urlOriginal].includes(cover)) {
+      const sharedBy = await this.prisma.galleryPhoto.count({ where: { albumId: p.albumId, OR: [{ urlThumb: cover }, { urlMedium: cover }, { urlOriginal: cover }] } });
+      if (!sharedBy) await this.prisma.galleryAlbum.update({ where: { id: p.albumId }, data: { coverUrl: null } });
+    }
+    // A photo's three sizes were made for it alone. A video's poster is an ordinary upload that something else may
+    // show too (another video, a post): the sweep of unused uploads (FileGc) removes it once nothing does. Its MP4
+    // goes now unless another item plays the same file.
+    const own = p.mediaType === 'photo' ? [p.urlOriginal, p.urlMedium, p.urlThumb] : [];
+    if (p.videoUrl && !(await this.prisma.galleryPhoto.count({ where: { videoUrl: p.videoUrl } }))) own.push(p.videoUrl);
+    for (const u of new Set(own)) {
       if (!u) continue;
       const k = this.storage.keyFromUrl(u);
       if (k) await this.storage.remove(k).catch(() => undefined);

@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { visiblePost } from '../content/posts.service';
+import { live } from '../content/publications.service';
 import { VISIBLE } from '../courses/courses.service';
 import { PrismaService } from '../prisma/prisma.service';
-export const live = () => ({ status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }] });
 export const MAX = 5000;
 
 @Injectable()

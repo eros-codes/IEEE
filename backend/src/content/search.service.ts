@@ -3,6 +3,7 @@ import { badRequest } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
 import { VISIBLE } from '../courses/courses.service';
 import { visiblePost } from './posts.service';
+import { live as liveIssue } from './publications.service';
 
 @Injectable()
 export class SearchService {
@@ -13,8 +14,7 @@ export class SearchService {
     if (q.length < 2) throw badRequest('query_short', 'حداقل ۲ حرف بنویسید');
     if (q.length > 100) throw badRequest('query_long', 'عبارت جستجو طولانی است');
     const has = (f: string) => ({ [f]: { contains: q, mode: 'insensitive' as const } });
-    const now = new Date();
-    const live = { status: 'published', OR: [{ publishedAt: null }, { publishedAt: { lte: now } }] };
+    const live = liveIssue();
     const [courses, events, posts, issues, episodes, albums] = await Promise.all([
       this.prisma.course.findMany({
         where: { AND: [VISIBLE, { OR: [has('titleFa'), has('titleEn'), has('summaryFa')] }] },

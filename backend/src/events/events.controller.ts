@@ -136,7 +136,12 @@ export class EventsController {
   }
 
   // certificates
-  @Public() @Get('certificates/:code') verify(@Param('code') code: string) {
+  // codes run in order (TBZ_000001, …): a person checks a few, a script would walk them all with names and events.
+  // The site's certificate page asks as the visitor (not with the site key), so this limit is per visitor.
+  @Throttle({ default: { limit: 30, ttl: 600_000 } })
+  @Public()
+  @Get('certificates/:code')
+  verify(@Param('code') code: string) {
     return this.certs.verify(code);
   }
   @Get('me/certificates') myCerts(@CurrentUser() u: AuthUser) {

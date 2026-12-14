@@ -1,6 +1,6 @@
 import './frontend-env';
 import { type INestApplication } from '@nestjs/common';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import request from 'supertest';
 import { scheduledAt, tagsForRoute } from '../src/frontend/revalidate.rules';
@@ -124,5 +124,47 @@ describe('sitemap', () => {
     expect(JSON.stringify(r.body)).not.toMatch(/"id"/);
     // other specs count posts in the shared test database
     for (const id of [draft.body.id, pub.body.id]) await admin.delete(`/api/admin/posts/${id}`).expect(200);
+  });
+});
+
+describe("the site's own server isn't counted per IP", () => {
+  // every page the site renders reaches the API from one address: with the per-IP limit, a burst of uncached pages
+  // (or ?q=<random> on the search pages) used to turn every visitor's page into an error
+  const key = createHash('sha256').update(`ssr:${SECRET}`).digest('hex');
+  const burst = async (ip: string, headers: Record<string, string>) => {
+    const codes: number[] = [];
+    for (let i = 0; i < 12; i++)
+      codes.push(
+        (
+          await http()
+            .post('/api/auth/login')
+            .set({ 'X-Forwarded-For': ip, ...headers })
+            .send({ login: `0935300000${i % 10}`, password: 'x' })
+        ).status,
+      );
+    return codes;
+  };
+  beforeAll(() => {
+    process.env.THROTTLE_IN_TEST = '1';
+  });
+  afterAll(() => {
+    delete process.env.THROTTLE_IN_TEST;
+  });
+
+  it('with X-Site-Key = sha256("ssr:" + the shared secret) a burst passes the per-IP limit', async () => {
+    expect((await burst('198.51.100.40', { 'X-Site-Key': key })).every((c) => c === 401)).toBe(true);
+  });
+  it('a wrong or missing key is limited like anyone (10 a minute on auth routes)', async () => {
+    expect((await burst('198.51.100.41', { 'X-Site-Key': 'f'.repeat(64) })).slice(10)).toEqual([429, 429]);
+    expect((await burst('198.51.100.42', {})).slice(10)).toEqual([429, 429]);
+    // the raw secret is not the key
+    expect((await burst('198.51.100.43', { 'X-Site-Key': SECRET })).slice(10)).toEqual([429, 429]);
+  });
+
+  it('certificate checks: 30 per 10 minutes for each visitor (the site page forwards who asked)', async () => {
+    const check = (ip: string) => http().get('/api/certificates/TBZ_999999').set('X-Forwarded-For', ip);
+    for (let i = 0; i < 30; i++) await check('198.51.100.50').expect(404);
+    expect((await check('198.51.100.50')).status).toBe(429);
+    await check('198.51.100.51').expect(404); // another visitor is not affected
   });
 });

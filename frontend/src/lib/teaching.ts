@@ -113,11 +113,11 @@ export interface AdminCourse {
   _count?: { waitlist: number };
 }
 
-/** GET /admin/courses/:id/waitlist */
+/** GET /admin/courses/:id/waitlist (phone and email for admins only; the instructor sees names) */
 export interface WaitlistEntry {
   createdAt: string;
   notifiedAt: string | null;
-  user: { id: string; firstNameFa: string; lastNameFa: string; phone: string; email: string };
+  user: { id: string; firstNameFa: string; lastNameFa: string; phone?: string; email?: string };
 }
 
 export interface ExamOption {

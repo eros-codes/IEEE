@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { FileGc } from '../src/storage/file-gc.service';
-import { login, makeApp } from './helpers';
+import { login, makeApp, mp4 } from './helpers';
 
 let app: INestApplication;
 let prisma: PrismaService;
@@ -68,6 +68,24 @@ describe('unused uploads are swept', () => {
     [newCover, inBody].forEach(age);
     await gc.sweep();
     for (const u of [newCover, inBody]) expect(existsSync(local(u))).toBe(false);
+  });
+
+  it('gallery clips and lesson attachments too: one never saved goes, one in use stays', async () => {
+    const clipUp = async () => (await admin.post('/api/admin/uploads/clip').attach('file', mp4(5), 'c.mp4').expect(201)).body.url as string;
+    const pdfUp = async () => (await admin.post('/api/admin/uploads/attachment').attach('file', Buffer.from('%PDF-1.7\nslides'), 's.pdf').expect(201)).body.url as string;
+    const [usedClip, lostClip, usedPdf, lostPdf] = [await clipUp(), await clipUp(), await pdfUp(), await pdfUp()];
+    const album = await admin.post('/api/admin/gallery/albums').send({ titleFa: 'آلبوم ویدیو' }).expect(201);
+    await admin.post(`/api/admin/gallery/albums/${album.body.id}/videos`).send({ videoUrl: usedClip }).expect(201);
+    const course = await prisma.course.create({ data: { slug: `gc-course-${Date.now()}`, titleFa: 'دوره', status: 'draft' } });
+    const section = await prisma.courseSection.create({ data: { courseId: course.id, titleFa: 'بخش', sortOrder: 0 } });
+    const lesson = await prisma.courseLesson.create({ data: { sectionId: section.id, titleFa: 'درس', sortOrder: 0 } });
+    await admin.post(`/api/admin/lessons/${lesson.id}/attachments`).send({ title: 'اسلاید', fileUrl: usedPdf }).expect(201);
+    [usedClip, lostClip, usedPdf, lostPdf].forEach(age);
+
+    const { orphans } = await app.get(FileGc).sweep();
+    expect(orphans).toEqual(expect.arrayContaining([key(lostClip), key(lostPdf)]));
+    for (const u of [lostClip, lostPdf]) expect(existsSync(local(u))).toBe(false);
+    for (const u of [usedClip, usedPdf]) expect(existsSync(local(u))).toBe(true);
   });
 });
 

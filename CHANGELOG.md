@@ -6,6 +6,21 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Fixed
+- Security review v17 (SECURITY.md has the table):
+  - The site's server is no longer one IP to the API's rate limits. Its requests carry `X-Site-Key`, a hash of
+    `REVALIDATE_SECRET`, and aren't counted per IP. Requests made for one visitor send the visitor's IP instead.
+    Page floods are now limited by nginx `limit_req` (SETUP.md).
+  - Certificate lookups: at most 30 per visitor in 10 minutes, since the codes are sequential. The page says so.
+  - Deleting a lesson attachment or a gallery video no longer removes a file (MP4, poster) that another item still
+    uses. Deleting a video no longer clears the album cover when another video has the same poster.
+  - Gallery clips and lesson attachments that were uploaded but never saved are swept like other unused uploads.
+  - The «خبرم کن» list shows phone numbers and e-mails to admins only; the instructor sees the names.
+  - CSV exports also defuse a formula after a leading tab or line break. The instructor's student CSV uses the same
+    escaping as the admin exports.
+  - A blank value in `.env` means unset. `FRONTEND_REVALIDATE_URL=` as written by `env:init` no longer stops the API,
+    and a blank limit no longer means "no limit".
+  - Issues and episodes published between 00:00 and 03:30 Tehran time got the previous day's date. The date, and the
+    check that shows them, now use Tehran's date.
 - A UI and privacy review of every page (visitor, member, instructor, admin; phone and desktop; measured in the
   browser: overflow, names and labels, target size, text contrast, console errors). Found and fixed:
   - **«·» between facts beside Persian digits read as a zero** («بخش ۲ · ۱۰ درس» looked like «بخش ۲۰۱۰ درس»); Persian

@@ -90,11 +90,14 @@ describe('a course announced before it is published', () => {
     await s1.post('/api/me/courses/no-such-course/waitlist').expect(404);
   });
 
-  it('the list (names, numbers) for admins and the course instructor; counted on the admin page', async () => {
+  it('the list for admins (names, numbers) and the course instructor (names only, like the students list); counted on the admin page', async () => {
     const r = await admin.get(`/api/admin/courses/${id}/waitlist`).expect(200);
     expect(r.body).toHaveLength(1);
     expect(r.body[0]).toMatchObject({ notifiedAt: null, user: { firstNameFa: 'سارا', phone: '09190000011' } });
-    await teacher.get(`/api/admin/courses/${id}/waitlist`).expect(200);
+    const t = await teacher.get(`/api/admin/courses/${id}/waitlist`).expect(200);
+    expect(t.body[0].user.firstNameFa).toBe('سارا');
+    expect(t.body[0].user.phone).toBeUndefined();
+    expect(t.body[0].user.email).toBeUndefined();
     await s2.get(`/api/admin/courses/${id}/waitlist`).expect(403);
     expect((await admin.get(`/api/admin/courses/${id}`)).body._count.waitlist).toBe(1);
   });

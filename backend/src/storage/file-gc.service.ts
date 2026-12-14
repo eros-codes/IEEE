@@ -4,8 +4,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from './storage.service';
 
 /**
- * Public uploads (covers, pictures inside posts, logos, team photos, magazine PDFs, podcast audio) are referenced
- * only by URL, in whatever column holds them. When a picture is replaced or its post deleted, nothing points at
+ * Public uploads (covers, pictures inside posts, logos, team photos, magazine PDFs, podcast audio, gallery clips,
+ * lesson attachments) are referenced only by URL, in whatever column holds them. When a picture is replaced or its post deleted, nothing points at
  * the old file any more, but it stays online at its address. The sweep deletes such orphans.
  *
  * "Referenced" is decided from the whole database: every text column of every table is searched for storage keys,
@@ -14,7 +14,8 @@ import { StorageService } from './storage.service';
  * nothing uses it yet: it may be an upload whose form hasn't been saved.
  * Gallery photos and avatars are not swept: their services delete their files themselves.
  */
-export const SWEPT_FOLDERS = ['images', 'pdf', 'audio'] as const;
+// clips and lesson attachments too: an upload whose form was abandoned would otherwise stay online for good
+export const SWEPT_FOLDERS = ['images', 'pdf', 'audio', 'clips', 'attachments'] as const;
 const SKIP_TABLES = new Set(['audit_logs', 'security_events', '_prisma_migrations']);
 /** a key as StorageService.newKey makes it, in a swept folder: images/2026/12/AbCdEfGhIjKlMnOp.webp */
 const KEY_RE = new RegExp(`(?:${SWEPT_FOLDERS.join('|')})/\\d{4}/\\d{2}/[A-Za-z0-9_-]{16}\\.[a-z0-9]{2,4}`, 'g');

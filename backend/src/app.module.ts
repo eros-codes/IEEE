@@ -1,6 +1,7 @@
-import { Module } from '@nestjs/common';
+import { type ExecutionContext, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import type { Request } from 'express';
 import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -17,6 +18,7 @@ import { EarningsModule } from './earnings/earnings.module';
 import { ElectionsModule } from './elections/elections.module';
 import { EventsModule } from './events/events.module';
 import { FrontendModule } from './frontend/frontend.module';
+import { isSiteServer } from './frontend/site-key';
 import { InvitesController } from './invites/invites.controller';
 import { InvitesService } from './invites/invites.service';
 import { JobsModule } from './jobs/jobs.module';
@@ -48,7 +50,9 @@ import { UsersModule } from './users/users.module';
       useFactory: (cfg: AppConfig, store: ThrottleStore) => ({
         throttlers: [{ name: 'default', ttl: 60_000, limit: cfg.get('THROTTLE_LIMIT') }],
         storage: store.storage(),
-        skipIf: () => process.env.NODE_ENV === 'test' && process.env.THROTTLE_IN_TEST !== '1',
+        skipIf: (ctx: ExecutionContext) =>
+          (process.env.NODE_ENV === 'test' && process.env.THROTTLE_IN_TEST !== '1') ||
+          isSiteServer(ctx.switchToHttp().getRequest<Request>(), cfg.get('FRONTEND_REVALIDATE_SECRET')),
       }),
     }),
     SecurityModule,

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getCertificate } from '@/lib/content';
+import { ContentError } from '@/lib/server-api';
 import { formatJalali, faDigits } from '@/lib/fa';
 import { Breadcrumb } from '@/components/site/PageIntro';
 import { Icon } from '@/components/ui/Icon';
@@ -18,12 +19,21 @@ const TYPE: Record<string, string> = { attendance: 'گواهی حضور', comple
 /** Always read fresh from the API: a certificate revoked a minute ago must show as revoked. */
 export default async function CertificatePage({ params }: Params) {
   const code = normalizeCode(decodeURIComponent((await params).code));
-  const c = code ? await getCertificate(code).catch(() => undefined) : null;
+  // undefined: the API couldn't be reached; 'limited': this visitor checked too many codes in a short time
+  const c = code ? await getCertificate(code).catch((e: unknown) => (e instanceof ContentError && e.status === 429 ? ('limited' as const) : undefined)) : null;
 
   return (
     <div className={`wrap ${styles.page}`}>
       <Breadcrumb items={[{ href: '/certificates', label: 'استعلام گواهی' }, { label: code || 'کد نامعتبر' }]} />
-      {c === undefined ? (
+      {c === 'limited' ? (
+        <section className={`${styles.card} ${styles.warn}`} role="status">
+          <span className={styles.icon} aria-hidden="true">
+            <Icon name="alert" size={28} />
+          </span>
+          <h1>استعلام‌ها زیاد شد</h1>
+          <p>از این اتصال در چند دقیقهٔ اخیر کدهای زیادی استعلام شده. چند دقیقهٔ دیگه دوباره امتحان کن.</p>
+        </section>
+      ) : c === undefined ? (
         <section className={`${styles.card} ${styles.warn}`} role="status">
           <span className={styles.icon} aria-hidden="true">
             <Icon name="alert" size={28} />

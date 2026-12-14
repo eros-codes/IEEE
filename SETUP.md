@@ -303,7 +303,7 @@ sudo -u ieee nano .env
 | `SECURITY_ALERT_EMAIL` | ایمیلی که هشدار قفل‌شدن حساب‌ها رو می‌گیره |
 | `ADMIN_ALLOWED_IPS` | اختیاری: IP یا CIDR دفتر یا VPN شاخه. پنل مدرس هم از مسیرهای `/api/admin` استفاده می‌کنه، پس با این تنظیم مدرس‌ها هم فقط از همین شبکه‌ها می‌تونن کار کنن |
 | `SEED_SUPER_ADMIN_PHONE` | شمارهٔ مدیر ارشد |
-| `FRONTEND_REVALIDATE_URL` | `env:init --prod` خودش `http://127.0.0.1:3001/api/revalidate` می‌ذاره (سایت Next روی همین سرور). `FRONTEND_REVALIDATE_SECRET` رو عیناً توی `.env` سایت به اسم `REVALIDATE_SECRET` بذار |
+| `FRONTEND_REVALIDATE_URL` | `env:init --prod` خودش `http://127.0.0.1:3001/api/revalidate` می‌ذاره (سایت Next روی همین سرور). `FRONTEND_REVALIDATE_SECRET` رو عیناً توی `.env` سایت به اسم `REVALIDATE_SECRET` بذار. این مقدار سرور سایت رو هم به API معرفی می‌کنه تا درخواست‌های رندر صفحه‌ها به ازای IP شمرده نشن؛ اگه دو طرف یکی نباشن، زیر بار صفحه‌ها خطای ۴۲۹ می‌دن |
 
 بعد چک کن و دادهٔ اولیه رو بریز:
 
@@ -465,11 +465,22 @@ server {
     add_header Cache-Control "public, immutable";
   }
   location / {
+    limit_req zone=ieee_pages burst=40 nodelay;   # ieee-limits.conf پایین
     proxy_pass http://127.0.0.1:3001;
     include /etc/nginx/ieee-proxy.conf;
   }
   include /etc/nginx/ieee-site-headers.conf;
 }
+```
+
+`/etc/nginx/conf.d/ieee-limits.conf`:
+
+```nginx
+# سقف درخواست صفحه‌های سایت برای هر IP. سرور سایت (Next) درخواست‌هاش به API رو با کلید خودش می‌فرسته
+# و API اون‌ها رو به ازای IP نمی‌شمره (وگرنه همهٔ بازدیدکننده‌ها یک سهمیه داشتن)؛ پس جلوی سیل درخواست صفحه،
+# مثلاً ?q= تصادفی که کش رو دور می‌زنه، همین‌جا گرفته می‌شه. ۱۰ صفحه در ثانیه با جای ۴۰ تایی برای انفجار کوتاه.
+limit_req_zone $binary_remote_addr zone=ieee_pages:10m rate=10r/s;
+limit_req_status 429;
 ```
 
 `/etc/nginx/ieee-proxy.conf`:

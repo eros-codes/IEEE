@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collapseRuns } from './admin';
+import { collapseRuns, csvCell } from './admin';
 
 describe('collapseRuns', () => {
   const a = { firstNameFa: 'مدیر', lastNameFa: 'سایت' };
@@ -22,5 +22,21 @@ describe('collapseRuns', () => {
       ['4', 1],
       ['3', 2],
     ]);
+  });
+});
+
+describe("csvCell (every CSV the panels download, the instructor's students too)", () => {
+  it('quotes when needed', () => {
+    expect(csvCell('ساده')).toBe('ساده');
+    expect(csvCell('a,b')).toBe('"a,b"');
+    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
+    expect(csvCell(null)).toBe('');
+    expect(csvCell(42)).toBe('42');
+  });
+  it('defuses what a spreadsheet would run as a formula, also after a leading tab or line break', () => {
+    expect(csvCell('=HYPERLINK("http://x")')).toBe(`"'=HYPERLINK(""http://x"")"`);
+    expect(csvCell('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(csvCell('\t=1+1')).toBe("'\t=1+1");
+    expect(csvCell('\r=1+1')).toBe(`"'\r=1+1"`);
   });
 });

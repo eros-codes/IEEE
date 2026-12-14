@@ -1,4 +1,5 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { PHASE_PRODUCTION_BUILD } from 'next/constants';
 import { connection } from 'next/server';
 
@@ -33,10 +34,33 @@ interface Options {
  * from this hop the way it hears it from nginx. The API only believes X-Forwarded-Proto from an address in its
  * TRUST_PROXY (loopback by default; the web container's network in Docker), so nobody else can claim it.
  */
-const HEADERS = { Accept: 'application/json', 'X-Forwarded-Proto': 'https' };
+const HEADERS: Record<string, string> = { Accept: 'application/json', 'X-Forwarded-Proto': 'https', ...siteKeyHeader(process.env.REVALIDATE_SECRET) };
+
+/**
+ * All of this server's requests reach the API from one address. Without this header they'd share one per-IP
+ * request budget, and a burst of uncached pages (or ?q=<random> on the search pages) would turn every visitor's
+ * page into an error. The API recognises sha256("ssr:" + the shared revalidate secret) and doesn't count these
+ * per IP (backend/src/frontend/site-key.ts); the secret itself never leaves this server.
+ */
+export function siteKeyHeader(secret: string | undefined): Record<string, string> {
+  return secret ? { 'X-Site-Key': createHash('sha256').update(`ssr:${secret}`).digest('hex') } : {};
+}
+
+/**
+ * A read that isn't cached (revalidate 0, e.g. a certificate check) is made for one visitor: it goes to the API as
+ * that visitor (the address nginx put in X-Real-IP), without the site key, so the API's per-IP limit applies to them
+ * and the page can't be used to look up codes without limit.
+ */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  const { headers } = await import('next/headers');
+  const h = await headers();
+  const ip = h.get('x-real-ip') ?? h.get('x-forwarded-for')?.split(',')[0]?.trim();
+  const { 'X-Site-Key': _key, ...rest } = HEADERS;
+  return ip && /^[0-9a-f.:]{3,45}$/i.test(ip) ? { ...rest, 'X-Forwarded-For': ip } : rest;
+}
 
 export async function getContent<T>(path: string, { tags, revalidate = 3600 }: Options): Promise<T> {
-  const res = await fetch(`${API}${path}`, revalidate === 0 ? { headers: HEADERS, cache: 'no-store' } : { headers: HEADERS, next: { tags, revalidate } });
+  const res = await fetch(`${API}${path}`, revalidate === 0 ? { headers: await visitorHeaders(), cache: 'no-store' } : { headers: HEADERS, next: { tags, revalidate } });
   if (!res.ok) throw new ContentError(res.status, path);
   // NestJS answers a handler's `null` (e.g. /banners/current with no live banner) with an empty body, not "null"
   const text = await res.text();

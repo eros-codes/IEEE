@@ -482,6 +482,33 @@ describe('environment checks', () => {
   it('accepts a proper production config', () => {
     expect(validateEnv(prod).NODE_ENV).toBe('production');
   });
+  it('an empty line (KEY=, as .env.example and env:init leave the optional ones) means "not set"', () => {
+    const e = validateEnv({ ...base, FRONTEND_REVALIDATE_URL: '', SECURITY_ALERT_EMAIL: '', REDIS_URL: ' ', OTP_MAX_PER_IP_HOUR: '', THROTTLE_LIMIT: '' });
+    expect(e.FRONTEND_REVALIDATE_URL).toBeUndefined();
+    expect(e.SECURITY_ALERT_EMAIL).toBeUndefined();
+    expect(e.REDIS_URL).toBeUndefined();
+    // an empty number is the default, not 0 ("no limit")
+    expect(e.OTP_MAX_PER_IP_HOUR).toBe(20);
+    expect(e.THROTTLE_LIMIT).toBe(120);
+    expect(validateEnv({ ...base, ADMIN_ALLOWED_IPS: '' }).ADMIN_ALLOWED_IPS).toBe('');
+  });
+  it('backend/.env.example with the secrets env:init fills in starts as it is', () => {
+    const file = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '.env.example'), 'utf8') as string;
+    const ex: Record<string, string> = {};
+    for (const line of file.split(/\r?\n/)) {
+      const m = /^([A-Z0-9_]+)=(.*)$/.exec(line);
+      if (m) ex[m[1]] = m[2];
+    }
+    const filled = {
+      ...ex,
+      JWT_ACCESS_SECRET: base.JWT_ACCESS_SECRET,
+      JWT_SIGNUP_SECRET: base.JWT_SIGNUP_SECRET,
+      OTP_SECRET: base.OTP_SECRET,
+      PII_KEY: base.PII_KEY,
+      FRONTEND_REVALIDATE_SECRET: base.OTP_SECRET + 'x',
+    };
+    expect(validateEnv(filled).NODE_ENV).toBe('development');
+  });
   it('refuses placeholder, short, reused secrets and a zero PII key', () => {
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'change-me-change-me-change-me-change-me' })).toThrow(/JWT_ACCESS_SECRET: looks like a placeholder/);
     expect(() => validateEnv({ ...base, OTP_SECRET: 'short' })).toThrow(/OTP_SECRET/);

@@ -172,7 +172,19 @@ export const SECRET_KEYS = [
 /** localhost / 127.x / ::1 — a development machine, not a server people visit. */
 const LOCAL_URL = /^https?:\/\/(localhost|127\.\d+\.\d+\.\d+|\[::1\])(:\d+)?(\/|$)/i;
 
-export function validateEnv(raw: Record<string, unknown>): Env {
+/** Keys where an empty value means something of its own (and isn't the same as leaving the line out). */
+const EMPTY_IS_A_VALUE = new Set(['TRUST_PROXY', 'ADMIN_ALLOWED_IPS']);
+
+/**
+ * `KEY=` with nothing after it (as `.env.example` and `env:init` leave the optional settings) means "not set": the
+ * default applies, an optional URL isn't checked, and a number isn't read as 0 (which would turn a limit off).
+ */
+export function dropEmpty(raw: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(raw).filter(([k, v]) => !(typeof v === 'string' && v.trim() === '' && !EMPTY_IS_A_VALUE.has(k))));
+}
+
+export function validateEnv(input: Record<string, unknown>): Env {
+  const raw = dropEmpty(input);
   const r = envSchema.safeParse(raw);
   const issues = r.success ? [] : r.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
   // a server whose NODE_ENV was simply forgotten would run in development mode: Swagger on, mock payments,

@@ -70,14 +70,18 @@ export const MEMBERSHIP_TONE: Record<MembershipStatus, 'copper' | 'ok' | 'danger
 export const MEMBERSHIP_SHORT: Record<MembershipStatus, string> = { pending: 'در انتظار', approved: 'تأییدشده', rejected: 'ردشده' };
 
 /** A CSV that Excel opens with Persian intact (UTF-8 with a BOM). */
+/**
+ * One CSV cell. A value starting with = + - @ (or a tab / line break, which Excel skips before reading one) would
+ * run as a formula when the file is opened, so it gets a leading ' (OWASP "CSV injection").
+ */
+export function csvCell(v: string | number | null | undefined): string {
+  const s = v === null || v === undefined ? '' : String(v);
+  const safe = /^[=+\-@\t\r\n]/.test(s) ? `'${s}` : s;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
 export function downloadCsv(name: string, rows: (string | number | null | undefined)[][]) {
-  const cell = (v: string | number | null | undefined) => {
-    const s = v === null || v === undefined ? '' : String(v);
-    // a leading = + - @ would make Excel run the cell as a formula
-    const safe = /^[=+\-@]/.test(s) ? `'${s}` : s;
-    return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-  };
-  const blob = new Blob(['\uFEFF' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob(['\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `${name.replace(/[\\/:*?"<>|]+/g, '').slice(0, 60) || 'export'}.csv`;
