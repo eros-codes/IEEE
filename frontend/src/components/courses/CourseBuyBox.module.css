@@ -146,3 +146,17 @@
   cursor: pointer;
   align-self: center;
 }
+
+/* a pre-sale's buyer confirming a refund request */
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.confirm p {
+  margin: 0;
+  font-size: 14px;
+}

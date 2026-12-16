@@ -5,3 +5,8 @@
 export function tehranToday(now = new Date()): Date {
   return new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(now));
 }
+
+/** A calendar day (a DATE column: UTC midnight) in Persian, e.g. «۱ بهمن ۱۴۰۵», for SMS text. */
+export function jalaliDay(day: Date): string {
+  return new Intl.DateTimeFormat('fa-IR-u-ca-persian', { dateStyle: 'long', timeZone: 'UTC' }).format(day);
+}

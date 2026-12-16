@@ -429,7 +429,9 @@ describe('earnings & payouts', () => {
     // the payments list says what each payment bought
     const list = (await finance.get(`/api/admin/payments?purpose=course&pageSize=100`).expect(200)).body;
     const row = list.items.find((x: { id: string }) => x.id === pay.paymentId!.toString());
-    expect(row.enrollments).toEqual([{ id: pay.id.toString(), status: 'active', course: { id: courseId, titleFa: 'طراحی مدار چاپی با KiCad' } }]);
+    expect(row.enrollments).toEqual([
+      { id: pay.id.toString(), status: 'active', refundRequestedAt: null, refundRequestNote: null, course: { id: courseId, titleFa: 'طراحی مدار چاپی با KiCad' } },
+    ]);
     expect(row.eventRegistrations).toEqual([]);
     await finance.post(`/api/admin/payments/${pay.paymentId}/refund`).send({ reason: 'انصراف دانشجو' }).expect(201);
     const after = (await finance.get(`/api/admin/payments?status=refunded&pageSize=100`).expect(200)).body;

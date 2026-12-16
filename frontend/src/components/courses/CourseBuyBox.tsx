@@ -7,7 +7,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import type { CourseDetail } from '@/lib/content-types';
 import { coursePrice, learnHref, videoTime } from '@/lib/courses';
-import { faDigits } from '@/lib/fa';
+import { faDigits, formatJalali } from '@/lib/fa';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
@@ -17,7 +17,21 @@ import { useApi } from '@/lib/query';
 
 type BoxCourse = Pick<
   CourseDetail,
-  'id' | 'slug' | 'titleFa' | 'price' | 'listPrice' | 'memberPrice' | 'lessons' | 'seconds' | 'hasCertificate' | 'exam' | 'coverUrl' | 'comingSoon' | 'delivery'
+  | 'id'
+  | 'slug'
+  | 'titleFa'
+  | 'price'
+  | 'listPrice'
+  | 'memberPrice'
+  | 'lessons'
+  | 'seconds'
+  | 'hasCertificate'
+  | 'exam'
+  | 'coverUrl'
+  | 'comingSoon'
+  | 'delivery'
+  | 'presale'
+  | 'startsOn'
 > & {
   sections: number;
 };
@@ -27,7 +41,8 @@ type BoxCourse = Pick<
  * enrolled is read here after the session check.
  */
 export function CourseBuyBox({ course: c, preview }: { course: BoxCourse; preview: { id: string; titleFa: string } | null }) {
-  if (c.comingSoon) return <SoonBox c={c} />;
+  // a pre-sale is bought like any course; otherwise a course still to come has «خبرم کن»
+  if (c.comingSoon && !c.presale) return <SoonBox c={c} />;
   return <BuyBox c={c} preview={preview} />;
 }
 
@@ -44,6 +59,23 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
   const detail = useApi<CourseDetail>(status === 'user' ? `/courses/${encodeURIComponent(c.slug)}` : null);
   const mine: CourseDetail['myEnrollment'] | undefined = status === 'guest' || detail.failed ? null : detail.data?.myEnrollment;
 
+  const presale = c.comingSoon && c.presale;
+  const [asking, setAsking] = useState(false);
+  const [refundBusy, setRefundBusy] = useState(false);
+  const refund = async (want: boolean) => {
+    setRefundBusy(true);
+    try {
+      await api(`/me/courses/${encodeURIComponent(c.slug)}/refund-request`, want ? { method: 'POST', json: {} } : { method: 'DELETE' });
+      toast.ok(want ? 'درخواستت ثبت شد؛ واحد مالی پولت رو برمی‌گردونه.' : 'درخواست بازپرداخت لغو شد؛ دوره مال خودته.');
+      setAsking(false);
+      await detail.reload();
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setRefundBusy(false);
+    }
+  };
+
   const pay = async () => {
     if (!mine) return;
     setPaying(true);
@@ -58,6 +90,33 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
 
   let action: React.ReactNode;
   if (mine === undefined) action = <Button full size="lg" loading />;
+  else if (mine?.status === 'active' && presale)
+    // bought before it's published: nothing to watch yet; a full refund until then
+    action = mine.refundRequestedAt ? (
+      <>
+        <p className={styles.soonNote} role="status">
+          <Icon name="info" size={16} />
+          درخواست بازپرداختت ثبت شده؛ واحد مالی کل مبلغ رو به کارتت برمی‌گردونه.
+        </p>
+        <button type="button" className={styles.undo} onClick={() => refund(false)} disabled={refundBusy}>
+          منصرف شدم، دوره رو نگه می‌دارم
+        </button>
+      </>
+    ) : asking ? (
+      <div className={styles.confirm} role="group" aria-label="تأیید درخواست بازپرداخت">
+        <p>کل مبلغ برمی‌گرده و پیش‌خریدت لغو می‌شه. مطمئنی؟</p>
+        <Button full variant="danger" onClick={() => refund(true)} loading={refundBusy}>
+          بله، پولم رو برگردونید
+        </Button>
+        <button type="button" className={styles.undo} onClick={() => setAsking(false)}>
+          نه، منتظر می‌مونم
+        </button>
+      </div>
+    ) : (
+      <button type="button" className={styles.undo} onClick={() => setAsking(true)}>
+        درخواست بازپرداخت کامل
+      </button>
+    );
   else if (mine?.status === 'active')
     action = (
       <ButtonLink href={learnHref(c.slug)} full size="lg">
@@ -74,7 +133,7 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
   else
     action = (
       <ButtonLink href={status === 'guest' ? `/login?next=${encodeURIComponent(checkout)}` : checkout} full size="lg">
-        {p.free ? 'ثبت‌نام رایگان و شروع' : 'خرید و شروع دوره'}
+        {presale ? 'پیش‌خرید دوره' : p.free ? 'ثبت‌نام رایگان و شروع' : 'خرید و شروع دوره'}
       </ButtonLink>
     );
 
@@ -105,7 +164,17 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
       {mine?.status === 'active' && (
         <p className={styles.enrolled}>
           <Icon name="check" size={16} />
-          {mine.completedAt ? 'این دوره رو تموم کردی.' : 'توی این دوره ثبت‌نام کردی.'}
+          {presale
+            ? `پیش‌خرید کردی؛ دوره ${c.startsOn ? `${formatJalali(c.startsOn)} ` : ''}منتشر می‌شه و پیامک می‌گیری.`
+            : mine.completedAt
+              ? 'این دوره رو تموم کردی.'
+              : 'توی این دوره ثبت‌نام کردی.'}
+        </p>
+      )}
+      {presale && mine?.status !== 'active' && (
+        <p className={styles.soonNote}>
+          <Icon name="calendar" size={16} />
+          {`انتشار دوره: ${c.startsOn ? formatJalali(c.startsOn) : 'به‌زودی'}. تا قبل از انتشار هر وقت خواستی می‌تونی کل پولت رو پس بگیری.`}
         </p>
       )}
       {action}

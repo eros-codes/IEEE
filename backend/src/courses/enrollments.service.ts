@@ -12,6 +12,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccess } from './course-access';
 import { ProgressDto } from './courses.dto';
+import { HELD_UNTIL_PUBLISHED, PRESELLING } from './presale';
 import { VodService } from './vod.service';
 
 type Tx = Prisma.TransactionClient;
@@ -45,8 +46,9 @@ export class EnrollmentsService implements OnModuleInit {
     });
   }
 
+  /** A course that can be bought: published, or pre-sold while still «به‌زودی». */
   private async course(slug: string) {
-    const c = await this.prisma.course.findFirst({ where: { slug, status: 'published' } });
+    const c = await this.prisma.course.findFirst({ where: { slug, OR: [{ status: 'published' }, PRESELLING] } });
     if (!c) throw notFound('course_not_found', 'دوره پیدا نشد');
     return c;
   }
@@ -110,7 +112,8 @@ export class EnrollmentsService implements OnModuleInit {
     const e = await this.prisma.enrollment.findFirst({ where: { id: enrollmentId, userId: u.id }, include: { course: true } });
     if (!e) throw notFound();
     if (e.status !== 'pending_payment') throw badRequest('not_pending', 'این ثبت‌نام منتظر پرداخت نیست');
-    if (!OPEN.includes(e.course.status)) throw badRequest('course_closed', 'دوره دیگر ارائه نمی‌شود');
+    if (!OPEN.includes(e.course.status) && !(await this.prisma.course.count({ where: { id: e.courseId, ...PRESELLING } })))
+      throw badRequest('course_closed', 'دوره دیگر ارائه نمی‌شود');
     if (e.discountCodeId) {
       const d = await this.prisma.discountCode.findUnique({ where: { id: e.discountCodeId }, select: { maxUses: true, usedCount: true } });
       if (d && d.maxUses !== null && d.usedCount >= d.maxUses) throw badRequest('discount_used_up', 'ظرفیت کد تخفیفِ این ثبت‌نام پر شده؛ دوباره ثبت‌نام کنید');
@@ -139,7 +142,7 @@ export class EnrollmentsService implements OnModuleInit {
   private async onPaid(tx: Tx, paymentId: bigint, after: AfterCommit) {
     const e = await tx.enrollment.findFirst({
       where: { paymentId },
-      include: { course: { select: { slug: true, titleFa: true } }, user: { select: { phone: true } }, payment: true },
+      include: { course: { select: { slug: true, titleFa: true, status: true } }, user: { select: { phone: true } }, payment: true },
     });
     if (!e) throw new Error(`payment ${paymentId} has no enrollment`);
     if (e.status !== 'active') {
@@ -147,15 +150,22 @@ export class EnrollmentsService implements OnModuleInit {
       if (e.discountCodeId) await tx.$executeRaw`UPDATE discount_codes SET used_count = LEAST(used_count + 1, COALESCE(max_uses, used_count + 1)) WHERE id = ${e.discountCodeId}`;
       await this.createEarnings(tx, e.id, e.courseId, paymentId, e.amount, e.payment!.paidAt ?? new Date());
       const phone = e.user.phone;
-      after.add(() => this.sms.notify(phone, `ثبت‌نام شما در دورهٔ «${e.course.titleFa}» انجام شد. از پنل کاربری › دوره‌ها شروع کنید.`));
+      const text = OPEN.includes(e.course.status)
+        ? `ثبت‌نام شما در دورهٔ «${e.course.titleFa}» انجام شد. از پنل کاربری › دوره‌ها شروع کنید.`
+        : `پیش‌خرید دورهٔ «${e.course.titleFa}» انجام شد. روز انتشار دوره پیامک می‌گیرید؛ تا آن روز هر وقت خواستید می‌توانید از صفحهٔ دوره درخواست بازپرداخت کامل بدهید.`;
+      after.add(() => this.sms.notify(phone, text));
     }
     return { redirectPath: `/courses/${e.course.slug}` };
   }
 
-  /** Instructor shares of a sale; payable after EARNINGS_HOLD_DAYS (the refund window). */
+  /**
+   * Instructor shares of a sale; payable after EARNINGS_HOLD_DAYS (the refund window). A pre-sale's are held until
+   * the course is published (CoursesService.firstPublished starts the window then).
+   */
   private async createEarnings(tx: Tx, enrollmentId: bigint, courseId: bigint, paymentId: bigint, sale: bigint, paidAt: Date) {
     const ins = await tx.courseInstructor.findMany({ where: { courseId, revenueSharePercent: { gt: 0 } } });
-    const availableAt = new Date(paidAt.getTime() + this.cfg.get('EARNINGS_HOLD_DAYS') * 86_400_000);
+    const { status } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { status: true } });
+    const availableAt = OPEN.includes(status) ? new Date(paidAt.getTime() + this.cfg.get('EARNINGS_HOLD_DAYS') * 86_400_000) : HELD_UNTIL_PUBLISHED;
     for (const i of ins) {
       await tx.instructorEarning.upsert({
         // per payment: buying again after a refund is a new sale with its own share
@@ -208,6 +218,36 @@ export class EnrollmentsService implements OnModuleInit {
     await this.audit.log({ actorId, action: 'enrollment.refund', entityType: 'enrollments', entityId: e.id, details: { earningsReversed: r.count, clawbacks: paidOut } }, tx);
   }
 
+  /**
+   * A buyer of a pre-sale asks for a full refund before the course is published. Finance sees the request on the
+   * payments page and refunds it there (which ends the enrollment and reverses the held shares).
+   */
+  async requestRefund(u: AuthUser, slug: string, note?: string) {
+    const e = await this.prisma.enrollment.findFirst({
+      where: { userId: u.id, status: 'active', course: { slug } },
+      include: { course: { select: { status: true } }, payment: { select: { status: true } } },
+    });
+    if (!e) throw notFound('not_enrolled', 'در این دوره ثبت‌نام نکرده‌اید');
+    if (OPEN.includes(e.course.status)) throw badRequest('already_published', 'دوره منتشر شده؛ برای بازپرداخت با پشتیبانی تماس بگیرید');
+    if (e.amount === 0n || e.payment?.status !== 'paid') throw badRequest('nothing_paid', 'برای این ثبت‌نام پرداختی انجام نشده');
+    if (!e.refundRequestedAt) {
+      await this.prisma.enrollment.update({ where: { id: e.id }, data: { refundRequestedAt: new Date(), refundRequestNote: note ?? null } });
+      await this.audit.log({ actorId: u.id, action: 'enrollment.refund_request', entityType: 'enrollments', entityId: e.id });
+    }
+    return { refundRequested: true };
+  }
+
+  /** Changed their mind: keep the course after all (while finance hasn't refunded it yet). */
+  async cancelRefundRequest(u: AuthUser, slug: string) {
+    const e = await this.prisma.enrollment.findFirst({ where: { userId: u.id, status: 'active', course: { slug } } });
+    if (!e) throw notFound('not_enrolled', 'در این دوره ثبت‌نام نکرده‌اید');
+    if (e.refundRequestedAt) {
+      await this.prisma.enrollment.update({ where: { id: e.id }, data: { refundRequestedAt: null, refundRequestNote: null } });
+      await this.audit.log({ actorId: u.id, action: 'enrollment.refund_request_cancel', entityType: 'enrollments', entityId: e.id });
+    }
+    return { refundRequested: false };
+  }
+
   private async active(userId: bigint, slug: string) {
     const e = await this.prisma.enrollment.findFirst({ where: { userId, status: 'active', course: { slug, status: { in: OPEN } } }, include: { course: true } });
     if (!e) throw forbidden('not_enrolled', 'در این دوره ثبت‌نام نکرده‌اید');
@@ -224,6 +264,7 @@ export class EnrollmentsService implements OnModuleInit {
         enrolledAt: true,
         videosCompletedAt: true,
         completedAt: true,
+        refundRequestedAt: true,
         course: { select: { id: true, slug: true, titleFa: true, titleEn: true, coverUrl: true } },
         payment: { select: { id: true, status: true, refId: true } },
       },
@@ -242,6 +283,7 @@ export class EnrollmentsService implements OnModuleInit {
         enrolledAt: true,
         completedAt: true,
         videosCompletedAt: true,
+        refundRequestedAt: true,
         course: {
           select: {
             id: true,
@@ -250,6 +292,8 @@ export class EnrollmentsService implements OnModuleInit {
             titleEn: true,
             coverUrl: true,
             status: true,
+            // a pre-sale before publishing: nothing to watch yet, shown with its promised day
+            startsOn: true,
             hasCertificate: true,
             exam: { select: { isActive: true, maxAttempts: true } },
           },

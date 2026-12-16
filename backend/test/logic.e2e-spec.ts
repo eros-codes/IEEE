@@ -347,6 +347,16 @@ describe('courses', () => {
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: BigInt(first.body.enrollment.payment.id) } })).status).toBe('failed');
   });
 
+  it('a code used once per person: an unpaid enrollment on another course still holds it', async () => {
+    await admin.post('/api/admin/discounts').send({ code: 'LGTWICE', percentOff: 20, appliesTo: 'courses' }).expect(201);
+    const other = await prisma.course.create({ data: { slug: 'logic-course-2', titleFa: 'دورهٔ دوم آزمون منطق', status: 'published', price: 1_000_000n, publishedAt: new Date() } });
+    const u = await user(58);
+    await u.post(`/api/courses/${slug}/enroll`).send({ discountCode: 'LGTWICE' }).expect(201);
+    // otherwise both could be paid, and the one-per-person code would have been used twice
+    const r = await u.post(`/api/courses/${other.slug}/enroll`).send({ discountCode: 'LGTWICE' }).expect(400);
+    expect(r.body.code).toBe('discount_invalid');
+  });
+
   it('refunded, then bought again: the second sale gives the instructor a share of its own', async () => {
     const sp = await admin.post('/api/admin/speakers').send({ fullNameFa: 'مدرس آزمون منطق' }).expect(201);
     await admin

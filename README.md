@@ -58,7 +58,7 @@ npm run security:secrets -w backend   # سکرت لورفته در کل تاری
 
 - آخرین نسخهٔ کامل اسکیما: `database/ieee-site-v14.sql`. v15 همون v14 به‌اضافهٔ `backend/prisma/migrations/06_security_hardening` است: چند ستون برای تشخیص توکن دزدیده‌شده و سقف پیامک. این فایل برای مرجع و import توی ERD Studio است؛ دیتابیس واقعی رو با migrationها بساز.
 - `database/security/`: اسکریپت نقش‌های محدود دیتابیس (`db-hardening.sql`) و تنظیمات امن خود PostgreSQL.
-- migrationها توی `backend/prisma/migrations` هستن و `npm run db:migrate` همه‌شون رو به ترتیب اجرا می‌کنه. آخرینش `15_exam_key_shown` است: ثبت این‌که دانشجو کلید پاسخ آزمون را دیده (بیشتر کردن فرصت‌ها بعدش فرصت تازه نمی‌دهد). اسم پوشه‌ها دو رقمیه؛ همیشه با `npm run db:migrate` اجراشون کن (توضیح در `backend/README.md`).
+- migrationها توی `backend/prisma/migrations` هستن و `npm run db:migrate` همه‌شون رو به ترتیب اجرا می‌کنه. آخرینش `16_course_presale` است: پیش‌فروش دورهٔ «به‌زودی» با تاریخ انتشار، و درخواست بازپرداخت خریدار تا قبل از انتشار. اسم پوشه‌ها دو رقمیه؛ همیشه با `npm run db:migrate` اجراشون کن (توضیح در `backend/README.md`).
 - `npm run db:drift -w backend`: چک می‌کنه `schema.prisma` دقیقاً همون چیزیه که migrationها می‌سازن (CI هم اجراش می‌کنه).
 - پشتیبان و بازیابی: `ops/backup.sh` و `ops/restore.sh` (OPERATIONS.md، بخش ۳). **`PII_KEY` رو جدا از پشتیبان نگه دارید.**
 

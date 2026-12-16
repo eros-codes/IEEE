@@ -65,7 +65,7 @@ export function CourseCard({ c }: { c: CourseListItem }) {
             <b className={p.free || p.memberFree ? styles.free : p.tbd ? styles.tbd : undefined}>{p.main}</b>
             {p.member && <small>{p.member}</small>}
           </span>
-          <span className={styles.go}>{!c.comingSoon ? 'مشاهدهٔ دوره' : c.delivery === 'in_person' ? 'پیش‌ثبت‌نام' : 'خبرم کن'}</span>
+          <span className={styles.go}>{!c.comingSoon ? 'مشاهدهٔ دوره' : c.delivery === 'in_person' ? 'پیش‌ثبت‌نام' : c.presale ? 'پیش‌خرید' : 'خبرم کن'}</span>
         </div>
       </div>
     </Link>

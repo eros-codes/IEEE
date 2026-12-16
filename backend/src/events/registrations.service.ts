@@ -75,8 +75,9 @@ export async function applyDiscount(
   if (d.membersOnly && !ctx.isMember) throw bad('این کد فقط برای اعضای شاخه است');
   const usedByMe = forEvent
     ? await db.eventRegistration.count({ where: { userId: ctx.userId, discountCodeId: d.id, status: { not: 'cancelled' } } })
-    : // an enrollment still waiting for its payment hasn't used the code yet (it's counted when the payment settles)
-      await db.enrollment.count({ where: { userId: ctx.userId, discountCodeId: d.id, status: { not: 'pending_payment' } } });
+    : // enrolling again in the same course replaces its unpaid attempt, so that one doesn't count; an unpaid
+      // enrollment in another course does (otherwise both could be paid, and a once-per-person code used twice)
+      await db.enrollment.count({ where: { userId: ctx.userId, discountCodeId: d.id, NOT: { courseId: ctx.courseId, status: 'pending_payment' } } });
   if (usedByMe) throw bad('این کد را قبلاً استفاده کرده‌اید');
   const amount = priceAfterDiscount(ctx.base, d);
   return { amount, discount: { id: d.id, code: d.code, off: ctx.base - amount } };

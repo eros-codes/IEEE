@@ -2207,6 +2207,23 @@
         ],
         "type": "object"
       },
+      "PresaleDto": {
+        "properties": {
+          "on": {
+            "description": "true: a «به‌زودی» video course can be bought before it is published",
+            "type": "boolean"
+          },
+          "startsOn": {
+            "description": "the day it is promised for (Tehran calendar day); required to turn pre-sale on",
+            "example": "2027-01-21",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "type": "object"
+      },
       "ProgressDto": {
         "properties": {
           "positionSeconds": {
@@ -2383,6 +2400,18 @@
         "required": [
           "reason"
         ],
+        "type": "object"
+      },
+      "RefundRequestDto": {
+        "properties": {
+          "note": {
+            "description": "why, for finance (optional)",
+            "maxLength": 500,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "RegisterDto": {
@@ -4267,6 +4296,40 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/InstructorsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · courses"
+        ]
+      }
+    },
+    "/api/admin/courses/{id}/presale": {
+      "post": {
+        "operationId": "AdminCoursesController_presale",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresaleDto"
               }
             }
           },
@@ -9747,6 +9810,60 @@
         ],
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "courses"
+        ]
+      }
+    },
+    "/api/me/courses/{slug}/refund-request": {
+      "delete": {
+        "operationId": "CoursesController_cancelRefundRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "courses"
+        ]
+      },
+      "post": {
+        "operationId": "CoursesController_refundRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefundRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": ""
           }
         },

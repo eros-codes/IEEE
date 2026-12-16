@@ -5,7 +5,30 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 
+### Added
+- **Pre-selling a course** (migration `16_course_presale`, schema v25). An admin can sell a «به‌زودی» video course
+  before it's published, with the day it's promised for (`POST /admin/courses/:id/presale`; the price must be set,
+  and it can't then drop to 0 or turn in-person). The card, page and checkout say «پیش‌خرید» and show the day.
+  - Buyers pay as usual but can't watch until it's published; my courses, the account home and the payment result
+    page show it as pre-bought (no player link).
+  - Until it's published a buyer may ask for a full refund from the course page (and take the request back).
+    Finance gets a «درخواست بازپرداخت» tab on the payments page (with a sidebar count) and refunds with the usual
+    button, the reason already filled in.
+  - The instructors' shares of these sales are held: they become payable `EARNINGS_HOLD_DAYS` after the course is
+    published (the instructor's earnings page says «بعد از انتشار دوره» until then).
+  - SMS to the buyers when the day is moved later, once when it has passed without publishing (an hourly check on
+    the queue worker; those courses are marked late in the panel and counted in the «دوره‌ها» badge), and when the
+    course is published for the first time.
+  - A pre-sold course (or one with buyers) can't be taken off the site.
+
 ### Fixed
+- A once-per-person course discount code could be used twice: since an unpaid enrollment no longer counted as a
+  use (so that starting the same course over works), a person could start two courses with one code and pay for
+  both. Only that course's own unpaid attempt is left out now; an unpaid enrollment in another course still holds
+  the code.
+- The site server's key (`X-Site-Key`) lifted every per-IP limit, sign-in and SMS codes included: a leaked key
+  would have allowed unlimited password and code guessing. It now counts only on reads (GET/HEAD), which is all the
+  site server sends; the test that sent a burst of logins with the key now expects them to be limited.
 - Four follow-ups from the phase 3 review (`logic.e2e-spec.ts` › follow-ups, 7 cases, all failing before). Migration
   `15_exam_key_shown` (schema v24).
   - **A lesson whose video length couldn't be read** no longer stops the course from ever completing: it doesn't

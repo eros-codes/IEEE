@@ -8,6 +8,7 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  Matches,
   IsString,
   Length,
   Max,
@@ -60,6 +61,18 @@ export class CourseDto {
 
 export class AnnounceDto {
   @ApiProperty({ description: 'true: on the site as «به‌زودی» until it is published' }) @IsBoolean() on: boolean;
+}
+
+export class PresaleDto {
+  @ApiProperty({ description: 'true: a «به‌زودی» video course can be bought before it is published' }) @IsBoolean() on: boolean;
+  @ApiPropertyOptional({ example: '2027-01-21', description: 'the day it is promised for (Tehran calendar day); required to turn pre-sale on' })
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  startsOn?: string;
+}
+
+export class RefundRequestDto {
+  @ApiPropertyOptional({ description: 'why, for finance (optional)' }) @OptText(500) note?: string;
 }
 
 export class LessonItem {

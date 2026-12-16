@@ -4,7 +4,7 @@ import { getCourse } from '@/lib/content';
 import type { CourseDetail } from '@/lib/content-types';
 import { courseHref, videoTime } from '@/lib/courses';
 import { LEVEL_LABEL } from '@/lib/events';
-import { faDigits } from '@/lib/fa';
+import { faDigits, formatJalali } from '@/lib/fa';
 import { SITE_URL } from '@/lib/site';
 import { CourseBuyBox } from '@/components/courses/CourseBuyBox';
 import { Curriculum } from '@/components/courses/Curriculum';
@@ -60,6 +60,12 @@ export default async function CoursePage({ params }: Params) {
             )}
             {c.comingSoon && <span className={`${styles.level} ${styles.soon}`}>به‌زودی</span>}
             {live && <span className={styles.level}>حضوری</span>}
+            {c.comingSoon && c.startsOn && (
+              <span>
+                <Icon name="calendar" size={16} />
+                {`انتشار ${formatJalali(c.startsOn)}`}
+              </span>
+            )}
             {lessons > 0 && (
               <span>
                 <Icon name="book" size={16} />
@@ -174,6 +180,8 @@ export default async function CoursePage({ params }: Params) {
               coverUrl: c.coverUrl,
               comingSoon: c.comingSoon,
               delivery: c.delivery,
+              presale: c.presale,
+              startsOn: c.startsOn,
             }}
             preview={preview}
           />

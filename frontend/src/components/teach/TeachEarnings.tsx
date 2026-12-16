@@ -114,7 +114,10 @@ export function TeachEarnings() {
                       <td className={styles.money}>{toman(e.amount, false)}</td>
                       <td>
                         <Pill tone={EARNING_TONE[e.status]}>{EARNING_LABEL[e.status]}</Pill>
-                        {e.status === 'pending' && <span className={styles.until}>تا {formatJalali(e.availableAt)}</span>}
+                        {e.status === 'pending' && (
+                          // a pre-sale's share waits for the course to be published (a far-off placeholder date until then)
+                          <span className={styles.until}>{e.availableAt.startsWith('9999') ? 'بعد از انتشار دوره' : `تا ${formatJalali(e.availableAt)}`}</span>
+                        )}
                       </td>
                     </tr>
                   ))}

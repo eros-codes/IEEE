@@ -10,7 +10,7 @@ NestJS 11 · Prisma 7 · PostgreSQL 16 · TypeScript
 npm install                        # هر سه بخش؛ prisma generate خودکار اجرا می‌شه
 npm run env:init -w backend        # backend/.env با سکرت‌ها و PII_KEY تصادفی؛ بعد DATABASE_URL رو درست کن
 npm run env:check -w backend       # همون قوانینی که موقع بالا اومدن چک می‌شه
-npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 15_exam_key_shown → v24) + generate
+npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 16_course_presale → v25) + generate
 npm run db:seed -w backend         # استان/شهر، دانشکده/رشته، خوابگاه، لینک‌ها + مدیر ارشد از SEED_SUPER_ADMIN_PHONE
 npm run dev:backend                # http://localhost:3000/api   ·   Swagger: /api/docs
 ```
@@ -244,4 +244,4 @@ npx prisma migrate dev --create-only --name xyz   # بعد فایل SQL رو ب�
 و هر `DROP INDEX` یا `DROP CONSTRAINT`ی که Prisma خودش اضافه کرده و مربوط به اون چیزهاست رو پاک کن. `migrate dev` بدون `--create-only` نزن.
 روی سرور فقط `npm run db:migrate` اجرا کن، با `DATABASE_URL` نقش `ieee_owner`؛ `prisma migrate deploy` خالی نزن.
 
-**اسم پوشهٔ migrationها دو رقمیه (`00_` … `13_`، بعدی `14_`).** Prisma پوشه‌ها رو به ترتیب حروف اسمشون اجرا می‌کنه، نه عددشون؛ تا v19 اسم‌ها یک‌رقمی بودن و روی دیتابیس خالی `10_event_archive` قبل از `2_content_rules` اجرا می‌شد. `scripts/migrate.js` اسم‌های قدیمی رو توی `_prisma_migrations` دیتابیس‌های قبلی به اسم جدید عوض می‌کنه (فایل‌ها و checksumها همون‌ان)، و تست `migrations.spec.ts` نمی‌ذاره اسمی ترتیب رو دوباره به هم بزنه.
+**اسم پوشهٔ migrationها دو رقمیه (`00_` … `16_`، بعدی `17_`).** Prisma پوشه‌ها رو به ترتیب حروف اسمشون اجرا می‌کنه، نه عددشون؛ تا v19 اسم‌ها یک‌رقمی بودن و روی دیتابیس خالی `10_event_archive` قبل از `2_content_rules` اجرا می‌شد. `scripts/migrate.js` اسم‌های قدیمی رو توی `_prisma_migrations` دیتابیس‌های قبلی به اسم جدید عوض می‌کنه (فایل‌ها و checksumها همون‌ان)، و تست `migrations.spec.ts` نمی‌ذاره اسمی ترتیب رو دوباره به هم بزنه.

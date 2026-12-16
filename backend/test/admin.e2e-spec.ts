@@ -62,7 +62,7 @@ describe('admin dashboard', () => {
     expect(d.members.queue.some((m: { user: { firstNameFa: string } }) => m.user.firstNameFa === 'نگار')).toBe(true);
     const b = (await admin.get('/api/admin/badges').expect(200)).body;
     expect(b.memberships).toBe(d.members.pending);
-    expect((await editor.get('/api/admin/badges').expect(200)).body).toEqual({ memberships: 0, messages: 0, courses: 0 });
+    expect((await editor.get('/api/admin/badges').expect(200)).body).toEqual({ memberships: 0, messages: 0, courses: 0, refunds: 0 });
   });
 });
 

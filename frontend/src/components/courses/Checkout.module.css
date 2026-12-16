@@ -279,3 +279,19 @@
     padding: 20px 18px;
   }
 }
+
+.presale {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--copper-soft);
+  color: var(--copper);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.presale svg {
+  flex: none;
+  margin-top: 4px;
+}

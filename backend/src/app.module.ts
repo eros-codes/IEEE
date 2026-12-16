@@ -50,9 +50,13 @@ import { UsersModule } from './users/users.module';
       useFactory: (cfg: AppConfig, store: ThrottleStore) => ({
         throttlers: [{ name: 'default', ttl: 60_000, limit: cfg.get('THROTTLE_LIMIT') }],
         storage: store.storage(),
-        skipIf: (ctx: ExecutionContext) =>
-          (process.env.NODE_ENV === 'test' && process.env.THROTTLE_IN_TEST !== '1') ||
-          isSiteServer(ctx.switchToHttp().getRequest<Request>(), cfg.get('FRONTEND_REVALIDATE_SECRET')),
+        skipIf: (ctx: ExecutionContext) => {
+          if (process.env.NODE_ENV === 'test' && process.env.THROTTLE_IN_TEST !== '1') return true;
+          // the site's server only reads (rendering pages): its key never lifts the limits on sign-in, codes or writes,
+          // so a leaked key can't be used to guess passwords or SMS codes
+          const req = ctx.switchToHttp().getRequest<Request>();
+          return (req.method === 'GET' || req.method === 'HEAD') && isSiteServer(req, cfg.get('FRONTEND_REVALIDATE_SECRET'));
+        },
       }),
     }),
     SecurityModule,

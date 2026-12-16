@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api, errorText } from '@/lib/api';
 import type { CourseDetail, Quote } from '@/lib/content-types';
 import { courseHref, learnHref, videoTime } from '@/lib/courses';
-import { faDigits, isFree, toLatinDigits, toman } from '@/lib/fa';
+import { faDigits, formatJalali, isFree, toLatinDigits, toman } from '@/lib/fa';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, FormError, Input } from '@/components/ui/Form';
 import { Cover } from '@/components/ui/Cover';
@@ -20,7 +20,12 @@ export interface CourseQuote extends Quote {
 }
 
 /** Review the order, add a discount code, accept the terms, then pay (or start right away when it's free). */
-export function Checkout({ course: c }: { course: { slug: string; titleFa: string; coverUrl: string | null; lessons: number; seconds: number; instructor: string | null } }) {
+export function Checkout({
+  course: c,
+}: {
+  /** presaleOn: a pre-sale (its promised day, or null when there's none yet) */
+  course: { slug: string; titleFa: string; coverUrl: string | null; lessons: number; seconds: number; instructor: string | null; presaleOn?: string | null };
+}) {
   const router = useRouter();
   const { status } = useAuth();
   const [quote, setQuote] = useState<CourseQuote | null>(null);
@@ -41,7 +46,7 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
     void (async () => {
       try {
         const d = await api<CourseDetail>(base);
-        if (d.myEnrollment?.status === 'active') return router.replace(learnHref(c.slug));
+        if (d.myEnrollment?.status === 'active') return router.replace(c.presaleOn !== undefined ? courseHref(c.slug) : learnHref(c.slug));
         const q = await api<CourseQuote>(`${base}/quote`, { json: {} });
         if (!off) setQuote(q);
       } catch (e) {
@@ -51,7 +56,7 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
     return () => {
       off = true;
     };
-  }, [status, base, c.slug, router]);
+  }, [status, base, c.slug, c.presaleOn, router]);
 
   const apply = async () => {
     const v = toLatinDigits(code).trim().toUpperCase();
@@ -80,7 +85,8 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
     try {
       const r = await api<{ enrollment: { status: string }; payUrl?: string }>(`${base}/enroll`, { json: { discountCode: quote?.discount?.code } });
       if (r.payUrl) return window.location.assign(r.payUrl);
-      router.replace(learnHref(c.slug));
+      // nothing to watch before a pre-sale is published: back to its page
+      router.replace(c.presaleOn !== undefined ? courseHref(c.slug) : learnHref(c.slug));
     } catch (e) {
       setErr(errorText(e));
       setBusy(false);
@@ -251,6 +257,12 @@ export function Checkout({ course: c }: { course: { slug: string; titleFa: strin
             )}
           </div>
 
+          {c.presaleOn !== undefined && (
+            <p className={styles.presale} role="note">
+              <Icon name="calendar" size={16} />
+              {`این پیش‌خریده: دوره ${c.presaleOn ? `${formatJalali(c.presaleOn)} ` : ''}منتشر می‌شه و از همون روز می‌تونی ببینی. تا قبل از انتشار، هر وقت خواستی از صفحهٔ دوره کل پولت رو پس بگیر.`}
+            </p>
+          )}
           <FormError>{err}</FormError>
           <Button size="lg" full onClick={submit} loading={busy}>
             <Icon name={free ? 'play' : 'lock'} size={17} />

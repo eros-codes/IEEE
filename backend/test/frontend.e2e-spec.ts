@@ -151,8 +151,26 @@ describe("the site's own server isn't counted per IP", () => {
     delete process.env.THROTTLE_IN_TEST;
   });
 
-  it('with X-Site-Key = sha256("ssr:" + the shared secret) a burst passes the per-IP limit', async () => {
-    expect((await burst('198.51.100.40', { 'X-Site-Key': key })).every((c) => c === 401)).toBe(true);
+  // pages read: more than the general limit (120 a minute) of searches, as ?q=<random> on the search page would make
+  const reads = async (ip: string, headers: Record<string, string>) => {
+    const codes: number[] = [];
+    for (let i = 0; i < 125; i++)
+      codes.push(
+        (
+          await http()
+            .get(`/api/search?q=burst${i}`)
+            .set({ 'X-Forwarded-For': ip, ...headers })
+        ).status,
+      );
+    return codes;
+  };
+
+  it('with X-Site-Key = sha256("ssr:" + the shared secret) a burst of reads passes the per-IP limit', async () => {
+    expect((await reads('198.51.100.40', { 'X-Site-Key': key })).every((c) => c === 200)).toBe(true);
+    expect(await reads('198.51.100.44', {})).toContain(429);
+  });
+  it('the key never lifts the limit on sign-in: a leaked key is no help guessing passwords or codes', async () => {
+    expect((await burst('198.51.100.45', { 'X-Site-Key': key })).slice(10)).toEqual([429, 429]);
   });
   it('a wrong or missing key is limited like anyone (10 a minute on auth routes)', async () => {
     expect((await burst('198.51.100.41', { 'X-Site-Key': 'f'.repeat(64) })).slice(10)).toEqual([429, 429]);

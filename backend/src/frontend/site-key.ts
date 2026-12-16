@@ -6,7 +6,8 @@ import type { Request } from 'express';
  * one address: with the per-IP limit, a burst of uncached pages (or someone sending ?q=<random> to the search
  * pages) used up that one budget and every visitor got an error page. Those requests carry
  * X-Site-Key = sha256("ssr:" + the revalidate secret both sides already share) and aren't counted per IP; the
- * visitors themselves are still limited where they reach the API through nginx. The key opens nothing else.
+ * visitors themselves are still limited where they reach the API through nginx. The key opens nothing else, and it
+ * only counts on reads (GET/HEAD): sign-in, codes and every write stay limited per IP even with it (app.module.ts).
  */
 export const SITE_KEY_HEADER = 'x-site-key';
 

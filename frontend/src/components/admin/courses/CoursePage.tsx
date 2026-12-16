@@ -7,7 +7,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { downloadCsv, has } from '@/lib/admin';
 import { ApiError, api, errorText } from '@/lib/api';
 import { courseHref } from '@/lib/courses';
-import { faDigits, formatDateTime, toLatinDigits, toman } from '@/lib/fa';
+import { faDigits, formatDateTime, formatJalali, toLatinDigits, toman } from '@/lib/fa';
 import { STATUS_LABEL, STATUS_TONE, type AdminCourse, type WaitlistEntry } from '@/lib/teaching';
 import { CourseContent } from '../../teach/CourseEditor';
 import { Button, ButtonLink } from '../../ui/Button';
@@ -17,6 +17,7 @@ import { Modal } from '../../ui/Modal';
 import { Pill } from '../../ui/Pill';
 import { Loading } from '../../ui/Spinner';
 import { AdminHead } from '../AdminShell';
+import { DateField, dayToText, textToDay } from '../fields';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Courses.module.css';
@@ -89,6 +90,7 @@ export function CoursePage({ id }: { id: string }) {
           <aside className={styles.side}>
             <StatusBox course={course} reload={load} />
             <PriceBox key={`${course.price}-${course.memberPrice}-${course.listPrice}-${course.isFeatured}-${course.delivery}`} course={course} onSaved={setCourse} />
+            {canPresale(course) && <PresaleBox key={`${course.presale}-${course.startsOn}`} course={course} onSaved={setCourse} />}
             {(course.announcedAt || !!course._count?.waitlist) && <Waitlist course={course} />}
             <Instructors key={course.courseInstructors.map((i) => `${i.speaker.id}:${i.revenueSharePercent}:${i.canEdit}`).join()} course={course} onSaved={setCourse} />
             <section className={a.box} aria-labelledby="st-t">
@@ -285,6 +287,98 @@ function Waitlist({ course }: { course: AdminCourse }) {
           </Button>
         </>
       )}
+    </section>
+  );
+}
+
+const BEFORE_PUBLISHING = ['draft', 'in_review', 'changes_requested'];
+/** A «به‌زودی» video course not published yet can be pre-sold; one that has been keeps its box (buyers, requests). */
+const canPresale = (c: AdminCourse) => !!c.presale || (!!c.announcedAt && c.delivery === 'video' && BEFORE_PUBLISHING.includes(c.status));
+
+/**
+ * Pre-sale (courses.manage): bought before it's published, with the day it's promised for. Buyers may ask for a
+ * full refund until then; finance refunds them from the payments page. Moving the day later texts the buyers.
+ */
+function PresaleBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: AdminCourse) => void }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [on, setOn] = useState(!!course.presale);
+  const [day, setDay] = useState(dayToText(course.startsOn));
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const before = BEFORE_PUBLISHING.includes(course.status);
+  const editable = has(user, 'courses.manage') && before;
+  const buyers = course._count?.enrollments ?? 0;
+  const requests = course.refundRequests ?? 0;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+  const late = before && !!course.presale && !!course.startsOn && course.startsOn.slice(0, 10) < today;
+  const dirty = on !== !!course.presale || day !== dayToText(course.startsOn);
+
+  const save = async () => {
+    setErr(null);
+    const iso = textToDay(day);
+    if (iso === 'bad') return setErr('تاریخ رو به شکل ۱۴۰۵/۱۱/۰۱ بنویس');
+    if (on && !iso) return setErr('برای پیش‌فروش تاریخ انتشار لازمه');
+    setBusy(true);
+    try {
+      onSaved(await api<AdminCourse>(`/admin/courses/${course.id}/presale`, { method: 'POST', json: { on, ...(iso ? { startsOn: iso } : {}) } }));
+      toast.ok(on ? 'پیش‌فروش ذخیره شد' : 'پیش‌فروش خاموش شد');
+    } catch (e) {
+      setErr(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className={a.box} aria-labelledby="ps-t">
+      <div className={a.boxHead}>
+        <h2 id="ps-t">پیش‌فروش</h2>
+        {course.presale && before && (
+          <Pill tone={late ? 'danger' : 'copper'} dot={false}>
+            {late ? 'عقب افتاده' : 'در حال فروش'}
+          </Pill>
+        )}
+      </div>
+      {late && (
+        <p className={a.small} role="alert">
+          {`تاریخ انتشار (${formatJalali(course.startsOn)}) گذشته${course.delayNotifiedAt ? ' و به خریدارها پیامک تأخیر رفته' : ''}. دوره رو منتشر کن یا تاریخ رو جابه‌جا کن.`}
+        </p>
+      )}
+      {editable ? (
+        <>
+          <Switch
+            checked={on}
+            onChange={setOn}
+            hint="دوره قبل از انتشار خریدنی می‌شه؛ خریدار تا روز انتشار هر وقت خواست کل پولش رو پس می‌گیره و سهم مدرس تا انتشار نگه داشته می‌شه."
+          >
+            فروش قبل از انتشار
+          </Switch>
+          <DateField
+            label="تاریخ انتشار"
+            hint="روی صفحهٔ دوره نشون داده می‌شه. اگه عقب بندازیش، به خریدارها پیامک می‌ره."
+            required={on}
+            value={day}
+            onChange={setDay}
+            error={null}
+          />
+          <FormError>{err}</FormError>
+          <Button full onClick={save} loading={busy} disabled={!dirty}>
+            ذخیرهٔ پیش‌فروش
+          </Button>
+        </>
+      ) : (
+        course.startsOn && <p className={a.small}>{`تاریخ انتشار اعلام‌شده: ${formatJalali(course.startsOn)}`}</p>
+      )}
+      <p className={a.small}>
+        {`${faDigits(buyers)} خریدار`}
+        {requests > 0 && (
+          <>
+            {'، '}
+            <Link href="/admin/payments?refundRequested=1">{`${faDigits(requests)} درخواست بازپرداخت`}</Link>
+          </>
+        )}
+      </p>
     </section>
   );
 }

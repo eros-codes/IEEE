@@ -42,8 +42,13 @@ export interface CourseRow {
   revenue: string;
   announcedAt: string | null;
   delivery: 'video' | 'in_person';
+  presale: boolean;
+  startsOn: string | null;
   _count: { waitlist: number };
 }
+/** today in Tehran, as a pre-sale's promised day is written (YYYY-MM-DD) */
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' }).format(new Date());
+
 export interface Page {
   items: CourseRow[];
   total: number;
@@ -196,6 +201,12 @@ export function CoursesList() {
                             {c.announcedAt && c.status !== 'published' && c.status !== 'archived' && (
                               <Pill tone="copper" dot={false} className={styles.soonPill}>
                                 به‌زودی{c._count.waitlist ? ` · ${faDigits(c._count.waitlist)} منتظر` : ''}
+                              </Pill>
+                            )}
+                            {c.presale && c.status !== 'published' && c.status !== 'archived' && (
+                              // past its promised day and still not published: late
+                              <Pill tone={c.startsOn && c.startsOn.slice(0, 10) < today ? 'danger' : 'copper'} dot={false} className={styles.soonPill}>
+                                {c.startsOn && c.startsOn.slice(0, 10) < today ? 'پیش‌فروش، عقب افتاده' : 'پیش‌فروش'}
                               </Pill>
                             )}
                           </td>

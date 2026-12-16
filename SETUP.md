@@ -110,7 +110,7 @@ npm run env:check -w backend
 ### ۶. جدول‌ها و دادهٔ اولیه
 
 ```powershell
-npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 15 → اسکیمای v24)
+npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 16 → اسکیمای v25)
 npm run db:seed -w backend      # استان/شهر، دانشکده/رشته، خوابگاه و… + مدیر ارشد
 npm run db:demo -w backend      # (اختیاری، فقط توسعه) رویداد، خبر، دوره، نشریه، تیم و حامی نمونه
 npm run db:demo-instructor -w backend   # (اختیاری، فقط توسعه) 09900000001 رو مدرس دورهٔ پایتون می‌کنه تا /teach رو ببینی

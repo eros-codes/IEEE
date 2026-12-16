@@ -15,7 +15,7 @@ import { Icon, type IconName } from '../../ui/Icon';
 import { Modal } from '../../ui/Modal';
 import { Pill } from '../../ui/Pill';
 import { Loading } from '../../ui/Spinner';
-import { AdminHead } from '../AdminShell';
+import { AdminHead, useBadges } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import styles from './Money.module.css';
@@ -40,7 +40,8 @@ interface Payment {
   user: { id: string; firstNameFa: string; lastNameFa: string; phone: string };
   refundedBy2: { firstNameFa: string; lastNameFa: string } | null;
   eventRegistrations: { id: string; status: string; event: { id: string; titleFa: string }; team: { name: string } | null }[];
-  enrollments: { id: string; status: string; course: { id: string; titleFa: string } }[];
+  /** refundRequestedAt: a pre-sale's buyer asked for their money back */
+  enrollments: { id: string; status: string; refundRequestedAt: string | null; refundRequestNote: string | null; course: { id: string; titleFa: string } }[];
 }
 export interface Page {
   items: Payment[];
@@ -73,6 +74,9 @@ export function Payments() {
   const purpose = (['event', 'course'].includes(params.get('purpose') ?? '') ? params.get('purpose') : '') as 'event' | 'course' | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
+  // pre-sale buyers who asked for their money back (still to refund)
+  const requested = params.get('refundRequested') === '1';
+  const { badges, refresh } = useBadges();
   const [refund, setRefund] = useState<Payment | null>(null);
   const canRefund = has(user, 'payments.refund');
 
@@ -82,10 +86,11 @@ export function Payments() {
       const s = new URLSearchParams({ page: String(p), pageSize: String(size) });
       if (status) s.set('status', status);
       if (purpose) s.set('purpose', purpose);
+      if (requested) s.set('refundRequested', 'true');
       if (q) s.set('q', toLatinDigits(q));
       return `/admin/payments?${s}`;
     },
-    [status, purpose, q],
+    [status, purpose, requested, q],
   );
   const { data, failed, reload: load } = useApi<Page>(query(page, 25), { keep: true });
   const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null }), [setQuery]);
@@ -140,15 +145,21 @@ export function Payments() {
             <p className={a.small}>{purpose ? `فقط ${purpose === 'event' ? 'رویدادها' : 'دوره‌ها'}، ` : ''}جمع‌ها همهٔ زمان‌ها رو می‌شمرن.</p>
             <div className={a.toolbar}>
               <div className={a.tabs} role="group" aria-label="وضعیت پرداخت">
-                <button type="button" aria-pressed={!status} onClick={() => setQuery({ status: null, page: null })}>
+                <button type="button" aria-pressed={!status && !requested} onClick={() => setQuery({ status: null, refundRequested: null, page: null })}>
                   همه
                 </button>
                 {STATUSES.map((s) => (
-                  <button key={s} type="button" aria-pressed={status === s} onClick={() => setQuery({ status: s, page: null })}>
+                  <button key={s} type="button" aria-pressed={status === s && !requested} onClick={() => setQuery({ status: s, refundRequested: null, page: null })}>
                     {PAY_LABEL[s]}
                     {t[s]?.count ? <b>{faDigits(t[s]!.count)}</b> : null}
                   </button>
                 ))}
+                {(requested || !!badges?.refunds) && (
+                  <button type="button" aria-pressed={requested} onClick={() => setQuery({ refundRequested: '1', status: null, page: null })}>
+                    درخواست بازپرداخت
+                    {badges?.refunds ? <b>{faDigits(badges.refunds)}</b> : null}
+                  </button>
+                )}
               </div>
               <div className={styles.filter}>
                 <Select aria-label="بابت" value={purpose} onChange={(e) => setQuery({ purpose: e.target.value || null, page: null })}>
@@ -166,7 +177,7 @@ export function Payments() {
             {data.items.length === 0 ? (
               <div className={a.empty}>
                 <Icon name="card" size={28} />
-                <p>{q || status || purpose ? 'پرداختی با این فیلترها نیست.' : 'هنوز پرداختی انجام نشده.'}</p>
+                <p>{requested ? 'درخواست بازپرداختی منتظر نیست.' : q || status || purpose ? 'پرداختی با این فیلترها نیست.' : 'هنوز پرداختی انجام نشده.'}</p>
               </div>
             ) : (
               <>
@@ -206,6 +217,11 @@ export function Payments() {
                             <td className={a.num}>{toman(p.amount, false)}</td>
                             <td>
                               <Pill tone={PAY_TONE[p.status]}>{PAY_LABEL[p.status]}</Pill>
+                              {p.status === 'paid' && p.enrollments.some((e) => e.refundRequestedAt && e.status === 'active') && (
+                                <small className={styles.reason} title={p.enrollments.find((e) => e.refundRequestedAt)?.refundRequestNote ?? undefined}>
+                                  {`درخواست بازپرداخت، ${formatJalali(p.enrollments.find((e) => e.refundRequestedAt)!.refundRequestedAt)}`}
+                                </small>
+                              )}
                               {p.status === 'failed' && p.failureReason && (
                                 <small className={styles.reason} title={p.failureReason}>
                                   {reasonText(p.failureReason)}
@@ -243,14 +259,25 @@ export function Payments() {
           </>
         )}
       </div>
-      {refund && <RefundDialog payment={refund} onClose={() => setRefund(null)} onDone={load} />}
+      {refund && (
+        <RefundDialog
+          payment={refund}
+          onClose={() => setRefund(null)}
+          onDone={async () => {
+            refresh();
+            await load();
+          }}
+        />
+      )}
     </>
   );
 }
 
 function RefundDialog({ payment, onClose, onDone }: { payment: Payment; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [reason, setReason] = useState('');
+  // a pre-sale's buyer asked for it: the reason is already known
+  const asked = payment.enrollments.find((e) => e.refundRequestedAt);
+  const [reason, setReason] = useState(asked ? `درخواست خریدار پیش از انتشار دوره${asked.refundRequestNote ? `: ${asked.refundRequestNote}` : ''}`.slice(0, 250) : '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const it = item(payment);

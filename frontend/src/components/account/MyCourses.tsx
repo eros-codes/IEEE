@@ -6,7 +6,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
 import type { MyCourse } from '@/lib/content-types';
 import { courseHref, learnHref } from '@/lib/courses';
-import { faDigits, toman } from '@/lib/fa';
+import { faDigits, formatJalali, toman } from '@/lib/fa';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
@@ -68,8 +68,10 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
   const [paying, setPaying] = useState(false);
   const slug = m.course.slug;
   const pending = m.status === 'pending_payment';
+  // bought before it was published: nothing to watch yet
+  const early = m.course.status !== 'published' && m.course.status !== 'archived';
   const watched = !!m.videosCompletedAt || (m.lessonsTotal > 0 && m.lessonsDone >= m.lessonsTotal);
-  const href = pending ? courseHref(slug) : learnHref(slug, m.nextLesson?.id);
+  const href = pending || early ? courseHref(slug) : learnHref(slug, m.nextLesson?.id);
 
   const pay = async () => {
     setPaying(true);
@@ -91,6 +93,15 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
       <Button onClick={pay} loading={paying}>
         پرداخت و شروع
       </Button>
+    );
+  } else if (early) {
+    note = m.refundRequestedAt
+      ? 'پیش‌خرید، درخواست بازپرداختت ثبت شده'
+      : `پیش‌خرید، ${m.course.startsOn ? `${formatJalali(m.course.startsOn)} منتشر می‌شه` : 'به‌زودی منتشر می‌شه'}؛ روز انتشار پیامک می‌گیری`;
+    action = (
+      <ButtonLink href={href} variant="secondary">
+        صفحهٔ دوره
+      </ButtonLink>
     );
   } else if (m.certificate) {
     note = 'تموم شده، گواهی صادر شد';
@@ -127,13 +138,14 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
         <h2 className={styles.title}>
           <Link href={href}>{m.course.titleFa}</Link>
           {pending && <Pill tone="copper">پرداخت نشده</Pill>}
+          {early && !pending && <Pill tone="copper">پیش‌خرید</Pill>}
         </h2>
         <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={m.progressPercent} aria-label="پیشرفت دوره">
           <i style={{ width: `${m.progressPercent}%` }} />
         </div>
         <p className={styles.note}>{note}</p>
       </div>
-      {!pending && <ProgressRing value={m.progressPercent} size={52} />}
+      {!pending && !early && <ProgressRing value={m.progressPercent} size={52} />}
       <div className={styles.action}>{action}</div>
     </article>
   );

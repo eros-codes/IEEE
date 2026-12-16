@@ -32,7 +32,8 @@ export const isSuper = (u: U) => !!u && u.roles.includes('super_admin');
 export const has = (u: U, ...perms: string[]) => !!u && (isSuper(u) || perms.some((p) => u.permissions.includes(p)));
 export const isAdmin = (u: U) => has(u, ...ADMIN_PERMS);
 
-export type BadgeKey = 'memberships' | 'messages' | 'courses';
+/** courses: in review + pre-sales past their day; refunds: pre-sale buyers waiting for their money */
+export type BadgeKey = 'memberships' | 'messages' | 'courses' | 'refunds';
 export interface NavItem {
   href: string;
   label: string;
@@ -47,7 +48,7 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/admin/members', label: 'درخواست‌های عضویت', icon: 'users', perms: ['members.view', 'members.review'], badge: 'memberships' },
   { href: '/admin/events', label: 'رویدادها', icon: 'ticket', perms: ['events.manage', 'events.manage_own'] },
   { href: '/admin/courses', label: 'دوره‌ها', icon: 'book', perms: ['courses.manage'], badge: 'courses' },
-  { href: '/admin/payments', label: 'پرداخت‌ها', icon: 'card', perms: ['payments.view'] },
+  { href: '/admin/payments', label: 'پرداخت‌ها', icon: 'card', perms: ['payments.view'], badge: 'refunds' },
   { href: '/admin/payouts', label: 'تسویهٔ مدرس‌ها', icon: 'download', perms: ['payouts.manage'] },
   { href: '/admin/discounts', label: 'کدهای تخفیف', icon: 'ticketIn', perms: ['discounts.manage'] },
   { href: '/admin/posts', label: 'اخبار و وبلاگ', icon: 'newspaper', perms: ['content.manage'] },
@@ -134,6 +135,10 @@ export const AUDIT_LABEL: Record<string, string> = {
   'course.archive': 'یک دوره رو بایگانی کرد',
   'course.announce': 'یک دوره رو «به‌زودی» توی سایت گذاشت',
   'course.unannounce': 'یک دورهٔ «به‌زودی» رو از سایت برداشت',
+  'course.presale': 'پیش‌فروش یک دوره رو تنظیم کرد',
+  'course.presale_off': 'پیش‌فروش یک دوره رو خاموش کرد',
+  'enrollment.refund_request': 'برای یک پیش‌خرید درخواست بازپرداخت داد',
+  'enrollment.refund_request_cancel': 'درخواست بازپرداخت پیش‌خرید رو پس گرفت',
   'course.unarchive': 'یک دوره رو از بایگانی درآورد',
   'course.instructors': 'مدرس‌های یک دوره رو تغییر داد',
   'course.approve': 'یک دوره رو تأیید و منتشر کرد',

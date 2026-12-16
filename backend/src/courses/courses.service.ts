@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged, PageQuery } from '../common/dto/common.dto';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { jalaliDay as jalali, tehranToday } from '../common/utils/date';
 import { sanitizeBody } from '../common/utils/html';
 import { AppConfig } from '../config/app-config';
 import { uniqueSlug } from '../common/utils/slug';
@@ -12,7 +13,8 @@ import { SmsService } from '../notify/sms.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { isOwnFileUrl, StorageService } from '../storage/storage.service';
 import { CourseAccess } from './course-access';
-import { AdminCoursesQuery, AttachmentDto, CourseDto, CoursesQuery, CurriculumDto, InstructorsDto, ReviewDto } from './courses.dto';
+import { AdminCoursesQuery, AttachmentDto, CourseDto, CoursesQuery, CurriculumDto, InstructorsDto, PresaleDto, ReviewDto } from './courses.dto';
+import { BEFORE_PUBLISHING, HELD_UNTIL_PUBLISHED } from './presale';
 import { VodService } from './vod.service';
 export const EDITORS = ['courses.manage', 'courses.manage_own'] as const;
 
@@ -34,6 +36,8 @@ const CARD = {
   publishedAt: true,
   status: true,
   delivery: true,
+  presale: true,
+  startsOn: true,
   courseInstructors: { orderBy: { sortOrder: 'asc' }, select: { speaker: { select: { id: true, fullNameFa: true, fullNameEn: true, photoUrl: true, headlineFa: true } } } },
 } satisfies Prisma.CourseSelect;
 
@@ -65,13 +69,18 @@ export const VISIBLE = {
 } satisfies Prisma.CourseWhereInput;
 
 /** A course card for visitors: `comingSoon` instead of the review status. */
-const publicCard = <T extends { status: string; courseInstructors: { speaker: unknown }[] }>(r: T) => {
-  const { status, ...c } = shapeCard(r);
-  return { ...c, comingSoon: status !== 'published' };
+const publicCard = <T extends { status: string; presale: boolean; startsOn: Date | null; courseInstructors: { speaker: unknown }[] }>(r: T) => {
+  const { status, presale, startsOn, ...c } = shapeCard(r);
+  const comingSoon = status !== 'published';
+  // pre-sale and its promised day only mean something before publishing
+  return { ...c, comingSoon, presale: comingSoon && presale, startsOn: comingSoon ? startsOn : null };
 };
 
 @Injectable()
-export class CoursesService {
+export class CoursesService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger('Courses');
+  private timer?: NodeJS.Timeout;
+
   constructor(
     private prisma: PrismaService,
     private access: CourseAccess,
@@ -82,6 +91,15 @@ export class CoursesService {
     private cfg: AppConfig,
     private rv: RevalidateService,
   ) {}
+
+  onModuleInit() {
+    // late pre-sales, hourly; like the other periodic work, only on the process that works the queue
+    if (this.cfg.get('NODE_ENV') !== 'test' && this.cfg.get('QUEUE_WORKER'))
+      this.timer = setInterval(() => void this.remindLate().catch((e: Error) => this.log.warn(`late pre-sales: ${e.message}`)), 3_600_000).unref();
+  }
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
 
   // ───────── public ─────────
   async listPublic(q: CoursesQuery) {
@@ -152,7 +170,10 @@ export class CoursesService {
         select: { passingScore: true, timeLimitMinutes: true, maxAttempts: true, questionsPerAttempt: true, _count: { select: { examQuestions: true } } },
       }),
       viewer
-        ? this.prisma.enrollment.findUnique({ where: { courseId_userId: { courseId: c.id, userId: viewer.id } }, select: { id: true, status: true, completedAt: true } })
+        ? this.prisma.enrollment.findUnique({
+            where: { courseId_userId: { courseId: c.id, userId: viewer.id } },
+            select: { id: true, status: true, completedAt: true, refundRequestedAt: true },
+          })
         : null,
     ]);
     const { courseSections, ...rest } = publicCard(c);
@@ -182,7 +203,7 @@ export class CoursesService {
     const [rows, total] = await Promise.all([
       this.prisma.course.findMany({
         where,
-        select: { ...CARD, submittedAt: true, reviewNote: true, updatedAt: true, announcedAt: true, _count: { select: { waitlist: true } } },
+        select: { ...CARD, submittedAt: true, reviewNote: true, updatedAt: true, announcedAt: true, delayNotifiedAt: true, _count: { select: { waitlist: true } } },
         orderBy: { updatedAt: 'desc' },
         ...pageArgs(q),
       }),
@@ -220,36 +241,45 @@ export class CoursesService {
 
   async getAdmin(u: AuthUser, id: bigint) {
     if (!(await this.access.canEdit(u, id)) && !(await this.access.isInstructor(u, id))) throw (await this.prisma.course.findUnique({ where: { id } })) ? forbidden() : notFound();
-    return this.prisma.course.findUniqueOrThrow({
-      where: { id },
-      include: {
-        courseInstructors: { orderBy: { sortOrder: 'asc' }, include: { speaker: { select: { id: true, fullNameFa: true, photoUrl: true, userId: true } } } },
-        courseSections: {
-          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-          include: {
-            courseLessons: {
-              orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-              include: { lessonAttachments: true, _count: { select: { lessonProgresses: true } } },
-              omit: { videoAssetId: true },
+    return this.prisma.course
+      .findUniqueOrThrow({
+        where: { id },
+        include: {
+          courseInstructors: { orderBy: { sortOrder: 'asc' }, include: { speaker: { select: { id: true, fullNameFa: true, photoUrl: true, userId: true } } } },
+          courseSections: {
+            orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+            include: {
+              courseLessons: {
+                orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+                include: { lessonAttachments: true, _count: { select: { lessonProgresses: true } } },
+                omit: { videoAssetId: true },
+              },
             },
           },
+          reviewedBy2: { select: { firstNameFa: true, lastNameFa: true } },
+          // buyers (a pre-sale's before publishing) and refund requests still open
+          _count: { select: { waitlist: true, enrollments: { where: { status: 'active' } } } },
         },
-        reviewedBy2: { select: { firstNameFa: true, lastNameFa: true } },
-        _count: { select: { waitlist: true } },
-      },
-    });
+      })
+      .then(async (c) => ({
+        ...c,
+        refundRequests: await this.prisma.enrollment.count({ where: { courseId: id, status: 'active', refundRequestedAt: { not: null } } }),
+      }));
   }
 
   private data(
     d: CourseDto,
     admin: boolean,
-    cur?: { price: bigint; listPrice: bigint | null; memberPrice: bigint | null; isFeatured: boolean; sortOrder: number; delivery: string },
+    cur?: { price: bigint; listPrice: bigint | null; memberPrice: bigint | null; isFeatured: boolean; sortOrder: number; delivery: string; presale: boolean },
   ) {
     const price = admin ? (d.price ?? cur?.price ?? 0n) : (cur?.price ?? 0n);
     const memberPrice = admin ? (d.memberPrice === undefined ? (cur?.memberPrice ?? null) : d.memberPrice) : (cur?.memberPrice ?? null);
     const listPrice = admin ? (d.listPrice === undefined ? (cur?.listPrice ?? null) : d.listPrice) : (cur?.listPrice ?? null);
     if (memberPrice !== null && memberPrice > price) throw badRequest('member_price', 'قیمت اعضا نباید از قیمت عادی بیشتر باشد');
     if (listPrice !== null && listPrice <= price) throw badRequest('list_price', 'قیمت قبلی باید از قیمت فعلی بیشتر باشد');
+    const delivery = admin ? (d.delivery ?? cur?.delivery ?? 'video') : (cur?.delivery ?? 'video');
+    if (cur?.presale && price === 0n) throw badRequest('presale_needs_price', 'دوره در پیش‌فروش است؛ اول پیش‌فروش را خاموش کنید');
+    if (cur?.presale && delivery !== 'video') throw badRequest('presale_needs_video', 'پیش‌فروش فقط برای دورهٔ ویدیویی است؛ اول پیش‌فروش را خاموش کنید');
     return {
       titleFa: d.titleFa,
       titleEn: d.titleEn ?? null,
@@ -270,7 +300,7 @@ export class CoursesService {
       listPrice,
       isFeatured: admin ? (d.isFeatured ?? cur?.isFeatured ?? false) : (cur?.isFeatured ?? false),
       sortOrder: admin ? (d.sortOrder ?? cur?.sortOrder ?? 0) : (cur?.sortOrder ?? 0),
-      delivery: admin ? (d.delivery ?? cur?.delivery ?? 'video') : (cur?.delivery ?? 'video'),
+      delivery,
     };
   }
 
@@ -412,6 +442,7 @@ export class CoursesService {
       throw badRequest('no_lessons', 'حداقل یک درس با ویدیوی آماده لازم است');
     // conditional on the status read above: two reviewers deciding at once can't both go through (nor send the
     // «published» SMS twice)
+    const first = d.decision === 'approve' && !c.publishedAt;
     const r = await this.prisma.course.updateMany({
       where: { id, status: c.status },
       data:
@@ -423,19 +454,104 @@ export class CoursesService {
     await this.audit.log({ actorId: u.id, action: `course.${d.decision}`, entityType: 'courses', entityId: id, details: d.note ? { note: d.note } : undefined });
     if (d.decision === 'approve') {
       this.rv.queue(['courses']);
+      if (first) await this.firstPublished(id, c.titleFa, c.slug);
       await this.notifyWaitlist(id);
     }
     return { ok: true };
+  }
+
+  /**
+   * Published for the first time: the instructors' held shares of pre-sales start their refund window now, and
+   * the buyers get an SMS (waitlisted people who bought aren't texted twice: notifyWaitlist skips them).
+   */
+  private async firstPublished(id: bigint, titleFa: string, slug: string) {
+    await this.prisma.instructorEarning.updateMany({
+      where: { courseId: id, status: 'pending', availableAt: HELD_UNTIL_PUBLISHED },
+      data: { availableAt: new Date(Date.now() + this.cfg.get('EARNINGS_HOLD_DAYS') * 86_400_000) },
+    });
+    const buyers = await this.prisma.enrollment.findMany({ where: { courseId: id, status: 'active' }, select: { userId: true, user: { select: { phone: true } } } });
+    const link = `${this.cfg.get('APP_URL').replace(/\/$/, '')}/courses/${encodeURIComponent(slug)}`;
+    for (const b of buyers)
+      await this.sms.notify(b.user.phone, `دورهٔ «${titleFa}» که پیش‌خرید کرده‌اید منتشر شد؛ از پنل کاربری › دوره‌ها شروع کنید: ${link}`).catch(() => undefined);
+    if (buyers.length)
+      await this.prisma.courseWaitlist.updateMany({ where: { courseId: id, userId: { in: buyers.map((b) => b.userId) }, notifiedAt: null }, data: { notifiedAt: new Date() } });
+  }
+
+  /**
+   * courses.manage: sell a «به‌زودی» course before it's published, with the day it's promised for. Moving that
+   * day texts the buyers (they may ask for their money back) and re-arms the «it's late» SMS.
+   */
+  async presale(u: AuthUser, id: bigint, d: PresaleDto) {
+    if (!this.access.isAdmin(u)) throw forbidden();
+    const c = await this.prisma.course.findUnique({ where: { id } });
+    if (!c) throw notFound();
+    if (d.on) {
+      if (!c.announcedAt || !BEFORE_PUBLISHING.includes(c.status)) throw badRequest('not_coming_soon', 'فقط دورهٔ «به‌زودی» که هنوز منتشر نشده پیش‌فروش می‌شود');
+      if (c.delivery !== 'video') throw badRequest('presale_needs_video', 'دورهٔ حضوری پیش‌فروش نمی‌شود؛ پیش‌ثبت‌نامش همان لیست انتظار است');
+      if (c.price === 0n) throw badRequest('presale_needs_price', 'برای پیش‌فروش، اول قیمت دوره را تعیین کنید');
+      if (!d.startsOn) throw badRequest('starts_on_required', 'تاریخ انتشار دوره را تعیین کنید');
+    }
+    const startsOn = d.startsOn ? new Date(`${d.startsOn}T00:00:00Z`) : c.startsOn;
+    if (d.on && startsOn && startsOn < tehranToday()) throw badRequest('starts_on_past', 'تاریخ انتشار نباید گذشته باشد');
+    const moved = !!startsOn && !!c.startsOn && startsOn.getTime() !== c.startsOn.getTime();
+    await this.prisma.course.update({
+      where: { id },
+      data: { presale: d.on, startsOn, ...(moved || !c.startsOn ? { delayNotifiedAt: null } : {}) },
+    });
+    await this.audit.log({
+      actorId: u.id,
+      action: d.on ? 'course.presale' : 'course.presale_off',
+      entityType: 'courses',
+      entityId: id,
+      details: { startsOn: startsOn?.toISOString().slice(0, 10) ?? null, ...(moved ? { from: c.startsOn!.toISOString().slice(0, 10) } : {}) },
+    });
+    if (moved && startsOn! > c.startsOn!)
+      await this.textBuyers(
+        id,
+        (t) => `انتشار دورهٔ «${t}» که پیش‌خرید کرده‌اید به ${jalali(startsOn!)} موکول شد. اگر نمی‌خواهید منتظر بمانید، از صفحهٔ دوره درخواست بازپرداخت کامل بدهید.`,
+      );
+    this.rv.queue(['courses']);
+    return this.getAdmin(u, id);
+  }
+
+  /**
+   * Pre-sold courses whose promised day has passed without publishing: one SMS to their buyers (with the way to
+   * get their money back). The admins see these courses marked late in the panel. Run hourly by the queue worker.
+   */
+  async remindLate() {
+    const late = await this.prisma.course.findMany({
+      where: { presale: true, status: { in: BEFORE_PUBLISHING }, startsOn: { lt: tehranToday() }, delayNotifiedAt: null },
+      select: { id: true },
+    });
+    for (const c of late) {
+      // claimed first: two workers can't both send it
+      const r = await this.prisma.course.updateMany({ where: { id: c.id, delayNotifiedAt: null }, data: { delayNotifiedAt: new Date() } });
+      if (r.count)
+        await this.textBuyers(
+          c.id,
+          (t) => `انتشار دورهٔ «${t}» که پیش‌خرید کرده‌اید از تاریخ اعلام‌شده عقب افتاده. اگر نمی‌خواهید منتظر بمانید، از صفحهٔ دوره درخواست بازپرداخت کامل بدهید.`,
+        );
+    }
+    return late.length;
+  }
+
+  private async textBuyers(id: bigint, text: (titleFa: string) => string) {
+    const c = await this.prisma.course.findUniqueOrThrow({ where: { id }, select: { titleFa: true } });
+    const buyers = await this.prisma.enrollment.findMany({ where: { courseId: id, status: 'active' }, select: { user: { select: { phone: true } } } });
+    for (const b of buyers) await this.sms.notify(b.user.phone, text(c.titleFa)).catch(() => undefined);
   }
 
   // ───────── «به‌زودی»: announcing, «خبرم کن» ─────────
   /** courses.manage: put a course that isn't published on the site as «به‌زودی», or take it off. */
   async announce(u: AuthUser, id: bigint, on: boolean) {
     if (!this.access.isAdmin(u)) throw forbidden();
-    const c = await this.prisma.course.findUnique({ where: { id }, select: { status: true, announcedAt: true } });
+    const c = await this.prisma.course.findUnique({ where: { id }, select: { status: true, announcedAt: true, presale: true } });
     if (!c) throw notFound();
     if (on && ['published', 'archived'].includes(c.status)) throw badRequest('bad_status', 'دورهٔ منتشرشده یا بایگانی‌شده «به‌زودی» نمی‌شود');
     if (!!c.announcedAt === on) return { ok: true };
+    // people who bought it must still find its page
+    if (!on && (c.presale || (await this.prisma.enrollment.count({ where: { courseId: id, status: 'active' } }))))
+      throw badRequest('has_buyers', 'این دوره پیش‌فروش شده یا خریدار دارد؛ از سایت برداشته نمی‌شود');
     await this.prisma.course.update({ where: { id }, data: { announcedAt: on ? new Date() : null } });
     await this.audit.log({ actorId: u.id, action: on ? 'course.announce' : 'course.unannounce', entityType: 'courses', entityId: id });
     this.rv.queue(['courses']);

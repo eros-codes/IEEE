@@ -109,8 +109,15 @@ export interface AdminCourse {
   /** on the site as «به‌زودی» since then (until it's published), or null */
   announcedAt: string | null;
   delivery: CourseDelivery;
-  /** people who asked «خبرم کن» */
-  _count?: { waitlist: number };
+  /** sold before it's published (an admin's choice), with the day it's promised for */
+  presale?: boolean;
+  startsOn?: string | null;
+  /** when the buyers got the «it's late» SMS (the promised day passed); cleared when the day moves */
+  delayNotifiedAt?: string | null;
+  /** people who asked «خبرم کن»; enrollments: active buyers */
+  _count?: { waitlist: number; enrollments?: number };
+  /** buyers of a pre-sale who asked for their money back, not refunded yet (detail only) */
+  refundRequests?: number;
 }
 
 /** GET /admin/courses/:id/waitlist (phone and email for admins only; the instructor sees names) */

@@ -792,6 +792,12 @@ model Course {
   announcedAt     DateTime? @map("announced_at") @db.Timestamptz(6)
   /// video | in_person — an in-person course has no videos; its waitlist is the pre-registration list
   delivery        String    @default("video") @db.VarChar(10)
+  /// pre-selling while «به‌زودی» (admin's choice); needs starts_on and a video course (courses_presale_chk)
+  presale         Boolean   @default(false)
+  /// the day it's promised for, shown on the page
+  startsOn        DateTime? @map("starts_on") @db.Date
+  /// the one «it's late» SMS to buyers after starts_on; cleared when the date moves
+  delayNotifiedAt DateTime? @map("delay_notified_at") @db.Timestamptz(6)
   createdBy       BigInt?   @map("created_by")
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
@@ -892,6 +898,9 @@ model Enrollment {
   enrolledAt        DateTime  @default(now()) @map("enrolled_at") @db.Timestamptz(6)
   videosCompletedAt DateTime? @map("videos_completed_at") @db.Timestamptz(6)
   completedAt       DateTime? @map("completed_at") @db.Timestamptz(6)
+  /// a buyer asked for their money back before the course was published
+  refundRequestedAt DateTime? @map("refund_requested_at") @db.Timestamptz(6)
+  refundRequestNote String?   @map("refund_request_note") @db.VarChar(500)
 
   course             Course              @relation(fields: [courseId], references: [id], map: "fk_enrollments_course_id", onDelete: NoAction, onUpdate: NoAction)
   user               User                @relation(fields: [userId], references: [id], map: "fk_enrollments_user_id", onDelete: NoAction, onUpdate: NoAction)

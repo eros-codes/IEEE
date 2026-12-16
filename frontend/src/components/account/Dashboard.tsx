@@ -32,7 +32,9 @@ export function Dashboard() {
           .sort((a, b) => a.event.startsAt.localeCompare(b.event.startsAt))
           .slice(0, 3)
       : null;
-  const learning = mine.failed ? [] : (mine.data?.filter((c) => c.status === 'active' && !c.completedAt && c.lessonsTotal > 0).slice(0, 3) ?? null);
+  const learning = mine.failed
+    ? []
+    : (mine.data?.filter((c) => c.status === 'active' && !c.completedAt && c.lessonsTotal > 0 && ['published', 'archived'].includes(c.course.status)).slice(0, 3) ?? null);
   if (!user) return null;
   const todo: { icon: 'user' | 'mail' | 'users' | 'shield'; title: string; text: string; href: string; cta: string }[] = [];
   if (!user.profileCompletedAt)

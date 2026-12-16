@@ -197,6 +197,8 @@ export class PaymentsService {
       purpose: q.purpose,
       userId: q.userId,
       ...(q.q ? { OR: [{ refId: q.q }, { authority: q.q }, { user: { phone: { contains: q.q } } }] } : {}),
+      // a pre-sale buyer asked for their money back: still paid, the enrollment still active
+      ...(q.refundRequested ? { status: 'paid', enrollments: { some: { status: 'active', refundRequestedAt: { not: null } } } } : {}),
     };
     const [items, total, sums] = await Promise.all([
       this.prisma.payment.findMany({
@@ -208,7 +210,7 @@ export class PaymentsService {
           refundedBy2: { select: { firstNameFa: true, lastNameFa: true } },
           // what was bought
           eventRegistrations: { select: { id: true, status: true, event: { select: { id: true, titleFa: true } }, team: { select: { name: true } } } },
-          enrollments: { select: { id: true, status: true, course: { select: { id: true, titleFa: true } } } },
+          enrollments: { select: { id: true, status: true, refundRequestedAt: true, refundRequestNote: true, course: { select: { id: true, titleFa: true } } } },
         },
       }),
       this.prisma.payment.count({ where }),

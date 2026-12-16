@@ -3,6 +3,8 @@ import type { AuthUser } from '../auth/auth.types';
 import { withDetails } from '../common/details';
 import { EventAccess } from '../events/event-access.service';
 import { notOverWhere } from '../events/series';
+import { tehranToday } from '../common/utils/date';
+import { BEFORE_PUBLISHING } from '../courses/presale';
 import { PrismaService } from '../prisma/prisma.service';
 export const sum = (rows: { purpose: string; _sum: { amount: bigint | null } }[], purpose: string) => (rows.find((r) => r.purpose === purpose)?._sum.amount ?? 0n).toString();
 /** 00:00 Tehran time on the 1st of the current Persian month. */
@@ -48,12 +50,16 @@ export class DashboardService {
   /** The sidebar's counters, polled every minute: cheap counts only. */
   async badges(u: AuthUser) {
     const has = (...p: string[]) => u.isSuperAdmin || p.some((x) => u.permissions.includes(x));
-    const [memberships, messages, courses] = await Promise.all([
+    const [memberships, messages, courses, late, refunds] = await Promise.all([
       has('members.review') ? this.prisma.membership.count({ where: { status: 'pending' } }) : 0,
       has('messages.manage') ? this.prisma.contactMessage.count({ where: { status: 'new' } }) : 0,
       has('courses.publish') ? this.prisma.course.count({ where: { status: 'in_review' } }) : 0,
+      // pre-sold courses past their promised day, still unpublished
+      has('courses.manage') ? this.prisma.course.count({ where: { presale: true, status: { in: BEFORE_PUBLISHING }, startsOn: { lt: tehranToday() } } }) : 0,
+      // pre-sale buyers waiting for their refund
+      has('payments.refund') ? this.prisma.enrollment.count({ where: { status: 'active', refundRequestedAt: { not: null }, payment: { status: 'paid' } } }) : 0,
     ]);
-    return { memberships, messages, courses };
+    return { memberships, messages, courses: courses + late, refunds };
   }
 
   async dashboard(u: AuthUser) {

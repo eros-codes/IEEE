@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/courses/{id}/presale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AdminCoursesController_presale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/courses/{id}/review": {
         parameters: {
             query?: never;
@@ -3236,6 +3252,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/courses/{slug}/refund-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CoursesController_refundRequest"];
+        delete: operations["CoursesController_cancelRefundRequest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/courses/{slug}/waitlist": {
         parameters: {
             query?: never;
@@ -4629,6 +4661,15 @@ export interface components {
             titleEn?: string | null;
             titleFa: string;
         };
+        PresaleDto: {
+            /** @description true: a «به‌زودی» video course can be bought before it is published */
+            on: boolean;
+            /**
+             * @description the day it is promised for (Tehran calendar day); required to turn pre-sale on
+             * @example 2027-01-21
+             */
+            startsOn?: string;
+        };
         ProgressDto: {
             /** @description current player position, seconds */
             positionSeconds: number;
@@ -4682,6 +4723,10 @@ export interface components {
         RefundDto: {
             /** @description why; the money itself is returned from the Zarinpal panel */
             reason: string;
+        };
+        RefundRequestDto: {
+            /** @description why, for finance (optional) */
+            note?: string | null;
         };
         RegisterDto: {
             answers?: components["schemas"]["AnswerDto"][];
@@ -5674,6 +5719,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InstructorsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminCoursesController_presale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresaleDto"];
             };
         };
         responses: {
@@ -10207,6 +10275,48 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CoursesController_refundRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CoursesController_cancelRefundRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -5,7 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
 import type { MyCourse, MyRegistration } from '@/lib/content-types';
 import { courseHref, learnHref } from '@/lib/courses';
-import { formatDateTime, toman } from '@/lib/fa';
+import { formatDateTime, formatJalali, toman } from '@/lib/fa';
 import { safeNext } from '@/components/layout/nav';
 import { ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
@@ -29,6 +29,8 @@ interface Purchase {
   amount: string;
   done: boolean; // the registration is confirmed / the course is open
   pending: boolean; // can still be paid again
+  /** a course bought before it's published: its promised day (or null), nothing to watch yet */
+  early?: { startsOn: string | null };
   refId: string | null;
   paidAt: string | null;
 }
@@ -65,6 +67,7 @@ const fromEnrollment = (e: MyCourse): Purchase => ({
   amount: e.amount,
   done: e.status === 'active',
   pending: e.status === 'pending_payment',
+  early: e.course.status === 'published' || e.course.status === 'archived' ? undefined : { startsOn: e.course.startsOn },
   refId: e.payment?.refId ?? null,
   paidAt: e.payment?.paidAt ?? null,
 });
@@ -122,7 +125,9 @@ export function PaymentResult() {
             ? item
               ? item.done
                 ? item.kind === 'course'
-                  ? `دورهٔ «${item.title}» برات باز شد؛ از همین الان می‌تونی درس‌ها رو ببینی.`
+                  ? item.early
+                    ? `پیش‌خرید «${item.title}» انجام شد. دوره ${item.early.startsOn ? `${formatJalali(item.early.startsOn)} ` : ''}منتشر می‌شه و همون روز پیامک می‌گیری.`
+                    : `دورهٔ «${item.title}» برات باز شد؛ از همین الان می‌تونی درس‌ها رو ببینی.`
                   : `ثبت‌نامت در «${item.title}» قطعی شد. بلیت و جزئیات توی پنل کاربریت هست و پیامکش هم برات ارسال شد.`
                 : `پرداختت برای «${item.title}» ثبت شد.`
               : 'پرداختت ثبت شد. جزئیاتش توی پنل کاربریت هست.'
@@ -164,7 +169,7 @@ export function PaymentResult() {
 
         <div className={styles.actions}>
           {ok ? (
-            item?.kind === 'course' && item.done ? (
+            item?.kind === 'course' && item.done && !item.early ? (
               <ButtonLink href={learnHref(item.slug)} size="lg">
                 <Icon name="play" size={18} />
                 شروع دوره

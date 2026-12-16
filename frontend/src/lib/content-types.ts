@@ -382,6 +382,10 @@ export interface CourseListItem {
   /** announced, not published yet: page and syllabus, «خبرم کن», nothing to buy */
   comingSoon: boolean;
   delivery: CourseDelivery;
+  /** a course still to come that can be bought already (an admin's choice) */
+  presale: boolean;
+  /** the day it's promised for, while it's still to come */
+  startsOn: string | null;
 }
 
 export type CourseDelivery = 'video' | 'in_person';
@@ -392,7 +396,13 @@ export interface CourseDetail extends CourseListItem {
   outcomesFa: string | null;
   sections: { id: string; titleFa: string; lessons: { id: string; titleFa: string; durationSeconds: number | null; isFreePreview: boolean }[] }[];
   exam: { passingScore: number; timeLimitMinutes: number | null; maxAttempts: number; questions: number } | null;
-  myEnrollment: { id: string; status: 'active' | 'pending_payment' | 'refunded' | 'cancelled'; completedAt: string | null } | null;
+  myEnrollment: {
+    id: string;
+    status: 'active' | 'pending_payment' | 'refunded' | 'cancelled';
+    completedAt: string | null;
+    /** a pre-sale's buyer asked for their money back */
+    refundRequestedAt: string | null;
+  } | null;
 }
 
 /** GET /me/courses item */
@@ -403,7 +413,10 @@ export interface MyCourse {
   enrolledAt: string;
   completedAt: string | null;
   videosCompletedAt: string | null;
-  course: { id: string; slug: string; titleFa: string; coverUrl: string | null; status: string; hasCertificate: boolean };
+  /** a pre-sale's buyer asked for their money back */
+  refundRequestedAt: string | null;
+  /** startsOn: the day a pre-sold course is promised for (it isn't published yet when status isn't published/archived) */
+  course: { id: string; slug: string; titleFa: string; coverUrl: string | null; status: string; hasCertificate: boolean; startsOn: string | null };
   payment: { id: string; status: string; refId: string | null; paidAt: string | null } | null;
   lessonsDone: number;
   lessonsTotal: number;

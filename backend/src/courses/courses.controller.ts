@@ -15,6 +15,8 @@ import { CourseAccess } from './course-access';
 import {
   AdminCoursesQuery,
   AnnounceDto,
+  PresaleDto,
+  RefundRequestDto,
   AnswersDto,
   AttachmentDto,
   CourseDto,
@@ -71,6 +73,17 @@ export class CoursesController {
   }
   @Delete('me/courses/:slug/waitlist') leave(@CurrentUser() u: AuthUser, @Param('slug') slug: string) {
     return this.courses.leaveWaitlist(u, slug);
+  }
+  /** A pre-sale's buyer asks for a full refund before the course is published (finance refunds it). */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } }) @Post('me/courses/:slug/refund-request') @HttpCode(200) refundRequest(
+    @CurrentUser() u: AuthUser,
+    @Param('slug') slug: string,
+    @Body() d: RefundRequestDto,
+  ) {
+    return this.enrollments.requestRefund(u, slug, d.note);
+  }
+  @Delete('me/courses/:slug/refund-request') cancelRefundRequest(@CurrentUser() u: AuthUser, @Param('slug') slug: string) {
+    return this.enrollments.cancelRefundRequest(u, slug);
   }
   @Get('me/courses') mine(@CurrentUser() u: AuthUser) {
     return this.enrollments.listMine(u.id);
@@ -156,6 +169,14 @@ export class AdminCoursesController {
     @Body() d: AnnounceDto,
   ) {
     return this.courses.announce(u, id, d.on);
+  }
+  /** Sell a «به‌زودی» video course before it's published, with the day it's promised for (or stop selling). */
+  @RequireAnyPermission('courses.manage') @Post('courses/:id/presale') @HttpCode(200) presale(
+    @CurrentUser() u: AuthUser,
+    @Param('id', ParseBigIntPipe) id: bigint,
+    @Body() d: PresaleDto,
+  ) {
+    return this.courses.presale(u, id, d);
   }
   /** «خبرم کن» on this course: names and numbers (for an in-person course, the pre-registration list). */
   @RequireAnyPermission('courses.manage', 'courses.view_students') @Get('courses/:id/waitlist') waitlist(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
