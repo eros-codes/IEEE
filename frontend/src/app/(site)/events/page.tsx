@@ -36,7 +36,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const filtered = type || when !== 'upcoming' || q || page > 1;
   return {
     title: type ? `${TYPE_LABEL[type as EventType]}‌ها` : 'رویدادها',
-    description: 'کارگاه‌ها، کلاس‌ها، همایش‌ها، مسابقه‌ها و بازدیدهای شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ ثبت‌نام آنلاین و تخفیف برای اعضا.',
+    description: 'کارگاه‌ها، کلاس‌ها، همایش‌ها، مسابقه‌ها و بازدیدهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ ثبت‌نام آنلاین و تخفیف برای اعضا.',
     alternates: { canonical: '/events' },
     // filtered and paged views are for people, the plain list is the one to index
     robots: filtered ? { index: false, follow: true } : undefined,
@@ -64,7 +64,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <PageIntro
         title="رویدادها"
         crumbs={[{ label: 'رویدادها' }]}
-        lead="از کارگاه یک‌روزه تا مسابقهٔ سه‌روزه؛ هر چیزی که این ترم توی شاخه برگزار می‌شه اینجاست. ثبت‌نام بیشترشون برای اعضا رایگانه."
+        lead="از کارگاه یک‌روزه تا مسابقهٔ سه‌روزه؛ هر چیزی که این ترم توی انجمن برگزار می‌شه اینجاست. ثبت‌نام بیشترشون برای اعضا رایگانه."
       />
       <div className="wrap">
         <div className={styles.filters}>

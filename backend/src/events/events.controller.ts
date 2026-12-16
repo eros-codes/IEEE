@@ -104,19 +104,19 @@ export class EventsController {
     return this.regs.team(u, id);
   }
 
-  /** Files from ordinary users: `form` (file questions, PDF/JPG/PNG ≤10MB) or `submission` (PDF ≤20MB). */
+  /** Files from ordinary users: `form` (file questions, PDF/JPG/PNG ≤10MB), `submission` (PDF ≤20MB) or `article` (PDF/.docx ≤20MB). */
   @Post('me/uploads/:kind')
   @Throttle({ default: { limit: 20, ttl: 600_000 } })
-  @ApiParam({ name: 'kind', enum: ['form', 'submission'] })
+  @ApiParam({ name: 'kind', enum: ['form', 'submission', 'article'] })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(FileInterceptor('file', { storage: diskStorage({ destination: tmpdir() }), limits: uploadLimits(UPLOAD_KINDS.submission.maxBytes) }))
   async upload(@CurrentUser() u: AuthUser, @Param('kind') kind: string, @UploadedFile() file: Express.Multer.File) {
-    if (kind !== 'form' && kind !== 'submission') {
+    if (kind !== 'form' && kind !== 'submission' && kind !== 'article') {
       if (file?.path) await unlink(file.path).catch(() => undefined);
       throw badRequest('bad_kind', 'نوع آپلود نامعتبر است');
     }
-    // private: only this user and the event's managers can open it (GET /api/files/…)
+    // private: only this user and the event's managers (or, for an article, the publication's reviewers) can open it (GET /api/files/…)
     const r = await this.files.upload(kind, file, u.id);
     return { url: r.url, size: r.size, mime: r.mime };
   }

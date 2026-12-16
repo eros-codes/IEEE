@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { listElections } from '@/lib/content';
+import { notFound } from 'next/navigation';
+import { getSettings, listElections } from '@/lib/content';
+import { featuresFrom } from '@/lib/features';
 import { PHASE_LABEL, electionHref } from '@/lib/elections';
 import { dateRange, faDigits } from '@/lib/fa';
 import { PageIntro } from '@/components/site/PageIntro';
@@ -10,17 +12,19 @@ import styles from './elections.module.css';
 export const revalidate = 300;
 export const metadata: Metadata = {
   title: 'انتخابات',
-  description: 'انتخابات شورای مرکزی شاخهٔ دانشجویی IEEE دانشگاه تبریز: نامزدها، رأی‌گیری آنلاین و نتیجه‌ها.',
+  description: 'انتخابات شورای مرکزی انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: نامزدها، رأی‌گیری آنلاین و نتیجه‌ها.',
   alternates: { canonical: '/elections' },
 };
 
 export default async function ElectionsPage() {
+  // switched off for the site: as if the page didn't exist
+  if (!featuresFrom(await getSettings()).elections) notFound();
   const all = await listElections();
   const live = all.filter((e) => ['upcoming', 'candidacy', 'voting'].includes(e.phase));
   const past = all.filter((e) => !live.includes(e));
   return (
     <>
-      <PageIntro title="انتخابات" crumbs={[{ label: 'انتخابات' }]} lead="شورای مرکزی هر سال با رأی اعضای تأییدشدهٔ شاخه انتخاب می‌شه؛ آنلاین، مخفی و یک رأی برای هر نفر." />
+      <PageIntro title="انتخابات" crumbs={[{ label: 'انتخابات' }]} lead="شورای مرکزی هر سال با رأی اعضای تأییدشدهٔ انجمن انتخاب می‌شه؛ آنلاین، مخفی و یک رأی برای هر نفر." />
       <div className={`wrap ${styles.page}`}>
         {all.length === 0 && <p className={styles.empty}>هنوز انتخاباتی برگزار نشده.</p>}
         {live.length > 0 && (

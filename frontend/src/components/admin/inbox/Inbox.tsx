@@ -390,7 +390,7 @@ function MessageView({ id, manager, staff, onBack, onChanged }: { id: string; ma
           maxLength={10000}
           value={body}
           invalid={!!err}
-          placeholder={kind === 'reply' ? `به ${m.email} ایمیل می‌شه، با سلام و امضای شاخه…` : 'فقط کادر شاخه می‌بینه؛ برای فرستنده فرستاده نمی‌شه…'}
+          placeholder={kind === 'reply' ? `به ${m.email} ایمیل می‌شه، با سلام و امضای انجمن…` : 'فقط کادر انجمن می‌بینه؛ برای فرستنده فرستاده نمی‌شه…'}
           onChange={(e) => (setBody(e.target.value), setErr(null))}
         />
         {!m.email && <p className={a.small}>فرستنده ایمیل نداده؛ {m.phone ? `با ${faDigits(m.phone)} تماس بگیر و نتیجه رو یادداشت کن.` : 'فقط یادداشت داخلی ممکنه.'}</p>}

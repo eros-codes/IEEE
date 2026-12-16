@@ -247,7 +247,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
             )}
           </div>
         )}
-        {!past && paidConfirmed && !started && <p className={styles.small}>برای انصراف و بازگشت وجه با شاخه تماس بگیر.</p>}
+        {!past && paidConfirmed && !started && <p className={styles.small}>برای انصراف و بازگشت وجه با انجمن تماس بگیر.</p>}
       </div>
 
       <div className={styles.stub}>

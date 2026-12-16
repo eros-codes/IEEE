@@ -10,7 +10,7 @@ import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacService } from '../rbac/rbac.service';
 import { ProfileService } from './profile.service';
-import { AdminUsersQuery, SetActiveDto } from './users.dto';
+import { AdminUsersQuery, EducationDto, SetActiveDto } from './users.dto';
 
 @Injectable()
 export class AdminUsersService {
@@ -70,6 +70,12 @@ export class AdminUsersService {
       this.prisma.membership.findUnique({ where: { userId: id } }),
     ]);
     return { ...p, roles, membership };
+  }
+
+  async setEducation(me: AuthUser, id: bigint, dto: EducationDto) {
+    const r = await this.profile.setEducation(id, dto, true);
+    await this.audit.log({ actorId: me.id, action: 'user.education', entityType: 'users', entityId: id });
+    return r;
   }
 
   /** Deactivating signs the user out everywhere. */

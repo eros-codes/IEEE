@@ -95,7 +95,20 @@ export class ProfileService {
   }
 
   /** Field rules depend on studentStatus; fields that don't apply are cleared. */
-  async setEducation(userId: bigint, d: EducationDto) {
+  async setEducation(userId: bigint, d: EducationDto, byAdmin = false) {
+    // fixed at the membership's approval: elections decide who votes by it
+    const cur = await this.prisma.userEducation.findUnique({ where: { userId } });
+    if (cur?.verifiedAt && !byAdmin) {
+      const same = (a: unknown, b: unknown) => String(a ?? '') === String(b ?? '');
+      if (
+        !same(cur.studentStatus, d.studentStatus) ||
+        !same(cur.facultyId, d.facultyId) ||
+        !same(cur.majorId, d.majorId) ||
+        !same(cur.entryYear, d.entryYear) ||
+        !same(cur.studentId, d.studentId)
+      )
+        throw badRequest('education_locked', 'اطلاعات تحصیلی بعد از تأیید عضویت فقط با درخواست از ادمین عوض می‌شود', { field: 'studentStatus' });
+    }
     const need = (ok: unknown, field: string, msg: string) => {
       if (ok === undefined || ok === null || ok === '') throw badRequest('education_invalid', msg, { field });
     };
@@ -161,6 +174,8 @@ export class ProfileService {
       if (!s || s.majorId !== data.majorId) throw badRequest('education_invalid', 'این گرایش متعلق به این رشته نیست', { field: 'specializationId' });
     }
     await this.prisma.userEducation.upsert({ where: { userId }, create: { userId, ...data }, update: { ...data, updatedAt: new Date() } });
+    // an admin's correction counts as reviewed
+    if (byAdmin) await this.prisma.userEducation.update({ where: { userId }, data: { verifiedAt: new Date() } });
     // student ↔ non-student changes which residence fields are valid
     const res = await this.prisma.userResidence.findUnique({ where: { userId } });
     if (res && (d.studentStatus === 'not_student') !== (res.residency === null)) {

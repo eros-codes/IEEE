@@ -22,10 +22,13 @@ export const TAG_RULES: Record<string, readonly string[]> = {
   'team-groups': ['team'],
   sponsors: ['sponsors', 'events'],
   banners: ['site'],
-  settings: ['site'],
+  // elections.enabled shows or hides the election pages
+  settings: ['site', 'elections'],
   'useful-links': ['site'],
   elections: ['elections'],
   candidates: ['elections'],
+  // an accepted article placed in (or taken out of) an issue is listed on that issue's page
+  articles: ['publications'],
 };
 
 /** Sub-paths of a listed segment that only touch private data (no public page shows them). */
@@ -35,7 +38,11 @@ const PRIVATE_SUBPATHS = /^(events\/[^/]+\/(staff|certificates(\/one)?|attendanc
  * Changes that reach pages of another kind: an album page links to its event, so editing, archiving or deleting the
  * event also makes the gallery stale.
  */
-const ALSO: [RegExp, readonly string[]][] = [[/^events\/[^/]+(\/archive)?$/, ['gallery']]];
+const ALSO: [RegExp, readonly string[]][] = [
+  [/^events\/[^/]+(\/archive)?$/, ['gallery']],
+  // showing or hiding elections changes the menus and footer of every page
+  [/^elections\/site$/, ['site']],
+];
 
 /** Tags for a matched route pattern like "/api/admin/events/:id/speakers". */
 export function tagsForRoute(routePath: string): string[] {

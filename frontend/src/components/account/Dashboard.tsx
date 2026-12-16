@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatures } from '@/contexts/FeaturesContext';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import type { MyCourse, MyRegistration } from '@/lib/content-types';
@@ -20,6 +21,7 @@ import { useNow } from '@/lib/hooks';
  */
 export function Dashboard() {
   const { user } = useAuth();
+  const { elections } = useFeatures();
   // the same cached lists as «رویدادهای من» and «دوره‌های من»; a failure just hides the section
   const regs = useApi<MyRegistration[]>(user ? '/me/registrations' : null);
   const mine = useApi<MyCourse[]>(user ? '/me/courses' : null);
@@ -53,13 +55,21 @@ export function Dashboard() {
       href: '/account/profile#security',
       cta: 'تأیید ایمیل',
     });
-  if (!user.membership || user.membership.status === 'rejected')
+  if (!user.membership || user.membership.status === 'rejected' || user.membership.status === 'cancelled')
     todo.push({
       icon: 'users',
-      title: 'عضو شاخه شو',
-      text: 'عضویت رایگانه: تخفیف دوره‌ها، ثبت‌نام زودتر در رویدادها و حق رأی در انتخابات.',
+      title: 'عضو IEEE دانشگاه تبریز شو',
+      text: `کارت عضویت، تخفیف دوره‌ها، ثبت‌نام زودتر در رویدادها${elections ? ' و حق رأی در انتخابات' : ''}.`,
       href: '/account/membership',
       cta: 'درخواست عضویت',
+    });
+  if (user.membership?.status === 'awaiting_payment')
+    todo.push({
+      icon: 'users',
+      title: 'درخواست عضویتت تأیید شد',
+      text: 'با پرداخت حق عضویت یک‌باره، عضویتت فعال می‌شه.',
+      href: '/account/membership',
+      cta: 'پرداخت حق عضویت',
     });
   if (!user.hasPassword)
     todo.push({ icon: 'shield', title: 'رمز عبور نداری', text: 'اختیاریه؛ با رمز عبور بدون پیامک هم می‌تونی وارد بشی.', href: '/account/profile#security', cta: 'گذاشتن رمز' });

@@ -162,7 +162,7 @@ export class AuthService {
           .send(
             before.email,
             'ایمیل حساب شما در IEEE تبریز تغییر کرد',
-            `ایمیل حساب کاربری شما در سایت شاخهٔ دانشجویی IEEE دانشگاه تبریز تغییر کرد.\nاگر این کار را خودتان نکرده‌اید، فوراً رمز عبورتان را عوض کنید و با ما تماس بگیرید.`,
+            `ایمیل حساب کاربری شما در سایت IEEE دانشگاه تبریز تغییر کرد.\nاگر این کار را خودتان نکرده‌اید، فوراً رمز عبورتان را عوض کنید و با ما تماس بگیرید.`,
           )
           .catch(() => undefined);
     }
@@ -182,7 +182,7 @@ export class AuthService {
     await this.audit.log({ actorId: userId, action: 'user.phone_change', entityType: 'users', entityId: userId, details: { from: before.phone, to: phone } });
     await this.security.record('phone_changed', contextOf(req), { userId, target: before.phone, details: { to: phone } });
     // the old number hears about it: a stolen session can't quietly move the account to another phone
-    await this.sms.notify(before.phone, 'شمارهٔ حساب شما در سایت IEEE دانشگاه تبریز عوض شد. اگر خودتان نبودید فوراً با شاخه تماس بگیرید.').catch(() => undefined);
+    await this.sms.notify(before.phone, 'شمارهٔ حساب شما در سایت IEEE دانشگاه تبریز عوض شد. اگر خودتان نبودید فوراً با انجمن تماس بگیرید.').catch(() => undefined);
     return { user: await this.me(userId) };
   }
 

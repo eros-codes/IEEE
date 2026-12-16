@@ -5,7 +5,7 @@ import { API, BASE, SUPER_ADMIN } from './env';
 import { apiAs, logPos, media, nationalCode, otpFor } from './helpers';
 
 /** Signs up a new phone through the API (like the signup page) and returns a client for it. */
-async function register(phone: string, firstNameFa: string, lastNameFa: string, email: string) {
+export async function register(phone: string, firstNameFa: string, lastNameFa: string, email: string) {
   const ctx = await request.newContext({ baseURL: API + '/', extraHTTPHeaders: { Origin: BASE } });
   const pos = logPos();
   let r = await ctx.post('auth/otp/request', { data: { phone } });

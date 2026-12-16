@@ -81,7 +81,7 @@ export function TeachDashboard() {
       </div>
       <div className={t.note}>
         <Icon name="shield" size={18} />
-        <span>قیمت، تخفیف و انتشار نهایی دوره با ادمین شاخه‌ست. تو محتوا، ویدیوها و سؤال‌های آزمون رو مدیریت می‌کنی و برای بررسی می‌فرستی.</span>
+        <span>قیمت، تخفیف و انتشار نهایی دوره با ادمین انجمنه. تو محتوا، ویدیوها و سؤال‌های آزمون رو مدیریت می‌کنی و برای بررسی می‌فرستی.</span>
       </div>
 
       <section aria-labelledby="my-courses">

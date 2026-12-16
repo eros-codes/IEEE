@@ -9,13 +9,14 @@ import { EpisodeRow } from '@/components/publications/EpisodeRow';
 import { IssueCover } from '@/components/publications/IssueCover';
 import { PubLinks } from '@/components/publications/Links';
 import { PageIntro } from '@/components/site/PageIntro';
+import { ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
 import styles from './publications.module.css';
 
 export const revalidate = 600;
 export const metadata: Metadata = {
   title: 'نشریه و پادکست',
-  description: 'نشریهٔ علمی و پادکست شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.',
+  description: 'نشریهٔ علمی و پادکست انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.',
   alternates: { canonical: '/publications' },
 };
 
@@ -34,7 +35,12 @@ export default async function PublicationsPage() {
         lead={
           mags[0] && pods[0] ? `«${mags[0].nameFa}» رو بخون، «${pods[0].nameFa}» رو گوش بده؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.` : 'روایت دانشجوها از علم، صنعت و مسیر شغلی.'
         }
-      />
+      >
+        <ButtonLink href="/account/articles" variant="secondary" size="sm">
+          <Icon name="file" size={16} />
+          ارسال مقاله برای نشریه
+        </ButtonLink>
+      </PageIntro>
       <div className={`wrap ${styles.page}`}>
         {details.length === 0 && <p className={styles.empty}>اولین شماره‌ها به‌زودی منتشر می‌شن.</p>}
         {mags.map((m) => (

@@ -10,7 +10,7 @@ export default function GlobalError({ retry }: { error: unknown; retry: () => vo
       <body
         style={{ margin: 0, minHeight: '100vh', display: 'grid', placeItems: 'center', fontFamily: 'Tahoma, system-ui, sans-serif', background: 'Canvas', color: 'CanvasText' }}
       >
-        <title>خطا | شاخهٔ دانشجویی IEEE دانشگاه تبریز</title>
+        <title>خطا | IEEE دانشگاه تبریز</title>
         <main style={{ textAlign: 'center', padding: 24, maxWidth: 480 }}>
           <h1 style={{ fontSize: 24 }}>سایت موقتاً در دسترس نیست</h1>
           <p style={{ lineHeight: 1.9, opacity: 0.8 }}>چند ثانیهٔ دیگر دوباره امتحان کن.</p>

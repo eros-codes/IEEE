@@ -9,6 +9,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { type Election, frozen, phase, shuffle, stored, tieAtLastSeat } from './election-rules';
 import type { CandidacyDto, CandidateDto, ElectionDto } from './elections.dto';
 
+/** site_settings key: «false» hides elections from the whole site. */
+export const ELECTIONS_SETTING = 'elections.enabled';
+
 /** Branch council elections: candidacy, a secret ballot, the count and publishing the result. */
 @Injectable()
 export class ElectionsService {
@@ -18,7 +21,30 @@ export class ElectionsService {
   ) {}
 
   // ───────── helpers ─────────
+  /**
+   * Elections can be switched off for the whole site (setting elections.enabled = false): then nothing of them is
+   * public, as if the section didn't exist. The panel keeps working, so the next one can be prepared.
+   */
+  async enabled() {
+    const s = await this.prisma.siteSetting.findUnique({ where: { settingKey: ELECTIONS_SETTING }, select: { valueFa: true } });
+    return !['false', '0', 'off', 'no'].includes((s?.valueFa ?? '').trim().toLowerCase());
+  }
+  /** Show or hide elections on the whole site (the panel keeps working either way). */
+  async setSite(u: AuthUser, enabled: boolean) {
+    await this.prisma.siteSetting.upsert({
+      where: { settingKey: ELECTIONS_SETTING },
+      create: { settingKey: ELECTIONS_SETTING, valueFa: String(enabled), updatedBy: u.id },
+      update: { valueFa: String(enabled), updatedBy: u.id, updatedAt: new Date() },
+    });
+    await this.audit.log({ actorId: u.id, action: enabled ? 'elections.show' : 'elections.hide', entityType: 'site_settings' });
+    return { enabled };
+  }
+
+  private async on() {
+    if (!(await this.enabled())) throw notFound('election_not_found', 'انتخابات پیدا نشد');
+  }
   private async bySlug(slug: string) {
+    await this.on();
     const e = await this.prisma.election.findUnique({ where: { slug } });
     if (!e || e.status === 'draft') throw notFound('election_not_found', 'انتخابات پیدا نشد');
     return e;
@@ -28,12 +54,44 @@ export class ElectionsService {
     if (!e) throw notFound();
     return e;
   }
+  /**
+   * Who may vote, as a query on users: an approved member when membersOnly, and the education conditions checked
+   * against education fixed at the membership's approval (a profile edit can't move anyone into an eligible faculty).
+   */
+  private voterWhere(e: Election): Prisma.UserWhereInput | null {
+    const edu = e.voterFacultyIds.length || e.voterMajorIds.length || e.voterEntryYearMin !== null || e.voterEntryYearMax !== null;
+    if (!e.membersOnly && !edu) return null; // anyone with an account
+    return {
+      ...(e.membersOnly ? { membership: { status: 'approved' } } : {}),
+      ...(edu
+        ? {
+            userEducation: {
+              verifiedAt: { not: null },
+              ...(e.voterFacultyIds.length ? { facultyId: { in: e.voterFacultyIds } } : {}),
+              ...(e.voterMajorIds.length ? { majorId: { in: e.voterMajorIds } } : {}),
+              ...(e.voterEntryYearMin !== null || e.voterEntryYearMax !== null
+                ? { entryYear: { ...(e.voterEntryYearMin !== null ? { gte: e.voterEntryYearMin } : {}), ...(e.voterEntryYearMax !== null ? { lte: e.voterEntryYearMax } : {}) } }
+                : {}),
+            },
+          }
+        : {}),
+    };
+  }
   private async eligible(e: Election, userId: bigint) {
-    if (!e.membersOnly) return true;
-    return (await this.prisma.membership.findUnique({ where: { userId }, select: { status: true } }))?.status === 'approved';
+    const w = this.voterWhere(e);
+    return !w || (await this.prisma.user.count({ where: { id: userId, ...w } })) > 0;
   }
   private eligibleCount(e: Election) {
-    return e.membersOnly ? this.prisma.membership.count({ where: { status: 'approved' } }) : Promise.resolve(null);
+    const w = this.voterWhere(e);
+    return w ? this.prisma.user.count({ where: { isActive: true, ...w } }) : Promise.resolve(null);
+  }
+  /** The conditions in words-ready form, for the election page («چه کسی رأی می‌دهد؟»). */
+  private async rules(e: Election) {
+    const [faculties, majors] = await Promise.all([
+      e.voterFacultyIds.length ? this.prisma.faculty.findMany({ where: { id: { in: e.voterFacultyIds } }, select: { id: true, nameFa: true, nameEn: true } }) : [],
+      e.voterMajorIds.length ? this.prisma.major.findMany({ where: { id: { in: e.voterMajorIds } }, select: { id: true, nameFa: true, nameEn: true } }) : [],
+    ]);
+    return { membersOnly: e.membersOnly, faculties, majors, entryYearMin: e.voterEntryYearMin, entryYearMax: e.voterEntryYearMax };
   }
   /** Keeps the stored status column in step with the clock (it's informational; phase() is the truth). */
   private async sync(e: Election) {
@@ -55,10 +113,11 @@ export class ElectionsService {
 
   // ───────── public ─────────
   async listPublic() {
+    await this.on();
     const rows = await this.prisma.election.findMany({
       where: { status: { not: 'draft' } },
       orderBy: { votingStartsAt: 'desc' },
-      omit: { descriptionFa: true, descriptionEn: true },
+      omit: { descriptionFa: true, descriptionEn: true, voterFacultyIds: true, voterMajorIds: true },
     });
     return rows.map((e) => ({ ...e, phase: phase(e as Election) }));
   }
@@ -74,21 +133,24 @@ export class ElectionsService {
     });
     let me = null;
     if (u) {
-      const [voted, cand, ok] = await Promise.all([
+      const [voted, cand, ok, member] = await Promise.all([
         this.prisma.electionVoter.findUnique({ where: { electionId_userId: { electionId: e.id, userId: u.id } }, select: { id: true } }),
         this.prisma.electionCandidate.findUnique({ where: { electionId_userId: { electionId: e.id, userId: u.id } }, select: { id: true, status: true } }),
         this.eligible(e, u.id),
+        // with eligible: false, says whether the membership is what's missing or the other rules
+        this.prisma.membership.count({ where: { userId: u.id, status: 'approved' } }).then((n) => n > 0),
       ]);
-      me = { eligible: ok, hasVoted: !!voted, canVote: ok && !voted && p === 'voting', candidacy: cand, canApply: ok && !cand && p === 'candidacy' };
+      me = { eligible: ok, member, hasVoted: !!voted, canVote: ok && !voted && p === 'voting', candidacy: cand, canApply: ok && !cand && p === 'candidacy' };
     }
     const results = p === 'published' ? await this.tally(e.id) : null;
-    return { ...e, phase: p, candidates: results ? undefined : candidates, results, me };
+    const { voterFacultyIds, voterMajorIds, ...rest } = e;
+    return { ...rest, voters: await this.rules(e), phase: p, candidates: results ? undefined : candidates, results, me };
   }
 
   async apply(u: AuthUser, slug: string, d: CandidacyDto) {
     const e = await this.bySlug(slug);
     if (phase(e) !== 'candidacy') throw badRequest('candidacy_closed', 'زمان ثبت‌نام نامزدها نیست');
-    if (!(await this.eligible(e, u.id))) throw forbidden('members_only', 'فقط اعضای تأییدشدهٔ شاخه می‌توانند نامزد شوند');
+    if (!(await this.eligible(e, u.id))) throw forbidden('not_eligible', 'شرایط این انتخابات را ندارید');
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: u.id },
       select: {
@@ -132,7 +194,7 @@ export class ElectionsService {
   async vote(u: AuthUser, slug: string, candidateIds: string[]) {
     const e = await this.bySlug(slug);
     if (phase(e) !== 'voting') throw badRequest('voting_closed', 'زمان رأی‌گیری نیست');
-    if (!(await this.eligible(e, u.id))) throw forbidden('members_only', 'فقط اعضای تأییدشدهٔ شاخه رأی می‌دهند');
+    if (!(await this.eligible(e, u.id))) throw forbidden('not_eligible', 'شرایط رأی دادن در این انتخابات را ندارید');
     const ids = candidateIds.map((x) => toBigInt(x, 'candidateIds'));
     if (new Set(ids.map(String)).size !== ids.length) throw badRequest('duplicate_choice', 'یک نامزد دو بار انتخاب شده');
     if (ids.length > e.maxChoices) throw badRequest('too_many_choices', `حداکثر ${e.maxChoices} نامزد را انتخاب کنید`);
@@ -164,7 +226,7 @@ export class ElectionsService {
       this.prisma.electionVoter.count({ where: { electionId: id } }),
       this.eligibleCount(e),
     ]);
-    return { ...e, phase: phase(e), candidates: Object.fromEntries(byStatus.map((c) => [c.status, c._count._all])), voters, eligible };
+    return { ...e, phase: phase(e), candidates: Object.fromEntries(byStatus.map((c) => [c.status, c._count._all])), voters, eligible, siteEnabled: await this.enabled() };
   }
 
   /** Ends voting now (e.g. everyone has voted); results can then be counted and published. */
@@ -190,6 +252,7 @@ export class ElectionsService {
     if (d.candidacyOpensAt && d.candidacyClosesAt && d.candidacyClosesAt <= d.candidacyOpensAt) throw badRequest('election_window', 'پایان نامزدی باید بعد از شروعش باشد');
     if (d.candidacyClosesAt && d.candidacyClosesAt > d.votingStartsAt) throw badRequest('election_window', 'نامزدی باید قبل از رأی‌گیری تمام شود');
     if (d.maxChoices > d.seats) throw badRequest('max_choices', 'تعداد انتخاب هر نفر نباید از تعداد کرسی‌ها بیشتر باشد');
+    if (d.voterEntryYearMin && d.voterEntryYearMax && d.voterEntryYearMin > d.voterEntryYearMax) throw badRequest('voter_years', 'سال ورود «از» نباید بعد از «تا» باشد');
   }
   private fields(d: ElectionDto) {
     return {
@@ -201,6 +264,10 @@ export class ElectionsService {
       seats: d.seats,
       maxChoices: d.maxChoices,
       membersOnly: d.membersOnly ?? true,
+      voterFacultyIds: d.voterFacultyIds ?? [],
+      voterMajorIds: d.voterMajorIds ?? [],
+      voterEntryYearMin: d.voterEntryYearMin ?? null,
+      voterEntryYearMax: d.voterEntryYearMax ?? null,
       candidacyOpensAt: d.candidacyOpensAt ?? null,
       candidacyClosesAt: d.candidacyClosesAt ?? null,
       votingStartsAt: d.votingStartsAt,
@@ -223,11 +290,21 @@ export class ElectionsService {
     // the panel edits times to the minute: an unchanged minute keeps the stored value (seconds included)
     const minute = (x: Date | null | undefined) => (x ? Math.floor(+x / 60_000) : null);
     for (const k of ['candidacyOpensAt', 'candidacyClosesAt', 'votingStartsAt', 'votingEndsAt'] as const) if (d[k] && cur[k] && minute(d[k]) === minute(cur[k])) d[k] = cur[k];
+    // who may vote is set from its own box: a form that leaves these out keeps them (null clears a year)
+    d.voterFacultyIds ??= cur.voterFacultyIds;
+    d.voterMajorIds ??= cur.voterMajorIds;
+    if (d.voterEntryYearMin === undefined) d.voterEntryYearMin = cur.voterEntryYearMin;
+    if (d.voterEntryYearMax === undefined) d.voterEntryYearMax = cur.voterEntryYearMax;
     // once voting has begun the rules are frozen; only texts can change, and the end can be pushed later while voting runs
     const rulesChanged =
       d.maxChoices !== cur.maxChoices ||
       d.seats !== cur.seats ||
       (d.membersOnly ?? true) !== cur.membersOnly ||
+      // who may vote is a rule too
+      String((d.voterFacultyIds ?? []).sort()) !== String([...cur.voterFacultyIds].sort()) ||
+      String((d.voterMajorIds ?? []).sort()) !== String([...cur.voterMajorIds].sort()) ||
+      (d.voterEntryYearMin ?? null) !== cur.voterEntryYearMin ||
+      (d.voterEntryYearMax ?? null) !== cur.voterEntryYearMax ||
       +d.votingStartsAt !== +cur.votingStartsAt ||
       minute(d.candidacyOpensAt) !== minute(cur.candidacyOpensAt) ||
       minute(d.candidacyClosesAt) !== minute(cur.candidacyClosesAt);

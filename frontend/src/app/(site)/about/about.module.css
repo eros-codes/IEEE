@@ -132,3 +132,98 @@
   color: var(--muted);
   line-height: 1.9;
 }
+
+/* from the brochure: IEEE in short */
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+}
+.text p {
+  margin: 0 0 14px;
+  font-size: 15.5px;
+  line-height: 2;
+  color: var(--ink2);
+}
+.h2 {
+  font-size: 24px;
+  margin-bottom: 12px;
+}
+.motto {
+  font-weight: 700;
+  color: var(--brand);
+  white-space: nowrap;
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  border-inline-start: 2px solid var(--line);
+}
+.timeline li {
+  position: relative;
+  padding-inline-start: 22px;
+}
+.timeline li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -7px;
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.year {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--copper);
+}
+.timeline strong {
+  font-size: 16px;
+}
+.timeline p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--ink2);
+}
+.societies {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.societies li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.societies svg {
+  color: var(--brand);
+}
+.societies strong {
+  font-size: 14px;
+  direction: ltr;
+  text-align: start;
+}
+.societies span {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+@media (max-width: 991px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

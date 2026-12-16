@@ -1,5 +1,6 @@
 'use client';
 
+import { useFeatures } from '@/contexts/FeaturesContext';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ const STEPS = ['۱. اطلاعات شخصی', '۲. اطلاعات تحصیلی',
  * or from the profile page.
  */
 export function SignupWizard() {
+  const { elections } = useFeatures();
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -540,12 +542,14 @@ export function SignupWizard() {
           <span>بپیوند</span>
         </h2>
         <ul>
-          {['ثبت‌نام سریع در رویدادها با یه کلیک', 'تخفیف دوره‌ها برای اعضا', 'گواهی‌ها و بلیت‌هات یه جا', 'رأی در انتخابات شورای مرکزی'].map((t) => (
-            <li key={t}>
-              <Icon name="check" size={16} />
-              {t}
-            </li>
-          ))}
+          {['ثبت‌نام سریع در رویدادها با یه کلیک', 'تخفیف دوره‌ها برای اعضا', 'گواهی‌ها و بلیت‌هات یه جا', elections ? 'رأی در انتخابات شورای مرکزی' : 'کارت عضویت برای اعضا'].map(
+            (t) => (
+              <li key={t}>
+                <Icon name="check" size={16} />
+                {t}
+              </li>
+            ),
+          )}
         </ul>
       </aside>
     </div>

@@ -140,7 +140,7 @@ test('members, users, roles and invites', async ({ browser }) => {
 
   await test.step('users: staff filter and role filter', async () => {
     await pg.getByLabel('جستجو', { exact: true }).fill('');
-    await pg.getByText('فقط تیم شاخه').click();
+    await pg.getByText('فقط تیم انجمن').click();
     await expect(pg.locator('tbody tr').first()).toBeVisible();
     const n = Number(await sql('select count(distinct user_id) from user_roles where expires_at is null or expires_at > now()'));
     await expect(pg.getByText(new RegExp(`^${fa(n)} کاربر$`))).toBeVisible();
@@ -243,7 +243,14 @@ test('members, users, roles and invites', async ({ browser }) => {
     await ed.pg.waitForURL(BASE + '/admin');
     await expect(ed.pg.getByRole('heading', { name: 'پیشخوان', level: 1 })).toBeVisible();
     // a content editor sees only what content.manage opens
-    await expect(ed.pg.getByRole('navigation', { name: 'بخش‌های پنل' }).getByRole('link')).toHaveText(['پیشخوان', 'اخبار و وبلاگ', 'نشریه و پادکست', 'گالری', 'صفحه‌های شاخه']);
+    await expect(ed.pg.getByRole('navigation', { name: 'بخش‌های پنل' }).getByRole('link')).toHaveText([
+      'پیشخوان',
+      'اخبار و وبلاگ',
+      'نشریه و پادکست',
+      'مقاله‌های ارسالی',
+      'گالری',
+      'صفحه‌های سایت',
+    ]);
     await expect(ed.pg.getByText('درخواست عضویت در انتظار')).toHaveCount(0);
     // and the member API stays closed to them
     expect(await ed.pg.evaluate(async () => (await fetch('/api/admin/memberships')).status)).toBe(403);

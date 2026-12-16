@@ -1,3 +1,4 @@
+import { featuresFrom } from '@/lib/features';
 import Link from 'next/link';
 import { homeData, setting } from '@/lib/content';
 import type { CourseCard, ElectionCard, EventCard as Ev, PostCard, TeamMember } from '@/lib/content-types';
@@ -50,9 +51,9 @@ export async function HomePage({ lang }: { lang: Lang }) {
         </div>
       )}
       <Events L={L} list={events} past={latestPast} now={now} />
-      <Membership L={L} />
+      <Membership L={L} elections={featuresFrom(s).elections} />
       {courses.length > 0 && <Courses L={L} list={courses} />}
-      <Election L={L} list={d.elections} now={now} />
+      {featuresFrom(s).elections && <Election L={L} list={d.elections} now={now} />}
       {news.length > 0 && <News L={L} list={news} />}
       {(magazine || podcast) && <Publications L={L} magazine={magazine} podcast={podcast} />}
       {team.length > 0 && <Team L={L} list={team} />}
@@ -268,8 +269,9 @@ function EventRow({ L, e, now, held = false }: { L: HomeLocale; e: Ev; now: numb
   );
 }
 
-function Membership({ L }: { L: HomeLocale }) {
+function Membership({ L, elections }: { L: HomeLocale; elections: boolean }) {
   const T = L.membership;
+  const perks = T.perks.filter((p) => elections || !p.vote).slice(0, 4);
   return (
     <section className={`navy ${styles.sec}`} aria-labelledby="join">
       <div className={`wrap ${styles.joinGrid}`}>
@@ -279,7 +281,7 @@ function Membership({ L }: { L: HomeLocale }) {
           </h2>
           <p className={styles.lead}>{T.lead}</p>
           <ul className={styles.perks}>
-            {T.perks.map((p) => (
+            {perks.map((p) => (
               <li key={p.title}>
                 <Icon name={p.icon} size={20} />
                 <div>
@@ -584,7 +586,7 @@ function OrgJsonLd({ email, links }: { email: string; links: string[] }) {
   const data = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز',
+    name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز',
     alternateName: 'IEEE Student Branch, University of Tabriz',
     url: SITE_URL,
     logo: `${SITE_URL}/brand/logo.svg`,

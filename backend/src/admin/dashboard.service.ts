@@ -27,6 +27,7 @@ export const ADMIN_PERMISSIONS = [
   'courses.manage',
   'courses.publish',
   'content.manage',
+  'articles.review',
   'elections.manage',
   'certificates.issue',
   'certificates.revoke',
@@ -50,7 +51,7 @@ export class DashboardService {
   /** The sidebar's counters, polled every minute: cheap counts only. */
   async badges(u: AuthUser) {
     const has = (...p: string[]) => u.isSuperAdmin || p.some((x) => u.permissions.includes(x));
-    const [memberships, messages, courses, late, refunds] = await Promise.all([
+    const [memberships, messages, courses, late, refunds, articles] = await Promise.all([
       has('members.review') ? this.prisma.membership.count({ where: { status: 'pending' } }) : 0,
       has('messages.manage') ? this.prisma.contactMessage.count({ where: { status: 'new' } }) : 0,
       has('courses.publish') ? this.prisma.course.count({ where: { status: 'in_review' } }) : 0,
@@ -58,8 +59,10 @@ export class DashboardService {
       has('courses.manage') ? this.prisma.course.count({ where: { presale: true, status: { in: BEFORE_PUBLISHING }, startsOn: { lt: tehranToday() } } }) : 0,
       // pre-sale buyers waiting for their refund
       has('payments.refund') ? this.prisma.enrollment.count({ where: { status: 'active', refundRequestedAt: { not: null }, payment: { status: 'paid' } } }) : 0,
+      // articles sent to the publication, not looked at yet
+      has('articles.review') ? this.prisma.articleSubmission.count({ where: { status: 'received' } }) : 0,
     ]);
-    return { memberships, messages, courses: courses + late, refunds };
+    return { memberships, messages, courses: courses + late, refunds, articles };
   }
 
   async dashboard(u: AuthUser) {

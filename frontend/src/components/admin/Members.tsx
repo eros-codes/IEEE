@@ -6,7 +6,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { MEMBERSHIP_SHORT, MEMBERSHIP_TONE, downloadCsv, has } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
-import { faDigits, formatDateTime, formatJalali, timeAgo, toLatinDigits } from '@/lib/fa';
+import { faDigits, formatDateTime, formatJalali, timeAgo, toLatinDigits, toman } from '@/lib/fa';
+import { MembershipFees } from './MembershipFees';
 import { DEGREE_LABEL, RESIDENCY_LABEL, STUDENT_STATUS_LABEL, type MembershipStatus, type Profile } from '@/lib/types';
 import { Avatar } from '../layout/Avatar';
 import { Pagination } from '../site/Pagination';
@@ -47,6 +48,11 @@ interface Row {
   adminNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
+  fee: string | null;
+  charityPercent: number | null;
+  paidAt: string | null;
+  cardUid: string | null;
+  cardIssuedAt: string | null;
   user: Applicant;
   reviewedBy2: { firstNameFa: string; lastNameFa: string } | null;
 }
@@ -59,7 +65,7 @@ export interface Page {
 }
 export type UserDetail = Profile & { membership: unknown };
 
-const STATUSES: MembershipStatus[] = ['pending', 'approved', 'rejected'];
+const STATUSES: MembershipStatus[] = ['pending', 'awaiting_payment', 'approved', 'rejected', 'cancelled'];
 const name = (u: { firstNameFa: string; lastNameFa: string }) => `${u.firstNameFa} ${u.lastNameFa}`;
 const uni = (e: Applicant['userEducation']) =>
   !e ? '—' : e.studentStatus === 'tabriz' ? 'دانشگاه تبریز' : e.universityName || STUDENT_STATUS_LABEL[e.studentStatus as keyof typeof STUDENT_STATUS_LABEL] || '—';
@@ -98,6 +104,7 @@ export function Members() {
         <ExportButton status={status} q={q} disabled={!data?.total} />
       </AdminHead>
       <div className={a.page}>
+        <MembershipFees />
         <div className={a.toolbar}>
           <div className={a.tabs} role="tablist" aria-label="وضعیت درخواست">
             {STATUSES.map((s) => (
@@ -353,12 +360,20 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
       )}
       {row.status !== 'pending' && (
         <p className={a.small}>
-          {row.status === 'approved' ? 'تأیید' : 'رد'} شده
+          {row.status === 'rejected' ? 'رد' : 'تأیید'} شده
           {row.reviewedBy2 ? ` توسط ${name(row.reviewedBy2)}` : ''}
           {row.reviewedAt ? ` — ${formatDateTime(row.reviewedAt)}` : ''}
           {row.adminNote ? `. یادداشت: ${row.adminNote}` : ''}
         </p>
       )}
+      {row.fee && (
+        <p className={a.small}>
+          حق عضویت {toman(row.fee)}
+          {row.charityPercent ? ` (${faDigits(row.charityPercent)}٪ خیریه)` : ''}
+          {row.paidAt ? ` — پرداخت ${formatDateTime(row.paidAt)}` : row.status === 'awaiting_payment' ? ' — هنوز پرداخت نشده' : ''}
+        </p>
+      )}
+      {row.status === 'approved' && <Card key={row.cardUid ?? ''} row={row} canEdit={has(me, 'members.review')} onDone={onDone} />}
       {canReview && (
         <>
           <Field label="یادداشت" hint="موقع تأیید فقط ادمین‌ها می‌بینن؛ موقع رد، به‌عنوان دلیل برای متقاضی نمایش داده می‌شه">
@@ -380,6 +395,58 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
         </>
       )}
     </aside>
+  );
+}
+
+/** The member's RFID card: its UID as the reader shows it (e.g. from the door lock's log). */
+function Card({ row, canEdit, onDone }: { row: Row; canEdit: boolean; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [uid, setUid] = useState(row.cardUid ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const save = async (value: string | null) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/admin/memberships/${row.id}/card`, { method: 'PUT', json: { uid: value } });
+      toast.ok(value ? 'کارت ثبت شد' : 'کارت پس گرفته شد');
+      await onDone();
+    } catch (x) {
+      setErr(errorText(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <Field label="کارت عضویت (UID کارت RFID)" hint={row.cardIssuedAt ? `تحویل: ${formatDateTime(row.cardIssuedAt)}` : 'هنوز کارتی تحویل داده نشده'}>
+        {({ id, describedBy }) => (
+          <Input
+            id={id}
+            ltr
+            aria-describedby={describedBy}
+            maxLength={30}
+            placeholder="04A1B2C3D4"
+            value={uid}
+            disabled={!canEdit}
+            onChange={(e) => (setUid(e.target.value), setErr(null))}
+          />
+        )}
+      </Field>
+      <FormError>{err}</FormError>
+      {canEdit && (
+        <div className={a.toolbar}>
+          <Button size="sm" loading={busy} disabled={!uid.trim() || uid.trim() === row.cardUid} onClick={() => void save(uid.trim())}>
+            ثبت کارت
+          </Button>
+          {row.cardUid && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void save(null)}>
+              پس گرفتن کارت
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

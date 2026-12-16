@@ -37,6 +37,7 @@ export const ACCOUNT_NAV = [
   { href: '/account/courses', label: 'دوره‌های من', icon: 'book' },
   { href: '/account/certificates', label: 'گواهی‌ها', icon: 'award' },
   { href: '/account/membership', label: 'عضویت', icon: 'users' },
+  { href: '/account/articles', label: 'مقاله‌ها', icon: 'file' },
   { href: '/account/profile', label: 'پروفایل', icon: 'user' },
 ] as const;
 

@@ -12,6 +12,8 @@ export interface StoredFile {
   url: string; // public URL
 }
 
+export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
 /**
  * Allowed upload kinds. `image` is resized right away (see ImagesService); `gallery` is stored raw under tmp/ and
  * resized by the image queue; pdf/audio/clip are stored as they are.
@@ -26,6 +28,7 @@ export const UPLOAD_KINDS = {
   // uploads by ordinary users
   form: { folder: 'forms', maxBytes: 10 * 1024 * 1024, mimes: ['application/pdf', 'image/jpeg', 'image/png'] }, // file fields of registration forms
   submission: { folder: 'submissions', maxBytes: 20 * 1024 * 1024, mimes: ['application/pdf'] }, // posters / abstracts
+  article: { folder: 'articles', maxBytes: 20 * 1024 * 1024, mimes: ['application/pdf', DOCX] }, // articles sent to the publication
   attachment: { folder: 'attachments', maxBytes: 100 * 1024 * 1024, mimes: ['application/pdf', 'application/zip'] }, // lesson slides / code
   video: { folder: 'videos', maxBytes: 4 * 1024 * 1024 * 1024, mimes: ['video/mp4'] }, // private storage only
 } as const;
@@ -53,7 +56,7 @@ export function isOwnFileUrl(storage: { url(key: string): string }, url: string,
 }
 
 /** Uploads by ordinary users that may hold personal data (ID cards, CVs…): never public, see ProtectedFiles. */
-export const PROTECTED_KINDS = ['form', 'submission'] as const;
+export const PROTECTED_KINDS = ['form', 'submission', 'article'] as const;
 export type ProtectedKind = (typeof PROTECTED_KINDS)[number];
 
 export type UploadInput = { buffer?: Buffer; path?: string; size: number };
@@ -64,7 +67,13 @@ export async function checkUpload(kind: UploadKind, file: UploadInput | undefine
   if (!file || (!file.buffer?.length && !file.path) || !file.size) throw badRequest('file_required', 'فایلی ارسال نشده');
   if (file.size > rule.maxBytes) throw badRequest('file_too_large', `حجم فایل حداکثر ${Math.round(rule.maxBytes / 1024 / 1024)} مگابایت است`);
   const head = file.buffer ?? (await readHead(file.path!));
-  const mime = sniffMime(head);
+  let mime = sniffMime(head);
+  // a .docx is a zip: look inside (the whole file; Word documents with macros are refused)
+  if (mime === 'application/zip' && (rule.mimes as readonly string[]).includes(DOCX)) {
+    const office = officeType(file.buffer ?? (await readFile(file.path!)));
+    if (office === 'macro') throw badRequest('file_macro', 'فایل Word دارای ماکرو پذیرفته نمی‌شود؛ آن را با پسوند ‎.docx‎ ذخیره کنید');
+    mime = office;
+  }
   if (!mime || !(rule.mimes as readonly string[]).includes(mime)) throw badRequest('file_type', 'نوع فایل مجاز نیست');
   return mime;
 }
@@ -75,10 +84,22 @@ export const EXT: Record<string, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
+  [DOCX]: 'docx',
   'video/mp4': 'mp4',
   'audio/mpeg': 'mp3',
   'audio/mp4': 'm4a',
 };
+
+/**
+ * What a zip really is, by the names of the parts inside it (zip keeps names uncompressed, in each local header and
+ * in the central directory): a Word document (.docx), one with macros or ActiveX (.docm, or renamed), or neither.
+ */
+export function officeType(b: Buffer): typeof DOCX | 'macro' | null {
+  const has = (name: string) => b.includes(Buffer.from(name, 'latin1'));
+  if (!has('[Content_Types].xml') || !has('word/document.xml')) return null;
+  if (has('vbaProject.bin') || has('vbaData.xml') || has('word/activeX/')) return 'macro';
+  return DOCX;
+}
 
 /** Real type from magic bytes — the client's Content-Type is not trusted. */
 export function sniffMime(b: Buffer): string | null {

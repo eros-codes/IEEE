@@ -48,7 +48,7 @@ export default async function CertificatePage({ params }: Params) {
           </span>
           <h1>گواهی‌ای با این کد پیدا نشد</h1>
           <p>
-            کد <span className="mono ltr">{code}</span> در سامانهٔ شاخه ثبت نشده. کد رو دوباره با گواهی مقایسه کن؛ اگه مطمئنی درسته، گواهی از طرف شاخه صادر نشده.
+            کد <span className="mono ltr">{code}</span> در سامانهٔ انجمن ثبت نشده. کد رو دوباره با گواهی مقایسه کن؛ اگه مطمئنی درسته، گواهی از طرف انجمن صادر نشده.
           </p>
           <CertForm value={code} />
         </section>
@@ -60,8 +60,8 @@ export default async function CertificatePage({ params }: Params) {
           <h1 id="cert-h">{c.valid ? 'این گواهی معتبره' : 'این گواهی باطل شده'}</h1>
           <p>
             {c.valid
-              ? 'این گواهی توسط شاخهٔ دانشجویی IEEE دانشگاه تبریز صادر شده و اطلاعاتش با سامانهٔ شاخه یکیه.'
-              : `این گواهی ${c.revokedAt ? `در ${formatJalali(c.revokedAt)} ` : ''}توسط شاخه باطل شده و دیگه اعتبار نداره.`}
+              ? 'این گواهی توسط انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز صادر شده و اطلاعاتش با سامانهٔ انجمن یکیه.'
+              : `این گواهی ${c.revokedAt ? `در ${formatJalali(c.revokedAt)} ` : ''}توسط انجمن باطل شده و دیگه اعتبار نداره.`}
           </p>
           <dl className={styles.rows}>
             <div>

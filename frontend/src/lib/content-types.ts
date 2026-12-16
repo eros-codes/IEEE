@@ -592,6 +592,8 @@ export interface IssueDetail extends IssueFull {
   publication: { slug: string; nameFa: string };
   prev: { slug: string; issueNumber: number; titleFa: string } | null;
   next: { slug: string; issueNumber: number; titleFa: string } | null;
+  /** articles sent in by users and accepted for this issue */
+  articles?: { id: string; titleFa: string; authors: string }[];
 }
 
 export interface EpisodeDetail extends EpisodeFull {
@@ -615,20 +617,42 @@ export interface ElectionDetail extends ElectionCard {
   termNumber: number | null;
   candidates?: Candidate[];
   results: { voters: number; rows: { id: string; fullNameFa: string; photoUrl: string | null; isElected: boolean; votes: number }[] } | null;
-  me: { eligible: boolean; hasVoted: boolean; canVote: boolean; candidacy: { id: string; status: string } | null; canApply: boolean } | null;
+  me: { eligible: boolean; member: boolean; hasVoted: boolean; canVote: boolean; candidacy: { id: string; status: string } | null; canApply: boolean } | null;
+  /** who may vote (set per election by an admin); faculty, major and entry year are those fixed at membership approval */
+  voters: {
+    membersOnly: boolean;
+    faculties: { id: string; nameFa: string; nameEn: string | null }[];
+    majors: { id: string; nameFa: string; nameEn: string | null }[];
+    entryYearMin: number | null;
+    entryYearMax: number | null;
+  };
 }
 
 /* ------------------------------------------------------------------ membership */
 
 export interface MyMembership {
   id: string;
-  status: 'pending' | 'approved' | 'rejected';
+  status: 'pending' | 'awaiting_payment' | 'approved' | 'rejected' | 'cancelled';
   ieeeMemberNumber: string | null;
   applicantNote: string | null;
   interests: string[];
   adminNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
+  termsAcceptedAt: string | null;
+  /** the one-time fee (rials) and the charity's percent, fixed when the request was approved; null = no fee */
+  fee: string | null;
+  charityPercent: number | null;
+  paidAt: string | null;
+  cardIssuedAt: string | null;
+  payment: { id: string; status: string; refId: string | null } | null;
+}
+
+/** GET /membership/terms: the one-time fee now (rials; '0' = free) and the charity's share of it. */
+export interface MembershipTerms {
+  fee: string;
+  charityPercent: number;
+  charityName: string | null;
 }
 
 /* ------------------------------------------------------------------ search */
@@ -641,4 +665,42 @@ export interface SearchResult {
   issues: { slug: string; issueNumber: number; titleFa: string; coverUrl: string | null; publication: { slug: string; nameFa: string } }[];
   episodes: { slug: string; episodeNumber: number; titleFa: string; coverUrl: string | null; publication: { slug: string; nameFa: string } }[];
   albums: { slug: string; titleFa: string; coverUrl: string | null; takenAt: string | null }[];
+}
+
+/* ------------------------------------------------------------------ articles for the publication */
+
+export type ArticleStatus = 'received' | 'reviewing' | 'revision' | 'accepted' | 'rejected' | 'withdrawn';
+export const ARTICLE_LABEL: Record<ArticleStatus, string> = {
+  received: 'دریافت شد',
+  reviewing: 'در حال داوری',
+  revision: 'نیازمند اصلاح',
+  accepted: 'پذیرفته شد',
+  rejected: 'پذیرفته نشد',
+  withdrawn: 'انصراف',
+};
+export const ARTICLE_TONE: Record<ArticleStatus, 'brand' | 'copper' | 'ok' | 'danger' | 'muted'> = {
+  received: 'brand',
+  reviewing: 'copper',
+  revision: 'copper',
+  accepted: 'ok',
+  rejected: 'danger',
+  withdrawn: 'muted',
+};
+
+/** GET /me/articles */
+export interface MyArticle {
+  id: string;
+  titleFa: string;
+  authors: string;
+  abstractFa: string;
+  keywords: string | null;
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  status: ArticleStatus;
+  editorNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reviewedAt: string | null;
+  issue: { slug: string; issueNumber: number; titleFa: string; publication: { slug: string; nameFa: string } } | null;
 }

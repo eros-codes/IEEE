@@ -9,7 +9,7 @@ import styles from './achievements.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'افتخارات',
-  description: 'مقام‌هایی که اعضای شاخهٔ دانشجویی IEEE دانشگاه تبریز از مسابقه‌های ملی و بین‌المللی به تبریز آوردن.',
+  description: 'مقام‌هایی که اعضای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز از مسابقه‌های ملی و بین‌المللی به تبریز آوردن.',
   alternates: { canonical: '/achievements' },
 };
 
@@ -42,7 +42,7 @@ export default async function AchievementsPage() {
 
   return (
     <>
-      <PageIntro title="افتخارات" crumbs={[{ label: 'افتخارات' }]} lead="مقام‌هایی که اعضای شاخه از مسابقه‌های ملی و بین‌المللی به تبریز آوردن." />
+      <PageIntro title="افتخارات" crumbs={[{ label: 'افتخارات' }]} lead="مقام‌هایی که اعضای انجمن از مسابقه‌های ملی و بین‌المللی به تبریز آوردن." />
       <div className={`wrap ${styles.page}`}>
         {all.length === 0 ? (
           <p className={styles.empty}>فهرست افتخارها به‌زودی این‌جا منتشر می‌شه.</p>

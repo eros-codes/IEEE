@@ -6,6 +6,42 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Paid membership** (migration `18_paid_membership`, schema v27). Signing up stays free; membership now has a
+  one-time fee set by an admin on the members page (`PUT /admin/memberships/terms`: the fee, the charity's percent
+  and, once decided, its name; `GET /membership/terms` is public). Most of it pays for the member's RFID card, the
+  percent goes to a charity.
+  - An approved request becomes «منتظر پرداخت» (`awaiting_payment`) with the fee and percent of that day fixed on
+    it; `POST /me/membership/pay` goes through the bank (payment purpose `membership`), and paying makes the member
+    (SMS). With no fee set, approval alone is enough, as before. Members approved earlier stay members.
+  - A refunded fee ends the membership (`cancelled`); they may apply again.
+  - The member's RFID card: `PUT /admin/memberships/:id/card` (UID in hex, one card per person), shown on their
+    membership page.
+  - `GET /admin/memberships/report`: fees collected, the charity share (each at its member's own percent), cards
+    still to hand out — shown above the members queue.
+- **Articles for the publication** (migration `19_article_submissions`, schema v28). Any signed-in user sends an
+  article from «پنل کاربری › مقاله‌ها»: PDF or Word `.docx` up to 20 MB (`POST /me/uploads/article`; a Word file is
+  recognised by its contents, and one with macros or ActiveX is refused), kept private like other user uploads.
+  - New permission `articles.review` (admin and content editor): «مقاله‌های ارسالی» in the panel, with a badge.
+    Reviewers move an article to reviewing / revision / accepted / rejected (a note for the author is required for
+    revision and rejection) and the author is texted each time; a revision lets the author send a new version.
+  - An accepted article is placed in an issue and listed (title and authors) on that issue's page.
+  - At most three open articles per person; the author may withdraw one while it is with the editors.
+- **Who may vote, per election** (migration `17_election_rules`, schema v26): besides «members only», an admin can
+  limit voting to some faculties, majors and entry years («چه کسانی رأی می‌دهند» on the election page). They are
+  read from the education fixed when the membership was approved: a member can no longer change it
+  (`education_locked`); an admin corrects it (`PUT /admin/users/:id/education`). Frozen once voting starts; the
+  public page states the rules and tells an ineligible member why. Candidates are still added by an admin.
+- **Elections can be hidden from the whole site** («نمایش انتخابات در سایت» on the admin elections page,
+  `PUT /admin/elections/site`, setting `elections.enabled`): when off, the election pages and API answer 404, the
+  sitemap, menus, footer, home section and every «حق رأی» line disappear. The panel keeps working.
+- **Naming:** the association is both an IEEE student branch and a student scientific association of the
+  university. The formal name «انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز» is used in formal places
+  (about, footer, terms, certificates, structured data); «IEEE دانشگاه تبریز» and «انجمن» in running text. The about
+  and terms pages explain the two roles.
+
+### Changed
+- «عضویت رایگان» is gone from the site: it now says signing up is free and membership has a one-time fee.
+- Editing an election from its main form keeps the voter rules (they were reset when left out).
 - **Pre-selling a course** (migration `16_course_presale`, schema v25). An admin can sell a «به‌زودی» video course
   before it's published, with the day it's promised for (`POST /admin/courses/:id/presale`; the price must be set,
   and it can't then drop to 0 or turn in-person). The card, page and checkout say «پیش‌خرید» and show the day.

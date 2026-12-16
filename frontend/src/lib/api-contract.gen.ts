@@ -68,6 +68,70 @@ export interface paths {
         patch: operations["AdminSiteController_editAch"];
         trace?: never;
     };
+    "/api/admin/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ArticlesController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ArticlesController_one"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ArticlesController_issue"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ArticlesController_status"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/attachments/{id}": {
         parameters: {
             query?: never;
@@ -622,6 +686,22 @@ export interface paths {
         get: operations["ElectionsController_adminList"];
         put?: never;
         post: operations["ElectionsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/elections/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ElectionsController_site"];
+        put: operations["ElectionsController_setSite"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1300,6 +1380,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/memberships/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MembershipsController_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/memberships/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MembershipsController_setTerms"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/memberships/{id}": {
         parameters: {
             query?: never;
@@ -1326,6 +1438,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MembershipsController_approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/memberships/{id}/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MembershipsController_card"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2340,6 +2468,22 @@ export interface paths {
         patch: operations["AdminUsersController_setActive"];
         trace?: never;
     };
+    "/api/admin/users/{id}/education": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AdminUsersController_education"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users/{id}/roles": {
         parameters: {
             query?: never;
@@ -3172,6 +3316,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ArticlesController_mine"];
+        put?: never;
+        post: operations["ArticlesController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ArticlesController_update"];
+        post?: never;
+        delete: operations["ArticlesController_withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/avatar": {
         parameters: {
             query?: never;
@@ -3412,6 +3588,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/membership/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MembershipsController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/payments": {
         parameters: {
             query?: never;
@@ -3630,6 +3822,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["EventsController_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/membership/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MembershipsController_terms"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4087,6 +4295,27 @@ export interface components {
             /** @description true = archive (hide from the site), false = bring back */
             archived: boolean;
         };
+        ArticleDto: {
+            abstractFa: string;
+            /** @description the authors, as they should be printed */
+            authors: string;
+            /** @description the file’s original name, shown to the editors */
+            fileName: string;
+            /** @description URL returned by the upload */
+            fileUrl: string;
+            keywords?: string;
+            titleFa: string;
+        };
+        ArticleIssueDto: {
+            /** @description the issue it appears in; null takes it out */
+            issueId?: string | null;
+        };
+        ArticleStatusDto: {
+            /** @description shown to the author; required for revision and rejection */
+            note?: string;
+            /** @enum {string} */
+            status: "reviewing" | "revision" | "accepted" | "rejected";
+        };
         AttachmentDto: {
             /**
              * Format: uri
@@ -4159,6 +4388,10 @@ export interface components {
             statementFa?: string | null;
             /** @description link to an account (optional for manual entries) */
             userId?: string | null;
+        };
+        CardDto: {
+            /** @example 04A1B2C3D4E5F6 */
+            uid?: Record<string, never> | null;
         };
         CategoryDto: {
             nameEn?: string | null;
@@ -4334,10 +4567,21 @@ export interface components {
             titleEn?: string | null;
             /** @example انتخابات شورای مرکزی دورهٔ پنجم */
             titleFa: string;
+            /** @description may vote: entered in this year or earlier */
+            voterEntryYearMax?: number | null;
+            /** @description may vote: entered in this year or later */
+            voterEntryYearMin?: number | null;
+            /** @description may vote: only these faculties (empty: any); checked against education fixed at membership approval */
+            voterFacultyIds?: string[];
+            /** @description may vote: only these majors (empty: any) */
+            voterMajorIds?: string[];
             /** Format: date-time */
             votingEndsAt: string;
             /** Format: date-time */
             votingStartsAt: string;
+        };
+        ElectionsSiteDto: {
+            enabled: boolean;
         };
         EnrollDto: {
             discountCode?: string;
@@ -4572,6 +4816,20 @@ export interface components {
             isActive?: boolean;
             nameEn?: string;
             nameFa: string;
+        };
+        MembershipTermsDto: {
+            /** @description shown on the membership page once it is decided */
+            charityName?: Record<string, never> | null;
+            /**
+             * @description percent of the fee that goes to the charity
+             * @example 20
+             */
+            charityPercent: number;
+            /**
+             * @description rials; 0 = free (approval is enough)
+             * @example 5000000
+             */
+            fee: string;
         };
         MySpeakerDto: {
             bioFa?: string | null;
@@ -5167,6 +5425,88 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_one: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleIssueDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleStatusDto"];
+            };
+        };
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6014,6 +6354,44 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ElectionsController_site: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ElectionsController_setSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ElectionsSiteDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7226,6 +7604,44 @@ export interface operations {
             };
         };
     };
+    MembershipsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_setTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MembershipTermsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MembershipsController_one: {
         parameters: {
             query?: never;
@@ -7261,6 +7677,29 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_card: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9114,6 +9553,29 @@ export interface operations {
             };
         };
     };
+    AdminUsersController_education: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EducationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     RbacController_userRoles: {
         parameters: {
             query?: never;
@@ -10169,6 +10631,86 @@ export interface operations {
             };
         };
     };
+    ArticlesController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ArticlesController_withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MeController_avatar: {
         parameters: {
             query?: never;
@@ -10560,6 +11102,23 @@ export interface operations {
             };
         };
     };
+    MembershipsController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PaymentsController_mine: {
         parameters: {
             query?: never;
@@ -10886,7 +11445,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "form" | "submission";
+                kind: "form" | "submission" | "article";
             };
             cookie?: never;
         };
@@ -10900,6 +11459,23 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_terms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

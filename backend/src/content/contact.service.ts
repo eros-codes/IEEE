@@ -137,7 +137,11 @@ export class ContactService {
     let sentAt: Date | null = null;
     if (d.kind === 'reply') {
       if (!m.email) throw badRequest('no_email', 'فرستنده ایمیل نداده؛ با شماره‌اش تماس بگیرید یا یادداشت بگذارید');
-      await this.mail.send(m.email, `پاسخ IEEE دانشگاه تبریز${m.subject ? ` — ${m.subject}` : ''}`, `${m.fullName} عزیز،\n\n${d.body}\n\n— شاخهٔ دانشجویی IEEE دانشگاه تبریز`);
+      await this.mail.send(
+        m.email,
+        `پاسخ IEEE دانشگاه تبریز${m.subject ? ` — ${m.subject}` : ''}`,
+        `${m.fullName} عزیز،\n\n${d.body}\n\n— انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+      );
       sentAt = new Date();
     }
     const r = await this.prisma.contactMessageReply.create({ data: { messageId: id, authorId: me.id, kind: d.kind, body: d.body, sentAt }, include: { author: PERSON } });

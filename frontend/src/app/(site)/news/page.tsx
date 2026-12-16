@@ -29,7 +29,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const { type, category, tag, q, page } = parse(await searchParams);
   return {
     title: type === 'blog' ? 'وبلاگ اعضا' : 'اخبار و وبلاگ',
-    description: 'خبرهای شاخهٔ دانشجویی IEEE دانشگاه تبریز، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن.',
+    description: 'خبرهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن.',
     alternates: { canonical: type === 'blog' ? '/news?type=blog' : '/news' },
     robots: category || tag || q || page > 1 ? { index: false, follow: true } : undefined,
   };
@@ -70,7 +70,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <PageIntro
         title="اخبار و وبلاگ"
         crumbs={[{ label: type === 'blog' ? 'وبلاگ' : 'اخبار' }]}
-        lead="خبرهای شاخه، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن."
+        lead="خبرهای انجمن، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن."
       />
       <div className={`wrap ${styles.layout}`}>
         <div className={styles.main}>

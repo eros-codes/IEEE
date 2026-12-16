@@ -33,7 +33,7 @@ const GROUPS: { title: string; note?: string; fields: SettingField[] }[] = [
   {
     title: 'تماس',
     fields: [
-      { key: 'site.email', lang: 'fa', label: 'ایمیل شاخه', kind: 'email', both: true },
+      { key: 'site.email', lang: 'fa', label: 'ایمیل انجمن', kind: 'email', both: true },
       {
         key: 'contact.notify_email',
         lang: 'fa',

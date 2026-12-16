@@ -64,7 +64,7 @@ export function InviteAccept({ token }: { token: string }) {
       <Icon name="send" size={28} />
       <h1>{p.fullNameFa} عزیز، خوش اومدی</h1>
       <p>
-        به‌عنوان <strong>{p.role.nameFa}</strong> به سایت شاخهٔ دانشجویی IEEE دانشگاه تبریز دعوت شدی.
+        به‌عنوان <strong>{p.role.nameFa}</strong> به سایت انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز دعوت شدی.
       </p>
       {p.accepted ? (
         <>

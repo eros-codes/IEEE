@@ -1,6 +1,8 @@
 import type { MetadataRoute } from 'next';
 import { courseHref } from '@/lib/courses';
+import { getSettings } from '@/lib/content';
 import { electionHref } from '@/lib/elections';
+import { featuresFrom } from '@/lib/features';
 import { eventHref } from '@/lib/events';
 import { postHref } from '@/lib/posts';
 import { itemHref } from '@/lib/publications';
@@ -41,10 +43,11 @@ const STATIC: [string, MetadataRoute.Sitemap[number]['changeFrequency'], number]
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const url = (path: string) => `${SITE_URL}${path}`;
   const home = { fa: url('/'), en: url('/en') };
+  const settings = await getSettings();
   const out: MetadataRoute.Sitemap = [
     { url: home.fa, changeFrequency: 'daily', priority: 1, alternates: { languages: home } },
     { url: home.en, changeFrequency: 'weekly', priority: 0.7, alternates: { languages: home } },
-    ...STATIC.map(([p, changeFrequency, priority]) => ({ url: url(p), changeFrequency, priority })),
+    ...STATIC.filter(([p]) => p !== '/elections' || featuresFrom(settings).elections).map(([p, changeFrequency, priority]) => ({ url: url(p), changeFrequency, priority })),
   ];
   let d: Listing;
   try {

@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const url = eventHref(e.slug);
   return {
     title: e.titleFa,
-    description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+    description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: url },
     openGraph: { type: 'website', url, title: e.titleFa, description: e.summaryFa ?? undefined, images: e.coverUrl ? [{ url: e.coverUrl }] : undefined },
   };
@@ -122,7 +122,7 @@ export default async function EventPage({ params }: Params) {
               {phase === 'cancelled' && (
                 <p className={styles.cancelled} role="status">
                   <Icon name="alert" size={18} />
-                  این رویداد لغو شده. اگه هزینه پرداخت کرده بودی، شاخه برای بازگشت پول باهات تماس می‌گیره.
+                  این رویداد لغو شده. اگه هزینه پرداخت کرده بودی، انجمن برای بازگشت پول باهات تماس می‌گیره.
                 </p>
               )}
             </header>
@@ -449,7 +449,7 @@ function JsonLd({ e }: { e: EventDetail }) {
     location: e.isOnline
       ? { '@type': 'VirtualLocation', url }
       : { '@type': 'Place', name: e.venueFa ?? 'دانشگاه تبریز', address: { '@type': 'PostalAddress', addressLocality: 'تبریز', addressCountry: 'IR' } },
-    organizer: { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
+    organizer: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
     offers: {
       '@type': 'Offer',
       url,

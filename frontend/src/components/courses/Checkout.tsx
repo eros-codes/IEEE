@@ -140,7 +140,7 @@ export function Checkout({
               </div>
               {memberOff > 0n && (
                 <div className={styles.off}>
-                  <dt>تخفیف اعضای شاخه</dt>
+                  <dt>تخفیف اعضای انجمن</dt>
                   <dd>−{toman(memberOff)}</dd>
                 </div>
               )}
@@ -161,15 +161,15 @@ export function Checkout({
           {quote.isMember ? (
             <p className={styles.memberNote}>
               <Icon name="users" size={18} />
-              چون عضو تأییدشدهٔ شاخه‌ای، قیمت ویژهٔ اعضا خودکار اعمال شد.
+              چون عضو تأییدشدهٔ انجمنی، قیمت ویژهٔ اعضا خودکار اعمال شد.
             </p>
           ) : (
             quote.memberPrice !== null &&
             BigInt(quote.memberPrice) < BigInt(quote.price) && (
               <p className={styles.memberNote}>
                 <Icon name="users" size={18} />
-                اعضای شاخه {isFree(quote.memberPrice) ? 'این دوره رو رایگان می‌گیرن' : `${toman(quote.memberPrice)} می‌پردازن`}.{' '}
-                <Link href="/account/membership">درخواست عضویت رایگان</Link>
+                اعضای انجمن {isFree(quote.memberPrice) ? 'این دوره رو رایگان می‌گیرن' : `${toman(quote.memberPrice)} می‌پردازن`}.{' '}
+                <Link href="/account/membership">درخواست عضویت</Link>
               </p>
             )
           )}

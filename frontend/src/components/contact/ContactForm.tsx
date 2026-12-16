@@ -108,7 +108,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
                 شمارهٔ پیگیری: <span className="mono ltr">MSG-{faDigits(sent)}</span>،{' '}
               </>
             )}
-            {partner ? 'دبیر مالی شاخه تا چند روز کاری باهات تماس می‌گیره.' : email.trim() ? 'جواب رو به ایمیلت می‌فرستیم.' : 'برای جواب باهات تماس می‌گیریم.'}
+            {partner ? 'دبیر مالی انجمن تا چند روز کاری باهات تماس می‌گیره.' : email.trim() ? 'جواب رو به ایمیلت می‌فرستیم.' : 'برای جواب باهات تماس می‌گیریم.'}
           </p>
           <button type="button" className={styles.again} onClick={() => setSent(null)}>
             {partner ? 'فرستادن یه درخواست دیگه' : 'فرستادن یه پیام دیگه'}

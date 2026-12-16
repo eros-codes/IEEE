@@ -9,7 +9,7 @@ export function IssueCover({ issue, name, size = 'md', accent }: { issue: Pick<I
         <img src={issue.coverUrl} alt="" loading="lazy" decoding="async" />
       ) : (
         <>
-          <small>نشریهٔ علمی شاخهٔ IEEE</small>
+          <small>نشریهٔ علمی IEEE دانشگاه تبریز</small>
           <b>{name}</b>
           <span className="mono" dir="ltr">
             No. {issue.issueNumber}

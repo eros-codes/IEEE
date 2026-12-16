@@ -8,6 +8,8 @@ import { ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
+import { useFeatures } from '@/contexts/FeaturesContext';
+import { withFeatures } from '@/lib/features';
 import { ACCOUNT_NAV, MAIN_NAV, MAIN_NAV_EN, isActive } from './nav';
 import { Avatar } from './Avatar';
 import styles from './Header.module.css';
@@ -40,7 +42,8 @@ type T = typeof FA;
 /** The site header. `en` is the English landing's version: English menu (to the Persian sections), no search. */
 export function Header({ en }: { en?: boolean }) {
   const t = en ? EN : FA;
-  const nav = en ? MAIN_NAV_EN : MAIN_NAV;
+  const features = useFeatures();
+  const nav = withFeatures<{ href: string; label: string }>(en ? MAIN_NAV_EN : MAIN_NAV, features);
   const pathname = usePathname();
   const [open, setOpen] = usePageToggle(); // closes on navigation
 

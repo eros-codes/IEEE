@@ -153,7 +153,7 @@ export function Users() {
             </div>
           )}
           <Checkbox checked={staff} onChange={(v) => setQuery({ staff: v ? '1' : null, page: null })}>
-            فقط تیم شاخه (دارای نقش)
+            فقط تیم انجمن (دارای نقش)
           </Checkbox>
         </div>
         {failed ? (

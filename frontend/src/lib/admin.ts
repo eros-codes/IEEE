@@ -13,6 +13,7 @@ export const ADMIN_PERMS = [
   'courses.manage',
   'courses.publish',
   'content.manage',
+  'articles.review',
   'elections.manage',
   'certificates.issue',
   'certificates.revoke',
@@ -33,7 +34,7 @@ export const has = (u: U, ...perms: string[]) => !!u && (isSuper(u) || perms.som
 export const isAdmin = (u: U) => has(u, ...ADMIN_PERMS);
 
 /** courses: in review + pre-sales past their day; refunds: pre-sale buyers waiting for their money */
-export type BadgeKey = 'memberships' | 'messages' | 'courses' | 'refunds';
+export type BadgeKey = 'memberships' | 'messages' | 'courses' | 'refunds' | 'articles';
 export interface NavItem {
   href: string;
   label: string;
@@ -53,8 +54,9 @@ export const ADMIN_NAV: NavItem[] = [
   { href: '/admin/discounts', label: 'کدهای تخفیف', icon: 'ticketIn', perms: ['discounts.manage'] },
   { href: '/admin/posts', label: 'اخبار و وبلاگ', icon: 'newspaper', perms: ['content.manage'] },
   { href: '/admin/publications', label: 'نشریه و پادکست', icon: 'mic', perms: ['content.manage'] },
+  { href: '/admin/articles', label: 'مقاله‌های ارسالی', icon: 'file', perms: ['articles.review'], badge: 'articles' },
   { href: '/admin/gallery', label: 'گالری', icon: 'image', perms: ['content.manage'] },
-  { href: '/admin/site', label: 'صفحه‌های شاخه', icon: 'layers', perms: ['content.manage'] },
+  { href: '/admin/site', label: 'صفحه‌های سایت', icon: 'layers', perms: ['content.manage'] },
   { href: '/admin/elections', label: 'انتخابات', icon: 'vote', perms: ['elections.manage'] },
   { href: '/admin/certificates', label: 'گواهی‌ها', icon: 'award', perms: ['certificates.issue', 'certificates.revoke'] },
   { href: '/admin/messages', label: 'پیام‌ها', icon: 'mail', perms: ['messages.manage'], badge: 'messages' },
@@ -65,10 +67,22 @@ export const ADMIN_NAV: NavItem[] = [
 
 export const adminActive = (pathname: string, href: string) => (href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`));
 
-export const MEMBERSHIP_TONE: Record<MembershipStatus, 'copper' | 'ok' | 'danger'> = { pending: 'copper', approved: 'ok', rejected: 'danger' };
+export const MEMBERSHIP_TONE: Record<MembershipStatus, 'copper' | 'ok' | 'danger'> = {
+  pending: 'copper',
+  awaiting_payment: 'copper',
+  approved: 'ok',
+  rejected: 'danger',
+  cancelled: 'danger',
+};
 
 /** Short membership labels for tables (MEMBERSHIP_LABEL in lib/types is the member-facing sentence). */
-export const MEMBERSHIP_SHORT: Record<MembershipStatus, string> = { pending: 'در انتظار', approved: 'تأییدشده', rejected: 'ردشده' };
+export const MEMBERSHIP_SHORT: Record<MembershipStatus, string> = {
+  pending: 'در انتظار',
+  awaiting_payment: 'منتظر پرداخت',
+  approved: 'تأییدشده',
+  rejected: 'ردشده',
+  cancelled: 'لغوشده',
+};
 
 /** A CSV that Excel opens with Persian intact (UTF-8 with a BOM). */
 /**

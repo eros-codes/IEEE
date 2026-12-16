@@ -69,7 +69,7 @@ test('course review, course price and shares, payments with a refund, instructor
     await ins.getByRole('button', { name: 'ذخیره', exact: true }).click();
     await expect(ins.getByText('جمع سهم مدرس‌ها بیشتر از ۱۰۰٪ شده.')).toBeVisible();
     await share.fill('45');
-    await expect(ins.getByText('سهم شاخه: ۵۵٪')).toBeVisible();
+    await expect(ins.getByText('سهم انجمن: ۵۵٪')).toBeVisible();
     await ins.getByRole('button', { name: 'ذخیره', exact: true }).click();
     await expect(pg.getByText('مدرس‌های دوره ذخیره شد').first()).toBeVisible();
     await expectSql(`select revenue_share_percent from course_instructors where course_id=${PY}`, '45');

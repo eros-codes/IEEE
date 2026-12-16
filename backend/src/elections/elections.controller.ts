@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Public, RequirePermission } from '../common/decorators/auth.decorators';
 import { ParseBigIntPipe } from '../common/pipes';
-import { CandidacyDto, CandidateDto, ElectionDto, PublishDto, ReviewCandidateDto, VoteDto } from './elections.dto';
+import { CandidacyDto, CandidateDto, ElectionDto, ElectionsSiteDto, PublishDto, ReviewCandidateDto, VoteDto } from './elections.dto';
 import { ElectionsService } from './elections.service';
 
 /** HTTP only; the rules are in ElectionsService and election-rules.ts. */
@@ -31,6 +31,13 @@ export class ElectionsController {
   }
 
   // ───────── admin ─────────
+  /** Whether elections are shown on the site at all; when off, nothing of them is public (the panel keeps working). */
+  @RequirePermission('elections.manage') @Get('admin/elections/site') async site() {
+    return { enabled: await this.elections.enabled() };
+  }
+  @RequirePermission('elections.manage') @Put('admin/elections/site') setSite(@CurrentUser() u: AuthUser, @Body() d: ElectionsSiteDto) {
+    return this.elections.setSite(u, d.enabled);
+  }
   @RequirePermission('elections.manage') @Get('admin/elections') adminList() {
     return this.elections.listAdmin();
   }

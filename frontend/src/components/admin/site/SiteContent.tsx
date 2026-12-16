@@ -286,7 +286,7 @@ const TABS = [
   { key: 'banners', label: 'بنر صفحهٔ اول', config: BANNERS, note: 'از بین بنرهای فعالی که زمانشون رسیده، اونی که اولویتش کمتره نمایش داده می‌شه.' },
 ] as const;
 
-/** «صفحه‌های شاخه»: the team, achievements, sponsors and the home-page banner. */
+/** «صفحه‌های سایت»: the team, achievements, sponsors and the home-page banner. */
 export function SiteContent() {
   const params = useSearchParams();
   const router = useRouter();
@@ -294,7 +294,7 @@ export function SiteContent() {
   const tab = TABS.find((t) => t.key === params.get('tab')) ?? TABS[0];
   return (
     <>
-      <AdminHead title="صفحه‌های شاخه" crumbs={[{ label: 'صفحه‌های شاخه' }]} />
+      <AdminHead title="صفحه‌های سایت" crumbs={[{ label: 'صفحه‌های سایت' }]} />
       <div className={a.page}>
         <div className={a.tabs} role="group" aria-label="بخش">
           {TABS.map((t) => (

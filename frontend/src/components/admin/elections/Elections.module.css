@@ -138,3 +138,14 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 6px 16px;
+}

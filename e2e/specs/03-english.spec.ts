@@ -12,7 +12,7 @@ test('English landing: document, sections, certificate form', async ({ browser }
   expect(await pg.locator('link[rel=canonical]').getAttribute('href')).toMatch(/\/en$/);
   const langs = await pg.$$eval('link[rel=alternate][hreflang]', (els) => els.map((e) => (e as HTMLLinkElement).hreflang + '=' + new URL((e as HTMLLinkElement).href).pathname));
   expect(langs).toEqual(expect.arrayContaining(['fa=/', 'en=/en', 'x-default=/']));
-  for (const h of ['Where to be this month', 'Membership is free', 'Learn on your own schedule', "What's happening", 'The people behind the branch', 'Got a certificate?']) {
+  for (const h of ['Where to be this month', 'Become a member', 'Learn on your own schedule', "What's happening", 'The people behind the branch', 'Got a certificate?']) {
     await expect(pg.getByRole('heading', { name: new RegExp(h.replace(/[?']/g, '.')) })).toBeVisible();
   }
   const persian = (await pg.locator('main').innerText()).match(/.{0,20}[؀-ۿ]+.{0,20}/);

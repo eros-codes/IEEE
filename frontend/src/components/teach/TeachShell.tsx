@@ -29,7 +29,7 @@ export function TeachShell({ children }: { children: React.ReactNode }) {
       <div className={`wrap ${own.denied}`}>
         <Icon name="lock" size={30} />
         <h1>این بخش مخصوص مدرس‌هاست</h1>
-        <p>اگه قراره توی شاخه دوره تدریس کنی، ادمین برات دسترسی مدرس فعال می‌کنه.</p>
+        <p>اگه قراره توی انجمن دوره تدریس کنی، ادمین برات دسترسی مدرس فعال می‌کنه.</p>
         <ButtonLink href="/account" variant="secondary">
           بازگشت به پنل کاربری
         </ButtonLink>

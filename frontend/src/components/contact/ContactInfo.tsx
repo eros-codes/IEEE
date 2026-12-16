@@ -23,7 +23,7 @@ export function ContactInfo({ settings, title = 'راه‌های دیگه' }: { 
         {address && (
           <div>
             <Icon name="pin" size={18} />
-            <dt>دفتر شاخه</dt>
+            <dt>دفتر انجمن</dt>
             <dd>{address}</dd>
           </div>
         )}

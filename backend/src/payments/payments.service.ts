@@ -23,7 +23,7 @@ export const SAFE = {
   failureReason: true,
 } as const;
 
-export type Purpose = 'event' | 'course';
+export type Purpose = 'event' | 'course' | 'membership';
 /** Zarinpal's smallest payment: 1,000 tomans. Prices are stored in rials. */
 export const MIN_PAYMENT_RIALS = 10_000n;
 type Tx = Prisma.TransactionClient;

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
-import { BigIntField } from '../common/dto/common.dto';
+import { BigIntField, toBigInt } from '../common/dto/common.dto';
 import { OptSlug, OptText, OptUrl, Text } from '../common/dto/fields';
 
 export class ElectionDto {
@@ -14,10 +14,40 @@ export class ElectionDto {
   @ApiProperty({ description: 'council seats' }) @Type(() => Number) @IsInt() @Min(1) @Max(50) seats: number;
   @ApiProperty({ description: 'how many candidates one voter may pick' }) @Type(() => Number) @IsInt() @Min(1) @Max(50) maxChoices: number;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() membersOnly?: boolean;
+  @ApiPropertyOptional({ type: [String], description: 'may vote: only these faculties (empty: any); checked against education fixed at membership approval' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @Transform(({ value }) => (Array.isArray(value) ? value.map((v: unknown) => toBigInt(v)) : value))
+  voterFacultyIds?: bigint[];
+  @ApiPropertyOptional({ type: [String], description: 'may vote: only these majors (empty: any)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @Transform(({ value }) => (Array.isArray(value) ? value.map((v: unknown) => toBigInt(v)) : value))
+  voterMajorIds?: bigint[];
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'may vote: entered in this year or later' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1360)
+  @Max(1500)
+  voterEntryYearMin?: number | null;
+  @ApiPropertyOptional({ type: Number, nullable: true, description: 'may vote: entered in this year or earlier' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1360)
+  @Max(1500)
+  voterEntryYearMax?: number | null;
   @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' }) @IsOptional() @Type(() => Date) @IsDate() candidacyOpensAt?: Date | null;
   @ApiPropertyOptional({ nullable: true, type: String, format: 'date-time' }) @IsOptional() @Type(() => Date) @IsDate() candidacyClosesAt?: Date | null;
   @ApiProperty({ type: String, format: 'date-time' }) @Type(() => Date) @IsDate() votingStartsAt: Date;
   @ApiProperty({ type: String, format: 'date-time' }) @Type(() => Date) @IsDate() votingEndsAt: Date;
+}
+/** Show or hide elections on the whole site. */
+export class ElectionsSiteDto {
+  @ApiProperty() @IsBoolean() enabled: boolean;
 }
 export class CandidacyDto {
   @ApiPropertyOptional({ nullable: true, description: 'plans / manifesto' }) @OptText(10000) statementFa?: string | null;

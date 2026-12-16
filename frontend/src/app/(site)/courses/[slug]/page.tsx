@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!c) return { title: 'دوره پیدا نشد' };
   return {
     title: c.titleFa,
-    description: c.summaryFa ?? `دورهٔ ${c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی'} شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+    description: c.summaryFa ?? `دورهٔ ${c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی'} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: courseHref(c.slug) },
     openGraph: { type: 'website', url: courseHref(c.slug), title: c.titleFa, description: c.summaryFa ?? undefined, images: c.coverUrl ? [{ url: c.coverUrl }] : undefined },
   };
@@ -201,7 +201,7 @@ function JsonLd({ c }: { c: CourseDetail }) {
     url,
     inLanguage: c.contentLang,
     image: c.coverUrl ? new URL(c.coverUrl, SITE_URL).toString() : undefined,
-    provider: { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز', sameAs: SITE_URL },
+    provider: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', sameAs: SITE_URL },
     instructor: c.instructors.map((i) => ({ '@type': 'Person', name: i.fullNameFa })),
     // a course to come with no price yet has no offer to describe
     offers:

@@ -37,10 +37,11 @@ export function ElectionView({ initial }: { initial: ElectionDetail }) {
   }, [milestone, now, reload]);
 
   const left = milestone && now !== null ? untilText(milestone.at, now) : null;
+  const who = voterText(e);
   const rules: { icon: IconName; title: string; text: string }[] = [
     e.membersOnly
-      ? { icon: 'users', title: 'فقط اعضای تأییدشده', text: 'اعضایی که عضویتشون در شاخه تأیید شده می‌تونن رأی بدن و نامزد بشن.' }
-      : { icon: 'users', title: 'همهٔ کاربرها', text: 'هر کسی که توی سایت حساب داره می‌تونه رأی بده.' },
+      ? { icon: 'users', title: 'فقط اعضای تأییدشده', text: `اعضایی که عضویتشون فعال شده می‌تونن رأی بدن${who ? `؛ ${who}` : ''}.` }
+      : { icon: 'users', title: 'همهٔ کاربرها', text: `هر کسی که توی سایت حساب داره می‌تونه رأی بده${who ? `؛ ${who}` : ''}.` },
     {
       icon: 'check',
       title: `تا ${faDigits(e.maxChoices)} نفر`,
@@ -132,6 +133,25 @@ function Notice({ icon, title, children, tone, action }: { icon: IconName; title
   );
 }
 
+/** Who may vote besides membership, in one phrase ('' = no other rule). */
+function voterText(e: ElectionDetail) {
+  const v = e.voters;
+  if (!v) return '';
+  const parts = [
+    v.faculties.length ? `دانشجوهای دانشکدهٔ ${v.faculties.map((f) => f.nameFa).join(' و ')}` : '',
+    v.majors.length ? `رشتهٔ ${v.majors.map((m) => m.nameFa).join('، ')}` : '',
+    v.entryYearMin && v.entryYearMax
+      ? `ورودی‌های ${faDigits(v.entryYearMin)} تا ${faDigits(v.entryYearMax)}`
+      : v.entryYearMin
+        ? `ورودی‌های ${faDigits(v.entryYearMin)} به بعد`
+        : v.entryYearMax
+          ? `ورودی‌های ${faDigits(v.entryYearMax)} و قبل‌تر`
+          : '',
+  ].filter(Boolean);
+  if (!parts.length) return '';
+  return `${v.faculties.length || v.majors.length ? '' : 'دانشجوهای دانشگاه تبریز، '}${parts.join('، ')}`;
+}
+
 /** Why this visitor can't take part, with the way forward. Null when they can. */
 function Gate({ e, loaded, verb }: { e: ElectionDetail; loaded: boolean; verb: 'vote' | 'run' }) {
   const { status } = useAuth();
@@ -143,14 +163,21 @@ function Gate({ e, loaded, verb }: { e: ElectionDetail; loaded: boolean; verb: '
         title={verb === 'vote' ? 'برای رأی دادن وارد شو' : 'برای نامزد شدن وارد شو'}
         action={<ButtonLink href={`/login?next=${encodeURIComponent(here)}`}>ورود</ButtonLink>}
       >
-        {e.membersOnly ? 'فقط اعضای تأییدشدهٔ شاخه می‌تونن شرکت کنن.' : 'با حساب کاربریت وارد شو.'}
+        {e.membersOnly ? 'فقط اعضای تأییدشدهٔ IEEE دانشگاه تبریز می‌تونن شرکت کنن.' : 'با حساب کاربریت وارد شو.'}
       </Notice>
     );
   if (!loaded || !e.me) return null;
-  if (!e.me.eligible)
+  if (!e.me.eligible && e.membersOnly && !e.me.member)
     return (
       <Notice icon="users" title="فقط اعضای تأییدشده" tone="warn" action={<ButtonLink href="/account/membership">درخواست عضویت</ButtonLink>}>
-        {verb === 'vote' ? 'رأی دادن' : 'نامزد شدن'} مخصوص اعضای تأییدشدهٔ شاخه‌ست. عضویت رایگانه و معمولاً تا ۴۸ ساعت تأیید می‌شه.
+        {verb === 'vote' ? 'رأی دادن' : 'نامزد شدن'} در این انتخابات مخصوص اعضای IEEE دانشگاه تبریزه.
+      </Notice>
+    );
+  if (!e.me.eligible)
+    return (
+      <Notice icon="users" title="شرایط این انتخابات رو نداری" tone="warn">
+        {voterText(e) ? `این انتخابات برای ${voterText(e)} است` : 'شرایط این انتخابات رو نداری'}؛ دانشکده، رشته و سال ورود از اطلاعات تحصیلیِ ثبت‌شده موقع تأیید عضویتت خونده می‌شه.
+        اگه اشتباه ثبت شده، به ادمین پیام بده.
       </Notice>
     );
   return null;
@@ -298,7 +325,7 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
         e.me?.canApply && (
           <section className={styles.apply} aria-labelledby="apply-t">
             <h2 id="apply-t">نامزد شو</h2>
-            <p>اسم، رشته و عکس پروفایلت از حسابت برداشته می‌شه. برنامه‌هات برای شاخه رو بنویس تا رأی‌دهنده‌ها بخونن.</p>
+            <p>اسم، رشته و عکس پروفایلت از حسابت برداشته می‌شه. برنامه‌هات برای انجمن رو بنویس تا رأی‌دهنده‌ها بخونن.</p>
             <Field label="برنامه‌های من" required error={err}>
               {({ id, describedBy, invalid }) => (
                 <Textarea

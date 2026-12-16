@@ -585,7 +585,7 @@ function Instructors({ course, onSaved }: { course: AdminCourse; onSaved: (c: Ad
         </ul>
       )}
       <p className={`${styles.sum} ${total > 100 ? styles.bad : ''}`}>
-        جمع سهم مدرس‌ها: {faDigits(total)}٪، سهم شاخه: {faDigits(Math.max(0, 100 - total))}٪
+        جمع سهم مدرس‌ها: {faDigits(total)}٪، سهم انجمن: {faDigits(Math.max(0, 100 - total))}٪
       </p>
       <div className={styles.actions}>
         <Button variant="secondary" size="sm" onClick={() => (setQ(''), setOpen(true))}>

@@ -5,6 +5,7 @@ import { faDigits } from '@/lib/fa';
 import { ContactForm } from '@/components/contact/ContactForm';
 import { ContactInfo } from '@/components/contact/ContactInfo';
 import { PageIntro } from '@/components/site/PageIntro';
+import { AboutIeee } from '@/components/site/AboutIeee';
 import { TeamGrid } from '@/components/site/TeamGrid';
 import { Icon } from '@/components/ui/Icon';
 import styles from './about.module.css';
@@ -12,7 +13,7 @@ import styles from './about.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'دربارهٔ ما',
-  description: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز: شورای مرکزی، دبیرها و راه‌های ارتباط با ما.',
+  description: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: شورای مرکزی، دبیرها و راه‌های ارتباط با ما.',
   alternates: { canonical: '/about' },
 };
 
@@ -38,17 +39,20 @@ export default async function AboutPage() {
       <div className="wrap">
         <section className={styles.story} aria-labelledby="story">
           <div>
-            <h2 id="story">جایی برای ساختن، یاد گرفتن و دیده شدن</h2>
+            <h2 id="story">مهندسی، فراتر از مرزها</h2>
             <p>
-              شاخهٔ دانشجویی IEEE دانشگاه تبریز زیرمجموعهٔ بخش ایران IEEE، بزرگ‌ترین سازمان حرفه‌ای مهندسی دنیاست. ما رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و نشریه و پادکست
-              خودمون رو داریم.
+              ما هم‌زمان دو نقش داریم: <strong>شاخهٔ دانشجویی IEEE</strong> هستیم، زیرمجموعهٔ بخش ایران IEEE (بزرگ‌ترین سازمان حرفه‌ای مهندسی دنیا)، و یک{' '}
+              <strong>انجمن علمی دانشجویی</strong> مستقل در دانشگاه تبریز که زیر نظر وزارت علوم فعالیت می‌کنه. برای همین اسم کاملمون «انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE
+              دانشگاه تبریز»ه و توی سایت کوتاهش می‌کنیم: IEEE دانشگاه تبریز.
             </p>
-            <p>عضویت در شاخه رایگانه و برای همهٔ دانشجوهای علاقه‌مند، از هر دانشگاهی، بازه.</p>
+            <p>
+              رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و نشریه و پادکست خودمون رو داریم. ثبت‌نام در سایت رایگانه و عضویت برای همهٔ دانشجوهای علاقه‌مند، از هر دانشگاهی، بازه.
+            </p>
             <div className={styles.cta}>
               <Link href="/account/membership" className={styles.ctaMain}>
                 درخواست عضویت
               </Link>
-              <Link href="/achievements">افتخارهای شاخه</Link>
+              <Link href="/achievements">افتخارهای انجمن</Link>
               <Link href="/gallery">گالری</Link>
             </div>
           </div>
@@ -63,6 +67,8 @@ export default async function AboutPage() {
             </dl>
           )}
         </section>
+
+        <AboutIeee />
 
         {team.map((g) => (
           <section key={g.id} className={styles.sec} id={g.slug} aria-labelledby={`${g.slug}-t`}>

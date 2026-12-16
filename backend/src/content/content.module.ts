@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { ArticlesController } from './articles.controller';
+import { ArticlesService } from './articles.service';
 import { ContactController } from './contact.controller';
 import { ContactService } from './contact.service';
 import { AdminGalleryController, PublicGalleryController } from './gallery.controller';
@@ -27,6 +29,7 @@ import { UploadsController } from './uploads.controller';
     SearchService,
     PostsService,
     GalleryService,
+    ArticlesService,
   ],
   controllers: [
     UploadsController,
@@ -40,6 +43,7 @@ import { UploadsController } from './uploads.controller';
     AdminSiteController,
     ContactController,
     SearchController,
+    ArticlesController,
   ],
   exports: [PostsService],
 })

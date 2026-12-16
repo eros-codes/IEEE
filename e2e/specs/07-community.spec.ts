@@ -181,7 +181,7 @@ test('membership: request, validation, rejected with a reason, apply again, appr
   const { ctx, pg } = await session(browser, '09900000005');
   const member = "(select id from users where phone='09900000005')";
   await pg.goto('/account/membership');
-  await expect(pg.getByRole('heading', { name: 'درخواست عضویت در شاخهٔ دانشجویی' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'درخواست عضویت در IEEE دانشگاه تبریز' })).toBeVisible();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
   await expect(pg.getByText('حداقل یکی رو انتخاب کن').first()).toBeVisible();
   await expect(pg.getByText('برای ارسال درخواست باید اساسنامه رو بپذیری').first()).toBeVisible();
@@ -206,7 +206,7 @@ test('membership: request, validation, rejected with a reason, apply again, appr
   await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
   await sql(`update memberships set status='approved', reviewed_at=now() where user_id=${member}`);
   await pg.reload();
-  await expect(pg.getByRole('heading', { name: 'عضو شاخه هستی' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'عضو IEEE دانشگاه تبریز هستی' })).toBeVisible();
   await ctx.close();
 });
 

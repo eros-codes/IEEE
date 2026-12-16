@@ -72,7 +72,7 @@ export async function applyDiscount(
       ? d.appliesTo === 'events' || (d.appliesTo === 'one_event' && d.eventId === ctx.eventId)
       : d.appliesTo === 'courses' || (d.appliesTo === 'one_course' && d.courseId === ctx.courseId));
   if (!scopeOk) throw bad('این کد برای این مورد نیست');
-  if (d.membersOnly && !ctx.isMember) throw bad('این کد فقط برای اعضای شاخه است');
+  if (d.membersOnly && !ctx.isMember) throw bad('این کد فقط برای اعضای انجمن است');
   const usedByMe = forEvent
     ? await db.eventRegistration.count({ where: { userId: ctx.userId, discountCodeId: d.id, status: { not: 'cancelled' } } })
     : // enrolling again in the same course replaces its unpaid attempt, so that one doesn't count; an unpaid
@@ -383,7 +383,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const reg = await this.prisma.eventRegistration.findFirst({ where: { id: regId, userId: u.id }, include: { event: true } });
     if (!reg || reg.status === 'cancelled') throw notFound();
     if (reg.event.startsAt <= new Date()) throw badRequest('event_started', 'رویداد شروع شده؛ انصراف ممکن نیست');
-    if (reg.status === 'confirmed' && reg.amount > 0n) throw badRequest('paid_cancel', 'برای انصراف و بازگشت وجه با شاخه تماس بگیرید');
+    if (reg.status === 'confirmed' && reg.amount > 0n) throw badRequest('paid_cancel', 'برای انصراف و بازگشت وجه با انجمن تماس بگیرید');
     await this.release(regId, 'user');
     return { ok: true };
   }

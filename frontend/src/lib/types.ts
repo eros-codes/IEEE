@@ -24,7 +24,7 @@ export interface Me {
   membership: { status: MembershipStatus; reviewedAt: string | null } | null;
 }
 
-export type MembershipStatus = 'pending' | 'approved' | 'rejected';
+export type MembershipStatus = 'pending' | 'awaiting_payment' | 'approved' | 'rejected' | 'cancelled';
 
 /** POST /auth/otp/request, /auth/password/reset/request, email/phone change */
 export interface OtpShape {
@@ -134,6 +134,8 @@ export const STUDENT_STATUS_LABEL: Record<StudentStatus, string> = {
 export const RESIDENCY_LABEL: Record<Residency, string> = { native: 'بومی', non_native: 'غیربومی' };
 export const MEMBERSHIP_LABEL: Record<MembershipStatus, string> = {
   pending: 'درخواست عضویت در حال بررسی',
+  awaiting_payment: 'در انتظار پرداخت حق عضویت',
   approved: 'عضو تأییدشده',
   rejected: 'درخواست عضویت رد شده',
+  cancelled: 'عضویت لغو شده',
 };

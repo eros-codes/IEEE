@@ -250,7 +250,7 @@ function ExamCard({ data }: { data: LearnData }) {
             ? 'یه آزمون نیمه‌کاره داری'
             : exam.attemptsLeft > 0
               ? `${faDigits(exam.attemptsLeft)} فرصت باقی‌مونده، قبولی: ${faDigits(exam.passingScore)}٪`
-              : 'فرصت‌های آزمون تموم شده؛ با شاخه تماس بگیر.'}
+              : 'فرصت‌های آزمون تموم شده؛ با انجمن تماس بگیر.'}
         </span>
         {(open || exam.canStart) && (
           <ButtonLink href={examHref} size="md">

@@ -131,6 +131,11 @@ export interface AdminElection {
   seats: number;
   maxChoices: number;
   membersOnly: boolean;
+  /** who may vote, besides membersOnly: these faculties / majors / entry years ([] / null = any) */
+  voterFacultyIds?: string[];
+  voterMajorIds?: string[];
+  voterEntryYearMin?: number | null;
+  voterEntryYearMax?: number | null;
   candidacyOpensAt: string | null;
   candidacyClosesAt: string | null;
   votingStartsAt: string;
@@ -143,6 +148,8 @@ export interface AdminElection {
   candidates?: Partial<Record<'pending' | 'approved' | 'rejected', number>>;
   voters?: number;
   eligible?: number | null;
+  /** GET /admin/elections/:id only: elections are shown on the site at all */
+  siteEnabled?: boolean;
 }
 export interface AdminCandidate {
   id: string;

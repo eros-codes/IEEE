@@ -1,10 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, RequirePermission } from '../common/decorators/auth.decorators';
 import { ParseBigIntPipe } from '../common/pipes';
 import { AdminUsersService } from './admin-users.service';
-import { AdminUsersQuery, SetActiveDto } from './users.dto';
+import { AdminUsersQuery, EducationDto, SetActiveDto } from './users.dto';
 
 @ApiTags('admin · users')
 @Controller('admin/users')
@@ -21,6 +21,13 @@ export class AdminUsersController {
   @RequirePermission('members.view')
   one(@Param('id', ParseBigIntPipe) id: bigint) {
     return this.adminUsers.one(id);
+  }
+
+  /** Correct a member's education (fixed for them once their membership is approved). */
+  @Put(':id/education')
+  @RequirePermission('members.review')
+  education(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() dto: EducationDto) {
+    return this.adminUsers.setEducation(me, id, dto);
   }
 
   /** Deactivating signs the user out everywhere. */

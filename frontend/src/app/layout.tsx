@@ -7,16 +7,18 @@ import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
 import './globals.css';
 import { Providers } from '@/contexts/Providers';
+import { getSettings } from '@/lib/content';
+import { featuresFrom } from '@/lib/features';
 import { themeScript } from '@/contexts/ThemeContext';
 import { DOC_LANG_SCRIPT } from '@/components/en/DocLang';
 
 import { SITE_URL as SITE } from '@/lib/site';
-const NAME = 'شاخهٔ دانشجویی IEEE دانشگاه تبریز';
+const NAME = 'IEEE دانشگاه تبریز';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: NAME, template: `%s | ${NAME}` },
-  description: 'رویدادها، دوره‌های ویدیویی، نشریه و پادکست شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
+  description: 'رویدادها، دوره‌های ویدیویی، نشریه و پادکست انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
   applicationName: NAME,
   openGraph: { type: 'website', locale: 'fa_IR', siteName: NAME },
   icons: { icon: '/favicon.svg' },
@@ -31,7 +33,8 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const features = featuresFrom(await getSettings());
   return (
     // data-theme / data-auth (and lang / dir on /en) are set by the inline scripts before the first paint, so React
     // must not complain about them
@@ -42,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       {/* extensions (ColorZilla, Grammarly…) add attributes to <body> before React loads; only this element's attributes are ignored */}
       <body suppressHydrationWarning>
-        <Providers>
+        <Providers features={features}>
           <div id="__site">{children}</div>
         </Providers>
       </body>

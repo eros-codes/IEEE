@@ -121,7 +121,7 @@ export function Exam({ slug }: { slug: string }) {
                   ? 'این آزمون رو قبول شدی.'
                   : exam.attempts.length < exam.maxAttempts
                     ? 'جواب‌های درست این آزمون رو دیدی، برای همین فرصت تازه‌ای نداری.'
-                    : 'فرصت‌های آزمون تموم شده؛ برای فرصت دوباره با شاخه تماس بگیر.'}
+                    : 'فرصت‌های آزمون تموم شده؛ برای فرصت دوباره با انجمن تماس بگیر.'}
             </p>
           )}
           <Link href={learnHref(slug)} className={styles.back}>

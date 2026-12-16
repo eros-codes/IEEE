@@ -20,6 +20,7 @@ import a from '../admin.module.css';
 import { Crud, CrudForm, type CrudConfig, type Row } from '../crud/Crud';
 import c from '../crud/Crud.module.css';
 import styles from './Elections.module.css';
+import { ElectionsSiteSwitch, VoterRules } from './VoterRules';
 import { useNow } from '@/lib/hooks';
 import { useApi, useAdopt } from '@/lib/query';
 
@@ -50,7 +51,12 @@ const SETTINGS: CrudConfig = {
     { key: 'termNumber', label: 'دوره', type: 'number' },
     { key: 'seats', label: 'تعداد کرسی', type: 'number', required: true },
     { key: 'maxChoices', label: 'حداکثر انتخاب هر رأی‌دهنده', type: 'number', required: true },
-    { key: 'membersOnly', label: 'فقط اعضای تأییدشده نامزد می‌شن و رأی می‌دن', type: 'switch' },
+    {
+      key: 'membersOnly',
+      label: 'فقط اعضای تأییدشده نامزد می‌شن و رأی می‌دن',
+      type: 'switch',
+      hint: 'دانشکده، رشته و سال ورود رأی‌دهنده‌ها از بخش «چه کسانی رأی می‌دهند» تنظیم می‌شه',
+    },
     { key: 'candidacyOpensAt', label: 'شروع ثبت‌نام نامزدها', type: 'datetime', hint: 'خالی = نامزدها رو خودت اضافه می‌کنی' },
     { key: 'candidacyClosesAt', label: 'پایان ثبت‌نام نامزدها', type: 'datetime' },
     { key: 'votingStartsAt', label: 'شروع رأی‌گیری', type: 'datetime', required: true },
@@ -76,6 +82,7 @@ export function ElectionsList() {
         </Button>
       </AdminHead>
       <div className={a.page}>
+        <ElectionsSiteSwitch />
         {failed ? (
           <Failed text={failed} retry={load} />
         ) : !rows ? (
@@ -205,6 +212,11 @@ export function ElectionPage({ id }: { id: string }) {
         )}
       </AdminHead>
       <div className={a.page}>
+        {e.siteEnabled === false && (
+          <p className={a.note} role="status">
+            نمایش انتخابات روی سایت خاموشه؛ این انتخابات تا وقتی از <Link href="/admin/elections">صفحهٔ انتخابات</Link> روشنش نکنی، برای هیچ‌کس دیده نمی‌شه.
+          </p>
+        )}
         <section className={a.box} aria-labelledby="steps-t">
           <div className={a.boxHead}>
             <h2 id="steps-t">{e.titleFa}</h2>
@@ -256,10 +268,6 @@ export function ElectionPage({ id }: { id: string }) {
                 <dt>حداکثر انتخاب</dt>
                 <dd>{faDigits(e.maxChoices)} نفر</dd>
               </div>
-              <div>
-                <dt>رأی‌دهندگان</dt>
-                <dd>{e.membersOnly ? 'فقط اعضای تأییدشده' : 'همهٔ کاربران واردشده'}</dd>
-              </div>
               {e.candidacyOpensAt && (
                 <div>
                   <dt>ثبت‌نام نامزدها</dt>
@@ -297,6 +305,12 @@ export function ElectionPage({ id }: { id: string }) {
             {e.phase === 'draft' && <p className={a.small}>تا باز نکنی روی سایت دیده نمی‌شه؛ بعد از باز شدن، مرحله‌ها با ساعت جلو می‌رن.</p>}
           </section>
         </div>
+
+        <VoterRules
+          key={`${e.phase}-${String(e.voterFacultyIds)}-${String(e.voterMajorIds)}-${e.voterEntryYearMin}-${e.voterEntryYearMax}-${e.membersOnly}`}
+          e={e}
+          onSaved={load}
+        />
 
         {(e.phase === 'closed' || e.phase === 'published') && <Results key={e.phase} election={e} onPublished={load} />}
 

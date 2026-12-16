@@ -34,7 +34,14 @@ export class SitemapService {
         take: MAX,
       }),
       p.galleryAlbum.findMany({ where: { status: 'published', galleryPhotos: { some: { status: 'ready' } } }, select: { slug: true }, take: MAX }),
-      p.election.findMany({ where: { status: { not: 'draft' } }, select: { slug: true }, take: MAX }),
+      // none while elections are switched off for the site
+      p.siteSetting
+        .findUnique({ where: { settingKey: 'elections.enabled' } })
+        .then((s) =>
+          ['false', '0', 'off', 'no'].includes((s?.valueFa ?? '').trim().toLowerCase())
+            ? []
+            : p.election.findMany({ where: { status: { not: 'draft' } }, select: { slug: true }, take: MAX }),
+        ),
       p.postCategory.findMany({ select: { slug: true, postType: true }, take: MAX }),
       p.tag.findMany({ select: { slug: true }, take: MAX }),
     ]);

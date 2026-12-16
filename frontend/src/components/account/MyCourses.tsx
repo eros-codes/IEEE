@@ -37,7 +37,7 @@ export function MyCourses() {
         <div className={styles.empty}>
           <Icon name="book" size={30} />
           <h2>هنوز دوره‌ای نداری</h2>
-          <p>دوره‌های ویدیویی شاخه رو هر وقت خواستی ببین؛ با گواهی پایان دوره.</p>
+          <p>دوره‌های ویدیویی انجمن رو هر وقت خواستی ببین؛ با گواهی پایان دوره.</p>
           <ButtonLink href="/courses" variant="secondary">
             دیدن دوره‌ها
           </ButtonLink>

@@ -20,7 +20,7 @@ import t from './teach.module.css';
 import styles from './TeachEarnings.module.css';
 import { useApi } from '@/lib/query';
 
-const NO_SPEAKER = 'پروفایل مدرس تو هنوز به حسابت وصل نشده؛ با ادمین شاخه هماهنگ کن.';
+const NO_SPEAKER = 'پروفایل مدرس تو هنوز به حسابت وصل نشده؛ با ادمین انجمن هماهنگ کن.';
 export type PayoutInfo = { iban: string | null; holderName: string | null };
 const why = (e: unknown) => (e instanceof ApiError && e.code === 'no_speaker_profile' ? NO_SPEAKER : errorText(e));
 

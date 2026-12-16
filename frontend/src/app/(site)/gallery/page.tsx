@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const page = Number((await searchParams).page) || 1;
   return {
     title: 'گالری',
-    description: 'عکس‌های رویدادها، کارگاه‌ها و مسابقه‌های شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
+    description: 'عکس‌های رویدادها، کارگاه‌ها و مسابقه‌های انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
     alternates: { canonical: '/gallery' },
     robots: page > 1 ? { index: false, follow: true } : undefined,
   };

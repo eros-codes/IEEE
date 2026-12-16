@@ -206,7 +206,7 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
       </ul>
       {!p.free && status === 'guest' && (
         <p className={styles.note}>
-          اعضای شاخه تخفیف دارن. <Link href="/account/membership">عضویت رایگان</Link>
+          اعضای IEEE دانشگاه تبریز تخفیف دارن. <Link href="/account/membership">درخواست عضویت</Link>
         </p>
       )}
     </div>

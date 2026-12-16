@@ -56,7 +56,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className={styles.denied}>
         <Icon name="lock" size={30} />
         <h1>پنل مدیریت</h1>
-        <p>حساب تو به بخش مدیریت دسترسی نداره. اگه فکر می‌کنی باید داشته باشه، با مدیر شاخه تماس بگیر.</p>
+        <p>حساب تو به بخش مدیریت دسترسی نداره. اگه فکر می‌کنی باید داشته باشه، با مدیر سایت تماس بگیر.</p>
         <div className={styles.deniedActions}>
           {canTeach(user) && <ButtonLink href="/teach">پنل مدرس</ButtonLink>}
           <ButtonLink href="/account" variant="secondary">

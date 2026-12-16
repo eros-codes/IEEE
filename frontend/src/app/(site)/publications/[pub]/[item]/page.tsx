@@ -118,6 +118,23 @@ function IssuePage({ p, i }: { p: PublicationDetail; i: IssueDetail }) {
         </div>
       </article>
 
+      {!!i.articles?.length && (
+        <section className={styles.desc} aria-labelledby="articles-t">
+          <h2 id="articles-t">مقاله‌های این شماره</h2>
+          <ol className={styles.articles}>
+            {i.articles.map((x) => (
+              <li key={x.id}>
+                <strong>{x.titleFa}</strong>
+                <small>{x.authors}</small>
+              </li>
+            ))}
+          </ol>
+          <p className={styles.small}>
+            تو هم می‌تونی برای شماره‌های بعدی <Link href="/account/articles">مقاله بفرستی</Link>.
+          </p>
+        </section>
+      )}
+
       {others.length > 0 && (
         <section className={list.sec} aria-labelledby="others-t">
           <div className={list.head}>

@@ -82,6 +82,9 @@ model User {
 
   securityEvents SecurityEvent[]
 
+  articleSubmissions         ArticleSubmission[] @relation("ArticleSubmission_userId")
+  articleSubmissionsReviewed ArticleSubmission[] @relation("ArticleSubmission_reviewedBy")
+
   @@map("users")
 }
 
@@ -186,19 +189,21 @@ model AuditLog {
 }
 
 model UserEducation {
-  id               BigInt   @id @default(autoincrement())
-  userId           BigInt   @unique @map("user_id")
-  studentStatus    String   @map("student_status") @db.VarChar(20)
-  universityName   String?  @map("university_name") @db.VarChar(200)
-  facultyId        BigInt?  @map("faculty_id")
-  facultyName      String?  @map("faculty_name") @db.VarChar(200)
-  majorId          BigInt?  @map("major_id")
-  specializationId BigInt?  @map("specialization_id")
-  degreeLevel      String?  @map("degree_level") @db.VarChar(20)
-  studentId        String?  @map("student_id") @db.VarChar(30)
-  entryYear        Int?     @map("entry_year")
-  lastDegree       String?  @map("last_degree") @db.VarChar(20)
-  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id               BigInt    @id @default(autoincrement())
+  userId           BigInt    @unique @map("user_id")
+  studentStatus    String    @map("student_status") @db.VarChar(20)
+  universityName   String?   @map("university_name") @db.VarChar(200)
+  facultyId        BigInt?   @map("faculty_id")
+  facultyName      String?   @map("faculty_name") @db.VarChar(200)
+  majorId          BigInt?   @map("major_id")
+  specializationId BigInt?   @map("specialization_id")
+  degreeLevel      String?   @map("degree_level") @db.VarChar(20)
+  studentId        String?   @map("student_id") @db.VarChar(30)
+  entryYear        Int?      @map("entry_year")
+  lastDegree       String?   @map("last_degree") @db.VarChar(20)
+  /// set when the membership is approved: faculty, major, entry year and student id then change only by an admin
+  verifiedAt       DateTime? @map("verified_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   user           User            @relation(fields: [userId], references: [id], map: "fk_user_education_user_id", onDelete: NoAction, onUpdate: NoAction)
   faculty        Faculty?        @relation(fields: [facultyId], references: [id], map: "fk_user_education_faculty_id", onDelete: NoAction, onUpdate: NoAction)
@@ -379,11 +384,21 @@ model Membership {
   reviewedBy       BigInt?   @map("reviewed_by")
   reviewedAt       DateTime? @map("reviewed_at") @db.Timestamptz(6)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// the one-time fee and the charity's percent when the request was approved
+  fee              BigInt?
+  charityPercent   Int?      @map("charity_percent") @db.SmallInt
+  paymentId        BigInt?   @map("payment_id")
+  paidAt           DateTime? @map("paid_at") @db.Timestamptz(6)
+  /// the member's RFID card (UID in hex, as the reader shows it)
+  cardUid          String?   @unique @map("card_uid") @db.VarChar(32)
+  cardIssuedAt     DateTime? @map("card_issued_at") @db.Timestamptz(6)
 
-  user        User  @relation("Membership_userId", fields: [userId], references: [id], map: "fk_memberships_user_id", onDelete: NoAction, onUpdate: NoAction)
-  reviewedBy2 User? @relation("Membership_reviewedBy", fields: [reviewedBy], references: [id], map: "fk_memberships_reviewed_by", onDelete: NoAction, onUpdate: NoAction)
+  user        User     @relation("Membership_userId", fields: [userId], references: [id], map: "fk_memberships_user_id", onDelete: NoAction, onUpdate: NoAction)
+  reviewedBy2 User?    @relation("Membership_reviewedBy", fields: [reviewedBy], references: [id], map: "fk_memberships_reviewed_by", onDelete: NoAction, onUpdate: NoAction)
+  payment     Payment? @relation(fields: [paymentId], references: [id], map: "fk_memberships_payment_id", onDelete: NoAction, onUpdate: NoAction)
 
   @@index([reviewedBy], map: "memberships_reviewed_by_idx")
+  @@index([paymentId], map: "memberships_payment_id_idx")
   @@map("memberships")
 }
 
@@ -1088,6 +1103,7 @@ model Payment {
 
   eventRegistrations EventRegistration[]
   enrollments        Enrollment[]
+  memberships        Membership[]
   user               User                @relation("Payment_userId", fields: [userId], references: [id], map: "fk_payments_user_id", onDelete: NoAction, onUpdate: NoAction)
   instructorEarnings InstructorEarning[]
   refundedBy2        User?               @relation("Payment_refundedBy", fields: [refundedBy], references: [id], map: "fk_payments_refunded_by", onDelete: NoAction, onUpdate: NoAction)
@@ -1153,6 +1169,11 @@ model Election {
   seats              Int
   maxChoices         Int       @map("max_choices")
   membersOnly        Boolean   @default(true) @map("members_only")
+  /// who may vote (empty / null: no condition of that kind); faculty and major only match Tabriz students
+  voterFacultyIds    BigInt[]  @default([]) @map("voter_faculty_ids")
+  voterMajorIds      BigInt[]  @default([]) @map("voter_major_ids")
+  voterEntryYearMin  Int?      @map("voter_entry_year_min")
+  voterEntryYearMax  Int?      @map("voter_entry_year_max")
   candidacyOpensAt   DateTime? @map("candidacy_opens_at") @db.Timestamptz(6)
   candidacyClosesAt  DateTime? @map("candidacy_closes_at") @db.Timestamptz(6)
   votingStartsAt     DateTime  @map("voting_starts_at") @db.Timestamptz(6)
@@ -1257,6 +1278,8 @@ model PublicationIssue {
   downloadCount Int       @default(0) @map("download_count")
 
   publication Publication @relation(fields: [publicationId], references: [id], map: "fk_publication_issues_publication_id", onDelete: NoAction, onUpdate: NoAction)
+
+  articles ArticleSubmission[]
 
   @@unique([publicationId, issueNumber])
   @@map("publication_issues")
@@ -1630,4 +1653,34 @@ model CourseWaitlist {
   @@id([courseId, userId])
   @@index([userId], map: "course_waitlist_user_id_idx")
   @@map("course_waitlist")
+}
+
+/// Articles sent in for the publication (PDF or .docx, private). See migration 19.
+model ArticleSubmission {
+  id         BigInt    @id @default(autoincrement())
+  userId     BigInt    @map("user_id")
+  titleFa    String    @map("title_fa") @db.VarChar(300)
+  authors    String    @db.VarChar(500)
+  abstractFa String    @map("abstract_fa") @db.Text
+  keywords   String?   @db.VarChar(300)
+  fileUrl    String    @map("file_url") @db.VarChar(500)
+  fileName   String    @map("file_name") @db.VarChar(200)
+  fileSize   Int       @map("file_size")
+  status     String    @default("received") @db.VarChar(20)
+  editorNote String?   @map("editor_note") @db.Text
+  issueId    BigInt?   @map("issue_id")
+  reviewedBy BigInt?   @map("reviewed_by")
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User              @relation("ArticleSubmission_userId", fields: [userId], references: [id], map: "fk_article_submissions_user_id", onDelete: Cascade, onUpdate: NoAction)
+  issue       PublicationIssue? @relation(fields: [issueId], references: [id], map: "fk_article_submissions_issue_id", onDelete: SetNull, onUpdate: NoAction)
+  reviewedBy2 User?             @relation("ArticleSubmission_reviewedBy", fields: [reviewedBy], references: [id], map: "fk_article_submissions_reviewed_by", onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([userId], map: "article_submissions_user_id_idx")
+  @@index([status, createdAt], map: "article_submissions_status_idx")
+  @@index([issueId], map: "article_submissions_issue_id_idx")
+  @@index([reviewedBy], map: "article_submissions_reviewed_by_idx")
+  @@map("article_submissions")
 }

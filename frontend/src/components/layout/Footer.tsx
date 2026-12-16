@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { getSettings, getUsefulLinks, setting, settingEn } from '@/lib/content';
+import { featuresFrom, withFeatures } from '@/lib/features';
 import { faDigits, jalaliYearNow } from '@/lib/fa';
 import styles from './Footer.module.css';
 
 const COLUMNS = [
   {
-    title: 'شاخه',
+    title: 'انجمن',
     links: [
       { href: '/about', label: 'دربارهٔ ما' },
       { href: '/about#council', label: 'شورای مرکزی' },
@@ -19,7 +20,7 @@ const COLUMNS = [
     title: 'فعالیت‌ها',
     links: [
       { href: '/events', label: 'رویدادها' },
-      { href: '/courses', label: 'دوره‌های ویدیویی' },
+      { href: '/courses', label: 'دوره‌ها' },
       { href: '/publications', label: 'نشریهٔ ولتاژ' },
       { href: '/publications#podcast', label: 'پادکست جریان' },
       { href: '/elections', label: 'انتخابات' },
@@ -42,7 +43,7 @@ const COLUMNS_EN = [
     title: 'Activities',
     links: [
       { href: '/events', label: 'Events' },
-      { href: '/courses', label: 'Video courses' },
+      { href: '/courses', label: 'Courses' },
       { href: '/publications', label: 'Voltage magazine' },
       { href: '/publications#podcast', label: 'Jaryan podcast' },
       { href: '/elections', label: 'Elections' },
@@ -64,6 +65,7 @@ const year = () => faDigits(jalaliYearNow());
  */
 export async function Footer({ en }: { en?: boolean }) {
   const [settings, links] = await Promise.all([getSettings(), getUsefulLinks()]);
+  const features = featuresFrom(settings);
   const useful = (links.length ? links : USEFUL_FALLBACK).slice(0, 6);
   const email = setting(settings, 'site.email');
   const address = en
@@ -74,7 +76,7 @@ export async function Footer({ en }: { en?: boolean }) {
     { label: en ? 'Instagram' : 'اینستاگرام', url: setting(settings, 'site.instagram') },
     { label: en ? 'LinkedIn' : 'لینکدین', url: setting(settings, 'site.linkedin') },
   ].filter((x) => /^https?:\/\//.test(x.url));
-  const name = en ? 'IEEE Student Branch, University of Tabriz' : 'شاخهٔ دانشجویی IEEE دانشگاه تبریز';
+  const name = en ? 'IEEE Student Branch, University of Tabriz' : 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
   return (
     <footer className={styles.footer}>
       <div className="wrap">
@@ -101,7 +103,7 @@ export async function Footer({ en }: { en?: boolean }) {
             {(en ? COLUMNS_EN : COLUMNS).map((c) => (
               <div key={c.title} className={styles.col}>
                 <span className={styles.title}>{c.title}</span>
-                {c.links.map((l) => (
+                {withFeatures(c.links, features).map((l) => (
                   <Link key={l.href} href={l.href}>
                     {l.label}
                   </Link>
@@ -143,7 +145,7 @@ export async function Footer({ en }: { en?: boolean }) {
 export function SlimFooter() {
   return (
     <footer className={styles.slim}>
-      <span>© {year()} شاخهٔ دانشجویی IEEE دانشگاه تبریز</span>
+      <span>© {year()} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز</span>
       <nav aria-label="لینک‌های پایین صفحه">
         <Link href="/terms">قوانین و حریم خصوصی</Link>
         <Link href="/contact">پشتیبانی</Link>

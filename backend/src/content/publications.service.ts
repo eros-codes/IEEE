@@ -67,7 +67,14 @@ export class PublicPublicationsService {
   }
 
   async issue(slug: string) {
-    const i = await this.prisma.publicationIssue.findFirst({ where: { slug, ...live() }, include: { publication: { select: { slug: true, nameFa: true, nameEn: true } } } });
+    const i = await this.prisma.publicationIssue.findFirst({
+      where: { slug, ...live() },
+      include: {
+        publication: { select: { slug: true, nameFa: true, nameEn: true } },
+        // accepted articles placed in this issue (title and authors only)
+        articles: { where: { status: 'accepted' }, orderBy: { id: 'asc' }, select: { id: true, titleFa: true, authors: true } },
+      },
+    });
     if (!i) throw notFound('issue_not_found', 'شماره پیدا نشد');
     const [prev, next] = await Promise.all([
       this.prisma.publicationIssue.findFirst({

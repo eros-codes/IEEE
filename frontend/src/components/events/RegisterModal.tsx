@@ -287,7 +287,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                     </div>
                     {quote.isMember && quote.memberPrice !== null && BigInt(quote.memberPrice) < BigInt(quote.price) && (
                       <div className={styles.off}>
-                        <dt>تخفیف اعضای شاخه</dt>
+                        <dt>تخفیف اعضای انجمن</dt>
                         <dd>−{toman(BigInt(quote.price) - BigInt(quote.memberPrice))}</dd>
                       </div>
                     )}
@@ -309,9 +309,9 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                   </div>
                   {!quote.isMember && quote.memberPrice !== null && BigInt(quote.memberPrice) < BigInt(quote.price) && (
                     <p className={styles.muted}>
-                      اعضای شاخه {isFree(quote.memberPrice) ? 'رایگان' : toman(quote.memberPrice)} می‌پردازن.{' '}
+                      اعضا {isFree(quote.memberPrice) ? 'رایگان' : toman(quote.memberPrice)} می‌پردازن.{' '}
                       <Link href="/account/membership" className={styles.link}>
-                        درخواست عضویت رایگان
+                        درخواست عضویت
                       </Link>
                     </p>
                   )}

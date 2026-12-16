@@ -52,6 +52,8 @@ export class EventAccess {
    */
   async canReadFile(u: AuthUser, ref: ProtectedRef, url: string) {
     if (ref.ownerId !== null && ref.ownerId === u.id) return true;
+    // an article for the publication: its author and the publication's reviewers
+    if (ref.kind === 'article') return this.has(u, 'articles.review') && (await this.prisma.articleSubmission.count({ where: { fileUrl: url } })) > 0;
     const uses =
       ref.kind === 'form'
         ? (await this.prisma.registrationAnswer.findMany({ where: { value: url }, select: { registration: { select: { userId: true, eventId: true } } }, take: 20 })).map(

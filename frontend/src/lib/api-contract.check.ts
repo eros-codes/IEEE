@@ -7,6 +7,7 @@
  * then `npm run api:contract` and `npm run typecheck`.
  */
 import type { Res, Route } from './api-contract';
+import type { MembershipReport } from '@/components/admin/MembershipFees';
 import type { AdminEvent, AdminRegistration, Attendance } from './admin-events';
 import type { AdminAlbum, AdminCategory, AdminElection, AdminPublication, ElectionResults } from './admin-content';
 import type { AdminCourse, AdminExam, Earnings, Teaching, WaitlistEntry } from './teaching';
@@ -27,6 +28,8 @@ import type {
   EventDetail,
   ExamAttempt,
   IssueDetail,
+  MembershipTerms,
+  MyArticle,
   LearnData,
   Leaderboard,
   MyCourse,
@@ -139,6 +142,8 @@ export type Checked = All<
     Fits<'GET /api/me/courses/{slug}', LearnData>,
     Fits<'GET /api/me/certificates', MyCertificate[]>,
     Fits<'GET /api/me/membership', MyMembership | null>,
+    Fits<'GET /api/membership/terms', MembershipTerms>,
+    Fits<'GET /api/me/articles', MyArticle[]>,
     Fits<'GET /api/me/teaching', Teaching>,
     Fits<'GET /api/me/earnings', Earnings>,
     Fits<'GET /api/me/payout-info', PayoutInfo>,
@@ -203,6 +208,7 @@ export type Checked = All<
     Fits<'GET /api/admin/publications', AdminPublication[]>,
     Fits<'GET /api/admin/elections', AdminElection[]>,
     Fits<'GET /api/admin/elections/{id}', AdminElection>,
+    Fits<'GET /api/admin/memberships/report', MembershipReport>,
     Fits<'GET /api/admin/elections/{id}/results', ElectionResults>,
     Fits<'GET /api/admin/settings', Stored>,
     Fits<'GET /api/admin/audit-logs', Paged<AuditRow>>,

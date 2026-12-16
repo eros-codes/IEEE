@@ -1,0 +1,154 @@
+import { expect, test } from '@playwright/test';
+import { sql, userId } from '../support/db';
+import { register } from '../support/fixtures';
+import { apiAs, media, revalidate, session, takeErrors } from '../support/helpers';
+import { SUPER_ADMIN } from '../support/env';
+
+/**
+ * Signing up is free, membership has a one-time fee (an admin sets it; a share goes to a charity) and comes with an
+ * RFID card; articles sent to the publication by any user; and elections switched off for the whole site.
+ */
+const MEMBER = '09390000161';
+const AUTHOR = '09390000162';
+const expectSql = async (q: string, v: string) => expect.poll(() => sql(q), { timeout: 10_000 }).toBe(v);
+
+test.beforeAll(async () => {
+  for (const [p, f] of [
+    [MEMBER, 'مهسا'],
+    [AUTHOR, 'کیان'],
+  ])
+    await (await register(p, f, 'آزمون', `u${p}@example.com`)).dispose();
+  await sql(`update users set profile_completed_at = now() where phone = '${MEMBER}'`);
+});
+
+test.afterAll(async () => {
+  const admin = await apiAs(SUPER_ADMIN);
+  await admin.call('PUT', 'admin/memberships/terms', { fee: '0', charityPercent: 0, charityName: null });
+  await admin.call('PUT', 'admin/elections/site', { enabled: true });
+  await admin.dispose();
+  await revalidate('site', 'elections');
+  expect(takeErrors()).toEqual([]);
+});
+
+test('paid membership: the admin sets the fee, approval waits for payment, the mock bank, the card', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const admin = await session(browser, SUPER_ADMIN);
+
+  await test.step('the fee and the charity share, set in the members page', async () => {
+    await admin.pg.goto('/admin/members');
+    await admin.pg.getByLabel('مبلغ (تومان)').fill('۲۵۰۰۰۰');
+    await admin.pg.getByLabel('سهم خیریه (درصد)').fill('20');
+    await admin.pg.getByRole('button', { name: 'ذخیره', exact: true }).click();
+    await expect(admin.pg.getByText(/فعلاً ۲۵۰.۰۰۰ تومان/)).toBeVisible();
+  });
+
+  const { ctx, pg } = await session(browser, MEMBER);
+  await test.step('the request form tells the fee and where it goes', async () => {
+    await pg.goto('/account/membership');
+    await expect(pg.getByTestId('membership-fee')).toContainText('۲۰٪');
+    await pg.getByRole('button', { name: 'رباتیک' }).click();
+    await pg.getByRole('checkbox').check();
+    await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
+    await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
+  });
+
+  await test.step('approved: waiting for the payment', async () => {
+    const id = await sql(`select id from memberships where user_id = ${await userId(MEMBER)}`);
+    await admin.pg.goto(`/admin/members?id=${id}`);
+    await admin.pg.getByRole('button', { name: 'تأیید عضویت' }).click();
+    await admin.pg.getByRole('tab', { name: /منتظر پرداخت/ }).click();
+    await expect(admin.pg.getByRole('cell', { name: /مهسا/ }).first()).toBeVisible();
+    await expectSql(`select status, fee, charity_percent from memberships where id = ${id}`, 'awaiting_payment|2500000|20');
+  });
+
+  await test.step('pays through the mock bank and becomes a member', async () => {
+    await pg.goto('/account/membership');
+    await expect(pg.getByRole('heading', { name: 'درخواستت تأیید شد' })).toBeVisible();
+    await pg.getByRole('button', { name: /^پرداخت/ }).click();
+    await pg.waitForURL(/\/payments\/mock\//);
+    await pg.getByRole('link', { name: 'پرداخت موفق' }).click();
+    await expect(pg.getByRole('heading', { name: 'پرداخت موفق بود' })).toBeVisible({ timeout: 15_000 });
+    await expect(pg.getByText('عضویتت فعال شد', { exact: false })).toBeVisible();
+    await pg.getByRole('link', { name: 'صفحهٔ عضویت' }).first().click();
+    await expect(pg.getByRole('heading', { name: 'عضو IEEE دانشگاه تبریز هستی' })).toBeVisible();
+    await expect(pg.getByTestId('membership-card')).toContainText('اتاق انجمن');
+  });
+
+  await test.step('the card is handed out; the report counts the fee and the charity share', async () => {
+    const id = await sql(`select id from memberships where user_id = ${await userId(MEMBER)}`);
+    await admin.pg.goto(`/admin/members?status=approved&id=${id}`);
+    await admin.pg.getByLabel('کارت عضویت (UID کارت RFID)').fill('04:a1:b2:c3');
+    await admin.pg.getByRole('button', { name: 'ثبت کارت' }).click();
+    await expectSql(`select card_uid from memberships where id = ${id}`, '04A1B2C3');
+    await admin.pg.reload();
+    await expect(admin.pg.getByText(/^۵۰.۰۰۰ تومان$/).first()).toBeVisible(); // 20% of 250,000
+    await pg.goto('/account/membership');
+    await expect(pg.getByTestId('membership-card')).toContainText('تحویل داده شد');
+  });
+  await ctx.close();
+  await admin.ctx.close();
+});
+
+test('an article for the publication: sent, sent back for revision, a new version', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const { ctx, pg } = await session(browser, AUTHOR);
+  await pg.goto('/publications');
+  await pg.getByRole('link', { name: 'ارسال مقاله برای نشریه' }).click();
+  await pg.waitForURL(/\/account\/articles$/);
+  await pg.getByRole('button', { name: 'ارسال اولین مقاله' }).click();
+  const dlg = pg.getByRole('dialog');
+  await dlg.getByLabel(/^عنوان مقاله/).fill('مروری بر سامانه‌های پیشنهاددهنده');
+  await dlg.getByLabel(/^نویسنده‌ها/).fill('کیان آزمون');
+  await dlg.getByRole('button', { name: 'ارسال مقاله' }).click();
+  await expect(dlg.getByText('چکیده حداقل ۵۰ حرف')).toBeVisible();
+  await dlg.getByLabel(/^چکیده/).fill('این مقاله روش‌های پالایش مشارکتی و محتوایی را در سامانه‌های پیشنهاددهنده بررسی و مقایسه می‌کند.');
+  await dlg.locator('input[type=file]').setInputFiles(media('card.pdf'));
+  await expect(dlg.getByText('card.pdf')).toBeVisible();
+  await dlg.getByRole('button', { name: 'ارسال مقاله' }).click();
+  await expect(pg.getByText('دریافت شد').first()).toBeVisible();
+
+  const editor = await session(browser, SUPER_ADMIN);
+  await editor.pg.goto('/admin/articles');
+  await expect(editor.pg.getByRole('heading', { name: 'مروری بر سامانه‌های پیشنهاددهنده' })).toBeVisible();
+  await editor.pg.getByRole('button', { name: 'درخواست اصلاح' }).click();
+  await expect(editor.pg.getByText('برای اصلاح یا رد، توضیحی برای نویسنده بنویس')).toBeVisible();
+  await editor.pg.getByLabel('یادداشت برای نویسنده').fill('منابع را کامل کنید.');
+  await editor.pg.getByRole('button', { name: 'درخواست اصلاح' }).click();
+  await expectSql(`select status from article_submissions where user_id = ${await userId(AUTHOR)}`, 'revision');
+
+  await pg.reload();
+  await expect(pg.getByText('منابع را کامل کنید.')).toBeVisible();
+  await pg.getByRole('button', { name: 'ارسال نسخهٔ اصلاح‌شده' }).click();
+  await pg.getByRole('dialog').locator('input[type=file]').setInputFiles(media('issue.pdf'));
+  await pg.getByRole('dialog').getByRole('button', { name: 'ارسال نسخهٔ تازه' }).click();
+  await expectSql(`select status, file_name from article_submissions where user_id = ${await userId(AUTHOR)}`, 'received|issue.pdf');
+  await ctx.close();
+  await editor.ctx.close();
+});
+
+test('elections switched off: no trace on the site, back on again', async ({ browser }) => {
+  const admin = await session(browser, SUPER_ADMIN);
+  await admin.pg.goto('/admin/elections');
+  const sw = admin.pg.getByRole('switch', { name: 'نمایش انتخابات در سایت' });
+  await expect(sw).toBeChecked();
+  await sw.uncheck();
+  await expectSql("select value_fa from site_settings where setting_key = 'elections.enabled'", 'false');
+  await revalidate('site', 'elections');
+
+  const { ctx, pg } = await session(browser, MEMBER);
+  await pg.goto('/');
+  await expect(pg.locator('header a[href="/elections"]')).toHaveCount(0);
+  await expect(pg.locator('footer a[href^="/elections"]')).toHaveCount(0);
+  await expect(pg.getByText('حق رأی', { exact: true })).toHaveCount(0);
+  expect((await pg.goto('/elections'))?.status()).toBe(404);
+  await pg.goto('/account/membership');
+  await expect(pg.getByText('انتخابات')).toHaveCount(0);
+
+  await sw.check();
+  await expectSql("select value_fa from site_settings where setting_key = 'elections.enabled'", 'true');
+  await revalidate('site', 'elections');
+  await pg.goto('/');
+  await expect(pg.locator('header a[href="/elections"]').first()).toBeAttached();
+  await ctx.close();
+  await admin.ctx.close();
+});

@@ -278,6 +278,70 @@
         ],
         "type": "object"
       },
+      "ArticleDto": {
+        "properties": {
+          "abstractFa": {
+            "type": "string"
+          },
+          "authors": {
+            "description": "the authors, as they should be printed",
+            "type": "string"
+          },
+          "fileName": {
+            "description": "the file’s original name, shown to the editors",
+            "type": "string"
+          },
+          "fileUrl": {
+            "description": "URL returned by the upload",
+            "type": "string"
+          },
+          "keywords": {
+            "type": "string"
+          },
+          "titleFa": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "titleFa",
+          "authors",
+          "abstractFa",
+          "fileUrl",
+          "fileName"
+        ],
+        "type": "object"
+      },
+      "ArticleIssueDto": {
+        "properties": {
+          "issueId": {
+            "description": "the issue it appears in; null takes it out",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ArticleStatusDto": {
+        "properties": {
+          "note": {
+            "description": "shown to the author; required for revision and rejection",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "reviewing",
+              "revision",
+              "accepted",
+              "rejected"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "AttachmentDto": {
         "properties": {
           "fileUrl": {
@@ -529,6 +593,16 @@
         "required": [
           "fullNameFa"
         ],
+        "type": "object"
+      },
+      "CardDto": {
+        "properties": {
+          "uid": {
+            "example": "04A1B2C3D4E5F6",
+            "nullable": true,
+            "type": "object"
+          }
+        },
         "type": "object"
       },
       "CategoryDto": {
@@ -1107,6 +1181,30 @@
             "minLength": 3,
             "type": "string"
           },
+          "voterEntryYearMax": {
+            "description": "may vote: entered in this year or earlier",
+            "nullable": true,
+            "type": "number"
+          },
+          "voterEntryYearMin": {
+            "description": "may vote: entered in this year or later",
+            "nullable": true,
+            "type": "number"
+          },
+          "voterFacultyIds": {
+            "description": "may vote: only these faculties (empty: any); checked against education fixed at membership approval",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "voterMajorIds": {
+            "description": "may vote: only these majors (empty: any)",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "votingEndsAt": {
             "format": "date-time",
             "type": "string"
@@ -1122,6 +1220,17 @@
           "maxChoices",
           "votingStartsAt",
           "votingEndsAt"
+        ],
+        "type": "object"
+      },
+      "ElectionsSiteDto": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ],
         "type": "object"
       },
@@ -1922,6 +2031,30 @@
         },
         "required": [
           "nameFa"
+        ],
+        "type": "object"
+      },
+      "MembershipTermsDto": {
+        "properties": {
+          "charityName": {
+            "description": "shown on the membership page once it is decided",
+            "nullable": true,
+            "type": "object"
+          },
+          "charityPercent": {
+            "description": "percent of the fee that goes to the charity",
+            "example": 20,
+            "type": "number"
+          },
+          "fee": {
+            "description": "rials; 0 = free (approval is enough)",
+            "example": "5000000",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fee",
+          "charityPercent"
         ],
         "type": "object"
       },
@@ -3651,6 +3784,112 @@
         ]
       }
     },
+    "/api/admin/articles": {
+      "get": {
+        "operationId": "ArticlesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      }
+    },
+    "/api/admin/articles/{id}": {
+      "get": {
+        "operationId": "ArticlesController_one",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      }
+    },
+    "/api/admin/articles/{id}/issue": {
+      "put": {
+        "operationId": "ArticlesController_issue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleIssueDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      }
+    },
+    "/api/admin/articles/{id}/status": {
+      "post": {
+        "operationId": "ArticlesController_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleStatusDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      }
+    },
     "/api/admin/attachments/{id}": {
       "delete": {
         "operationId": "AdminCoursesController_detach",
@@ -4639,6 +4878,42 @@
         },
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "elections"
+        ]
+      }
+    },
+    "/api/admin/elections/site": {
+      "get": {
+        "operationId": "ElectionsController_site",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "elections"
+        ]
+      },
+      "put": {
+        "operationId": "ElectionsController_setSite",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ElectionsSiteDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -6227,6 +6502,44 @@
         ]
       }
     },
+    "/api/admin/memberships/report": {
+      "get": {
+        "operationId": "MembershipsController_report",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
+    "/api/admin/memberships/terms": {
+      "put": {
+        "operationId": "MembershipsController_setTerms",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipTermsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
     "/api/admin/memberships/{id}": {
       "get": {
         "operationId": "MembershipsController_one",
@@ -6277,6 +6590,40 @@
         },
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
+    "/api/admin/memberships/{id}/card": {
+      "put": {
+        "operationId": "MembershipsController_card",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -8494,6 +8841,40 @@
         ]
       }
     },
+    "/api/admin/users/{id}/education": {
+      "put": {
+        "operationId": "AdminUsersController_education",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EducationDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · users"
+        ]
+      }
+    },
     "/api/admin/users/{id}/roles": {
       "get": {
         "operationId": "RbacController_userRoles",
@@ -9702,6 +10083,98 @@
         ]
       }
     },
+    "/api/me/articles": {
+      "get": {
+        "operationId": "ArticlesController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      },
+      "post": {
+        "operationId": "ArticlesController_submit",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      }
+    },
+    "/api/me/articles/{id}": {
+      "delete": {
+        "operationId": "ArticlesController_withdraw",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      },
+      "put": {
+        "operationId": "ArticlesController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArticleDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "articles"
+        ]
+      }
+    },
     "/api/me/avatar": {
       "delete": {
         "operationId": "MeController_removeAvatar",
@@ -10151,6 +10624,20 @@
         ]
       }
     },
+    "/api/me/membership/pay": {
+      "post": {
+        "operationId": "MembershipsController_pay",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
     "/api/me/payments": {
       "get": {
         "operationId": "PaymentsController_mine",
@@ -10502,7 +10989,8 @@
             "schema": {
               "enum": [
                 "form",
-                "submission"
+                "submission",
+                "article"
               ],
               "type": "string"
             }
@@ -10531,6 +11019,20 @@
         },
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/membership/terms": {
+      "get": {
+        "operationId": "MembershipsController_terms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
         ]
       }
     },

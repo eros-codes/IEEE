@@ -9,7 +9,7 @@ import styles from './contact.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'تماس با ما',
-  description: 'سؤال، پیشنهاد یا مشکلی داری؟ پیام بفرست؛ یکی از اعضای شورای شاخهٔ دانشجویی IEEE دانشگاه تبریز جوابت رو می‌ده.',
+  description: 'سؤال، پیشنهاد یا مشکلی داری؟ پیام بفرست؛ یکی از اعضای شورای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز جوابت رو می‌ده.',
   alternates: { canonical: '/contact' },
 };
 

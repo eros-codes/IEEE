@@ -5,8 +5,8 @@ import { HomePage } from '@/components/home/HomePage';
 export const revalidate = 300;
 
 export const metadata: Metadata = {
-  title: { absolute: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
-  description: 'کارگاه، همایش، مسابقه و دوره‌های ویدیویی شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ عضویت رایگان برای همهٔ دانشجوها.',
+  title: { absolute: 'IEEE دانشگاه تبریز | انجمن علمی و شاخهٔ دانشجویی' },
+  description: 'کارگاه، همایش، مسابقه و دوره‌های ویدیویی انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ برای همهٔ دانشجوهای برق و کامپیوتر.',
   alternates: { canonical: '/', languages: { fa: '/', en: '/en', 'x-default': '/' } },
 };
 

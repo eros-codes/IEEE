@@ -4,8 +4,8 @@ import { AppConfig } from '../config/app-config';
 import { randomToken } from '../common/utils/crypto';
 import { checkUpload, EXT, PrivateStorage, ProtectedKind, StorageService, UPLOAD_KINDS, UploadInput } from './storage.service';
 
-const FOLDERS: Record<string, ProtectedKind> = { forms: 'form', submissions: 'submission' };
-const NAME = /^[A-Za-z0-9_-]{16}\.(pdf|jpg|png)$/;
+const FOLDERS: Record<string, ProtectedKind> = { forms: 'form', submissions: 'submission', articles: 'article' };
+const NAME = /^[A-Za-z0-9_-]{16}\.(pdf|jpg|png|docx)$/;
 
 export interface ProtectedRef {
   kind: ProtectedKind;
@@ -16,7 +16,8 @@ export interface ProtectedRef {
 }
 
 /**
- * Files ordinary users upload to registration forms and calls for papers (student cards, CVs, abstracts).
+ * Files ordinary users upload to registration forms, calls for papers and the publication (student cards, CVs,
+ * abstracts, articles).
  * They hold personal data, so they are never public: stored in private storage under uploads/<folder>/<userId>/…,
  * and served only through GET /api/files/… to the uploader and to people who manage the event that uses them.
  * The URL carries the uploader's id, so nobody can attach someone else's file to their own registration.

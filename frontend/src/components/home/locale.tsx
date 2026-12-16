@@ -76,7 +76,8 @@ export interface HomeLocale {
   membership: {
     title: React.ReactNode;
     lead: string;
-    perks: { icon: IconName; title: string; text: string }[];
+    /** the first four that apply are shown; `vote` ones only while elections are shown on the site */
+    perks: { icon: IconName; title: string; text: string; vote?: boolean }[];
     stepsTitle: string;
     steps: { t: string; d: string }[];
     apply: string;
@@ -142,16 +143,15 @@ const FA: HomeLocale = {
   hero: {
     h1: (brand) => (
       <>
-        شاخهٔ دانشجویی <span className={brand}>IEEE</span>
+        شاخه و انجمن دانشجویی <span className={brand}>IEEE</span>
         <br />
         دانشگاه تبریز
       </>
     ),
-    lead: (founded) =>
-      `${founded ? `از ${faDigits(founded)}، ` : ''}دانشجوهای برق و کامپیوتر تبریز اینجا کارگاه برگزار می‌کنن، مسابقه می‌دن و اولین پروژه‌شون رو می‌سازن. عضویت رایگانه.`,
-    join: 'درخواست عضویت رایگان',
-    about: 'دربارهٔ شاخه',
-    boardLabel: 'برد مدار شاخه؛ نمایشگرش رویداد بعدی و تعداد اعضا را نشان می‌دهد',
+    lead: (founded) => `${founded ? `از ${faDigits(founded)}، ` : ''}دانشجوهای برق و کامپیوتر تبریز اینجا کارگاه برگزار می‌کنن، مسابقه می‌دن و اولین پروژه‌شون رو می‌سازن.`,
+    join: 'درخواست عضویت',
+    about: 'دربارهٔ انجمن',
+    boardLabel: 'برد مدار انجمن؛ نمایشگرش رویداد بعدی و تعداد اعضا را نشان می‌دهد',
     awards: 'افتخارات اخیر',
     all: 'همه',
     award: (a) => ({ main: a.rankLabelFa || a.titleFa, where: a.competitionName, year: a.achievedAt ? formatJalali(a.achievedAt).slice(0, 4) : null }),
@@ -191,11 +191,12 @@ const FA: HomeLocale = {
     free: (e) => isFree(e.price),
   },
   membership: {
-    title: 'عضویت رایگانه و دو دقیقه طول می‌کشه',
-    lead: 'عضو شاخه که بشی، از رویدادها و دوره‌ها با تخفیف استفاده می‌کنی و توی تصمیم‌های شاخه صدا داری.',
+    title: 'عضو شو؛ درخواستش دو دقیقه طول می‌کشه',
+    lead: 'عضو IEEE دانشگاه تبریز که بشی، کارت عضویت می‌گیری و از رویدادها و دوره‌ها با تخفیف استفاده می‌کنی.',
     perks: [
       { icon: 'ticketIn', title: 'تخفیف اعضا', text: 'روی رویدادها و دوره‌ها، و ثبت‌نام زودتر از بقیه.' },
-      { icon: 'users', title: 'حق رأی', text: 'در انتخابات شورای مرکزی و نامزد شدن برای دبیری.' },
+      { icon: 'users', title: 'حق رأی', text: 'در انتخابات شورای مرکزی و نامزد شدن برای دبیری.', vote: true },
+      { icon: 'card', title: 'کارت عضویت', text: 'کارت RFID اختصاصی اعضا؛ بخشی از حق عضویت هم به خیریه می‌رسه.' },
       { icon: 'shield', title: 'گواهی معتبر', text: 'گواهی‌هایی با کد استعلام که روی رزومه‌ات می‌شینه.' },
       { icon: 'bell', title: 'خبرها زودتر', text: 'فراخوان‌ها، کارآموزی‌ها و مسابقه‌ها قبل از اعلام عمومی.' },
     ],
@@ -203,9 +204,9 @@ const FA: HomeLocale = {
     steps: [
       { t: 'ثبت‌نام با شمارهٔ موبایل', d: 'یه کد تأیید برات پیامک می‌شه.' },
       { t: 'تکمیل پروفایل تحصیلی', d: 'دانشگاه، رشته و شهر؛ دو دقیقه.' },
-      { t: 'تأیید توسط شاخه', d: 'معمولاً تا ۴۸ ساعت؛ نتیجه پیامک می‌شه.' },
+      { t: 'تأیید و فعال شدن عضویت', d: 'معمولاً تا ۴۸ ساعت؛ بعد با پرداخت حق عضویت یک‌باره، عضویتت فعال می‌شه.' },
     ],
-    apply: 'درخواست عضویت رایگان',
+    apply: 'درخواست عضویت',
     note: 'برای همهٔ دانشجوها، حتی بیرون از دانشگاه تبریز',
   },
   courses: {
@@ -229,14 +230,14 @@ const FA: HomeLocale = {
     name: (e) => e.titleFa,
     text: (e, voting) =>
       voting
-        ? `${e.membersOnly ? 'اعضای تأییدشدهٔ شاخه' : 'همهٔ کاربرها'} می‌تونن به ${faDigits(e.maxChoices)} نامزد رأی بدن. رأی‌ها کاملاً مخفیه.`
-        : `${faDigits(e.seats)} کرسی شورا خالیه؛ ${e.membersOnly ? 'اعضای شاخه' : 'همه'} می‌تونن نامزد بشن.`,
+        ? `${e.membersOnly ? 'اعضای تأییدشدهٔ انجمن' : 'همهٔ کاربرها'} می‌تونن به ${faDigits(e.maxChoices)} نامزد رأی بدن. رأی‌ها کاملاً مخفیه.`
+        : `${faDigits(e.seats)} کرسی شورا خالیه؛ ${e.membersOnly ? 'اعضای انجمن' : 'همه'} می‌تونن نامزد بشن.`,
     go: (voting) => (voting ? 'همین حالا رأی بده' : 'ثبت‌نام نامزدی'),
     candidates: 'آشنایی با نامزدها',
     until: (voting) => (voting ? 'تا پایان رأی‌گیری' : 'تا پایان ثبت‌نام نامزدها'),
   },
   news: {
-    title: 'توی شاخه چه خبره؟',
+    title: 'توی انجمن چه خبره؟',
     all: 'همهٔ خبرها',
     photo: 'عکس خبر',
     name: (p) => p.titleFa,
@@ -245,11 +246,11 @@ const FA: HomeLocale = {
   },
   publications: {
     title: (m, p) => (m && p ? `${m.pub.nameFa} رو بخون، ${p.pub.nameFa} رو گوش بده` : m ? `نشریهٔ ${m.pub.nameFa}` : `پادکست ${p!.pub.nameFa}`),
-    lead: 'نشریهٔ فصلی و پادکست شاخه؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.',
+    lead: 'نشریهٔ فصلی و پادکست انجمن؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.',
     archive: 'آرشیو',
     magName: (m) => m.pub.nameFa,
     magLabel: (m) => `شمارهٔ ${faDigits(m.issue.issueNumber)} ${m.pub.nameFa}`,
-    magArt: 'نشریهٔ علمی شاخهٔ IEEE تبریز',
+    magArt: 'نشریهٔ علمی IEEE دانشگاه تبریز',
     year: (iso) => String(isoToJalali(iso)?.y ?? ''),
     magTag: (m) => `نشریهٔ ${m.pub.nameFa}، شمارهٔ ${faDigits(m.issue.issueNumber)}`,
     issueTitle: (m) => m.issue.titleFa,
@@ -261,7 +262,7 @@ const FA: HomeLocale = {
     episodeText: (p) => (p.episode.guests ? `مهمان: ${p.episode.guests}` : p.episode.descriptionFa),
   },
   team: {
-    title: 'آدم‌های پشت شاخه',
+    title: 'آدم‌های پشت انجمن',
     lead: 'شورای مرکزی و دبیرهای این دوره؛ هر سؤالی داری، مستقیم بهشون پیام بده.',
     all: 'همه',
     photo: 'عکس',
@@ -270,13 +271,13 @@ const FA: HomeLocale = {
   },
   sponsors: {
     title: 'برندتون رو به بهترین دانشجوهای برق معرفی کنید',
-    lead: 'معرفی برند در همایش‌ها و مسابقه‌های شاخه، جذب کارآموز و برگزاری کارگاه صنعتی مشترک با دانشجوهای برق و کامپیوتر.',
+    lead: 'معرفی برند در همایش‌ها و مسابقه‌های انجمن، جذب کارآموز و برگزاری کارگاه صنعتی مشترک با دانشجوهای برق و کامپیوتر.',
     deck: 'دریافت پروپوزال همکاری',
     packages: 'بسته‌های حمایتی',
-    label: 'حامیان شاخه',
+    label: 'حامیان انجمن',
     name: (s) => s.nameFa,
   },
-  verify: { title: 'گواهی دست رسیده؟', text: 'کدش رو وارد کن تا ببینی واقعاً از طرف شاخه صادر شده یا نه.', label: 'کد گواهی', button: 'استعلام' },
+  verify: { title: 'گواهی دست رسیده؟', text: 'کدش رو وارد کن تا ببینی واقعاً از طرف انجمن صادر شده یا نه.', label: 'کد گواهی', button: 'استعلام' },
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -306,9 +307,9 @@ const EN: HomeLocale = {
     ),
     lead: (founded) => {
       const since = gregorianYear(founded);
-      return `${since ? `Since ${since}, e` : 'E'}lectrical and computer engineering students in Tabriz have run workshops, entered competitions and built their first projects here. Membership is free.`;
+      return `${since ? `Since ${since}, e` : 'E'}lectrical and computer engineering students in Tabriz have run workshops, entered competitions and built their first projects here.`;
     },
-    join: 'Apply for free membership',
+    join: 'Apply for membership',
     about: 'About the branch',
     boardLabel: "The branch's circuit board; its screens show the next event and the member count",
     awards: 'Recent recognition',
@@ -360,15 +361,16 @@ const EN: HomeLocale = {
   membership: {
     title: (
       <>
-        Membership is free
+        Become a member
         <br />
-        and takes two minutes
+        it takes two minutes to apply
       </>
     ),
-    lead: 'Members get discounts on events and courses, and a say in how the branch is run.',
+    lead: 'Members get a membership card and discounts on events and courses.',
     perks: [
       { icon: 'ticketIn', title: 'Member discounts', text: 'On events and courses, plus early registration.' },
-      { icon: 'users', title: 'A vote', text: 'In council elections, and the chance to run for a committee seat.' },
+      { icon: 'users', title: 'A vote', text: 'In council elections, and the chance to run for a committee seat.', vote: true },
+      { icon: 'card', title: 'Membership card', text: 'A personal RFID card; part of the fee goes to charity.' },
       { icon: 'shield', title: 'Verifiable certificates', text: 'Certificates with a verification code, ready for your CV.' },
       { icon: 'bell', title: 'News first', text: 'Calls, internships and competitions before they go public.' },
     ],
@@ -376,9 +378,9 @@ const EN: HomeLocale = {
     steps: [
       { t: 'Sign up with your phone number', d: 'We text you a verification code.' },
       { t: 'Complete your study profile', d: 'University, major and city — two minutes.' },
-      { t: 'Approval by the branch', d: 'Usually within 48 hours; we text you the result.' },
+      { t: 'Approval and activation', d: 'Usually within 48 hours; then a one-time membership fee activates it.' },
     ],
-    apply: 'Apply for free membership',
+    apply: 'Apply for membership',
     note: 'Open to all students, including those outside the University of Tabriz',
   },
   courses: {

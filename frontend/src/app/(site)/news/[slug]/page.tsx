@@ -79,7 +79,7 @@ export default async function ArticlePage({ params }: Params) {
               )}
               <span>
                 <strong>{authorName(p)}</strong>
-                <small>{p.postType === 'blog' ? 'نویسندهٔ وبلاگ' : 'تیم رسانهٔ شاخه'}</small>
+                <small>{p.postType === 'blog' ? 'نویسندهٔ وبلاگ' : 'تیم رسانهٔ انجمن'}</small>
               </span>
             </span>
           ) : (
@@ -132,8 +132,8 @@ function JsonLd({ p }: { p: PostDetail }) {
     datePublished: p.publishedAt ?? undefined,
     dateModified: p.updatedAt,
     image: p.coverUrl ? [new URL(p.coverUrl, SITE_URL).toString()] : undefined,
-    author: p.author ? { '@type': 'Person', name: authorName(p) } : { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
-    publisher: { '@type': 'Organization', name: 'شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
+    author: p.author ? { '@type': 'Person', name: authorName(p) } : { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
+    publisher: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
     keywords: p.tags.map((t) => t.nameFa).join('، ') || undefined,
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;

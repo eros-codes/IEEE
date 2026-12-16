@@ -20,7 +20,7 @@ const PAGE_SIZE = 9;
 const PERKS: { icon: IconName; title: string; text: string }[] = [
   { icon: 'play', title: 'هر وقت خواستی ببین', text: 'دسترسی دائمی به ویدیوها، روی موبایل و لپ‌تاپ' },
   { icon: 'award', title: 'گواهی با کد استعلام', text: 'بعد از دیدن همهٔ ویدیوها و قبولی در آزمون پایانی' },
-  { icon: 'users', title: 'تخفیف اعضا', text: 'اعضای تأییدشدهٔ شاخه با قیمت ویژه ثبت‌نام می‌کنن' },
+  { icon: 'users', title: 'تخفیف اعضا', text: 'اعضای تأییدشدهٔ انجمن با قیمت ویژه ثبت‌نام می‌کنن' },
 ];
 
 type Search = { level?: string; free?: string; q?: string; page?: string };
@@ -63,7 +63,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       <PageIntro
         title="دوره‌ها"
         crumbs={[{ label: 'دوره‌ها' }]}
-        lead="هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن، به‌علاوهٔ کلاس‌های حضوری شاخه."
+        lead="هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن، به‌علاوهٔ کلاس‌های حضوری انجمن."
       />
       <div className="wrap">
         <ul className={styles.perks}>

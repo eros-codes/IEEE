@@ -119,6 +119,29 @@
   color: var(--ink2);
   white-space: pre-line;
 }
+ol.articles {
+  margin: 0;
+  padding-inline-start: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.articles li {
+  line-height: 1.9;
+}
+.articles strong {
+  display: block;
+  font-size: 15px;
+}
+.articles small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.desc p.small {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
 @media (max-width: 991px) {
   .issue {
     grid-template-columns: minmax(0, 1fr);

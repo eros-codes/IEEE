@@ -239,7 +239,7 @@ test('inbox, certificates, template, settings, links, reference data, security, 
 
   await test.step('site settings: validation, save, the private key stays private, the site follows', async () => {
     await pg.goto('/admin/settings');
-    await expect(L(pg, 'ایمیل شاخه')).toHaveValue(/@/);
+    await expect(L(pg, 'ایمیل انجمن')).toHaveValue(/@/);
     await expect(pg.getByRole('button', { name: 'ذخیرهٔ تغییرات' })).toBeDisabled();
     await L(pg, 'تلگرام').fill('t.me/x');
     await L(pg, 'تعداد اعضا').fill('۹۰۰');

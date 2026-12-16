@@ -5,8 +5,9 @@ import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText } from '@/lib/api';
-import type { MyMembership } from '@/lib/content-types';
-import { formatDateTime, toLatinDigits } from '@/lib/fa';
+import type { MembershipTerms, MyMembership } from '@/lib/content-types';
+import { faDigits, formatDateTime, toLatinDigits, toman } from '@/lib/fa';
+import { useFeatures } from '@/contexts/FeaturesContext';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Checkbox, Field, FieldSet, FormError, Input, Textarea } from '@/components/ui/Form';
 import { Icon } from '@/components/ui/Icon';
@@ -30,9 +31,21 @@ const INTERESTS = [
   'برگزاری رویداد',
   'آموزش',
 ];
-const PERKS = ['تخفیف ویژهٔ دوره‌ها و رویدادها', 'حق رأی در انتخابات شورا', 'اولویت در رویدادهای ظرفیت‌محدود', 'امکان همکاری در کمیته‌ها'];
+const PERKS = ['کارت عضویت RFID', 'تخفیف ویژهٔ دوره‌ها و رویدادها', 'حق رأی در انتخابات شورا', 'اولویت در رویدادهای ظرفیت‌محدود', 'امکان همکاری در کمیته‌ها'];
 
-/** «عضویت»: the request form, then where the request is (pending / approved / rejected with the reason). */
+/** The fee and where it goes, in one sentence ('' when membership is free). */
+export function feeText(fee: string | null | undefined, percent: number | null | undefined, charity?: string | null) {
+  if (!fee || BigInt(fee) === 0n) return '';
+  const share = percent
+    ? ` ${faDigits(percent)}٪ از این مبلغ به ${charity ? `خیریهٔ ${charity}` : 'یک مؤسسهٔ خیریه'} اهدا می‌شه و بقیه‌اش صرف تهیهٔ کارت عضویت RFID می‌شه.`
+    : ' این مبلغ صرف تهیهٔ کارت عضویت RFID می‌شه.';
+  return `حق عضویت یک‌باره و ${toman(fee)} است.${share}`;
+}
+
+/**
+ * «عضویت»: the request form, then where the request is: pending, approved and waiting for the one-time fee, member
+ * (with the RFID card), rejected with the reason, or cancelled after a refund.
+ */
 export function Membership() {
   const { user, reload: reloadMe } = useAuth();
 
@@ -53,6 +66,8 @@ export function Membership() {
         <Loading />
       ) : m?.status === 'approved' ? (
         <Approved m={m} />
+      ) : m?.status === 'awaiting_payment' ? (
+        <Pay m={m} />
       ) : m?.status === 'pending' ? (
         <Pending m={m} />
       ) : !user.profileCompletedAt ? (
@@ -64,7 +79,7 @@ export function Membership() {
         </Panel>
       ) : (
         <ApplyForm
-          rejected={m?.status === 'rejected' ? m : null}
+          rejected={m?.status === 'rejected' || m?.status === 'cancelled' ? m : null}
           onDone={async () => {
             await load();
             await reloadMe();
@@ -76,9 +91,10 @@ export function Membership() {
 }
 
 function Perks() {
+  const { elections } = useFeatures();
   return (
     <ul className={styles.perks}>
-      {PERKS.map((p) => (
+      {PERKS.filter((p) => elections || !p.includes('انتخابات')).map((p) => (
         <li key={p}>
           <Icon name="check" size={16} />
           {p}
@@ -97,6 +113,8 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
   const [errs, setErrs] = useState<{ interests?: string; ieee?: string; terms?: string }>({});
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const { data: t } = useApi<MembershipTerms>('/membership/terms');
+  const fee = feeText(t?.fee, t?.charityPercent, t?.charityName);
 
   const toggle = (v: string) => {
     setInterests((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]));
@@ -126,18 +144,23 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
   };
 
   return (
-    <Panel title="درخواست عضویت در شاخهٔ دانشجویی">
+    <Panel title="درخواست عضویت در IEEE دانشگاه تبریز">
       {rejected && (
         <div className={styles.rejected} role="status">
           <Icon name="alert" size={18} />
           <div>
-            <strong>درخواست قبلیت تأیید نشد</strong>
-            {rejected.adminNote && <p>دلیل: {rejected.adminNote}</p>}
+            <strong>{rejected.status === 'cancelled' ? 'عضویت قبلیت لغو شد' : 'درخواست قبلیت تأیید نشد'}</strong>
+            {rejected.adminNote && <p>{rejected.status === 'cancelled' ? rejected.adminNote : `دلیل: ${rejected.adminNote}`}</p>}
             <p>می‌تونی با اصلاح، دوباره درخواست بدی.</p>
           </div>
         </div>
       )}
-      <p className={styles.lead}>عضویت رایگانه و بعد از بررسی ادمین فعال می‌شه. اطلاعات تحصیلی و تماس از پروفایلت خونده می‌شه.</p>
+      <p className={styles.lead}>ثبت‌نام توی سایت رایگانه؛ عضویت بعد از بررسی ادمین{fee ? ' و پرداخت حق عضویت' : ''} فعال می‌شه. اطلاعات تحصیلی و تماس از پروفایلت خونده می‌شه.</p>
+      {fee && (
+        <p className={styles.fee} data-testid="membership-fee">
+          <Icon name="info" size={16} /> {fee} پرداخت فقط بعد از تأیید درخواست لازمه.
+        </p>
+      )}
       <Perks />
       <form className={styles.form} onSubmit={submit} noValidate>
         <FieldSet label="به چه حوزه‌هایی علاقه داری؟" required error={errs.interests} hint="حداقل یکی؛ هرچندتا خواستی">
@@ -187,7 +210,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
         <div>
           <Checkbox checked={terms} onChange={(v) => (setTerms(v), setErrs((x) => ({ ...x, terms: undefined })))} invalid={!!errs.terms}>
             <Link href="/terms#membership" target="_blank">
-              اساسنامه و قوانین شاخه
+              اساسنامه و قوانین انجمن
             </Link>{' '}
             رو خوندم و قبول دارم
           </Checkbox>
@@ -211,7 +234,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
 function Pending({ m }: { m: MyMembership }) {
   return (
     <Panel title="درخواستت ثبت شد" actions={<Pill tone="copper">در انتظار بررسی</Pill>}>
-      <p className={styles.lead}>تا تأیید عضویت می‌تونی مثل بقیه توی رویدادها ثبت‌نام کنی؛ تخفیف اعضا و حق رأی بعد از تأیید فعال می‌شه.</p>
+      <p className={styles.lead}>تا فعال شدن عضویت می‌تونی مثل بقیه توی رویدادها ثبت‌نام کنی؛ مزایای اعضا بعد از فعال شدن عضویت شروع می‌شه.</p>
       <ol className={styles.steps}>
         <li className={styles.done}>
           <span>
@@ -246,10 +269,44 @@ function Pending({ m }: { m: MyMembership }) {
   );
 }
 
-function Approved({ m }: { m: MyMembership }) {
+/** Approved by an admin: pay the one-time fee (fixed at approval) to become a member. */
+function Pay({ m }: { m: MyMembership }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const pay = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      const r = await api<{ payUrl: string }>('/me/membership/pay', { method: 'POST' });
+      window.location.assign(r.payUrl);
+    } catch (x) {
+      setFailed(errorText(x));
+      setBusy(false);
+    }
+  };
   return (
-    <Panel title="عضو شاخه هستی" actions={<Pill tone="ok">عضو تأییدشده</Pill>}>
-      <p className={styles.lead}>{m.reviewedAt ? `عضویتت از ${formatDateTime(m.reviewedAt)} فعاله.` : 'عضویتت فعاله.'} این‌ها حالا برات فعاله:</p>
+    <Panel title="درخواستت تأیید شد" actions={<Pill tone="copper">در انتظار پرداخت</Pill>}>
+      <p className={styles.lead}>یک قدم مونده: با پرداخت حق عضویت، عضویتت فعال می‌شه و کارت عضویتت آماده می‌شه.</p>
+      <p className={styles.fee} data-testid="membership-fee">
+        <Icon name="info" size={16} /> {feeText(m.fee, m.charityPercent)}
+      </p>
+      {m.payment?.status === 'failed' && <p className={styles.small}>پرداخت قبلی ناموفق بود؛ اگه مبلغی کسر شده، تا ۷۲ ساعت به حسابت برمی‌گرده.</p>}
+      <FormError>{failed}</FormError>
+      <div>
+        <Button size="lg" loading={busy} onClick={pay}>
+          پرداخت {toman(m.fee)}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+function Approved({ m }: { m: MyMembership }) {
+  const { elections } = useFeatures();
+  const since = m.paidAt ?? m.reviewedAt;
+  return (
+    <Panel title="عضو IEEE دانشگاه تبریز هستی" actions={<Pill tone="ok">عضو تأییدشده</Pill>}>
+      <p className={styles.lead}>{since ? `عضویتت از ${formatDateTime(since)} فعاله.` : 'عضویتت فعاله.'} این‌ها حالا برات فعاله:</p>
       <Perks />
       <div className={styles.links}>
         <ButtonLink href="/events" variant="secondary">
@@ -258,10 +315,15 @@ function Approved({ m }: { m: MyMembership }) {
         <ButtonLink href="/courses" variant="secondary">
           دوره‌ها با تخفیف اعضا
         </ButtonLink>
-        <ButtonLink href="/elections" variant="secondary">
-          انتخابات
-        </ButtonLink>
+        {elections && (
+          <ButtonLink href="/elections" variant="secondary">
+            انتخابات
+          </ButtonLink>
+        )}
       </div>
+      <p className={styles.small} data-testid="membership-card">
+        {m.cardIssuedAt ? `کارت عضویتت ${formatDateTime(m.cardIssuedAt)} تحویل داده شد.` : 'کارت عضویت RFID ات رو می‌تونی از اتاق انجمن تحویل بگیری.'}
+      </p>
       {m.ieeeMemberNumber && (
         <p className={styles.small}>
           شمارهٔ عضویت IEEE: <span className="mono ltr">{m.ieeeMemberNumber}</span>

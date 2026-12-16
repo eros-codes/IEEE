@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
 import { api } from '@/lib/api';
-import type { MyCourse, MyRegistration } from '@/lib/content-types';
+import type { MyCourse, MyMembership, MyRegistration } from '@/lib/content-types';
 import { courseHref, learnHref } from '@/lib/courses';
 import { formatDateTime, formatJalali, toman } from '@/lib/fa';
 import { safeNext } from '@/components/layout/nav';
@@ -21,7 +21,7 @@ const REASON: Record<string, string> = {
 
 /** What was paid for, read from the visitor's own registrations or course enrollments. */
 interface Purchase {
-  kind: 'event' | 'course';
+  kind: 'event' | 'course' | 'membership';
   slug: string;
   title: string;
   what: React.ReactNode;
@@ -72,6 +72,19 @@ const fromEnrollment = (e: MyCourse): Purchase => ({
   paidAt: e.payment?.paidAt ?? null,
 });
 
+const fromMembership = (m: MyMembership): Purchase => ({
+  kind: 'membership',
+  slug: '',
+  title: 'حق عضویت',
+  what: 'حق عضویت IEEE دانشگاه تبریز (یک‌باره)',
+  href: '/account/membership',
+  amount: m.fee ?? '0',
+  done: m.status === 'approved',
+  pending: m.status === 'awaiting_payment',
+  refId: m.payment?.refId ?? null,
+  paidAt: m.paidAt,
+});
+
 /**
  * Where the bank sends the visitor back (the API's callback redirects here, or to the event or course page which
  * the proxy forwards here). The query only says success or failure; the details come from the visitor's own lists.
@@ -83,11 +96,12 @@ export function PaymentResult() {
   const reason = sp.get('reason');
   const back = safeNext(sp.get('back'), '/');
   const course = back.startsWith('/courses/');
+  const membership = back === '/account/membership';
   const { status } = useAuth();
   // the details come from my own lists: where the bank's return path points first, then the other one.
   // A failure just shows the generic result (null).
   const found = useQuery({
-    queryKey: ['purchase', id, course],
+    queryKey: ['purchase', id, course, membership],
     enabled: status === 'user' && !!id,
     retry: false,
     queryFn: async (): Promise<Purchase | null> => {
@@ -99,6 +113,10 @@ export function PaymentResult() {
         api<MyCourse[]>('/me/courses')
           .then((l) => l.find((e) => e.payment?.id === id))
           .then((e) => (e ? fromEnrollment(e) : null));
+      if (membership)
+        return api<MyMembership | null>('/me/membership')
+          .then((m) => (m && m.payment?.id === id ? fromMembership(m) : null))
+          .catch(() => null);
       const [first, second] = course ? [courses, events] : [events, courses];
       return first()
         .then((x) => x ?? second())
@@ -110,8 +128,8 @@ export function PaymentResult() {
   if (item === undefined) return <Loading />;
   const isCourse = item ? item.kind === 'course' : course;
   const target = item?.href ?? back;
-  const backLabel = isCourse ? 'بازگشت به دوره' : 'بازگشت به رویداد';
-  const mine = isCourse ? '/account/courses' : '/account/events';
+  const backLabel = membership ? 'صفحهٔ عضویت' : isCourse ? 'بازگشت به دوره' : 'بازگشت به رویداد';
+  const mine = membership ? '/account/membership' : isCourse ? '/account/courses' : '/account/events';
 
   return (
     <div className={styles.center}>
@@ -124,11 +142,13 @@ export function PaymentResult() {
           {ok
             ? item
               ? item.done
-                ? item.kind === 'course'
-                  ? item.early
-                    ? `پیش‌خرید «${item.title}» انجام شد. دوره ${item.early.startsOn ? `${formatJalali(item.early.startsOn)} ` : ''}منتشر می‌شه و همون روز پیامک می‌گیری.`
-                    : `دورهٔ «${item.title}» برات باز شد؛ از همین الان می‌تونی درس‌ها رو ببینی.`
-                  : `ثبت‌نامت در «${item.title}» قطعی شد. بلیت و جزئیات توی پنل کاربریت هست و پیامکش هم برات ارسال شد.`
+                ? item.kind === 'membership'
+                  ? 'عضویتت فعال شد! کارت عضویتت رو می‌تونی از اتاق انجمن تحویل بگیری.'
+                  : item.kind === 'course'
+                    ? item.early
+                      ? `پیش‌خرید «${item.title}» انجام شد. دوره ${item.early.startsOn ? `${formatJalali(item.early.startsOn)} ` : ''}منتشر می‌شه و همون روز پیامک می‌گیری.`
+                      : `دورهٔ «${item.title}» برات باز شد؛ از همین الان می‌تونی درس‌ها رو ببینی.`
+                    : `ثبت‌نامت در «${item.title}» قطعی شد. بلیت و جزئیات توی پنل کاربریت هست و پیامکش هم برات ارسال شد.`
                 : `پرداختت برای «${item.title}» ثبت شد.`
               : 'پرداختت ثبت شد. جزئیاتش توی پنل کاربریت هست.'
             : (reason && REASON[reason]) || 'پرداخت لغو شد یا بانک تأییدش نکرد. اگه پولی از حسابت کم شده، حداکثر تا ۷۲ ساعت برمی‌گرده.'}
@@ -159,7 +179,13 @@ export function PaymentResult() {
             {!ok && item.pending && (
               <div>
                 <dt>وضعیت</dt>
-                <dd>{item.kind === 'course' ? 'ثبت‌نامت منتظر پرداخته؛ می‌تونی دوباره پرداخت کنی.' : 'جات هنوز برات نگه داشته شده؛ می‌تونی دوباره پرداخت کنی.'}</dd>
+                <dd>
+                  {item.kind === 'membership'
+                    ? 'درخواستت تأیید شده و منتظر پرداخته؛ می‌تونی دوباره پرداخت کنی.'
+                    : item.kind === 'course'
+                      ? 'ثبت‌نامت منتظر پرداخته؛ می‌تونی دوباره پرداخت کنی.'
+                      : 'جات هنوز برات نگه داشته شده؛ می‌تونی دوباره پرداخت کنی.'}
+                </dd>
               </div>
             )}
           </dl>
@@ -168,7 +194,7 @@ export function PaymentResult() {
         {status === 'guest' && <p className={styles.hint}>{isCourse ? 'برای دیدن دوره وارد حسابت شو.' : 'برای دیدن جزئیات و بلیت وارد حسابت شو.'}</p>}
 
         <div className={styles.actions}>
-          {ok ? (
+          {ok && membership ? null : ok ? (
             item?.kind === 'course' && item.done && !item.early ? (
               <ButtonLink href={learnHref(item.slug)} size="lg">
                 <Icon name="play" size={18} />
