@@ -130,12 +130,14 @@ export class MembershipsService implements OnModuleInit {
     return { redirectPath: PAGE };
   }
 
-  /** The fee was refunded: the membership ends (they may apply again). */
+  /** The fee was refunded: the membership ends (they may apply again) and its RFID card stops being theirs. */
   private async onRefunded(tx: Tx, paymentId: bigint, actorId: bigint) {
     const m = await tx.membership.findFirst({ where: { paymentId } });
     if (!m || m.status !== 'approved') return;
-    await tx.membership.update({ where: { id: m.id }, data: { status: 'cancelled', adminNote: 'حق عضویت بازگردانده شد' } });
-    await tx.auditLog.create({ data: { actorId, action: 'membership.cancel', entityType: 'memberships', entityId: m.id } });
+    await tx.membership.update({ where: { id: m.id }, data: { status: 'cancelled', adminNote: 'حق عضویت بازگردانده شد', cardUid: null, cardIssuedAt: null } });
+    await tx.auditLog.create({
+      data: { actorId, action: 'membership.cancel', entityType: 'memberships', entityId: m.id, ...(m.cardUid ? { details: { cardUid: m.cardUid } } : {}) },
+    });
   }
 
   // ───────── the card ─────────

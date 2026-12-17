@@ -96,11 +96,15 @@ describe('paid membership', () => {
     expect((await admin.get('/api/admin/memberships/report')).body.cardsToIssue).toBe(1);
   });
 
-  it('refunding the fee ends the membership; they may apply again', async () => {
+  it('refunding the fee ends the membership and frees its RFID card; they may apply again', async () => {
     const p = await prisma.payment.findFirstOrThrow({ where: { purpose: 'membership', status: 'paid' } });
     await admin.post(`/api/admin/payments/${p.id}/refund`).send({ reason: 'انصراف' }).expect(201);
     const m = (await a.get('/api/me/membership')).body;
-    expect(m).toMatchObject({ status: 'cancelled', adminNote: 'حق عضویت بازگردانده شد' });
+    expect(m).toMatchObject({ status: 'cancelled', adminNote: 'حق عضویت بازگردانده شد', cardIssuedAt: null });
+    expect(await prisma.membership.findUniqueOrThrow({ where: { id: BigInt(m.id as string) }, select: { cardUid: true } })).toEqual({ cardUid: null });
+    // the card is no one's now: it can go to another member
+    const bId = (await b.get('/api/me/membership')).body.id;
+    await admin.put(`/api/admin/memberships/${bId}/card`).send({ uid: '04A1B2C3' }).expect(200);
     expect((await admin.get('/api/admin/memberships/report')).body).toMatchObject({ paid: 0, total: '0', charity: '0' });
   });
 });

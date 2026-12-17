@@ -76,6 +76,30 @@ describe('who may vote', () => {
     expect((await admin.get(`/api/admin/elections/${id}`)).body).toMatchObject({ eligible: 1, siteEnabled: true });
   });
 
+  it('editing one year is checked against the other one stored', async () => {
+    const base = { slug: 'council-years', titleFa: 'انتخابات آزمایشی سال‌ها', seats: 3, maxChoices: 3, votingStartsAt: at(48), votingEndsAt: at(72) };
+    const e = (
+      await admin
+        .post('/api/admin/elections')
+        .send({ ...base, voterEntryYearMin: 1402 })
+        .expect(201)
+    ).body;
+    expect(
+      (
+        await admin
+          .put(`/api/admin/elections/${e.id}`)
+          .send({ ...base, voterEntryYearMax: 1400 })
+          .expect(400)
+      ).body.code,
+    ).toBe('voter_years');
+    await admin
+      .put(`/api/admin/elections/${e.id}`)
+      .send({ ...base, voterEntryYearMax: 1404 })
+      .expect(200);
+    expect((await admin.get(`/api/admin/elections/${e.id}`)).body).toMatchObject({ voterEntryYearMin: 1402, voterEntryYearMax: 1404 });
+    await admin.delete(`/api/admin/elections/${e.id}`).expect(200);
+  });
+
   it('only the eligible vote', async () => {
     const cand = (await http().get(`/api/elections/${slug}`)).body.candidates[0].id;
     expect(

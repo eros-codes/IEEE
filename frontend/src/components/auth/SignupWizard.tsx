@@ -30,6 +30,7 @@ import {
   validateEdu,
   validatePersonal,
   validateRes,
+  withSpecialization,
   type EduErrors,
   type PersonalErrors,
   type ResErrors,
@@ -476,8 +477,8 @@ export function SignupWizard() {
                         <>
                           <Row k="دانشکده" v={profile.education.faculty?.nameFa ?? profile.education.facultyName} />
                           <Row k="رشته" v={profile.education.major?.nameFa} />
-                          <Row k="گرایش" v={profile.education.specialization?.nameFa ?? '—'} />
                           <Row k="مقطع" v={profile.education.degreeLevel ? DEGREE_LABEL[profile.education.degreeLevel] : '—'} />
+                          {withSpecialization(profile.education.degreeLevel) && <Row k="گرایش" v={profile.education.specialization?.nameFa ?? '—'} />}
                         </>
                       ) : (
                         <Row k="آخرین مدرک" v={profile.education.lastDegree ? LAST_DEGREE_LABEL[profile.education.lastDegree] : '—'} />

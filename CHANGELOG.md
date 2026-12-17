@@ -40,6 +40,8 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   and terms pages explain the two roles.
 
 ### Changed
+- **Signup / profile: the specialization (گرایش) comes after the degree** and is asked only from a master's on;
+  associate and bachelor students have none. The API drops a specialization sent with a lower degree.
 - «عضویت رایگان» is gone from the site: it now says signing up is free and membership has a one-time fee.
 - Editing an election from its main form keeps the voter rules (they were reset when left out).
 - **Pre-selling a course** (migration `16_course_presale`, schema v25). An admin can sell a «به‌زودی» video course
@@ -58,6 +60,11 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   - A pre-sold course (or one with buyers) can't be taken off the site.
 
 ### Fixed
+- Editing one entry year of an election's voter rules is checked against the other one stored (`voter_years`),
+  instead of failing on the database constraint.
+- A refunded membership fee also frees the member's RFID card (it was left on the cancelled membership).
+- Pre-sale shares: a payment settling at the moment its course is first published could leave the instructors'
+  shares held forever; the payment now reads the course under a share lock, so publishing waits for it.
 - A once-per-person course discount code could be used twice: since an unpaid enrollment no longer counted as a
   use (so that starting the same course over works), a person could start two courses with one code and pay for
   both. Only that course's own unpaid attempt is left out now; an unpaid enrollment in another course still holds

@@ -142,15 +142,18 @@ export class EnrollmentsService implements OnModuleInit {
   private async onPaid(tx: Tx, paymentId: bigint, after: AfterCommit) {
     const e = await tx.enrollment.findFirst({
       where: { paymentId },
-      include: { course: { select: { slug: true, titleFa: true, status: true } }, user: { select: { phone: true } }, payment: true },
+      include: { course: { select: { slug: true, titleFa: true } }, user: { select: { phone: true } }, payment: true },
     });
     if (!e) throw new Error(`payment ${paymentId} has no enrollment`);
     if (e.status !== 'active') {
       await tx.enrollment.update({ where: { id: e.id }, data: { status: 'active', enrolledAt: new Date() } });
       if (e.discountCodeId) await tx.$executeRaw`UPDATE discount_codes SET used_count = LEAST(used_count + 1, COALESCE(max_uses, used_count + 1)) WHERE id = ${e.discountCodeId}`;
-      await this.createEarnings(tx, e.id, e.courseId, paymentId, e.amount, e.payment!.paidAt ?? new Date());
+      // read under a share lock: publishing the course (an UPDATE of this row) waits for this payment to commit, so
+      // firstPublished sees these shares and starts their window (a pre-sale's shares can't be left held forever)
+      const [{ status }] = await tx.$queryRaw<{ status: string }[]>`SELECT status FROM courses WHERE id = ${e.courseId} FOR SHARE`;
+      await this.createEarnings(tx, e.id, e.courseId, paymentId, e.amount, e.payment!.paidAt ?? new Date(), OPEN.includes(status));
       const phone = e.user.phone;
-      const text = OPEN.includes(e.course.status)
+      const text = OPEN.includes(status)
         ? `ثبت‌نام شما در دورهٔ «${e.course.titleFa}» انجام شد. از پنل کاربری › دوره‌ها شروع کنید.`
         : `پیش‌خرید دورهٔ «${e.course.titleFa}» انجام شد. روز انتشار دوره پیامک می‌گیرید؛ تا آن روز هر وقت خواستید می‌توانید از صفحهٔ دوره درخواست بازپرداخت کامل بدهید.`;
       after.add(() => this.sms.notify(phone, text));
@@ -162,10 +165,9 @@ export class EnrollmentsService implements OnModuleInit {
    * Instructor shares of a sale; payable after EARNINGS_HOLD_DAYS (the refund window). A pre-sale's are held until
    * the course is published (CoursesService.firstPublished starts the window then).
    */
-  private async createEarnings(tx: Tx, enrollmentId: bigint, courseId: bigint, paymentId: bigint, sale: bigint, paidAt: Date) {
+  private async createEarnings(tx: Tx, enrollmentId: bigint, courseId: bigint, paymentId: bigint, sale: bigint, paidAt: Date, published: boolean) {
     const ins = await tx.courseInstructor.findMany({ where: { courseId, revenueSharePercent: { gt: 0 } } });
-    const { status } = await tx.course.findUniqueOrThrow({ where: { id: courseId }, select: { status: true } });
-    const availableAt = OPEN.includes(status) ? new Date(paidAt.getTime() + this.cfg.get('EARNINGS_HOLD_DAYS') * 86_400_000) : HELD_UNTIL_PUBLISHED;
+    const availableAt = published ? new Date(paidAt.getTime() + this.cfg.get('EARNINGS_HOLD_DAYS') * 86_400_000) : HELD_UNTIL_PUBLISHED;
     for (const i of ins) {
       await tx.instructorEarning.upsert({
         // per payment: buying again after a refund is a new sale with its own share

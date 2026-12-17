@@ -232,6 +232,9 @@ export function eduFrom(e: Education | null): EduState {
   };
 }
 
+/** A specialization (گرایش) is asked only from a master's on; associate and bachelor students have none. */
+export const withSpecialization = (d: DegreeLevel | '' | null | undefined) => d === 'master' || d === 'phd';
+
 export function validateEdu(e: EduState, specsExist: boolean): EduErrors {
   const r: EduErrors = {};
   if (!e.studentStatus) {
@@ -248,8 +251,8 @@ export function validateEdu(e: EduState, specsExist: boolean): EduErrors {
     if (!e.facultyName.trim()) r.facultyName = 'نام دانشکده را بنویس';
   }
   if (!e.majorId) r.majorId = 'رشته را انتخاب کن';
-  if (specsExist && !e.specializationId) r.specializationId = 'گرایش را انتخاب کن';
   if (!e.degreeLevel) r.degreeLevel = 'مقطع را انتخاب کن';
+  if (specsExist && withSpecialization(e.degreeLevel) && !e.specializationId) r.specializationId = 'گرایش را انتخاب کن';
   if (!/^[0-9A-Za-z-]{4,30}$/.test(toLatinDigits(e.studentId.trim()))) r.studentId = 'کد دانشجویی معتبر نیست';
   if (e.entryYear && !/^1[34]\d\d$/.test(toLatinDigits(e.entryYear))) r.entryYear = 'سال ورود را چهاررقمی بنویس، مثل ۱۴۰۳';
   return r;
@@ -261,7 +264,7 @@ export function eduDto(e: EduState) {
     studentStatus: e.studentStatus,
     ...(e.studentStatus === 'tabriz' ? { facultyId: e.facultyId } : { universityName: e.universityName.trim(), facultyName: e.facultyName.trim() }),
     majorId: e.majorId,
-    ...(e.specializationId ? { specializationId: e.specializationId } : {}),
+    ...(e.specializationId && withSpecialization(e.degreeLevel) ? { specializationId: e.specializationId } : {}),
     degreeLevel: e.degreeLevel,
     studentId: toLatinDigits(e.studentId.trim()),
     ...(e.entryYear ? { entryYear: Number(toLatinDigits(e.entryYear)) } : {}),
@@ -382,7 +385,33 @@ export function EducationFields({
         </>
       )}
 
-      {student && specs.items.length > 0 && (
+      {student && (
+        <div className={styles.grid2}>
+          <Field label="مقطع" required error={errors.degreeLevel}>
+            {({ id, invalid }) => (
+              <Select
+                id={id}
+                value={e.degreeLevel}
+                invalid={invalid}
+                // below a master's there's no specialization: a choice made before is dropped
+                onChange={(ev) => {
+                  const degreeLevel = ev.target.value as DegreeLevel | '';
+                  set({ degreeLevel, ...(withSpecialization(degreeLevel) ? {} : { specializationId: '' }) });
+                }}
+              >
+                <option value="">انتخاب کن</option>
+                {(['bachelor', 'master', 'phd', 'associate'] as DegreeLevel[]).map((d) => (
+                  <option key={d} value={d}>
+                    {DEGREE_LABEL[d]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
+      )}
+
+      {student && withSpecialization(e.degreeLevel) && specs.items.length > 0 && (
         <FieldSet label="گرایش" required error={errors.specializationId}>
           <Choices
             name="گرایش"
@@ -396,18 +425,6 @@ export function EducationFields({
 
       {student && (
         <div className={styles.grid2}>
-          <Field label="مقطع" required error={errors.degreeLevel}>
-            {({ id, invalid }) => (
-              <Select id={id} value={e.degreeLevel} invalid={invalid} onChange={(ev) => set({ degreeLevel: ev.target.value as DegreeLevel })}>
-                <option value="">انتخاب کن</option>
-                {(['bachelor', 'master', 'phd', 'associate'] as DegreeLevel[]).map((d) => (
-                  <option key={d} value={d}>
-                    {DEGREE_LABEL[d]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
           <Field label="کد دانشجویی" required error={errors.studentId}>
             {({ id, invalid }) => <Input id={id} ltr inputMode="numeric" value={e.studentId} onChange={(ev) => set({ studentId: ev.target.value })} invalid={invalid} />}
           </Field>

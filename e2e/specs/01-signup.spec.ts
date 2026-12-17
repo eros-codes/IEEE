@@ -22,7 +22,7 @@ test('signup in four steps, profile edit, logout and login with an SMS code', as
     await expect(pg.getByRole('heading', { name: '۲. اطلاعات تحصیلی' })).toBeVisible({ timeout: 10_000 });
   });
 
-  await test.step('2. education: faculty → major → specialization', async () => {
+  await test.step("2. education: faculty → major → degree → specialization (from a master's on)", async () => {
     await pg.getByRole('radio', { name: 'دانشگاه تبریز' }).click();
     const fac = L(pg, 'دانشکده');
     await expect.poll(() => fac.locator('option').count()).toBeGreaterThan(2);
@@ -31,10 +31,13 @@ test('signup in four steps, profile edit, logout and login with an SMS code', as
     const maj = L(pg, 'رشتهٔ تحصیلی');
     await expect.poll(() => maj.locator('option').count()).toBeGreaterThan(1);
     await maj.selectOption({ label: 'مهندسی برق' });
-    const specs = pg.getByRole('radiogroup', { name: 'گرایش' }).getByRole('radio');
-    await expect(specs.first()).toBeVisible();
-    await pg.getByRole('radio', { name: 'مخابرات' }).click();
+    const specs = pg.getByRole('radiogroup', { name: 'گرایش' });
+    // a bachelor's has no specialization: it's asked only from a master's on
     await L(pg, 'مقطع').selectOption({ label: 'کارشناسی' });
+    await expect(specs).toHaveCount(0);
+    await L(pg, 'مقطع').selectOption({ label: 'کارشناسی ارشد' });
+    await expect(specs.getByRole('radio').first()).toBeVisible();
+    await pg.getByRole('radio', { name: 'مخابرات' }).click();
     await L(pg, 'کد دانشجویی').fill('40312345');
     await pg.getByRole('button', { name: 'مرحلهٔ بعد' }).click();
     await expect(pg.getByRole('heading', { name: '۳. محل سکونت' })).toBeVisible({ timeout: 10_000 });

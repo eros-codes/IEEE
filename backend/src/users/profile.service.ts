@@ -10,6 +10,9 @@ import { EducationDto, ResidenceDto, UpdateProfileDto } from './users.dto';
 
 const named = { select: { id: true, nameFa: true, nameEn: true } };
 
+/** A specialization (گرایش) is chosen only from a master's on; associate and bachelor students have none. */
+export const withSpecialization = (degreeLevel: string | null | undefined) => degreeLevel === 'master' || degreeLevel === 'phd';
+
 @Injectable()
 export class ProfileService {
   private log = new Logger('Profile');
@@ -94,7 +97,7 @@ export class ProfileService {
     return this.get(userId);
   }
 
-  /** Field rules depend on studentStatus; fields that don't apply are cleared. */
+  /** Field rules depend on studentStatus; fields that don't apply are cleared (a specialization below a master's too). */
   async setEducation(userId: bigint, d: EducationDto, byAdmin = false) {
     // fixed at the membership's approval: elections decide who votes by it
     const cur = await this.prisma.userEducation.findUnique({ where: { userId } });
@@ -124,7 +127,7 @@ export class ProfileService {
         studentStatus: d.studentStatus,
         facultyId: d.facultyId!,
         majorId: d.majorId!,
-        specializationId: d.specializationId ?? null,
+        specializationId: withSpecialization(d.degreeLevel) ? (d.specializationId ?? null) : null,
         degreeLevel: d.degreeLevel!,
         studentId: d.studentId!,
         entryYear: d.entryYear ?? null,
@@ -143,7 +146,7 @@ export class ProfileService {
         universityName: d.universityName!,
         facultyName: d.facultyName!,
         majorId: d.majorId!,
-        specializationId: d.specializationId ?? null,
+        specializationId: withSpecialization(d.degreeLevel) ? (d.specializationId ?? null) : null,
         degreeLevel: d.degreeLevel!,
         studentId: d.studentId!,
         entryYear: d.entryYear ?? null,

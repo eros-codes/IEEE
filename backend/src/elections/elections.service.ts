@@ -285,7 +285,6 @@ export class ElectionsService {
 
   async update(u: AuthUser, id: bigint, d: ElectionDto) {
     const cur = await this.byId(id);
-    this.check(d);
     const p = phase(cur);
     // the panel edits times to the minute: an unchanged minute keeps the stored value (seconds included)
     const minute = (x: Date | null | undefined) => (x ? Math.floor(+x / 60_000) : null);
@@ -295,6 +294,8 @@ export class ElectionsService {
     d.voterMajorIds ??= cur.voterMajorIds;
     if (d.voterEntryYearMin === undefined) d.voterEntryYearMin = cur.voterEntryYearMin;
     if (d.voterEntryYearMax === undefined) d.voterEntryYearMax = cur.voterEntryYearMax;
+    // checked with the stored values filled in (a form sending only one of the years is checked against the other)
+    this.check(d);
     // once voting has begun the rules are frozen; only texts can change, and the end can be pushed later while voting runs
     const rulesChanged =
       d.maxChoices !== cur.maxChoices ||

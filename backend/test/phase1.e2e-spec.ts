@@ -256,7 +256,7 @@ describe('profile, education, residence', () => {
     await agent.put('/api/me/education').send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.civil, degreeLevel: 'bachelor' }).expect(400);
     await agent
       .put('/api/me/education')
-      .send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.ee, specializationId: ids.compSpec, degreeLevel: 'bachelor' })
+      .send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.ee, specializationId: ids.compSpec, degreeLevel: 'master', studentId: '40312345' })
       .expect(400);
     await agent.put('/api/me/education').send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.ee }).expect(400); // degree missing
     await agent.put('/api/me/education').send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.ee, degreeLevel: 'bachelor' }).expect(400); // student id missing
@@ -276,6 +276,13 @@ describe('profile, education, residence', () => {
     expect(r.body.education.universityName).toBeNull();
     expect(r.body.education.studentId).toBe('40312345');
     expect(r.body.education.major.nameFa).toBe('مهندسی برق');
+    // a bachelor's has no specialization (one sent anyway is dropped); from a master's on it's kept
+    expect(r.body.education.specializationId).toBeNull();
+    const master = await agent
+      .put('/api/me/education')
+      .send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.ee, specializationId: ids.spec, degreeLevel: 'master', studentId: '40312345', entryYear: 1403 })
+      .expect(200);
+    expect(master.body.education.specializationId).toBe(ids.spec);
   });
 
   it('city must be in province; native needs postal code; non-native needs dorm', async () => {
