@@ -3,7 +3,7 @@ import globals from 'globals';
 import { prettier, typescript } from '../eslint.shared.mjs';
 
 export default defineConfig([
-  globalIgnores(['test-results/**', 'playwright-report/**', '.auth/**']),
+  globalIgnores(['test-results/**', 'playwright-report/**', '.auth/**', '.run/**']),
   ...typescript(import.meta.dirname),
   {
     languageOptions: { globals: { ...globals.node } },

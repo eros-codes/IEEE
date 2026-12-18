@@ -345,9 +345,7 @@
       "AttachmentDto": {
         "properties": {
           "fileUrl": {
-            "description": "from POST /admin/uploads/attachment",
-            "format": "uri",
-            "maxLength": 500,
+            "description": "the `url` from POST /admin/uploads/attachment (private:attachments/…)",
             "type": "string"
           },
           "title": {
@@ -512,6 +510,19 @@
         "required": [
           "kind",
           "titleFa"
+        ],
+        "type": "object"
+      },
+      "BlockDto": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
         ],
         "type": "object"
       },
@@ -2362,6 +2373,10 @@
           "positionSeconds": {
             "description": "current player position, seconds",
             "type": "number"
+          },
+          "sessionId": {
+            "description": "the playback session from GET /lessons/{id}/play; refused (409) once another device took over",
+            "type": "string"
           },
           "watchedDelta": {
             "description": "seconds actually played since the last report (the server caps it by wall-clock time)",
@@ -6940,6 +6955,152 @@
         ]
       }
     },
+    "/api/admin/playback/blocks": {
+      "get": {
+        "operationId": "PlaybackAdminController_blocks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      }
+    },
+    "/api/admin/playback/lookup": {
+      "get": {
+        "operationId": "PlaybackAdminController_lookup",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      }
+    },
+    "/api/admin/playback/suspicious": {
+      "get": {
+        "operationId": "PlaybackAdminController_suspicious",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      }
+    },
+    "/api/admin/playback/users/{id}": {
+      "get": {
+        "operationId": "PlaybackAdminController_account",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      }
+    },
+    "/api/admin/playback/users/{id}/block": {
+      "delete": {
+        "operationId": "PlaybackAdminController_unblock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      },
+      "put": {
+        "operationId": "PlaybackAdminController_block",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      }
+    },
+    "/api/admin/playback/users/{id}/revoke": {
+      "post": {
+        "operationId": "PlaybackAdminController_revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · playback"
+        ]
+      }
+    },
     "/api/admin/post-categories": {
       "get": {
         "operationId": "AdminPostsController_categories",
@@ -10685,6 +10846,29 @@
         },
         "tags": [
           "instructor earnings & payouts"
+        ]
+      }
+    },
+    "/api/me/playback/{id}": {
+      "get": {
+        "operationId": "CoursesController_playbackStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "courses"
         ]
       }
     },

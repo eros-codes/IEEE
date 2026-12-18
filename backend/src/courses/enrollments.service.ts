@@ -12,6 +12,7 @@ import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccess } from './course-access';
 import { ProgressDto } from './courses.dto';
+import { BLOCKED_MESSAGE, PlaybackService } from './playback.service';
 import { HELD_UNTIL_PUBLISHED, PRESELLING } from './presale';
 import { VodService } from './vod.service';
 
@@ -32,6 +33,7 @@ export class EnrollmentsService implements OnModuleInit {
     private sms: SmsService,
     private cfg: AppConfig,
     private access: CourseAccess,
+    private playback: PlaybackService,
   ) {}
 
   onModuleInit() {
@@ -362,7 +364,7 @@ export class EnrollmentsService implements OnModuleInit {
               descriptionFa: true,
               descriptionEn: true,
               durationSeconds: true,
-              lessonAttachments: { select: { id: true, title: true, fileUrl: true } },
+              lessonAttachments: { select: { id: true, title: true, sizeBytes: true } }, // the file itself: GET /me/attachments/:id
             },
           },
         },
@@ -406,7 +408,11 @@ export class EnrollmentsService implements OnModuleInit {
   }
 
   /** Signed playback link. Free-preview lessons: anyone (even logged out). Others: active enrollment. */
-  async play(viewer: AuthUser | undefined, lessonId: bigint, ip: string | null) {
+  /**
+   * A lesson's video link. A signed-in viewer gets a playback session (PlaybackService): a student's new playback ends
+   * their other open one (one stream at a time), the links stop when it ends, and the watermark shows who and which.
+   */
+  async play(viewer: AuthUser | undefined, lessonId: bigint, ip: string | null, userAgent: string | null = null) {
     const l = await this.prisma.courseLesson.findUnique({
       where: { id: lessonId },
       include: { section: { select: { course: { select: { id: true, slug: true, status: true } } } } },
@@ -424,8 +430,19 @@ export class EnrollmentsService implements OnModuleInit {
         (await this.prisma.lessonProgress.findUnique({ where: { enrollmentId_lessonId: { enrollmentId: e.id, lessonId } }, select: { lastPositionSeconds: true } }))
           ?.lastPositionSeconds ?? 0;
     }
-    const p = await this.vod.playback(l.videoAssetId, viewer?.id ?? 0n, ip);
-    return { ...p, durationSeconds: l.durationSeconds, resumeAt: resume };
+    // an account an admin shut out (shared / resold): no paid lessons, even with an enrollment
+    if (viewer && !teaches && !l.isFreePreview && (await this.playback.isBlocked(viewer.id))) throw forbidden('playback_blocked', BLOCKED_MESSAGE);
+    let session: { id: string; code: string } | null = null;
+    let watermark: { name: string; phone: string } | null = null;
+    if (viewer) {
+      // one stream at a time binds students on paid lessons; free previews and the course's staff aren't limited
+      const id = await this.playback.start({ userId: viewer.id, lessonId, courseId: c.id, authSessionId: viewer.sessionId, limited: !teaches && !l.isFreePreview, ip, userAgent });
+      session = { id, code: PlaybackService.code(id) };
+      const u = await this.prisma.user.findUniqueOrThrow({ where: { id: viewer.id }, select: { firstNameFa: true, lastNameFa: true, phone: true } });
+      watermark = { name: `${u.firstNameFa} ${u.lastNameFa}`.trim(), phone: maskPhone(u.phone) };
+    }
+    const p = await this.vod.playback(l.videoAssetId, session?.id ?? null, ip);
+    return { ...p, durationSeconds: l.durationSeconds, resumeAt: resume, session, watermark };
   }
 
   /**
@@ -435,6 +452,8 @@ export class EnrollmentsService implements OnModuleInit {
   async progress(userId: bigint, lessonId: bigint, d: ProgressDto) {
     const l = await this.prisma.courseLesson.findUnique({ where: { id: lessonId }, include: { section: { select: { courseId: true } } } });
     if (!l || l.videoStatus !== 'ready') throw notFound('lesson_not_found', 'درس پیدا نشد');
+    // the heartbeat of a playback that another device took over: refused (the player stops and says why)
+    if (d.sessionId) await this.playback.heartbeat(userId, d.sessionId, lessonId);
     const e = await this.prisma.enrollment.findFirst({ where: { courseId: l.section.courseId, userId, status: 'active' }, include: { course: { select: { slug: true } } } });
     if (!e) throw forbidden('not_enrolled', 'در این دوره ثبت‌نام نکرده‌اید');
     const cur = await this.prisma.lessonProgress.findUnique({ where: { enrollmentId_lessonId: { enrollmentId: e.id, lessonId } } });
@@ -484,4 +503,10 @@ export class EnrollmentsService implements OnModuleInit {
     if (e.course.hasCertificate) await this.certs.issueForCourse(e.userId, e.course, attemptId, score);
     await this.sms.notify(e.user.phone, `تبریک! دورهٔ «${e.course.titleFa}» را به پایان رساندید.${e.course.hasCertificate ? ' گواهی شما در پنل کاربری است.' : ''}`);
   }
+}
+
+/** 09123456789 → 0912•••6789: enough to recognise in a recording, not the whole number on screen. */
+export function maskPhone(phone: string) {
+  const d = phone.replace(/\D/g, '');
+  return d.length >= 8 ? `${d.slice(0, 4)}•••${d.slice(-4)}` : '•••';
 }

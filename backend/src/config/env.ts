@@ -85,7 +85,11 @@ export const envSchema = z
     ZARINPAL_MERCHANT_ID: z.string().optional(),
     PAYMENT_HOLD_MIN: z.coerce.number().int().min(5).max(120).default(15), // seat kept while the user is on the gateway
     PRIVATE_STORAGE_DIR: z.string().default('./private'), // course videos & sources; never served statically
-    VOD_DRIVER: z.enum(['local', 'arvan']).default('local'),
+    // hls: lessons converted here (ffmpeg) to encrypted HLS (AES-128, 360p/720p/1080p), the key only from the API to an
+    // open playback session; the production default. local: the MP4 itself, streamed (development). arvan: Arvan VOD.
+    VOD_DRIVER: z.enum(['local', 'hls', 'arvan']).optional(),
+    FFMPEG_PATH: z.string().default('ffmpeg'),
+    FFPROBE_PATH: z.string().default('ffprobe'),
     ARVAN_API_KEY: z.string().optional(), // "Apikey xxxxxxxx-…" from the Arvan panel (with or without the "Apikey " prefix)
     ARVAN_VOD_CHANNEL_ID: z.string().optional(),
     EARNINGS_HOLD_DAYS: z.coerce.number().int().min(0).max(90).default(14), // instructor share becomes payable after the refund window
@@ -103,6 +107,7 @@ export const envSchema = z
     SEED_SUPER_ADMIN_PHONE: z.string().optional(),
     SEED_SUPER_ADMIN_EMAIL: z.string().optional(),
   })
+  .transform((e) => ({ ...e, VOD_DRIVER: e.VOD_DRIVER ?? (e.NODE_ENV === 'production' ? 'hls' : 'local') }))
   .superRefine((e, ctx) => {
     const need = (cond: boolean, keys: (keyof typeof e)[]) => {
       if (!cond) return;
@@ -138,6 +143,9 @@ export const envSchema = z
       if (e.FRONTEND_REVALIDATE_URL && !/^https:\/\//.test(e.FRONTEND_REVALIDATE_URL) && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(e.FRONTEND_REVALIDATE_URL))
         ctx.addIssue({ code: 'custom', path: ['FRONTEND_REVALIDATE_URL'], message: 'FRONTEND_REVALIDATE_URL must use https:// unless it points at this machine' });
       if (/\*/.test(e.CORS_ORIGINS)) ctx.addIssue({ code: 'custom', path: ['CORS_ORIGINS'], message: 'no wildcards in CORS_ORIGINS' });
+      // the plain MP4 is a file anyone with the link downloads whole: production plays encrypted HLS (or Arvan)
+      if (e.VOD_DRIVER === 'local')
+        ctx.addIssue({ code: 'custom', path: ['VOD_DRIVER'], message: 'VOD_DRIVER=local serves the plain MP4; use hls (needs ffmpeg) or arvan in production' });
       if (e.FORCE_HTTPS === 'false' || e.FORCE_HTTPS === '0') ctx.addIssue({ code: 'custom', path: ['FORCE_HTTPS'], message: 'FORCE_HTTPS cannot be off in production' });
       if (e.MAIL_DRIVER === 'console')
         ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'console mail driver is not allowed in production (codes would only be logged)' });

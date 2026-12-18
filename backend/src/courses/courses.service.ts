@@ -11,7 +11,8 @@ import { Prisma } from '../generated/prisma/client';
 import { RevalidateService } from '../frontend/revalidate.service';
 import { SmsService } from '../notify/sms.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { isOwnFileUrl, StorageService } from '../storage/storage.service';
+import { PrivateStorage, StorageService } from '../storage/storage.service';
+import { isPrivateAttachment, PRIVATE_PREFIX } from './attachments.service';
 import { CourseAccess } from './course-access';
 import { AdminCoursesQuery, AttachmentDto, CourseDto, CoursesQuery, CurriculumDto, InstructorsDto, PresaleDto, ReviewDto } from './courses.dto';
 import { BEFORE_PUBLISHING, HELD_UNTIL_PUBLISHED } from './presale';
@@ -87,6 +88,7 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
     private audit: AuditService,
     private vod: VodService,
     private storage: StorageService,
+    private priv: PrivateStorage,
     private sms: SmsService,
     private cfg: AppConfig,
     private rv: RevalidateService,
@@ -401,8 +403,10 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
 
   async addAttachment(u: AuthUser, lessonId: bigint, d: AttachmentDto) {
     await this.access.assertEdit(u, await this.access.courseOfLesson(lessonId));
-    if (!isOwnFileUrl(this.storage, d.fileUrl, 'attachments')) throw badRequest('bad_file', 'فایل را از طریق آپلود پیوست بفرستید');
-    return this.prisma.lessonAttachment.create({ data: { lessonId, title: d.title, fileUrl: d.fileUrl } });
+    // a file from POST /admin/uploads/attachment, in private storage (see AttachmentsService)
+    const size = isPrivateAttachment(d.fileUrl) ? await this.priv.size(d.fileUrl.slice(PRIVATE_PREFIX.length)) : null;
+    if (size === null) throw badRequest('bad_file', 'فایل را از طریق آپلود پیوست بفرستید');
+    return this.prisma.lessonAttachment.create({ data: { lessonId, title: d.title, fileUrl: d.fileUrl, sizeBytes: size } });
   }
   async removeAttachment(u: AuthUser, id: bigint) {
     const a = await this.prisma.lessonAttachment.findUnique({ where: { id } });
@@ -412,8 +416,13 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
     // the same uploaded file can be attached to several lessons (or, pasted by its URL, to another course's lesson):
     // the file goes only with the last attachment that uses it
     const stillUsed = await this.prisma.lessonAttachment.count({ where: { fileUrl: a.fileUrl } });
-    const k = this.storage.keyFromUrl(a.fileUrl);
-    if (k && !stillUsed) await this.storage.remove(k).catch(() => undefined);
+    if (!stillUsed) {
+      if (isPrivateAttachment(a.fileUrl)) await this.priv.remove(a.fileUrl.slice(PRIVATE_PREFIX.length)).catch(() => undefined);
+      else {
+        const k = this.storage.keyFromUrl(a.fileUrl);
+        if (k) await this.storage.remove(k).catch(() => undefined);
+      }
+    }
     return { ok: true };
   }
 

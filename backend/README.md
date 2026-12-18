@@ -10,7 +10,7 @@ NestJS 11 · Prisma 7 · PostgreSQL 16 · TypeScript
 npm install                        # هر سه بخش؛ prisma generate خودکار اجرا می‌شه
 npm run env:init -w backend        # backend/.env با سکرت‌ها و PII_KEY تصادفی؛ بعد DATABASE_URL رو درست کن
 npm run env:check -w backend       # همون قوانینی که موقع بالا اومدن چک می‌شه
-npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 19_article_submissions → v28) + generate
+npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 22_playback_blocks → v31) + generate
 npm run db:seed -w backend         # استان/شهر، دانشکده/رشته، خوابگاه، لینک‌ها + مدیر ارشد از SEED_SUPER_ADMIN_PHONE
 npm run dev:backend                # http://localhost:3000/api   ·   Swagger: /api/docs
 ```
@@ -155,7 +155,9 @@ TEST_DATABASE_URL=postgresql://ieee_app:<یک_رمز_تصادفی>@localhost:543
 - دورهٔ بایگانی‌شده از فهرست سایت حذف می‌شه، ولی دانشجوهای ثبت‌نام‌شده هنوز بهش دسترسی دارن.
 
 **ویدیو:**
-- `VOD_DRIVER=local`: فایل MP4 توی `PRIVATE_STORAGE_DIR` می‌مونه و از طریق یه لینک امضاشدهٔ ۴ ساعته پخش می‌شه (`/api/media/stream/…`، با پشتیبانی Range). مدت ویدیو از خود فایل خونده می‌شه.
+- `VOD_DRIVER=hls` (پیش‌فرض پروداکشن، `courses/hls.service.ts`): MP4 توی حافظهٔ خصوصی می‌مونه و صف `vod.hls` با ffmpeg اون رو به ۳۶۰p، ۷۲۰p و ۱۰۸۰p (تا جایی که خود فایل داره) و تکه‌های ۶ ثانیه‌ای رمزشده با AES-128 تبدیل می‌کنه (هر بار یک تبدیل). تکه‌ها توی فضای عمومی `hls/<asset>/` می‌رن؛ کلید (خودش با `PII_KEY` رمزشده) و playlistها توی جدول `hls_assets`. موقع پخش، API برای هر بیننده master و variant playlist خودش رو می‌سازه (`/api/media/hls/<token>/…`) و کلید رو فقط به جلسهٔ پخش باز و فقط به همون حسابِ واردشده می‌ده (کوکی لازمه؛ لینک کلید ۱۰ دقیقه اعتبار داره و هر جلسه حداکثر ۴۰ بار). لینک‌ها از `/api` خود سایت‌ان (`APP_URL`) تا کوکی همراهشون بره. با عوض کردن ویدیو، ویدیوی قبلی تا آماده شدن جدید پخش می‌شه.
+- `VOD_DRIVER=local` (فقط توسعه؛ در پروداکشن قبول نمی‌شه): فایل MP4 توی `PRIVATE_STORAGE_DIR` می‌مونه و از طریق لینک امضاشدهٔ ۲ ساعته‌ای که به جلسهٔ پخش گره خورده پخش می‌شه (`/api/media/stream/…`، با پشتیبانی Range). مدت ویدیو از خود فایل خونده می‌شه.
+- **جلسهٔ پخش** (`courses/playback.service.ts`، جدول `playback_sessions`): هر پخشِ کاربرِ واردشده. هر دانشجو یک پخش هم‌زمان داره و لینک‌ها و heartbeat با تموم شدن جلسه رد می‌شن (`playback_replaced`). کد جلسه روی واترمارک پخش‌کننده چاپ می‌شه.
 - `VOD_DRIVER=arvan`: آروان فایل رو از یه لینک امضاشده برمی‌داره و تبدیلش می‌کنه، و صف هر یک دقیقه وضعیتش رو چک می‌کنه. پخش با secure link آروان انجام می‌شه که به IP و زمان انقضا محدوده.
 - **کد آروان با حساب واقعی تست نشده.** اسم فیلدهای جواب API (`status`، `hls_playlist`، `player_url`، `file_info`) رو قبل از استفاده با یه جواب واقعی چک کن. فایلش `courses/vod.service.ts` است.
 - اگه فایل‌ها روی S3 باشن، پیشوند `private/` نباید توی policy عمومی bucket باشه.

@@ -10,7 +10,7 @@ import { AppConfig } from '../config/app-config';
  * PII_KEY = 32 random bytes, base64 (openssl rand -base64 32). Losing it = losing every encrypted value: back it up.
  * Rotation: add the new key as v2, keep v1 for decrypting, re-encrypt with a script; the prefix says which key a value uses.
  */
-export type PiiField = 'national_code' | 'foreign_id' | 'payout_iban';
+export type PiiField = 'national_code' | 'foreign_id' | 'payout_iban' | 'video_key';
 
 @Injectable()
 export class PiiService {

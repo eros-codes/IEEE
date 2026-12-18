@@ -19,7 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { BigIntField, PageQuery } from '../common/dto/common.dto';
-import { OptSlug, OptText, OptUrl, ReqUrl, Text } from '../common/dto/fields';
+import { OptSlug, OptText, OptUrl, Text } from '../common/dto/fields';
 
 const Money = () => (t: object, k: string) => {
   Transform(({ value }) =>
@@ -127,7 +127,9 @@ export class InstructorsDto {
 
 export class AttachmentDto {
   @ApiProperty() @Text(2, 300) title: string;
-  @ApiProperty({ description: 'from POST /admin/uploads/attachment' }) @ReqUrl() fileUrl: string;
+  @ApiProperty({ description: 'the `url` from POST /admin/uploads/attachment (private:attachments/…)' })
+  @Matches(/^private:attachments\/\d{4}\/\d{2}\/[A-Za-z0-9_-]{16}\.(pdf|zip)$/, { message: 'فایل را از طریق آپلود پیوست بفرستید' })
+  fileUrl: string;
 }
 
 export class ReviewDto {
@@ -156,6 +158,10 @@ export class ProgressDto {
   @Min(0)
   @Max(3600)
   watchedDelta?: number;
+  @ApiPropertyOptional({ description: 'the playback session from GET /lessons/{id}/play; refused (409) once another device took over' })
+  @IsOptional()
+  @Matches(/^[A-Z0-9]{12}$/)
+  sessionId?: string;
 }
 
 // ───────── exams ─────────

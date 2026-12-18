@@ -1,8 +1,10 @@
-import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
-import { createReadStream } from 'node:fs';
-import { mkdir, open, readFile, readdir, stat, unlink, writeFile } from 'node:fs/promises';
-import { dirname, join, normalize, resolve } from 'node:path';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, open, readFile, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { AppConfig } from '../config/app-config';
 import { randomToken } from '../common/utils/crypto';
 import { badRequest } from '../common/errors';
@@ -205,6 +207,16 @@ export class StorageService {
     await unlink(this.localPath(key)).catch(() => undefined);
   }
 
+  /** Removes every file under a folder (a lesson's HLS segments: hls/<asset>). */
+  async removeFolder(folder: string) {
+    if (!/^[a-z]+\/[A-Za-z0-9]{8,}$/.test(folder)) throw new Error(`refusing to remove folder ${folder}`);
+    if (this.s3) {
+      for await (const f of this.list(folder)) await this.remove(f.key);
+      return;
+    }
+    await rm(this.localPath(folder), { recursive: true, force: true });
+  }
+
   /** Every stored file under a folder (e.g. 'images'), with its last-modified time; used by the orphan sweep. */
   async *list(folder: string): AsyncGenerator<{ key: string; modified: Date }> {
     if (this.s3) {
@@ -326,10 +338,40 @@ export class PrivateStorage {
     else await unlink(this.localPath(key)).catch(() => undefined);
   }
 
-  /** S3 only: a time-limited direct link. */
-  async presign(key: string, seconds: number) {
+  /**
+   * The file on this machine's disk for `fn` (ffmpeg): the stored file itself (local), or a temporary download
+   * removed afterwards (S3).
+   */
+  async withLocalFile<T>(key: string, fn: (path: string) => Promise<T>): Promise<T> {
+    if (!this.s3) return fn(this.localPath(key));
+    const tmp = join(tmpdir(), `src-${randomToken(9)}${extname(key)}`);
+    try {
+      const r = await this.s3.send(new GetObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}` }));
+      await pipeline(r.Body as NodeJS.ReadableStream, createWriteStream(tmp));
+      return await fn(tmp);
+    } finally {
+      await unlink(tmp).catch(() => undefined);
+    }
+  }
+
+  /** S3 only: a time-limited direct link; with `disposition`, the browser saves it under that name. */
+  async presign(key: string, seconds: number, disposition?: string) {
     const { getSignedUrl } = await import('@aws-sdk/s3-request-presigner');
-    return getSignedUrl(this.s3!, new GetObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}` }), { expiresIn: seconds });
+    return getSignedUrl(
+      this.s3!,
+      new GetObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}`, ...(disposition ? { ResponseContentDisposition: disposition } : {}) }),
+      { expiresIn: seconds },
+    );
+  }
+
+  /** Size of a stored file, or null when it isn't there. */
+  async size(key: string): Promise<number | null> {
+    try {
+      if (this.s3) return (await this.s3.send(new HeadObjectCommand({ Bucket: this.cfg.get('S3_BUCKET'), Key: `private/${key}` }))).ContentLength ?? null;
+      return (await stat(this.localPath(key))).size;
+    } catch {
+      return null;
+    }
   }
 
   localPath(key: string) {

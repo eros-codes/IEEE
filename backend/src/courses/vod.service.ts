@@ -6,6 +6,7 @@ import { AppConfig } from '../config/app-config';
 import { JobsService } from '../jobs/jobs.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrivateStorage, randomKey, sniffMime, UPLOAD_KINDS } from '../storage/storage.service';
+import { HlsService } from './hls.service';
 import { mp4DurationSeconds } from './mp4';
 
 export interface PlaybackInfo {
@@ -14,17 +15,23 @@ export interface PlaybackInfo {
   expiresAt: Date;
 }
 
-const PLAY_TTL_S = 4 * 3600;
+/** A playback link's life; streamed links also stop as soon as their playback session ends (PlaybackService). */
+const PLAY_TTL_S = 2 * 3600;
+/** A presigned S3 link can't be stopped early: short, the player fetches a fresh one when it runs out. */
+const PRESIGN_TTL_S = 30 * 60;
 
 /**
  * Lesson videos.
  *  local  — the MP4 is kept in private storage and streamed (with Range) through /api/media/stream/:token,
- *           a link signed for one user and expiring in 4h. Good for development and small deployments.
+ *           a link signed for one playback session (it stops working when the session ends: another device took
+ *           over) and expiring in 2h. Good for development and small deployments.
  *  arvan  — the MP4 goes to private storage, Arvan VOD pulls it from a signed link, transcodes it, and the job
  *           'vod.poll' marks the lesson ready. Playback uses Arvan's secure links (IP + expiry).
  *           The Arvan calls follow VOD API 2.0 but haven't been run against a live account yet — check the field
  *           names in ArvanAdapter against a real response before relying on it.
- * video_asset_id: "local:<key>" or "arvan:<videoId>|<sourceKey>".
+ *  hls    — the MP4 goes to private storage and is converted here to encrypted HLS (HlsService); the lesson plays
+ *           its playlists, served per viewer by MediaController, once the conversion is done. The production default.
+ * video_asset_id: "local:<key>", "hls:<assetId>" or "arvan:<videoId>|<sourceKey>".
  */
 @Injectable()
 export class VodService implements OnModuleInit {
@@ -34,6 +41,7 @@ export class VodService implements OnModuleInit {
     private priv: PrivateStorage,
     private cfg: AppConfig,
     private jobs: JobsService,
+    private hls: HlsService,
   ) {}
 
   onModuleInit() {
@@ -59,6 +67,15 @@ export class VodService implements OnModuleInit {
     }
   }
 
+  /**
+   * Where the player reaches the API: through the site's own /api (nginx sends it to the API), so stream, playlist
+   * and key requests are same-origin with the page: the sign-in cookie comes along (the HLS key needs it) and the
+   * site's CSP (connect-src 'self') allows them.
+   */
+  apiBase() {
+    return `${this.cfg.get('APP_URL').replace(/\/$/, '')}/api`;
+  }
+
   /** Stores an uploaded MP4 for a lesson (replacing an older one). */
   async upload(lessonId: bigint, userId: bigint, file: Express.Multer.File | undefined) {
     if (!file?.path) throw badRequest('file_required', 'فایلی ارسال نشده');
@@ -75,6 +92,16 @@ export class VodService implements OnModuleInit {
       const key = `videos/${lessonId}/${randomKey()}.mp4`;
       await this.priv.putFile(key, file.path, 'video/mp4');
       const old = lesson.videoAssetId;
+      if (this.cfg.get('VOD_DRIVER') === 'hls') {
+        // converted in the background; the lesson's current video (if any) goes once the new one is ready
+        await this.hls.cancelPending(lessonId);
+        await this.prisma.courseLesson.update({
+          where: { id: lessonId },
+          data: { durationSeconds: duration ?? lesson.durationSeconds, uploadedBy: userId, uploadedAt: new Date() },
+        });
+        await this.hls.start(lessonId, key);
+        return this.prisma.courseLesson.findUniqueOrThrow({ where: { id: lessonId }, select: { id: true, videoStatus: true, durationSeconds: true, uploadedAt: true } });
+      }
       if (this.cfg.get('VOD_DRIVER') === 'local') {
         await this.prisma.courseLesson.update({
           where: { id: lessonId },
@@ -112,7 +139,8 @@ export class VodService implements OnModuleInit {
 
   async removeAsset(assetId: string) {
     try {
-      if (assetId.startsWith('local:')) await this.priv.remove(assetId.slice(6));
+      if (assetId.startsWith('hls:')) await this.hls.removeAsset(assetId);
+      else if (assetId.startsWith('local:')) await this.priv.remove(assetId.slice(6));
       else if (assetId.startsWith('arvan:')) {
         const [vid, key] = assetId.slice(6).split('|');
         await this.priv.remove(key).catch(() => undefined);
@@ -145,13 +173,18 @@ export class VodService implements OnModuleInit {
     await this.jobs.add('vod.poll', { lessonId: lessonId.toString(), tries: tries + 1 }, { attempts: 1 });
   }
 
-  async playback(assetId: string, userId: bigint, ip: string | null): Promise<PlaybackInfo> {
+  /** A link to play the asset; `sessionId` (a signed-in viewer's playback) ties streamed links to that playback. */
+  async playback(assetId: string, sessionId: string | null, ip: string | null): Promise<PlaybackInfo> {
     const exp = Math.floor(Date.now() / 1000) + PLAY_TTL_S;
     const expiresAt = new Date(exp * 1000);
     if (assetId.startsWith('local:')) {
       const key = assetId.slice(6);
-      if (this.priv.isS3) return { kind: 'mp4', url: await this.priv.presign(key, PLAY_TTL_S), expiresAt };
-      return { kind: 'mp4', url: `${this.cfg.get('API_PUBLIC_URL')}/media/stream/${this.token({ k: key, u: userId.toString(), exp })}`, expiresAt };
+      if (this.priv.isS3) return { kind: 'mp4', url: await this.priv.presign(key, PRESIGN_TTL_S), expiresAt: new Date(Date.now() + PRESIGN_TTL_S * 1000) };
+      return { kind: 'mp4', url: `${this.apiBase()}/media/stream/${this.token({ k: key, ...(sessionId ? { s: sessionId } : {}), exp })}`, expiresAt };
+    }
+    if (assetId.startsWith('hls:')) {
+      const url = `${this.apiBase()}/media/hls/${this.token({ a: assetId.slice(4), ...(sessionId ? { s: sessionId } : {}), exp })}/master.m3u8`;
+      return { kind: 'hls', url, expiresAt };
     }
     const [vid] = assetId.slice(6).split('|');
     const v = await this.arvan().get(vid, ip ?? undefined, exp);

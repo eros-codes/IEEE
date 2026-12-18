@@ -367,15 +367,16 @@ describe('7. stored file URLs can not reach outside their file', () => {
     };
     const [a, b] = [await lesson('hard-att-a'), await lesson('hard-att-b')];
     const up = await root.post('/api/admin/uploads/attachment').attach('file', Buffer.from('%PDF-1.7\nslides'), 'slides.pdf').expect(201);
-    const url = up.body.url as string;
-    const pathOf = (u: string) => new URL(u).pathname;
+    const url = up.body.url as string; // private:attachments/…
+    const priv = app.get((await import('../src/storage/storage.service')).PrivateStorage);
+    const stored = () => priv.size(url.slice('private:'.length));
     const ia = await root.post(`/api/admin/lessons/${a}/attachments`).send({ title: 'اسلاید', fileUrl: url }).expect(201);
-    // the same URL pasted into another course's lesson
+    // the same file attached to another course's lesson
     const ib = await root.post(`/api/admin/lessons/${b}/attachments`).send({ title: 'اسلاید', fileUrl: url }).expect(201);
     await root.delete(`/api/admin/attachments/${ib.body.id}`).expect(200);
-    await http().get(pathOf(url)).expect(200); // still served for lesson a
+    expect(await stored()).not.toBeNull(); // still there for lesson a
     await root.delete(`/api/admin/attachments/${ia.body.id}`).expect(200);
-    await http().get(pathOf(url)).expect(404); // the last one takes the file with it
+    expect(await stored()).toBeNull(); // the last one takes the file with it
   });
 });
 

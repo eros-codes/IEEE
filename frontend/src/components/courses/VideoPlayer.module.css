@@ -1,5 +1,6 @@
 .box {
   position: relative;
+  container-type: inline-size; /* the watermark's size follows the player's (full screen included) */
   aspect-ratio: 16 / 9;
   width: 100%;
   overflow: hidden;
@@ -51,4 +52,83 @@
 }
 .msg button:hover {
   background: rgba(255, 255, 255, 0.08);
+}
+/* the viewer's name, phone (masked) and the playback's code, moving over the video */
+.mark {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: none;
+  user-select: none;
+  color: rgba(255, 255, 255, 0.42);
+  font: 600 clamp(11px, 2.1cqw, 26px) / 1.35 var(--font);
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  transition:
+    inset-inline-start 2.4s ease-in-out,
+    top 2.4s ease-in-out;
+}
+.mark span:last-child {
+  font-size: 0.85em;
+  direction: ltr;
+  text-align: start;
+  font-family: var(--mono, monospace);
+}
+/* the player's own full-screen button (the frame goes full screen, so the watermark does too) */
+.fullBtn {
+  position: absolute;
+  z-index: 4;
+  top: 10px;
+  inset-inline-end: 10px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius);
+  background: rgba(5, 11, 20, 0.55);
+  color: #ffffff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.box:hover .fullBtn,
+.fullBtn:focus-visible,
+.cover .fullBtn {
+  opacity: 1;
+}
+@media (hover: none) {
+  .fullBtn {
+    opacity: 0.85;
+  }
+}
+.box:fullscreen {
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+.box:fullscreen .video {
+  object-fit: contain;
+}
+/* full screen drawn by the page (iPhone): the frame covers the screen */
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+/* a stop message laid over the player (another device took over…) */
+.over {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(5, 11, 20, 0.92);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark {
+    transition: none;
+  }
 }

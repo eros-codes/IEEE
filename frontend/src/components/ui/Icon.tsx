@@ -261,6 +261,8 @@ const PATHS = {
   ),
   chevronUp: <path d="m6 15 6-6 6 6" />,
   arrowUp: <path d="M12 19V5M5 12l7-7 7 7" />,
+  expand: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />,
+  shrink: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />,
 };
 
 export type IconName = keyof typeof PATHS;

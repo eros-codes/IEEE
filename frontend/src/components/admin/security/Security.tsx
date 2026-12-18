@@ -18,6 +18,7 @@ import { AdminHead } from '../AdminShell';
 import { Failed } from '../Failed';
 import a from '../admin.module.css';
 import { DateField, textToDay } from '../fields';
+import { PlaybackAbuse } from './Playback';
 import styles from './Security.module.css';
 import { useSetQuery } from '@/lib/hooks';
 import { useAll, useApi } from '@/lib/query';
@@ -47,22 +48,34 @@ export function SecurityPage() {
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
-  const tab = params.get('tab') === 'audit' && canAudit ? 'audit' : canSec ? 'security' : 'audit';
+  const want = params.get('tab');
+  const tab = want === 'audit' && canAudit ? 'audit' : want === 'playback' && canSec ? 'playback' : canSec ? 'security' : 'audit';
   return (
     <>
       <AdminHead title="امنیت و گزارش‌ها" crumbs={[{ label: 'امنیت و گزارش‌ها' }]} />
       <div className={a.page}>
-        {canSec && canAudit && (
+        {canSec && (
           <div className={a.tabs} role="group" aria-label="بخش">
             <button type="button" aria-pressed={tab === 'security'} onClick={() => router.replace(path, { scroll: false })}>
               رویدادهای امنیتی
             </button>
-            <button type="button" aria-pressed={tab === 'audit'} onClick={() => router.replace(`${path}?tab=audit`, { scroll: false })}>
-              گزارش فعالیت‌ها
+            <button type="button" aria-pressed={tab === 'playback'} onClick={() => router.replace(`${path}?tab=playback`, { scroll: false })}>
+              ویدیوی دوره‌ها
             </button>
+            {canAudit && (
+              <button type="button" aria-pressed={tab === 'audit'} onClick={() => router.replace(`${path}?tab=audit`, { scroll: false })}>
+                گزارش فعالیت‌ها
+              </button>
+            )}
           </div>
         )}
-        {tab === 'security' ? <SecurityLog canUnlock={has(user, 'security.manage')} /> : <AuditLog />}
+        {tab === 'security' ? (
+          <SecurityLog canUnlock={has(user, 'security.manage')} />
+        ) : tab === 'playback' ? (
+          <PlaybackAbuse canManage={has(user, 'security.manage')} />
+        ) : (
+          <AuditLog />
+        )}
       </div>
     </>
   );
@@ -403,6 +416,7 @@ const AREAS: [string, string][] = [
   ['settings', 'تنظیمات'],
   ['reference', 'داده‌های پایه'],
   ['security', 'امنیت'],
+  ['playback', 'ویدیوی دوره‌ها'],
 ];
 const detailText = (d: Record<string, unknown> | null) =>
   d

@@ -85,6 +85,10 @@ model User {
   articleSubmissions         ArticleSubmission[] @relation("ArticleSubmission_userId")
   articleSubmissionsReviewed ArticleSubmission[] @relation("ArticleSubmission_reviewedBy")
 
+  playbackSessions PlaybackSession[]
+  playbackBlock    PlaybackBlock?    @relation("PlaybackBlock_userId")
+  playbackBlocksBy PlaybackBlock[]   @relation("PlaybackBlock_blockedBy")
+
   @@map("users")
 }
 
@@ -827,6 +831,7 @@ model Course {
   certificates       Certificate[]
   instructorEarnings InstructorEarning[]
   waitlist           CourseWaitlist[]
+  playbackSessions   PlaybackSession[]
 
   @@index([createdBy], map: "courses_created_by_idx")
   @@index([reviewedBy], map: "courses_reviewed_by_idx")
@@ -883,6 +888,8 @@ model CourseLesson {
   section           CourseSection      @relation(fields: [sectionId], references: [id], map: "fk_course_lessons_section_id", onDelete: NoAction, onUpdate: NoAction)
   lessonAttachments LessonAttachment[]
   lessonProgresses  LessonProgress[]
+  playbackSessions  PlaybackSession[]
+  hlsAssets         HlsAsset[]
 
   @@index([sectionId, sortOrder], map: "lessons_section_idx")
   @@index([uploadedBy], map: "course_lessons_uploaded_by_idx")
@@ -1683,4 +1690,65 @@ model ArticleSubmission {
   @@index([issueId], map: "article_submissions_issue_id_idx")
   @@index([reviewedBy], map: "article_submissions_reviewed_by_idx")
   @@map("article_submissions")
+}
+
+/// One playback of a lesson by a signed-in viewer (one stream at a time per student; the id is in the watermark).
+model PlaybackSession {
+  id            String    @id @db.VarChar(16)
+  userId        BigInt    @map("user_id")
+  lessonId      BigInt    @map("lesson_id")
+  courseId      BigInt    @map("course_id")
+  authSessionId BigInt?   @map("auth_session_id")
+  limited       Boolean   @default(true)
+  ip            String?   @db.VarChar(45)
+  userAgent     String?   @map("user_agent") @db.VarChar(300)
+  startedAt     DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  endedAt       DateTime? @map("ended_at") @db.Timestamptz(6)
+  endReason     String?   @map("end_reason") @db.VarChar(20)
+
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_playback_sessions_user_id")
+  lesson CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_playback_sessions_lesson_id")
+  course Course       @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_playback_sessions_course_id")
+
+  @@index([userId, startedAt], map: "playback_sessions_user_id_idx")
+  @@index([lessonId], map: "playback_sessions_lesson_id_idx")
+  @@index([courseId], map: "playback_sessions_course_id_idx")
+  @@index([startedAt], map: "playback_sessions_started_at_idx")
+  @@map("playback_sessions")
+}
+
+/// An account shut out of course videos and attachments by an admin (shared / resold account).
+model PlaybackBlock {
+  userId    BigInt   @id @map("user_id")
+  reason    String   @db.VarChar(300)
+  blockedBy BigInt?  @map("blocked_by")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user  User  @relation("PlaybackBlock_userId", fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_playback_blocks_user_id")
+  actor User? @relation("PlaybackBlock_blockedBy", fields: [blockedBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_playback_blocks_blocked_by")
+
+  @@index([blockedBy], map: "playback_blocks_blocked_by_idx")
+  @@map("playback_blocks")
+}
+
+/// A lesson video as encrypted HLS (VOD_DRIVER=hls): segments in public storage, the key and playlists here.
+model HlsAsset {
+  id              String    @id @db.VarChar(16)
+  lessonId        BigInt    @map("lesson_id")
+  status          String    @default("processing") @db.VarChar(20)
+  sourceKey       String?   @map("source_key") @db.VarChar(300)
+  keyEnc          String    @map("key_enc") @db.VarChar(200)
+  keyIv           String    @map("key_iv") @db.Char(32)
+  renditions      Json      @default("[]")
+  durationSeconds Int?      @map("duration_seconds")
+  error           String?   @db.VarChar(500)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  readyAt         DateTime? @map("ready_at") @db.Timestamptz(6)
+
+  lesson CourseLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_hls_assets_lesson_id")
+
+  @@index([lessonId], map: "hls_assets_lesson_id_idx")
+  @@index([status], map: "hls_assets_status_idx")
+  @@map("hls_assets")
 }

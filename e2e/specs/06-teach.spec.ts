@@ -90,7 +90,8 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     await pg.getByRole('button', { name: 'آپلود ویدیو' }).click();
     await (await chooser).setFiles(media('lesson.mp4'));
     await expect(pg.getByText('ویدیوی «معرفی دوره» آپلود شد').first()).toBeVisible({ timeout: 30_000 });
-    await expect(pg.getByRole('button', { name: 'دیدن ویدیو' })).toBeVisible();
+    // with VOD_DRIVER=hls the video is ready once ffmpeg has converted it (the panel refreshes while it works)
+    await expect(pg.getByRole('button', { name: 'دیدن ویدیو' })).toBeVisible({ timeout: 90_000 });
     await expectSql(`select l.video_status, l.duration_seconds > 0, l.is_free_preview from ${lessonsOf(cid)} and l.title_fa='معرفی دوره'`, 'ready|t|t');
     await pg.getByRole('button', { name: 'دیدن ویدیو' }).click();
     const dlg = pg.getByRole('dialog');
@@ -109,6 +110,7 @@ test('instructor panel: new course end to end, exam, guards on other courses, st
     const link = pg.getByRole('link', { name: 'card' });
     await expect(link).toBeVisible({ timeout: 15_000 });
     const href = (await link.getAttribute('href'))!;
+    expect(href).toMatch(/^\/api\/me\/attachments\/\d+$/); // private: only through the signed-in API
     expect(await pg.evaluate(async (u) => (await fetch(u)).status, href)).toBe(200);
     pg.once('dialog', (d) => d.accept());
     await pg.getByRole('button', { name: 'حذف پیوست card' }).click();

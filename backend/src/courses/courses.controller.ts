@@ -1,9 +1,11 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiExcludeEndpoint, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { diskStorage } from 'multer';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { AuthUser } from '../auth/auth.types';
 import { clientIp } from '../auth/tokens.service';
@@ -11,6 +13,8 @@ import { CurrentUser, Public, RequireAnyPermission } from '../common/decorators/
 import { PageQuery } from '../common/dto/common.dto';
 import { ParseBigIntPipe } from '../common/pipes';
 import { UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
+import { notFound } from '../common/errors';
+import { AttachmentsService } from './attachments.service';
 import { CourseAccess } from './course-access';
 import {
   AdminCoursesQuery,
@@ -32,6 +36,7 @@ import {
 import { AdminCoursesService, CoursesService, EDITORS } from './courses.service';
 import { EnrollmentsService } from './enrollments.service';
 import { ExamsService } from './exams.service';
+import { PlaybackService } from './playback.service';
 import { VodService } from './vod.service';
 
 @ApiTags('courses')
@@ -41,6 +46,8 @@ export class CoursesController {
     private courses: CoursesService,
     private enrollments: EnrollmentsService,
     private exams: ExamsService,
+    private playback: PlaybackService,
+    private attachments: AttachmentsService,
   ) {}
 
   @Public() @Get('courses') list(@Query() q: CoursesQuery) {
@@ -55,7 +62,29 @@ export class CoursesController {
     @Req() req: Request,
     @CurrentUser() u?: AuthUser,
   ) {
-    return this.enrollments.play(u, id, clientIp(req));
+    return this.enrollments.play(u, id, clientIp(req), req.headers['user-agent'] ?? null);
+  }
+  /** The player's own playback, after its stream stopped: still open, replaced by another device, or over. */
+  @Throttle({ default: { limit: 30, ttl: 60_000 } }) @Get('me/playback/:id') playbackStatus(@CurrentUser() u: AuthUser, @Param('id') id: string) {
+    return this.playback.status(u.id, id);
+  }
+  /** A lesson attachment, for the signed-in viewer only (enrolled, the course's staff, or a free-preview lesson). */
+  @ApiExcludeEndpoint()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('me/attachments/:id')
+  async attachment(@CurrentUser() u: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Res() res: Response) {
+    const f = await this.attachments.open(u, id);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    if (f.kind === 'redirect') return res.redirect(302, f.url);
+    const st = await stat(f.path).catch(() => null);
+    if (!st) throw notFound();
+    res.setHeader('Content-Type', f.type);
+    res.setHeader('Content-Length', String(st.size));
+    res.setHeader('Content-Disposition', f.disposition);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
+    createReadStream(f.path).pipe(res);
   }
 
   @Post('courses/:slug/quote') @HttpCode(200) quote(@CurrentUser() u: AuthUser, @Param('slug') slug: string, @Body() d: EnrollDto) {

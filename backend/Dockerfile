@@ -14,6 +14,8 @@ RUN npm run build -w backend && npm prune --omit=dev -w backend
 FROM node:22-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0
+# ffmpeg: lesson videos are converted to encrypted HLS here (VOD_DRIVER=hls, the production default)
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=root:root /repo/node_modules ./node_modules
 COPY --from=build --chown=root:root /repo/backend/dist ./dist
 COPY --from=build --chown=root:root /repo/backend/assets ./assets

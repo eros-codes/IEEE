@@ -1,5 +1,6 @@
 /**
- * Real site content that ships with the repo: events, news posts with their photo albums, achievements, and courses
+ * Real site content that ships with the repo: events, news posts with their photo albums, achievements, the council
+ * (team members with photos), the Telegram and Instagram links, and courses
  * announced before their videos are in (content-courses.ts).
  *
  *   npm run db:content -w backend
@@ -511,6 +512,41 @@ const NEWS: NewsItem[] = [
   },
 ];
 
+// ─── team and site links ───────────────────────────────────────────────────────
+
+/** The council shown on the home page and /about, in this order (photos: media/team, square). */
+const TEAM: { fullNameFa: string; fullNameEn: string; positionFa: string; positionEn: string; photo: string }[] = [
+  { fullNameFa: 'سینا فخری', fullNameEn: 'Sina Fakhri', positionFa: 'نایب‌رئیس شاخه', positionEn: 'Vice Chair', photo: 'team/sina-fakhri.jpg' },
+  {
+    fullNameFa: 'رضا علی‌اکبری',
+    fullNameEn: 'Reza Aliakbari',
+    positionFa: 'سردبیر و ویراستار نشریه',
+    positionEn: 'Editor-in-Chief, Magazine',
+    photo: 'team/reza-aliakbari.jpg',
+  },
+  {
+    fullNameFa: 'تایماز مهدی‌زاده',
+    fullNameEn: 'Taymaz Mahdizadeh',
+    positionFa: 'مدیر مسئول نشریه',
+    positionEn: 'Managing Director, Magazine',
+    photo: 'team/taymaz-mahdizadeh.jpg',
+  },
+  { fullNameFa: 'آروین ثقفی', fullNameEn: 'Arvin Saghafi', positionFa: 'مسئول تیم نرم‌افزار', positionEn: 'Software Team Lead', photo: 'team/arvin-saghafi.jpg' },
+  {
+    fullNameFa: 'امیرکیا حاجی‌پور',
+    fullNameEn: 'Amirkia Hajipour',
+    positionFa: 'مسئول تیم اجرایی',
+    positionEn: 'Executive Team Lead',
+    photo: 'team/amirkia-hajipour.jpg',
+  },
+];
+
+/** Site settings the footer and the contact page read. Set only when empty: an admin's later edit stays. */
+const SETTINGS: [string, string][] = [
+  ['site.instagram', 'https://instagram.com/tbz__ieee'],
+  ['site.telegram', 'https://t.me/tabriz_ieee'],
+];
+
 // ─── loader ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 async function author() {
@@ -761,6 +797,42 @@ async function loadCourse(c: CourseItem, authorId: bigint) {
   console.log(`  course ${c.slug}: «به‌زودی», ${c.sections.reduce((n, s) => n + s.lessons.length, 0)} planned lessons`);
 }
 
+/** The council's members, matched by Persian name; an existing one only gets what it lacks (photo, English text). */
+async function loadTeam() {
+  const group = await prisma.teamGroup.findUnique({ where: { slug: 'council' }, select: { id: true } });
+  if (!group) return console.log('team: no «council» group (renamed in the panel?), skipped');
+  for (const [i, m] of TEAM.entries()) {
+    const found = await prisma.teamMember.findFirst({ where: { fullNameFa: m.fullNameFa } });
+    if (found) {
+      const data: Prisma.TeamMemberUpdateInput = {};
+      if (!found.photoUrl) data.photoUrl = (await images.single(await photo(m.photo))).url;
+      if (!found.fullNameEn) data.fullNameEn = m.fullNameEn;
+      if (!found.positionEn) data.positionEn = m.positionEn;
+      if (Object.keys(data).length) {
+        await prisma.teamMember.update({ where: { id: found.id }, data });
+        changed = true;
+      }
+      continue;
+    }
+    const photoUrl = (await images.single(await photo(m.photo))).url;
+    await prisma.teamMember.create({
+      data: { fullNameFa: m.fullNameFa, fullNameEn: m.fullNameEn, positionFa: m.positionFa, positionEn: m.positionEn, photoUrl, groupId: group.id, sortOrder: i },
+    });
+    console.log(`team: ${m.fullNameFa}`);
+    changed = true;
+  }
+}
+
+async function loadSettings(authorId: bigint) {
+  for (const [settingKey, valueFa] of SETTINGS) {
+    const found = await prisma.siteSetting.findUnique({ where: { settingKey } });
+    if (found?.valueFa) continue;
+    await prisma.siteSetting.upsert({ where: { settingKey }, create: { settingKey, valueFa, updatedBy: authorId }, update: { valueFa, updatedBy: authorId } });
+    console.log(`setting: ${settingKey}`);
+    changed = true;
+  }
+}
+
 async function main() {
   const authorId = await author();
   const categoryId = await newsCategory();
@@ -780,6 +852,8 @@ async function main() {
     console.log(c.slug);
     await loadCourse(c, authorId);
   }
+  await loadTeam();
+  await loadSettings(authorId);
   if (changed) await refreshSite();
   console.log('Done.');
 }
@@ -789,7 +863,7 @@ async function refreshSite() {
   const url = env.FRONTEND_REVALIDATE_URL;
   const secret = env.FRONTEND_REVALIDATE_SECRET;
   if (!url || !secret) return console.log('FRONTEND_REVALIDATE_URL not set: the site shows the new content within an hour.');
-  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements', 'courses'] });
+  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements', 'courses', 'team', 'site'] });
   try {
     const r = await fetch(url, {
       method: 'POST',

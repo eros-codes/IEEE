@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { api, errorText, upload } from '@/lib/api';
+import { attachmentHref } from '@/lib/courses';
 import { faDigits } from '@/lib/fa';
 import { VIDEO_LABEL, type AdminLesson } from '@/lib/teaching';
 import { Button } from '@/components/ui/Button';
@@ -190,7 +191,7 @@ export function LessonMedia({ lesson, editable, onChange, onPreview }: { lesson:
         <ul className={styles.files}>
           {lesson.lessonAttachments.map((a) => (
             <li key={a.id}>
-              <a href={a.fileUrl} target="_blank" rel="noopener noreferrer">
+              <a href={attachmentHref(a.id)} download>
                 <Icon name="download" size={14} />
                 {a.title}
               </a>

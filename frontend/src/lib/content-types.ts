@@ -455,7 +455,7 @@ export interface LearnData {
       titleFa: string;
       descriptionFa: string | null;
       durationSeconds: number | null;
-      lessonAttachments: { id: string; title: string; fileUrl: string }[];
+      lessonAttachments: { id: string; title: string; sizeBytes: string | null }[];
       progress: LessonProgress | null;
     }[];
   }[];
@@ -479,6 +479,9 @@ export interface Playback {
   expiresAt: string;
   durationSeconds: number | null;
   resumeAt: number;
+  /** a signed-in viewer's playback: its id goes with the heartbeat, its code is printed in the watermark */
+  session: { id: string; code: string } | null;
+  watermark: { name: string; phone: string } | null;
 }
 
 export interface ExamAttempt {

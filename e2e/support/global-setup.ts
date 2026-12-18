@@ -43,6 +43,13 @@ async function freshDatabase() {
 function prismaScript(name: string, args: string[] = []) {
   run(bin('ts-node/dist/bin.js', BACKEND), ['-T', `prisma/${name}.ts`, ...args], BACKEND, apiEnv(), true);
 }
+/**
+ * The tests' made-up content (fixtures/seed): never part of the site, so it lives here and not in backend/prisma.
+ * Run with the backend's tsconfig, like its own scripts (the generated Prisma client needs its module settings).
+ */
+function fixtureScript(name: string, args: string[] = []) {
+  run(bin('ts-node/dist/bin.js', BACKEND), ['-T', '-P', join(BACKEND, 'tsconfig.json'), join(E2E, 'fixtures', 'seed', `${name}.ts`), ...args], BACKEND, apiEnv(), true);
+}
 
 async function waitFor(url: string, what: string, child: ReturnType<typeof spawn>, seconds = 90) {
   for (let i = 0; i < seconds * 4; i++) {
@@ -114,10 +121,10 @@ export default async function globalSetup() {
     }
   }
 
-  log('fresh database: migrations, seed, demo content');
+  log('fresh database: migrations, seed, test content');
   await freshDatabase();
   prismaScript('seed');
-  prismaScript('demo');
+  fixtureScript('demo');
 
   log('starting the API and the site');
   const api = start('api', join(BACKEND, 'dist', 'main.js'), [], BACKEND, { ...apiEnv(), HOST: '127.0.0.1' }, API_LOG);
@@ -128,7 +135,7 @@ export default async function globalSetup() {
 
   log('test people and content');
   await preparePeople(); // also gives 09351112255 the instructor role through the API (fresh permission cache)
-  prismaScript('demo-instructor', ['09351112255']); // links that user to the demo course's speaker
+  fixtureScript('demo-instructor', ['09351112255']); // links that user to the demo course's speaker
   await exec(readFileSync(join(E2E, 'fixtures', 'sql', 'base.sql'), 'utf8'));
   await prepareContent();
   await closeDb();

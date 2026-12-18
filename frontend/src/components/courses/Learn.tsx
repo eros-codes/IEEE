@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { ApiError, errorText } from '@/lib/api';
 import type { LearnData } from '@/lib/content-types';
-import { clock, courseHref } from '@/lib/courses';
+import { attachmentHref, clock, courseHref } from '@/lib/courses';
 import { faDigits } from '@/lib/fa';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { FormError } from '@/components/ui/Form';
@@ -125,7 +125,8 @@ export function Learn({ slug }: { slug: string }) {
                   <ul>
                     {current.lessonAttachments.map((a) => (
                       <li key={a.id}>
-                        <a href={a.fileUrl} target="_blank" rel="noopener noreferrer" download>
+                        {/* only for this signed-in account: the API checks the enrollment on every download */}
+                        <a href={attachmentHref(a.id)} download>
                           <Icon name="file" size={17} />
                           <span>{a.title}</span>
                           <Icon name="download" size={16} />

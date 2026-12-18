@@ -218,6 +218,10 @@ export const AUDIT_LABEL: Record<string, string> = {
   'link.update': 'یک لینک مفید رو ویرایش کرد',
   'link.delete': 'یک لینک مفید رو حذف کرد',
   'security.unlock': 'قفل یک حساب یا IP رو باز کرد',
+  'playback.lookup': 'صاحب یک کد واترمارک ویدیو رو پیدا کرد',
+  'playback.revoke': 'پخش‌های باز یک حساب رو قطع کرد',
+  'playback.block': 'دسترسی ویدیوی یک حساب رو بست',
+  'playback.unblock': 'دسترسی ویدیوی یک حساب رو باز کرد',
   'reference.create': 'یک مورد به داده‌های پایه اضافه کرد',
   'reference.delete': 'یک مورد رو از داده‌های پایه حذف کرد',
   'reference.faculty_majors': 'رشته‌های یک دانشکده رو تغییر داد',
@@ -229,7 +233,7 @@ export const AUDIT_ICON = (action: string): IconName =>
       ? 'shield'
       : action.startsWith('event') || action.startsWith('registration') || action.startsWith('attendance') || action.startsWith('submission')
         ? 'ticket'
-        : action.startsWith('course') || action.startsWith('exam')
+        : action.startsWith('course') || action.startsWith('exam') || action.startsWith('playback')
           ? 'book'
           : action.startsWith('certificate')
             ? 'award'

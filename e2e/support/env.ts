@@ -62,7 +62,7 @@ export function apiEnv(): NodeJS.ProcessEnv {
     PAYMENT_DRIVER: 'mock',
     API_PUBLIC_URL: `${BASE}/api`,
     PAYMENT_HOLD_MIN: '15',
-    VOD_DRIVER: 'local',
+    VOD_DRIVER: process.env.E2E_VOD_DRIVER ?? 'local', // E2E_VOD_DRIVER=hls: the demo lessons are converted at start (needs ffmpeg)
     EARNINGS_HOLD_DAYS: '14',
     REDIS_URL: '',
     FRONTEND_REVALIDATE_URL: `http://127.0.0.1:${WEB_PORT}/api/revalidate`,

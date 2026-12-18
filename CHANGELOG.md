@@ -6,6 +6,15 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- Content (`npm run db:content`): the council on the home page and /about (Sina Fakhri, Reza Aliakbari, Taymaz
+  Mahdizadeh, Arvin Saghafi, Amirkia Hajipour, with their roles and photos from `media/team`) and the Instagram and
+  Telegram links of the footer and contact page. Like the rest of it, nothing an admin has already set is overwritten.
+
+### Changed
+- **The site gets only real data.** The made-up content (sample events, news, courses, team, the users
+  `09900000001…08`, sample links) moved from `backend/prisma` to `e2e/fixtures/seed`: only the UI tests load it, into
+  their own database. `db:demo`, `db:demo-en` and `db:demo-instructor` are gone; a database is set up with `db:seed`
+  (reference data and the super admin) and `db:content` (the branch's real content).
 - **Correcting a member's education.** After approval the member's university, faculty, major, student id and entry
   year were already locked by the API, but the site didn't show it and an admin had no way to fix a mistake. The
   profile now shows those fields read-only with a note saying why. The member panel has «اصلاح اطلاعات تحصیلی» for

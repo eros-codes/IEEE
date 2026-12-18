@@ -113,6 +113,56 @@
 .details {
   color: var(--muted);
 }
+/* playback abuse (Playback.tsx) */
+.lookup {
+  display: flex;
+  gap: 10px;
+  align-items: end;
+  max-width: 460px;
+}
+.lookup > :first-child {
+  flex: 1;
+}
+.lookup > button {
+  margin-bottom: 2px;
+}
+.found {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+.facts dt {
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+}
+.hot {
+  color: var(--danger);
+  font-weight: 700;
+}
+.blocked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+}
 @media (max-width: 1100px) {
   .filters {
     grid-template-columns: repeat(2, minmax(0, 1fr));

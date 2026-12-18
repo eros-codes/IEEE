@@ -26,7 +26,7 @@ export async function register(phone: string, firstNameFa: string, lastNameFa: s
 /**
  * People the scenarios refer to by phone:
  * - 09351112255 the instructor (made one by demo-instructor afterwards), 09351112266 a plain user,
- *   09900000001 (from db:demo) a second staff member
+ *   09900000001 (from fixtures/seed/demo.ts) a second staff member
  * - six students with a complete profile (education at the University of Tabriz, a dormitory) for membership review
  */
 export async function preparePeople() {

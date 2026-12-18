@@ -41,4 +41,6 @@ export function coursePrice(c: Pick<CourseListItem, 'price' | 'listPrice' | 'mem
 export const deliveryLabel = (c: Pick<CourseListItem, 'delivery'>) => (c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی');
 
 export const courseHref = (slug: string) => `/courses/${encodeURIComponent(slug)}`;
+/** A lesson attachment: same-origin, so the sign-in cookie goes with it (there's no link that works for anyone else). */
+export const attachmentHref = (id: string) => `/api/me/attachments/${encodeURIComponent(id)}`;
 export const learnHref = (slug: string, lesson?: string) => `/courses/${encodeURIComponent(slug)}/learn${lesson ? `?lesson=${lesson}` : ''}`;

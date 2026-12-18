@@ -70,22 +70,17 @@ describe('unused uploads are swept', () => {
     for (const u of [newCover, inBody]) expect(existsSync(local(u))).toBe(false);
   });
 
-  it('gallery clips and lesson attachments too: one never saved goes, one in use stays', async () => {
+  it('gallery clips too: one never saved goes, one in use stays (lesson attachments are private, see attachments.e2e-spec)', async () => {
     const clipUp = async () => (await admin.post('/api/admin/uploads/clip').attach('file', mp4(5), 'c.mp4').expect(201)).body.url as string;
-    const pdfUp = async () => (await admin.post('/api/admin/uploads/attachment').attach('file', Buffer.from('%PDF-1.7\nslides'), 's.pdf').expect(201)).body.url as string;
-    const [usedClip, lostClip, usedPdf, lostPdf] = [await clipUp(), await clipUp(), await pdfUp(), await pdfUp()];
+    const [usedClip, lostClip] = [await clipUp(), await clipUp()];
     const album = await admin.post('/api/admin/gallery/albums').send({ titleFa: 'آلبوم ویدیو' }).expect(201);
     await admin.post(`/api/admin/gallery/albums/${album.body.id}/videos`).send({ videoUrl: usedClip }).expect(201);
-    const course = await prisma.course.create({ data: { slug: `gc-course-${Date.now()}`, titleFa: 'دوره', status: 'draft' } });
-    const section = await prisma.courseSection.create({ data: { courseId: course.id, titleFa: 'بخش', sortOrder: 0 } });
-    const lesson = await prisma.courseLesson.create({ data: { sectionId: section.id, titleFa: 'درس', sortOrder: 0 } });
-    await admin.post(`/api/admin/lessons/${lesson.id}/attachments`).send({ title: 'اسلاید', fileUrl: usedPdf }).expect(201);
-    [usedClip, lostClip, usedPdf, lostPdf].forEach(age);
+    [usedClip, lostClip].forEach(age);
 
     const { orphans } = await app.get(FileGc).sweep();
-    expect(orphans).toEqual(expect.arrayContaining([key(lostClip), key(lostPdf)]));
-    for (const u of [lostClip, lostPdf]) expect(existsSync(local(u))).toBe(false);
-    for (const u of [usedClip, usedPdf]) expect(existsSync(local(u))).toBe(true);
+    expect(orphans).toEqual(expect.arrayContaining([key(lostClip)]));
+    expect(existsSync(local(lostClip))).toBe(false);
+    expect(existsSync(local(usedClip))).toBe(true);
   });
 });
 
