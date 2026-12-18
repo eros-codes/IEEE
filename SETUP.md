@@ -18,6 +18,7 @@
 | Node.js (LTS) | ۲۲ یا بالاتر | `node -v` |
 | PostgreSQL | ۱۶ یا بالاتر (نصب‌کنندهٔ رسمی EDB) | `psql --version` |
 | Redis برای ویندوز ([redis-windows](https://github.com/redis-windows/redis-windows/releases)، نسخهٔ `with-Service`) | ۷ یا ۸ | `D:\Redis\redis-cli.exe ping` → `PONG` |
+| ffmpeg (فقط اگه بخوای ویدیوی دوره رو مثل پروداکشن به HLS رمزدار تبدیل کنی: `VOD_DRIVER=hls`) | ۶ یا بالاتر: `winget install Gyan.FFmpeg` و یه ترمینال تازه | `ffmpeg -version` |
 
 - **رمز کاربر `postgres`:** موقع نصب PostgreSQL ازت می‌پرسه؛ یادداشتش کن.
 - **اگه `psql` پیدا نشد:** پوشهٔ `C:\Program Files\PostgreSQL\16\bin` رو به PATH اضافه کن و PowerShell رو ببند و باز کن.
@@ -110,7 +111,7 @@ npm run env:check -w backend
 ### ۶. جدول‌ها و دادهٔ اولیه
 
 ```powershell
-npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 19 → اسکیمای v28)
+npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 23 → اسکیمای v32)
 npm run db:seed -w backend      # استان/شهر، دانشکده/رشته، خوابگاه و… + مدیر ارشد
 npm run db:content -w backend   # محتوای واقعی شاخه: رویدادها، خبرها و آلبوم‌ها، دوره‌ها، افتخارات، اعضای شورا، لینک‌های تلگرام و اینستاگرام
 ```
@@ -245,7 +246,7 @@ npm run test:ui
 ### ۱. نصب نرم‌افزارها
 
 ```bash
-sudo apt update && sudo apt install -y postgresql-16 redis-server nginx certbot python3-certbot-nginx ufw
+sudo apt update && sudo apt install -y postgresql-16 redis-server nginx certbot python3-certbot-nginx ufw ffmpeg   # ffmpeg: ویدیوی دوره‌ها (HLS رمزدار)
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
 sudo adduser --system --group --home /srv/ieee ieee        # کاربر بدون دسترسی برای اجرای API
 ```
@@ -305,6 +306,7 @@ sudo -u ieee nano .env
 | `MAIL_DRIVER=smtp` + `SMTP_*` | سرور ایمیل |
 | `PAYMENT_DRIVER=zarinpal` + `ZARINPAL_MERCHANT_ID` | مرچنت واقعی |
 | `STORAGE_DRIVER` | `s3` با `S3_*` (آروان)، یا `local` |
+| `VOD_DRIVER` | در پروداکشن خودش `hls` است: ویدیوی هر درس بعد از آپلود اینجا با ffmpeg به HLS رمزدار (۳۶۰/۷۲۰/۱۰۸۰) تبدیل می‌شه. `local` (خود MP4) در پروداکشن قبول نمی‌شه. ویدیوهای MP4 قبلی بعد از اولین اجرا خودکار تبدیل می‌شن و تا تموم شدن تبدیل، همون MP4 پخش می‌شه |
 | `SECURITY_ALERT_EMAIL` | ایمیلی که هشدار قفل‌شدن حساب‌ها رو می‌گیره |
 | `ADMIN_ALLOWED_IPS` | اختیاری: IP یا CIDR دفتر یا VPN شاخه. پنل مدرس هم از مسیرهای `/api/admin` استفاده می‌کنه، پس با این تنظیم مدرس‌ها هم فقط از همین شبکه‌ها می‌تونن کار کنن |
 | `SEED_SUPER_ADMIN_PHONE` | شمارهٔ مدیر ارشد |
@@ -507,12 +509,13 @@ add_header X-Content-Type-Options nosniff always;
 add_header X-Frame-Options DENY always;
 add_header Referrer-Policy strict-origin-when-cross-origin always;
 add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;   # camera برای اسکن بلیت در پنل
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.ieee-tabriz.ir https://*.arvanstorage.ir; media-src 'self' blob: https://api.ieee-tabriz.ir https://*.arvanstorage.ir https://*.arvanvod.ir; font-src 'self'; connect-src 'self' https://*.arvanvod.ir; worker-src 'self' blob:; frame-src https://www.aparat.com https://www.youtube-nocookie.com https://www.youtube.com https://*.arvanvod.ir; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.zarinpal.com https://sandbox.zarinpal.com" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.ieee-tabriz.ir https://*.arvanstorage.ir; media-src 'self' blob: https://api.ieee-tabriz.ir https://*.arvanstorage.ir https://*.arvanvod.ir; font-src 'self'; connect-src 'self' https://*.arvanstorage.ir https://*.arvanvod.ir; worker-src 'self' blob:; frame-src https://www.aparat.com https://www.youtube-nocookie.com https://www.youtube.com https://*.arvanvod.ir; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.zarinpal.com https://sandbox.zarinpal.com" always;
 ```
 
 پخش ویدیوی دوره‌ها به این‌ها نیاز داره (اگه یکی‌شون نباشه ویدیو سیاه می‌مونه و خطا فقط توی کنسول مرورگر دیده می‌شه):
 
 - `media-src … https://*.arvanstorage.ir`: لینک امضاشدهٔ MP4 وقتی ویدیوها روی فضای ابری هستن (`STORAGE_DRIVER=s3`).
+- `connect-src https://*.arvanstorage.ir`: تکه‌های رمزدار HLS خودمون (`VOD_DRIVER=hls`) وقتی فایل‌ها روی فضای ابری‌ان. روی bucket هم یه قانون CORS بذار که `GET` و `HEAD` از `https://ieee-tabriz.ir` رو قبول کنه، وگرنه hls.js تکه‌ها رو نمی‌تونه بخونه. تکه‌ها بدون کلید به درد نمی‌خورن، پس عمومی بودنشون (و CDN جلوشون) مشکلی نداره؛ کلید فقط از `/api` خود سایت و فقط به جلسهٔ پخش باز داده می‌شه.
 - `connect-src https://*.arvanvod.ir` و `media-src blob:` و `worker-src blob:`: پخش HLS آروان. کتابخانهٔ `hls.js` تکه‌های ویدیو رو با fetch می‌گیره و توی یه worker پردازش می‌کنه (فقط مرورگرهایی که HLS رو خودشون پخش نمی‌کنن، یعنی غیر از سافاری).
 - `frame-src https://*.arvanvod.ir`: وقتی آروان برای یه ویدیو لینک HLS نده و فقط پلیر خودش رو بده، همون پلیر توی صفحه باز می‌شه.
 
@@ -537,7 +540,11 @@ sudo certbot --nginx -d ieee-tabriz.ir -d api.ieee-tabriz.ir
 - [ ] هر ماه `npm run security:audit -w backend` بزن.
 - [ ] تنظیمات جدول بخش «۷-ب» پر شده و روی دیتابیس پروداکشن جز `db:seed` و `db:content` چیزی اجرا نشده.
 - [ ] بیلد سایت (`npm run build`) وقتی اجرا بشه که API بالاست؛ وگرنه صفحهٔ اصلی خالی ساخته می‌شه و تا ۵ دقیقه بعد خودش درست می‌شه.
-- [ ] `https://ieee-tabriz.ir/robots.txt` و `https://ieee-tabriz.ir/sitemap.xml` باز می‌شن و آدرس‌هاشون با دامنهٔ واقعیه (از `NEXT_PUBLIC_SITE_URL`). sitemap رو توی Google Search Console ثبت کن.
+- [ ] `https://ieee-tabriz.ir/robots.txt`، `/sitemap.xml`، `/llms.txt` و `/news/feed.xml` باز می‌شن و آدرس‌هاشون با دامنهٔ واقعیه (از `NEXT_PUBLIC_SITE_URL`).
+- [ ] **Google Search Console** و **Bing Webmaster Tools**: سایت رو با روش «HTML tag» اضافه کن، کد رو توی `.env` سایت بذار (`NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` و `NEXT_PUBLIC_BING_SITE_VERIFICATION`)، سایت رو دوباره بیلد کن و دکمهٔ تأیید رو بزن. بعد `sitemap.xml` رو ثبت کن. Bing جواب‌های ChatGPT و Copilot رو هم تغذیه می‌کنه.
+- [ ] صفحهٔ اصلی و یه دوره و یه رویداد رو توی [Rich Results Test](https://search.google.com/test/rich-results) بزن: باید Organization، Course/Event و Breadcrumb بدون خطا دیده بشن.
+- [ ] پنل ← تنظیمات ← «معرفی انجمن» (معرفی کوتاه، استاد مشاور) و «شبکه‌های اجتماعی» (همراه صفحهٔ شاخه در IEEE) پر شده؛ موتورهای جستجو و دستیارهای هوش مصنوعی انجمن رو با همین‌ها معرفی می‌کنن.
+- [ ] اگه جلوی سایت CDN یا فایروال (مثلاً ضدربات آروان) هست، خزنده‌های Googlebot، Bingbot، GPTBot، OAI-SearchBot، ClaudeBot و PerplexityBot رو مسدود نکنه (robots.txt اجازه داده؛ مسدود شدن در CDN یعنی دیده نشدن).
 
 ### به‌روزرسانی‌های بعدی
 

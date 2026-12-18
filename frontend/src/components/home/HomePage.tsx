@@ -5,8 +5,9 @@ import type { CourseCard, ElectionCard, EventCard as Ev, PostCard, TeamMember } 
 import { cardDate, eventHref, liveNow, phaseOf } from '@/lib/events';
 import { downloadHref } from '@/lib/publications';
 import { duration } from '@/lib/fa';
-import { SITE_URL } from '@/lib/site';
+import { orgJsonLd, websiteJsonLd } from '@/lib/org';
 import { renderTime } from '@/lib/render-time';
+import { JsonLd } from '@/components/site/JsonLd';
 import { Banner } from './Banner';
 import { BANNER_ART } from './bannerArt';
 import { boardMarkup, boardScreens } from './board';
@@ -44,7 +45,7 @@ export async function HomePage({ lang }: { lang: Lang }) {
 
   return (
     <div className={en ? own.en : undefined}>
-      {!en && <OrgJsonLd email={setting(s, 'site.email')} links={[setting(s, 'site.instagram'), setting(s, 'site.telegram')].filter(Boolean)} />}
+      {!en && <JsonLd data={[orgJsonLd(s), websiteJsonLd()]} />}
       <Hero L={L} d={d} now={now} founded={founded} members={members} />
       {d.banner && L.shows.banner(d.banner) && (
         <div className={`wrap ${styles.bannerWrap}`}>
@@ -587,19 +588,4 @@ function Verify({ L, prefix }: { L: HomeLocale; prefix: string }) {
       </div>
     </section>
   );
-}
-
-function OrgJsonLd({ email, links }: { email: string; links: string[] }) {
-  const data = {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز',
-    alternateName: 'IEEE Student Branch, University of Tabriz',
-    url: SITE_URL,
-    logo: `${SITE_URL}/brand/logo.svg`,
-    ...(email ? { email } : {}),
-    ...(links.length ? { sameAs: links } : {}),
-    parentOrganization: { '@type': 'Organization', name: 'IEEE', url: 'https://www.ieee.org' },
-  };
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;
 }

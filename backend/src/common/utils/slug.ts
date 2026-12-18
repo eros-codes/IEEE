@@ -7,7 +7,7 @@ import { toLatinDigits } from '../validators/iran';
 export function slugify(text: string, max = 120): string {
   return toLatinDigits(text)
     .normalize('NFKC')
-    .replace(/ي/g, 'ی')
+    .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
     .replace(/[ً-ٰٟ]/g, '') // harakat
     .toLowerCase()

@@ -9,12 +9,61 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - Content (`npm run db:content`): the council on the home page and /about (Sina Fakhri, Reza Aliakbari, Taymaz
   Mahdizadeh, Arvin Saghafi, Amirkia Hajipour, with their roles and photos from `media/team`) and the Instagram and
   Telegram links of the footer and contact page. Like the rest of it, nothing an admin has already set is overwritten.
-
-### Changed
-- **The site gets only real data.** The made-up content (sample events, news, courses, team, the users
-  `09900000001…08`, sample links) moved from `backend/prisma` to `e2e/fixtures/seed`: only the UI tests load it, into
-  their own database. `db:demo`, `db:demo-en` and `db:demo-instructor` are gone; a database is set up with `db:seed`
-  (reference data and the super admin) and `db:content` (the branch's real content).
+- **SEO, GEO and AEO, phase 1** (migration `23_persian_letters`, schema v32):
+  - structured data: `Organization` (raster logo `brand/logo.png`, the University of Tabriz and IEEE as parents,
+    address, founding year, email, official profiles, faculty advisor) and `WebSite` with site search on the home
+    page; `AboutPage` on /about; a `BreadcrumbList` with every visible breadcrumb (the shared `Breadcrumb` component).
+  - new settings in «معرفی انجمن»: a one-or-two-sentence description and the faculty advisor (shown on /about), and
+    the branch's page on the IEEE site (search engines only).
+  - `/llms.txt` for AI assistants: what the branch is, the facts from the settings, the site's sections, upcoming
+    events, courses and the latest posts. robots.txt names the AI crawlers (OpenAI, Anthropic, Perplexity, Google,
+    Apple, Common Crawl) and allows them the public pages.
+  - RSS feed of news and blog posts at `/news/feed.xml`, announced in every page's head.
+  - icons: PNG favicon, `apple-touch-icon`, a web app manifest with 192/512 and maskable icons.
+  - Search Console / Bing verification codes from the site's env (`NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`,
+    `NEXT_PUBLIC_BING_SITE_VERIFICATION`).
+  - Arabic ي/ى/ك are stored as Persian ی/ک (every text field, post bodies, search and list filters), so a search finds
+    a title whichever keyboard typed it; migration 23 converts what's already stored (logs untouched; a unique column
+    where both spellings exist is skipped and reported).
+  - tests: `backend/test/persian-text.e2e-spec.ts` (2), `e2e/specs/20-seo.spec.ts` (3).
+  - the about page no longer says the branch has a podcast.
+- **Secure course playback, phase 1** (migration `20_playback_sessions`, schema v29). Every play of a lesson by a
+  signed-in viewer is a playback session (IP, browser, start, last activity):
+  - one stream at a time per student: a new playback ends the open one (advisory lock namespace 4); its links and its
+    heartbeat are refused with `playback_replaced`, and that player offers «پخش در این دستگاه». Free previews and the
+    course's own staff aren't limited. `GET /me/playback/:id` tells a player why its stream stopped.
+  - stream links are tied to the session (they stop when it ends) and last 2 h; presigned S3 links 30 min.
+    `Cache-Control: private, no-store` on the stream.
+  - a moving watermark: the viewer's name, masked phone (`0912•••4567`) and the session's 12-letter code. Full screen
+    always takes the player's frame, so the watermark comes along (the bare video or the provider's frame going full
+    screen is moved to it; on iPhone the page draws its own full screen). Removing, hiding, emptying, shrinking or
+    fading it stops the video. No picture-in-picture, casting or download button.
+  - terms: a «دوره‌های ویدیویی» section (personal use only, no downloading or sharing, one stream per account, what
+    is recorded and what happens on a breach).
+  - tests: `backend/test/playback.e2e-spec.ts` (9) and `e2e/specs/19-secure-player.spec.ts` (3).
+- **Secure course playback, phase 2: encrypted HLS** (migration `21_hls_assets`, schema v30). With `VOD_DRIVER=hls`
+  (the production default; `local` is refused in production) an uploaded lesson video is turned by ffmpeg into
+  360p/720p/1080p HLS with 6-second segments encrypted with AES-128 (queue `vod.hls`, one conversion at a time), and
+  the MP4 is deleted. Existing MP4 lessons are converted after start-up; a replaced video keeps playing until the new
+  one is ready. Segments are public files (fine behind a CDN); the key (encrypted with `PII_KEY`) and the playlists
+  are in the database. Each viewer gets their own playlists from `/api/media/hls/<token>/…`; the key needs an open
+  playback session, the same account signed in, a 10-minute link, and at most 40 requests per session. Player links
+  now go through the site's own `/api` (`APP_URL`) so the sign-in cookie comes along. hls.js caps the quality at the
+  player's size. The API's Docker image installs ffmpeg (`FFMPEG_PATH` / `FFPROBE_PATH`). Tests:
+  `backend/test/hls.e2e-spec.ts` (6, skipped without ffmpeg); UI specs pass with `E2E_VOD_DRIVER=hls`.
+- **Secure course playback, phase 3** (migration `22_playback_blocks`, schema v31):
+  - lesson attachments are stored privately; `POST /admin/uploads/attachment` returns a `private:attachments/…`
+    reference, and students download through `GET /me/attachments/:id` (enrolled, the course's staff, or a
+    free-preview lesson; 404 for anyone else; on S3 a 60-second link made for that request). Attachments from before
+    are moved to private storage on start-up.
+  - «ویدیوی دوره‌ها» tab in «امنیت و گزارش‌ها»: the account and playback behind a watermark code
+    (`GET /admin/playback/lookup`, audited), accounts that look shared in the last 24 hours / 7 days (distinct
+    networks, addresses, browsers, take-overs: `GET /admin/playback/suspicious`), one account's playbacks, and the
+    blocked list. `security.view` to look, `security.manage` to act.
+  - stop an account's open playbacks (`POST /admin/playback/users/:id/revoke`) or block it with a reason
+    (`PUT|DELETE /admin/playback/users/:id/block`): a blocked account gets `playback_blocked` for paid lessons and
+    attachments. All audited (`playback.*`).
+  - tests: `backend/test/attachments-abuse.e2e-spec.ts` (10).
 - **Correcting a member's education.** After approval the member's university, faculty, major, student id and entry
   year were already locked by the API, but the site didn't show it and an admin had no way to fix a mistake. The
   profile now shows those fields read-only with a note saying why. The member panel has «اصلاح اطلاعات تحصیلی» for
@@ -64,6 +113,10 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   and terms pages explain the two roles.
 
 ### Changed
+- **The site gets only real data.** The made-up content (sample events, news, courses, team, the users
+  `09900000001…08`, sample links) moved from `backend/prisma` to `e2e/fixtures/seed`: only the UI tests load it, into
+  their own database. `db:demo`, `db:demo-en` and `db:demo-instructor` are gone; a database is set up with `db:seed`
+  (reference data and the super admin) and `db:content` (the branch's real content).
 - **Signup / profile: the specialization (گرایش) comes after the degree** and is asked only from a master's on;
   associate and bachelor students have none. The API drops a specialization sent with a lower degree.
 - «عضویت رایگان» is gone from the site: it now says signing up is free and membership has a one-time fee.

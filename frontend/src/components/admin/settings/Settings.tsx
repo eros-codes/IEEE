@@ -55,6 +55,30 @@ const GROUPS: { title: string; note?: string; fields: SettingField[] }[] = [
       { key: 'site.telegram', lang: 'fa', label: 'تلگرام', kind: 'url', both: true },
       { key: 'site.instagram', lang: 'fa', label: 'اینستاگرام', kind: 'url', both: true },
       { key: 'site.linkedin', lang: 'fa', label: 'لینکدین', kind: 'url', both: true },
+      {
+        key: 'site.ieee_url',
+        lang: 'fa',
+        label: 'صفحهٔ شاخه در سایت IEEE',
+        kind: 'url',
+        both: true,
+        hint: 'مثلاً صفحهٔ شاخه در ieee.org یا vTools؛ روی سایت نمایش داده نمی‌شه، فقط به موتورهای جستجو می‌گه این صفحه‌ها مال یه سازمانن',
+      },
+    ],
+  },
+  {
+    title: 'معرفی انجمن',
+    note: 'موتورهای جستجو و دستیارهای هوش مصنوعی (ChatGPT، Gemini، Perplexity…) انجمن رو با همین‌ها معرفی می‌کنن. کوتاه و دقیق بنویس.',
+    fields: [
+      {
+        key: 'site.description',
+        lang: 'fa',
+        label: 'معرفی در یکی دو جمله',
+        kind: 'textarea',
+        hint: 'خالی بمونه، یه متن پیش‌فرض استفاده می‌شه',
+      },
+      { key: 'site.description', lang: 'en', label: 'Description (English)', kind: 'textarea' },
+      { key: 'site.advisor', lang: 'fa', label: 'استاد مشاور', hint: 'مثلاً «دکتر …»؛ توی صفحهٔ دربارهٔ ما هم میاد' },
+      { key: 'site.advisor', lang: 'en', label: 'Faculty advisor (English)' },
     ],
   },
   {

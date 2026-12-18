@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsOptional, IsString, IsUrl, Length, Matches, ValidateIf } from 'class-validator';
+import { normalizeFa } from '../utils/fa-text';
 import { SLUG_RE } from '../utils/slug';
 
 // The OpenAPI type of each kind of field. A `string | null` property reflects as Object at runtime, so without this
@@ -9,9 +10,10 @@ import { SLUG_RE } from '../utils/slug';
 const doc = (o: { required: boolean; min?: number; max?: number; nullable?: boolean; format?: string; pattern?: string }) =>
   ApiProperty({ type: String, required: o.required, nullable: o.nullable, minLength: o.min, maxLength: o.max, format: o.format, pattern: o.pattern });
 
-const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+// text is stored trimmed and with Persian ی/ک (see normalizeFa)
+const trim = () => Transform(({ value }) => (typeof value === 'string' ? normalizeFa(value.trim()) : value));
 /** '' → null so optional fields can be cleared from a form. */
-const emptyToNull = () => Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? value.trim() : value));
+const emptyToNull = () => Transform(({ value }) => (typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? normalizeFa(value.trim()) : value));
 
 /** Required text. */
 export const Text = (min: number, max: number) => applyDecorators(doc({ required: true, min, max }), trim(), IsString(), Length(min, max));

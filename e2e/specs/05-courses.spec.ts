@@ -177,7 +177,7 @@ test('news: type tabs, category, search, article with one view per tab, tag, 404
   await pg.reload();
   await pg.waitForTimeout(3_800);
   expect(await views(), 'counted once per tab').toBe(before + 1);
-  expect(await pg.locator('script[type="application/ld+json"]').innerText()).toContain('"NewsArticle"');
+  expect((await pg.locator('script[type="application/ld+json"]').allTextContents()).join('\n')).toContain('"NewsArticle"'); // breadcrumbs have their own block
   const tag = pg.getByRole('list', { name: 'برچسب‌ها' }).getByRole('link').first();
   if (await tag.count()) {
     await tag.click();

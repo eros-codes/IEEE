@@ -93,7 +93,7 @@ test('publications: counted download, archive, prev/next, counted podcast play, 
   await expect.poll(plays).toBe(p0 + 1);
   await pg.getByRole('button', { name: /سرعت پخش/ }).click();
   await expect(pg.getByRole('button', { name: /سرعت پخش: ۱٫?۲۵|سرعت پخش: ۱.۲۵/ })).toBeVisible();
-  expect(await pg.locator('script[type="application/ld+json"]').innerText()).toContain('PodcastEpisode');
+  expect((await pg.locator('script[type="application/ld+json"]').allTextContents()).join('\n')).toContain('PodcastEpisode'); // breadcrumbs have their own block
   await ctx.close();
 });
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { badRequest } from '../common/errors';
+import { normalizeFa } from '../common/utils/fa-text';
 import { PrismaService } from '../prisma/prisma.service';
 import { VISIBLE } from '../courses/courses.service';
 import { visiblePost } from './posts.service';
@@ -10,7 +11,7 @@ export class SearchService {
   constructor(private prisma: PrismaService) {}
 
   async search(raw?: string) {
-    const q = (raw ?? '').trim().replace(/ي/g, 'ی').replace(/ك/g, 'ک');
+    const q = normalizeFa((raw ?? '').trim());
     if (q.length < 2) throw badRequest('query_short', 'حداقل ۲ حرف بنویسید');
     if (q.length > 100) throw badRequest('query_long', 'عبارت جستجو طولانی است');
     const has = (f: string) => ({ [f]: { contains: q, mode: 'insensitive' as const } });

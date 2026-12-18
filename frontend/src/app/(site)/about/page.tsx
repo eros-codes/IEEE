@@ -2,6 +2,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getSettings, getTeam, setting, siteStats } from '@/lib/content';
 import { faDigits } from '@/lib/fa';
+import { advisorName, orgJsonLd } from '@/lib/org';
+import { SITE_URL } from '@/lib/site';
+import { JsonLd } from '@/components/site/JsonLd';
 import { ContactForm } from '@/components/contact/ContactForm';
 import { ContactInfo } from '@/components/contact/ContactInfo';
 import { PageIntro } from '@/components/site/PageIntro';
@@ -29,8 +32,11 @@ export default async function AboutPage() {
     founded ? { n: faDigits(founded), label: 'سال تأسیس' } : null,
   ].filter((x): x is { n: string; label: string } => !!x);
 
+  const advisor = advisorName(settings);
+
   return (
     <>
+      <JsonLd data={{ '@context': 'https://schema.org', '@type': 'AboutPage', url: `${SITE_URL}/about`, inLanguage: 'fa', mainEntity: orgJsonLd(settings) }} />
       <PageIntro
         title="دربارهٔ ما"
         crumbs={[{ label: 'دربارهٔ ما' }]}
@@ -45,9 +51,12 @@ export default async function AboutPage() {
               <strong>انجمن علمی دانشجویی</strong> مستقل در دانشگاه تبریز که زیر نظر وزارت علوم فعالیت می‌کنه. برای همین اسم کاملمون «انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE
               دانشگاه تبریز»ه و توی سایت کوتاهش می‌کنیم: IEEE دانشگاه تبریز.
             </p>
-            <p>
-              رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و نشریه و پادکست خودمون رو داریم. ثبت‌نام در سایت رایگانه و عضویت برای همهٔ دانشجوهای علاقه‌مند، از هر دانشگاهی، بازه.
-            </p>
+            <p>رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و نشریهٔ خودمون رو داریم. ثبت‌نام در سایت رایگانه و عضویت برای همهٔ دانشجوهای علاقه‌مند، از هر دانشگاهی، بازه.</p>
+            {advisor && (
+              <p>
+                استاد مشاور انجمن: <strong>{advisor}</strong>
+              </p>
+            )}
             <div className={styles.cta}>
               <Link href="/account/membership" className={styles.ctaMain}>
                 درخواست عضویت

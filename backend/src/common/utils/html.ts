@@ -1,3 +1,4 @@
+import { normalizeFa } from './fa-text';
 import sanitizeHtml from 'sanitize-html';
 
 /**
@@ -68,7 +69,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
   },
 };
 
-export const sanitizeBody = (html: string) => sanitizeHtml(html, OPTIONS);
+export const sanitizeBody = (html: string) => normalizeFa(sanitizeHtml(html, OPTIONS));
 
 export const plainText = (html: string) => sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} }).replace(/\s+/g, ' ').trim();
 
