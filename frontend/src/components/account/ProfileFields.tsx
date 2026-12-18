@@ -286,12 +286,15 @@ export function EducationFields({
   errors,
   onSpecsKnown,
   entryYear,
+  locked,
 }: {
   value: EduState;
   onChange: (e: EduState) => void;
   errors: EduErrors;
   onSpecsKnown?: (exist: boolean) => void;
   entryYear?: boolean;
+  /** after the membership is approved: university, faculty, major, student id and entry year are read-only */
+  locked?: boolean;
 }) {
   const set = (patch: Partial<EduState>) => onChange({ ...e, ...patch });
   const tabriz = e.studentStatus === 'tabriz';
@@ -310,80 +313,89 @@ export function EducationFields({
   const year = jalaliYearNow();
   return (
     <div className={styles.stack}>
-      <FieldSet label="دانشگاه" required error={errors.studentStatus}>
-        <Choices
-          name="دانشگاه"
-          value={e.studentStatus}
-          options={STATUS_OPTIONS}
-          invalid={!!errors.studentStatus}
-          onChange={(studentStatus) =>
-            onChange({ ...emptyEdu, studentStatus, lastDegree: e.lastDegree, degreeLevel: e.degreeLevel, studentId: e.studentId, entryYear: e.entryYear })
-          }
-        />
-      </FieldSet>
-
-      {tabriz && (
-        <div className={styles.grid2}>
-          <Field label="دانشکده" required error={errors.facultyId}>
-            {({ id, invalid }) => (
-              <Select id={id} value={e.facultyId} invalid={invalid} onChange={(ev) => set({ facultyId: ev.target.value, majorId: '', specializationId: '' })}>
-                <option value="">{faculties.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
-                {faculties.items.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.nameFa}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="رشته‌های همین دانشکده">
-            {({ id, invalid, describedBy }) => (
-              <Select
-                id={id}
-                value={e.majorId}
-                invalid={invalid}
-                disabled={!e.facultyId}
-                aria-describedby={describedBy}
-                onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}
-              >
-                <option value="">{!e.facultyId ? 'اول دانشکده رو انتخاب کن' : majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
-                {majors.items.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nameFa}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </div>
+      {locked && (
+        <p className={styles.lockNote} data-testid="education-locked">
+          عضویتت تأیید شده و دانشگاه، دانشکده، رشته، کد دانشجویی و سال ورود دیگه از این‌جا عوض نمی‌شن (انتخابات با همین‌ها رأی‌دهنده‌ها رو مشخص می‌کنه). اگه چیزی اشتباهه، به ادمین
+          پیام بده.
+        </p>
       )}
+      {/* a disabled fieldset turns off every control inside it; display: contents keeps the layout */}
+      <fieldset disabled={!!locked} className={styles.lock}>
+        <FieldSet label="دانشگاه" required error={errors.studentStatus}>
+          <Choices
+            name="دانشگاه"
+            value={e.studentStatus}
+            options={STATUS_OPTIONS}
+            invalid={!!errors.studentStatus}
+            onChange={(studentStatus) =>
+              onChange({ ...emptyEdu, studentStatus, lastDegree: e.lastDegree, degreeLevel: e.degreeLevel, studentId: e.studentId, entryYear: e.entryYear })
+            }
+          />
+        </FieldSet>
 
-      {other && (
-        <>
+        {tabriz && (
           <div className={styles.grid2}>
-            <Field label="نام دانشگاه" required error={errors.universityName}>
+            <Field label="دانشکده" required error={errors.facultyId}>
               {({ id, invalid }) => (
-                <Input id={id} placeholder="مثلاً دانشگاه صنعتی سهند" value={e.universityName} onChange={(ev) => set({ universityName: ev.target.value })} invalid={invalid} />
+                <Select id={id} value={e.facultyId} invalid={invalid} onChange={(ev) => set({ facultyId: ev.target.value, majorId: '', specializationId: '' })}>
+                  <option value="">{faculties.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+                  {faculties.items.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nameFa}
+                    </option>
+                  ))}
+                </Select>
               )}
             </Field>
-            <Field label="دانشکده" required error={errors.facultyName}>
-              {({ id, invalid }) => <Input id={id} placeholder="نام دانشکده" value={e.facultyName} onChange={(ev) => set({ facultyName: ev.target.value })} invalid={invalid} />}
+            <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="رشته‌های همین دانشکده">
+              {({ id, invalid, describedBy }) => (
+                <Select
+                  id={id}
+                  value={e.majorId}
+                  invalid={invalid}
+                  disabled={!e.facultyId}
+                  aria-describedby={describedBy}
+                  onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}
+                >
+                  <option value="">{!e.facultyId ? 'اول دانشکده رو انتخاب کن' : majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+                  {majors.items.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nameFa}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </Field>
           </div>
-          <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="از بین همهٔ رشته‌های دانشگاهی">
-            {({ id, invalid, describedBy }) => (
-              <Select id={id} value={e.majorId} invalid={invalid} aria-describedby={describedBy} onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}>
-                <option value="">{majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
-                {majors.items.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nameFa}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </>
-      )}
+        )}
+
+        {other && (
+          <>
+            <div className={styles.grid2}>
+              <Field label="نام دانشگاه" required error={errors.universityName}>
+                {({ id, invalid }) => (
+                  <Input id={id} placeholder="مثلاً دانشگاه صنعتی سهند" value={e.universityName} onChange={(ev) => set({ universityName: ev.target.value })} invalid={invalid} />
+                )}
+              </Field>
+              <Field label="دانشکده" required error={errors.facultyName}>
+                {({ id, invalid }) => <Input id={id} placeholder="نام دانشکده" value={e.facultyName} onChange={(ev) => set({ facultyName: ev.target.value })} invalid={invalid} />}
+              </Field>
+            </div>
+            <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="از بین همهٔ رشته‌های دانشگاهی">
+              {({ id, invalid, describedBy }) => (
+                <Select id={id} value={e.majorId} invalid={invalid} aria-describedby={describedBy} onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}>
+                  <option value="">{majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+                  {majors.items.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.nameFa}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </>
+        )}
+      </fieldset>
 
       {student && (
         <div className={styles.grid2}>
@@ -423,27 +435,30 @@ export function EducationFields({
         </FieldSet>
       )}
 
-      {student && (
-        <div className={styles.grid2}>
-          <Field label="کد دانشجویی" required error={errors.studentId}>
-            {({ id, invalid }) => <Input id={id} ltr inputMode="numeric" value={e.studentId} onChange={(ev) => set({ studentId: ev.target.value })} invalid={invalid} />}
-          </Field>
-          {entryYear && (
-            <Field label="سال ورود" error={errors.entryYear}>
-              {({ id, invalid }) => (
-                <Select id={id} value={e.entryYear} invalid={invalid} onChange={(ev) => set({ entryYear: ev.target.value })}>
-                  <option value="">انتخاب کن</option>
-                  {Array.from({ length: 15 }, (_, i) => year - i).map((y) => (
-                    <option key={y} value={y}>
-                      {faDigits(y)}
-                    </option>
-                  ))}
-                </Select>
-              )}
+      {/* a disabled fieldset turns off every control inside it; display: contents keeps the layout */}
+      <fieldset disabled={!!locked} className={styles.lock}>
+        {student && (
+          <div className={styles.grid2}>
+            <Field label="کد دانشجویی" required error={errors.studentId}>
+              {({ id, invalid }) => <Input id={id} ltr inputMode="numeric" value={e.studentId} onChange={(ev) => set({ studentId: ev.target.value })} invalid={invalid} />}
             </Field>
-          )}
-        </div>
-      )}
+            {entryYear && (
+              <Field label="سال ورود" error={errors.entryYear}>
+                {({ id, invalid }) => (
+                  <Select id={id} value={e.entryYear} invalid={invalid} onChange={(ev) => set({ entryYear: ev.target.value })}>
+                    <option value="">انتخاب کن</option>
+                    {Array.from({ length: 15 }, (_, i) => year - i).map((y) => (
+                      <option key={y} value={y}>
+                        {faDigits(y)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </Field>
+            )}
+          </div>
+        )}
+      </fieldset>
 
       {e.studentStatus === 'not_student' && (
         <Field label="آخرین مدرک تحصیلی" required error={errors.lastDegree}>

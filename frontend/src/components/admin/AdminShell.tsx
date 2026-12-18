@@ -69,8 +69,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const nav = ADMIN_NAV.filter((n) => has(user, ...n.perms));
   return (
     <BadgeCtx.Provider value={{ badges, refresh }}>
+      <a href="#main" className="sr-only">
+        رفتن به محتوای اصلی
+      </a>
       <div className={styles.layout}>
-        <aside className={`${styles.side} ${open ? styles.open : ''}`} id="admin-nav">
+        <aside className={`${styles.side} ${open ? styles.open : ''}`} id="admin-nav" aria-label="منوی پنل مدیریت">
           <div className={styles.brand}>
             <Logo height={34} href="/admin" label="پیشخوان پنل مدیریت" />
             <button type="button" className={styles.close} aria-label="بستن منو" onClick={() => setOpen(false)}>
@@ -132,7 +135,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <Logo height={30} href="/admin" label="پیشخوان پنل مدیریت" />
             <ThemeToggle />
           </div>
-          {children}
+          <main id="main" className={styles.content}>
+            {children}
+          </main>
         </div>
       </div>
     </BadgeCtx.Provider>

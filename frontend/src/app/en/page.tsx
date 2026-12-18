@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { HomePage } from '@/components/home/HomePage';
+import { DEFAULT_OG_IMAGE } from '@/lib/site';
 
 /** Same data and cache as the Persian home page (rebuilt every 5 minutes and when the admin publishes). */
 export const revalidate = 300;
@@ -7,9 +8,10 @@ export const revalidate = 300;
 const NAME = 'IEEE Student Branch, University of Tabriz';
 export const metadata: Metadata = {
   title: { absolute: NAME },
-  description: 'Workshops, conferences, competitions and video courses from the IEEE Student Branch at the University of Tabriz, Iran. Membership is free for all students.',
+  description:
+    'Workshops, conferences, competitions and video courses from the IEEE Student Branch at the University of Tabriz, Iran. Signing up is free and open to students of every university.',
   alternates: { canonical: '/en', languages: { fa: '/', en: '/en', 'x-default': '/' } },
-  openGraph: { locale: 'en_US', alternateLocale: 'fa_IR', siteName: NAME, title: NAME, url: '/en' },
+  openGraph: { type: 'website', locale: 'en_US', alternateLocale: 'fa_IR', siteName: NAME, title: NAME, url: '/en', images: [DEFAULT_OG_IMAGE] },
 };
 
 /**

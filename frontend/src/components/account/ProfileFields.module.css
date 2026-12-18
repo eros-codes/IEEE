@@ -14,3 +14,17 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* the education fields fixed after the membership's approval */
+.lock {
+  display: contents;
+}
+.lockNote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--sunk);
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.8;
+}

@@ -89,7 +89,7 @@ function Editor({
         <div className={styles.main}>
           <CourseContent course={course} setCourse={setCourse} reload={reload} editable={editable} />
         </div>
-        <aside className={styles.side}>
+        <aside className={styles.side} aria-label="وضعیت و قیمت دوره">
           <Status course={course} editable={editable} readyCount={readyCount} reload={reload} />
           <section className={styles.box} aria-labelledby="price-t">
             <h2 id="price-t">قیمت</h2>

@@ -5,7 +5,7 @@ import { getEpisode, getIssue, getPublication } from '@/lib/content';
 import type { EpisodeDetail, EpisodeFull, IssueDetail, IssueFull, PublicationDetail } from '@/lib/content-types';
 import { dateLong, faDigits } from '@/lib/fa';
 import { downloadHref, itemHref, minutes, pubHref, season } from '@/lib/publications';
-import { SITE_URL } from '@/lib/site';
+import { og, SITE_URL } from '@/lib/site';
 import { PodcastPlayer } from '@/components/home/PodcastPlayer';
 import { EpisodeRow } from '@/components/publications/EpisodeRow';
 import { IssueCover } from '@/components/publications/IssueCover';
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description: x.descriptionFa ?? undefined,
     alternates: { canonical: href },
-    openGraph: { type: 'article', url: href, title, images: x.coverUrl ? [{ url: x.coverUrl }] : undefined },
+    openGraph: og({ type: 'article', url: href, title, cover: x.coverUrl }),
   };
 }
 

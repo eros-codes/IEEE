@@ -28,7 +28,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
   const m = user.membership;
   return (
     <div className={`wrap ${styles.layout}`}>
-      <aside className={styles.side}>
+      <aside className={styles.side} aria-label="منوی پنل کاربری">
         <div className={styles.me}>
           <Avatar user={user} size={44} />
           <div>

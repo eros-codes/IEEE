@@ -186,13 +186,9 @@ export function Users() {
                       return (
                         <tr key={u.id} className={a.pick} aria-selected={selected === u.id} onClick={() => setQuery({ id: u.id })}>
                           <td>
-                            <button
-                              type="button"
-                              className={a.rowBtn}
-                              onClick={(e) => (e.stopPropagation(), setQuery({ id: u.id }))}
-                              aria-label={`نمایش ${u.firstNameFa} ${u.lastNameFa}`}
-                            >
+                            <button type="button" className={a.rowBtn} onClick={(e) => (e.stopPropagation(), setQuery({ id: u.id }))}>
                               <span className={a.person}>
+                                <span className="sr-only">نمایش </span>
                                 <Avatar user={u} size={32} />
                                 <span>
                                   <strong>

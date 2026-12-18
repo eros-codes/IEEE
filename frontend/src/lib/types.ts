@@ -83,6 +83,8 @@ export interface Education {
   faculty: Named | null;
   major: Named | null;
   specialization: Named | null;
+  /** set when the membership is approved: university, faculty, major, entry year and student id then change only by an admin */
+  verifiedAt?: string | null;
 }
 
 export interface Residence {

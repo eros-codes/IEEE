@@ -5,7 +5,7 @@ import { getEvent, getLeaderboard, listEvents } from '@/lib/content';
 import type { EventDetail, EventSessionRow, EventSpeakerRow } from '@/lib/content-types';
 import { LEVEL_LABEL, PHASE_LABEL, SESSION_LABEL, TYPE_LABEL, eventHref, ongoingDay, phaseOf, seriesLine, typeLine } from '@/lib/events';
 import { dateShort, faDigits, time, weekday } from '@/lib/fa';
-import { SITE_URL } from '@/lib/site';
+import { og, SITE_URL } from '@/lib/site';
 import { EventCard } from '@/components/events/EventCard';
 import { PostRow } from '@/components/news/PostRow';
 import { CompetitionTabs } from '@/components/events/CompetitionTabs';
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: e.titleFa,
     description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: url },
-    openGraph: { type: 'website', url, title: e.titleFa, description: e.summaryFa ?? undefined, images: e.coverUrl ? [{ url: e.coverUrl }] : undefined },
+    openGraph: og({ type: 'website', url, title: e.titleFa, description: e.summaryFa ?? undefined, cover: e.coverUrl }),
   };
 }
 

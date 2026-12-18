@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getPost } from '@/lib/content';
 import type { PostDetail } from '@/lib/content-types';
 import { POST_TYPE_LABEL, authorName, postDate, postHref, readTime } from '@/lib/posts';
-import { SITE_URL } from '@/lib/site';
+import { og, SITE_URL } from '@/lib/site';
 import { PostRow } from '@/components/news/PostRow';
 import { ShareButton } from '@/components/news/ShareButton';
 import { ViewBeacon } from '@/components/news/ViewBeacon';
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: p.titleFa,
     description: p.summaryFa ?? undefined,
     alternates: { canonical: postHref(p.slug) },
-    openGraph: {
+    openGraph: og({
       type: 'article',
       url: postHref(p.slug),
       title: p.titleFa,
@@ -35,8 +35,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       modifiedTime: p.updatedAt,
       authors: p.author ? [authorName(p)] : undefined,
       tags: p.tags.map((t) => t.nameFa),
-      images: p.coverUrl ? [{ url: p.coverUrl }] : undefined,
-    },
+      cover: p.coverUrl,
+    }),
   };
 }
 

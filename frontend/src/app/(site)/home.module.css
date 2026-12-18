@@ -232,6 +232,21 @@
     transform: translateY(12px);
   }
 }
+/* the heading is the page's largest text (its LCP): it rises into place but is never invisible, or the browser
+   counts it as painted only when the fade ends */
+.rise {
+  animation: rise 0.9s var(--ease) both;
+  animation-delay: var(--d, 0s);
+}
+@keyframes rise {
+  from {
+    transform: translateY(12px);
+  }
+}
+/* the hero scrolled out of view: its circuit stops moving (MotionWhileVisible) */
+.board[data-paused] :global(*) {
+  animation-play-state: paused !important;
+}
 
 .circuit :global(.board) {
   fill: var(--board);
@@ -373,7 +388,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .enter {
+  .enter,
+  .rise {
     animation: none;
   }
   .circuit :global(.scr),
@@ -802,7 +818,8 @@
   min-height: 200px;
   padding: 14px;
   background: var(--brand);
-  color: #ffffff;
+  /* white on the light theme's brand, dark ink on the dark theme's lighter brand (white there is under 3:1) */
+  color: var(--on-brand);
 }
 .magArt small {
   font-size: 10.5px;
@@ -842,7 +859,8 @@
   gap: 10px;
   padding: 22px 24px;
 }
-.pod h3 a:hover {
+.pod h3 a:hover,
+.pubText h3 a:hover {
   color: var(--brand);
 }
 .pod > :last-child {

@@ -142,7 +142,7 @@ export function TeachStudents() {
             شماره تماس و اطلاعات شخصی دانشجوها برای مدرس نمایش داده نمی‌شه.
           </p>
         </div>
-        <aside className={styles.side}>
+        <aside className={styles.side} aria-label="آمار دوره">
           {rows && <FunnelBox funnel={rows.funnel} title={course.titleFa} />}
           {can(user, 'exams.manage_own') && <Hardest courseId={course.id} />}
         </aside>

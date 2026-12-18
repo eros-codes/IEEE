@@ -9,6 +9,7 @@ import { Breadcrumb } from '@/components/site/PageIntro';
 import { Icon } from '@/components/ui/Icon';
 import { countItems, mediaCount } from '@/lib/gallery';
 import styles from './album.module.css';
+import { og } from '@/lib/site';
 
 export const revalidate = 600;
 export function generateStaticParams() {
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: `${a.titleFa} — گالری`,
     description: `${mediaCount(countItems(a.photos))} از ${a.titleFa}`,
     alternates: { canonical: href },
-    openGraph: { type: 'website', url: href, title: a.titleFa, images: a.coverUrl ? [{ url: a.coverUrl }] : undefined },
+    openGraph: og({ type: 'website', url: href, title: a.titleFa, cover: a.coverUrl }),
   };
 }
 

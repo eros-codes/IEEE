@@ -14,7 +14,8 @@
   justify-content: space-between;
   padding: 14px;
   background: var(--brand);
-  color: #ffffff;
+  /* white on the light theme's brand, dark ink on the dark theme's lighter brand (white there is under 3:1) */
+  color: var(--on-brand);
 }
 .plain {
   background-color: var(--sunk);

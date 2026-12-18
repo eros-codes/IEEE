@@ -5,7 +5,7 @@ import type { CourseDetail } from '@/lib/content-types';
 import { courseHref, videoTime } from '@/lib/courses';
 import { LEVEL_LABEL } from '@/lib/events';
 import { faDigits, formatJalali } from '@/lib/fa';
-import { SITE_URL } from '@/lib/site';
+import { og, SITE_URL } from '@/lib/site';
 import { CourseBuyBox } from '@/components/courses/CourseBuyBox';
 import { Curriculum } from '@/components/courses/Curriculum';
 import { Breadcrumb } from '@/components/site/PageIntro';
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: c.titleFa,
     description: c.summaryFa ?? `دورهٔ ${c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی'} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: courseHref(c.slug) },
-    openGraph: { type: 'website', url: courseHref(c.slug), title: c.titleFa, description: c.summaryFa ?? undefined, images: c.coverUrl ? [{ url: c.coverUrl }] : undefined },
+    openGraph: og({ type: 'website', url: courseHref(c.slug), title: c.titleFa, description: c.summaryFa ?? undefined, cover: c.coverUrl }),
   };
 }
 

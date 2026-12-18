@@ -181,6 +181,7 @@ export function ProfilePage() {
           errors={eErr}
           onSpecsKnown={setSpecsExist}
           entryYear
+          locked={!!profile.education?.verifiedAt}
         />
       </Panel>
 

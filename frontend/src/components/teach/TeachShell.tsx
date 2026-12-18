@@ -38,7 +38,7 @@ export function TeachShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className={`wrap ${styles.layout}`}>
-      <aside className={styles.side}>
+      <aside className={styles.side} aria-label="منوی پنل مدرس">
         <div className={styles.me}>
           <Avatar user={user} size={44} />
           <div>

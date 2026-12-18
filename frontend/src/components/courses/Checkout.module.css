@@ -142,6 +142,9 @@
 .memberNote a {
   color: var(--brand);
   font-weight: 600;
+  /* a link inside a sentence: told apart by more than its colour */
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .payPanel {
   position: sticky;

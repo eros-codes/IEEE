@@ -211,6 +211,7 @@ export class PaymentsService {
           // what was bought
           eventRegistrations: { select: { id: true, status: true, event: { select: { id: true, titleFa: true } }, team: { select: { name: true } } } },
           enrollments: { select: { id: true, status: true, refundRequestedAt: true, refundRequestNote: true, course: { select: { id: true, titleFa: true } } } },
+          memberships: { select: { id: true, status: true } },
         },
       }),
       this.prisma.payment.count({ where }),

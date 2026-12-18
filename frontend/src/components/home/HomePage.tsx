@@ -11,6 +11,7 @@ import { Banner } from './Banner';
 import { BANNER_ART } from './bannerArt';
 import { boardMarkup, boardScreens } from './board';
 import { Countdown } from './Countdown';
+import { MotionWhileVisible } from './MotionWhileVisible';
 import { PodcastPlayer } from './PodcastPlayer';
 import { HOME_LOCALES, type HomeData, type HomeLocale, type Lang } from './locale';
 import { ButtonLink } from '@/components/ui/Button';
@@ -73,7 +74,7 @@ function Hero({ L, d, now, founded, members }: { L: HomeLocale; d: HomeData; now
       <div className="wrap">
         <div className={styles.heroGrid}>
           <div className={styles.heroText}>
-            <h1 className={styles.enter} style={{ ['--d' as string]: '.08s' }}>
+            <h1 className={styles.rise} style={{ ['--d' as string]: '.08s' }}>
               {L.hero.h1(styles.brand)}
             </h1>
             <p className={`${styles.lead} ${styles.enter}`} style={{ ['--d' as string]: '.16s' }}>
@@ -88,7 +89,7 @@ function Hero({ L, d, now, founded, members }: { L: HomeLocale; d: HomeData; now
               </ButtonLink>
             </div>
           </div>
-          <div className={`${styles.board} ${styles.enter}`} style={{ ['--d' as string]: '.1s' }}>
+          <MotionWhileVisible className={`${styles.board} ${styles.enter}`} style={{ ['--d' as string]: '.1s' }}>
             <svg
               role="img"
               aria-label={L.hero.boardLabel}
@@ -97,7 +98,7 @@ function Hero({ L, d, now, founded, members }: { L: HomeLocale; d: HomeData; now
               className={styles.circuit}
               dangerouslySetInnerHTML={{ __html: boardMarkup(boardScreens(next, now, founded, members)) }}
             />
-          </div>
+          </MotionWhileVisible>
         </div>
 
         {awards.length > 0 && (
@@ -440,10 +441,12 @@ function Publications({ L, magazine, podcast }: { L: HomeLocale; magazine: HomeD
         <div className={styles.pubGrid}>
           {magazine && (
             <article className={`${styles.panel} ${styles.mag}`}>
+              {/* the cover repeats the title's link below: one stop for keyboards and screen readers, not two */}
               <Link
                 href={`/publications/${encodeURIComponent(magazine.pub.slug)}/${encodeURIComponent(magazine.issue.slug)}`}
                 className={styles.magCover}
-                aria-label={T.magLabel(magazine)}
+                aria-hidden="true"
+                tabIndex={-1}
               >
                 {magazine.issue.coverUrl ? (
                   <img src={magazine.issue.coverUrl} alt="" loading="lazy" />
@@ -460,7 +463,11 @@ function Publications({ L, magazine, podcast }: { L: HomeLocale; magazine: HomeD
               </Link>
               <div className={styles.pubText}>
                 <span className={styles.tag}>{T.magTag(magazine)}</span>
-                <h3>{T.issueTitle(magazine)}</h3>
+                <h3>
+                  <Link href={`/publications/${encodeURIComponent(magazine.pub.slug)}/${encodeURIComponent(magazine.issue.slug)}`}>
+                    {T.issueTitle(magazine) ?? T.magLabel(magazine)}
+                  </Link>
+                </h3>
                 {issueText && <p>{issueText}</p>}
                 <div className={styles.pubLinks}>
                   {magazine.issue.pdfUrl && (

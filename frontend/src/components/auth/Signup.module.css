@@ -184,6 +184,9 @@
 }
 .foot a {
   color: var(--brand);
+  /* a link in a sentence: told apart by more than its colour */
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .aside {

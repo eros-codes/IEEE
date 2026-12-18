@@ -200,6 +200,12 @@ $env:REDIS_URL="redis://127.0.0.1:6379"; npm run test:backend
 npx playwright install chromium
 ```
 
+اگه دانلود نشد (خطای `timed out`)، لازم نیست: تست‌ها با Edge ویندوز هم اجرا می‌شن:
+
+```powershell
+$env:E2E_BROWSER = 'msedge'
+```
+
 بعد هر بار:
 
 ```powershell

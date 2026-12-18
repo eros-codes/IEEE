@@ -7,6 +7,7 @@ import { useToast } from '@/contexts/ToastContext';
 import { MEMBERSHIP_SHORT, MEMBERSHIP_TONE, downloadCsv, has } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
 import { faDigits, formatDateTime, formatJalali, timeAgo, toLatinDigits, toman } from '@/lib/fa';
+import { EducationFix } from './EducationFix';
 import { MembershipFees } from './MembershipFees';
 import { DEGREE_LABEL, RESIDENCY_LABEL, STUDENT_STATUS_LABEL, type MembershipStatus, type Profile } from '@/lib/types';
 import { Avatar } from '../layout/Avatar';
@@ -209,6 +210,7 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const [showId, setShowId] = useState(false);
+  const [fixEdu, setFixEdu] = useState(false);
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const canReview = has(me, 'members.review') && row.status === 'pending';
 
@@ -346,6 +348,27 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
         </dl>
       )}
       {pFailed && <p className={a.small}>جزئیات پروفایل بار نشد؛ اطلاعات اصلی بالا هست.</p>}
+      {p && row.status !== 'pending' && row.status !== 'rejected' && has(me, 'members.review') && (
+        <div>
+          <Button variant="secondary" size="sm" onClick={() => setFixEdu(true)}>
+            <Icon name="edit" size={14} />
+            اصلاح اطلاعات تحصیلی
+          </Button>
+          <p className={a.small}>بعد از تأیید، خود عضو دانشکده، رشته، کد دانشجویی و سال ورود رو عوض نمی‌کنه؛ انتخابات با همین‌ها رأی‌دهنده‌ها رو مشخص می‌کنه.</p>
+        </div>
+      )}
+      {fixEdu && p && (
+        <EducationFix
+          userId={row.userId}
+          name={name(row.user)}
+          education={p.education}
+          onClose={() => setFixEdu(false)}
+          onDone={async () => {
+            setFixEdu(false);
+            await Promise.all([pQ.reload(), onDone()]);
+          }}
+        />
+      )}
       {row.applicantNote && (
         <blockquote className={a.note} style={{ margin: 0 }}>
           «{row.applicantNote}»

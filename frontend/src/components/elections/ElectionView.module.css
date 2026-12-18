@@ -382,6 +382,9 @@
 }
 .after a {
   color: var(--brand);
+  /* a link inside a sentence: told apart by more than its colour */
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 @media (max-width: 991px) {
   .rules {

@@ -17,6 +17,7 @@ npm run test:ui                           # از ریشهٔ ریپو
 | `E2E_SKIP_BUILD` | خالی | `api`، `web` یا `api,web`: بیلد رو رد می‌کنه |
 | `E2E_API_PORT` / `E2E_WEB_PORT` | `3100` / `3101` | پورت‌ها |
 | `E2E_KEEP_SERVERS` | خالی | `1`: سرورها بعد از تست بالا می‌مونن |
+| `E2E_BROWSER` | خالی (Chromium خود Playwright) | `msedge` یا `chrome`: تست با مرورگر نصب‌شده روی سیستم. وقتی دانلود Chromium نمی‌شه (مثلاً `timed out`)، Edge ویندوز کافیه و دانلود نمی‌خواد |
 
 ## ساختار
 

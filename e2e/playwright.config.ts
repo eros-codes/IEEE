@@ -18,6 +18,9 @@ export default defineConfig({
   outputDir: 'test-results',
   use: {
     ...devices['Desktop Chrome'],
+    // E2E_BROWSER=msedge (or chrome) runs the tests in that installed browser instead of Playwright's own Chromium,
+    // for when `npm run browsers -w e2e` can't download it. Empty: Playwright's Chromium.
+    channel: process.env.E2E_BROWSER || undefined,
     baseURL: BASE,
     locale: 'fa-IR',
     timezoneId: 'Asia/Tehran',

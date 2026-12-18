@@ -17,7 +17,13 @@ test.beforeAll(async () => {
     [MEMBER, 'مهسا'],
     [AUTHOR, 'کیان'],
   ])
-    await (await register(p, f, 'آزمون', `u${p}@example.com`)).dispose();
+    // already there after a failed attempt (Playwright reruns beforeAll in a fresh worker): start from a clean slate
+    if ((await sql('select count(*) from users where phone=$1', [p])) === '0') await (await register(p, f, 'آزمون', `u${p}@example.com`)).dispose();
+    else {
+      const id = await userId(p);
+      await sql(`delete from article_submissions where user_id = ${id}`);
+      await sql(`delete from memberships where user_id = ${id}`);
+    }
   await sql(`update users set profile_completed_at = now() where phone = '${MEMBER}'`);
 });
 

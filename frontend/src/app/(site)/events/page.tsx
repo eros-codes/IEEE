@@ -106,11 +106,15 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         )}
 
         {data.items.length ? (
-          <div className={styles.grid}>
-            {data.items.map((e) => (
-              <EventCard key={e.id} e={e} now={now} />
-            ))}
-          </div>
+          <>
+            {/* the cards' titles are h3: a heading for the list keeps the outline h1 → h2 → h3 */}
+            <h2 className="sr-only">فهرست رویدادها</h2>
+            <div className={styles.grid}>
+              {data.items.map((e) => (
+                <EventCard key={e.id} e={e} now={now} />
+              ))}
+            </div>
+          </>
         ) : (
           !q && (
             <div className={styles.empty}>

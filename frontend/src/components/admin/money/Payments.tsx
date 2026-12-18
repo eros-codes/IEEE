@@ -26,7 +26,7 @@ type Status = 'pending' | 'paid' | 'failed' | 'refunded';
 interface Payment {
   id: string;
   amount: string;
-  purpose: 'event' | 'course';
+  purpose: 'event' | 'course' | 'membership';
   gateway: string;
   status: Status;
   refId: string | null;
@@ -42,6 +42,7 @@ interface Payment {
   eventRegistrations: { id: string; status: string; event: { id: string; titleFa: string }; team: { name: string } | null }[];
   /** refundRequestedAt: a pre-sale's buyer asked for their money back */
   enrollments: { id: string; status: string; refundRequestedAt: string | null; refundRequestNote: string | null; course: { id: string; titleFa: string } }[];
+  memberships: { id: string; status: string }[];
 }
 export interface Page {
   items: Payment[];
@@ -56,13 +57,24 @@ const STATUSES: Status[] = ['paid', 'refunded', 'failed', 'pending'];
 /** The gateway's reasons are English and technical: say the common ones in Persian. */
 const reasonText = (r: string) => (/cancel/i.test(r) ? 'انصراف در درگاه' : /timeout|expired/i.test(r) ? 'مهلت پرداخت تموم شد' : /verify/i.test(r) ? 'تأیید بانک انجام نشد' : r);
 
-/** What a payment was for: the event (and team) or the course. */
+const PURPOSE: Record<Payment['purpose'], string> = { event: 'رویداد', course: 'دوره', membership: 'حق عضویت' };
+const PURPOSES: Record<Payment['purpose'], string> = { event: 'رویدادها', course: 'دوره‌ها', membership: 'حق عضویت‌ها' };
+/** What refunding does to what was bought. */
+const REFUND_EFFECT: Record<Payment['purpose'], string> = {
+  event: 'ثبت‌نام لغو می‌شه و جاش آزاد می‌شه.',
+  course: 'دسترسی به دوره بسته می‌شه و سهم مدرس برگشت می‌خوره.',
+  membership: 'عضویت لغو می‌شه؛ می‌تونه دوباره درخواست بده.',
+};
+
+/** What a payment was for: the event (and team), the course or the membership fee. */
 function item(p: Payment): { label: string; href: string | null } {
   const r = p.eventRegistrations[0];
   if (r) return { label: `رویداد: ${r.event.titleFa}${r.team ? ` (تیم ${r.team.name})` : ''}`, href: `/admin/events/${r.event.id}/registrations` };
   const e = p.enrollments[0];
   if (e) return { label: `دوره: ${e.course.titleFa}`, href: `/admin/courses/${e.course.id}` };
-  return { label: p.purpose === 'event' ? 'رویداد' : 'دوره', href: null };
+  const m = p.memberships[0];
+  if (m) return { label: 'حق عضویت', href: `/admin/members?status=${m.status}&id=${m.id}` };
+  return { label: PURPOSE[p.purpose], href: null };
 }
 
 /** «پرداخت‌ها»: every online payment with what it bought, filters, totals, and refunds (the money itself is returned from the bank's panel). */
@@ -71,7 +83,7 @@ export function Payments() {
   const params = useSearchParams();
   const path = usePathname();
   const status = (STATUSES.includes(params.get('status') as Status) ? params.get('status') : '') as Status | '';
-  const purpose = (['event', 'course'].includes(params.get('purpose') ?? '') ? params.get('purpose') : '') as 'event' | 'course' | '';
+  const purpose = (Object.keys(PURPOSE).includes(params.get('purpose') ?? '') ? params.get('purpose') : '') as Payment['purpose'] | '';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
   // pre-sale buyers who asked for their money back (still to refund)
@@ -142,7 +154,7 @@ export function Payments() {
                 </li>
               ))}
             </ul>
-            <p className={a.small}>{purpose ? `فقط ${purpose === 'event' ? 'رویدادها' : 'دوره‌ها'}، ` : ''}جمع‌ها همهٔ زمان‌ها رو می‌شمرن.</p>
+            <p className={a.small}>{purpose ? `فقط ${PURPOSES[purpose]}، ` : ''}جمع‌ها همهٔ زمان‌ها رو می‌شمرن.</p>
             <div className={a.toolbar}>
               <div className={a.tabs} role="group" aria-label="وضعیت پرداخت">
                 <button type="button" aria-pressed={!status && !requested} onClick={() => setQuery({ status: null, refundRequested: null, page: null })}>
@@ -166,6 +178,7 @@ export function Payments() {
                   <option value="">رویداد و دوره</option>
                   <option value="event">فقط رویدادها</option>
                   <option value="course">فقط دوره‌ها</option>
+                  <option value="membership">فقط حق عضویت</option>
                 </Select>
               </div>
               <span className={a.grow} />
@@ -341,11 +354,7 @@ function RefundDialog({ payment, onClose, onDone }: { payment: Payment; onClose:
       </dl>
       <div className={a.note}>
         <Icon name="info" size={18} />
-        <span>
-          این کار پول رو برنمی‌گردونه؛ فقط ثبتش می‌کنه.{' '}
-          {payment.purpose === 'event' ? 'ثبت‌نام لغو می‌شه و جاش آزاد می‌شه.' : 'دسترسی به دوره بسته می‌شه و سهم مدرس برگشت می‌خوره.'} مبلغ رو از پنل درگاه (زرین‌پال) به همین کارت
-          برگردون.
-        </span>
+        <span>این کار پول رو برنمی‌گردونه؛ فقط ثبتش می‌کنه. {REFUND_EFFECT[payment.purpose]} مبلغ رو از پنل درگاه (زرین‌پال) به همین کارت برگردون.</span>
       </div>
       <Field label="دلیل" required>
         {({ id }) => <Textarea id={id} rows={2} maxLength={250} value={reason} onChange={(e) => (setReason(e.target.value), setErr(null))} />}

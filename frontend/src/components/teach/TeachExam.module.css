@@ -81,6 +81,10 @@
   border-inline-start-color: var(--brand);
   background: var(--brand-soft);
 }
+/* --muted is a shade too light on the selected row's tint (4.4:1) */
+.list button.on .qMeta {
+  color: var(--ink2);
+}
 .list button:focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: -2px;

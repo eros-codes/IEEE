@@ -12,15 +12,16 @@ import { featuresFrom } from '@/lib/features';
 import { themeScript } from '@/contexts/ThemeContext';
 import { DOC_LANG_SCRIPT } from '@/components/en/DocLang';
 
-import { SITE_URL as SITE } from '@/lib/site';
-const NAME = 'IEEE دانشگاه تبریز';
+import { DEFAULT_OG_IMAGE, SITE_NAME as NAME, SITE_URL as SITE } from '@/lib/site';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: NAME, template: `%s | ${NAME}` },
   description: 'رویدادها، دوره‌های ویدیویی، نشریه و پادکست انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
   applicationName: NAME,
-  openGraph: { type: 'website', locale: 'fa_IR', siteName: NAME },
+  openGraph: { type: 'website', locale: 'fa_IR', siteName: NAME, images: [DEFAULT_OG_IMAGE] },
+  // a large picture in link previews (X and the apps that read its tags)
+  twitter: { card: 'summary_large_image' },
   icons: { icon: '/favicon.svg' },
 };
 

@@ -109,11 +109,15 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         )}
 
         {data.items.length ? (
-          <div className={events.grid}>
-            {data.items.map((c) => (
-              <CourseCard key={c.id} c={c} />
-            ))}
-          </div>
+          <>
+            {/* the cards' titles are h3: a heading for the list keeps the outline h1 → h2 → h3 */}
+            <h2 className="sr-only">فهرست دوره‌ها</h2>
+            <div className={events.grid}>
+              {data.items.map((c) => (
+                <CourseCard key={c.id} c={c} />
+              ))}
+            </div>
+          </>
         ) : (
           !q && (
             <div className={events.empty}>

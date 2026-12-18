@@ -6,6 +6,21 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Correcting a member's education.** After approval the member's university, faculty, major, student id and entry
+  year were already locked by the API, but the site didn't show it and an admin had no way to fix a mistake. The
+  profile now shows those fields read-only with a note saying why. The member panel has «اصلاح اطلاعات تحصیلی» for
+  approved members (`PUT /admin/users/:id/education`, `members.review`).
+- Admin payments know about membership fees: the «فقط حق عضویت» filter (`purpose=membership`), the «حق عضویت» label
+  and what a refund does (the membership is cancelled and the member may apply again).
+- UI test `18-voters-education-refunds`: election voter rules (faculty, entry years, the validation), an ineligible
+  member told why (the API refuses too), the education lock and an admin's correction, then the vote; refunding a
+  membership fee; an accepted article placed in an issue and listed on the issue's page. Spec 16 can run again after
+  a failed attempt.
+- UI tests: `E2E_BROWSER=msedge` (or `chrome`) runs them in the browser installed on the machine, for when Playwright's
+  Chromium can't be downloaded.
+- Content (`npm run db:content`): the tribute to Professor Parviz Jabehdar Maralani (25 Azar 1405) as one event in two
+  parts (Dr. Jawad Salehi's talk “Towards Future Quantum Internet” in the Garnet hall, then the ceremony in the Kahroba
+  hall) with its 8 speakers, a news report and a 23-photo album linked to the event (`media/jabehdar-1405`).
 - **Paid membership** (migration `18_paid_membership`, schema v27). Signing up stays free; membership now has a
   one-time fee set by an admin on the members page (`PUT /admin/memberships/terms`: the fee, the charity's percent
   and, once decided, its name; `GET /membership/terms` is public). Most of it pays for the member's RFID card, the
