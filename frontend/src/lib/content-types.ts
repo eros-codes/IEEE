@@ -707,3 +707,49 @@ export interface MyArticle {
   reviewedAt: string | null;
   issue: { slug: string; issueNumber: number; titleFa: string; publication: { slug: string; nameFa: string } } | null;
 }
+
+/** GET /speakers/:id: a speaker or instructor, with the courses they teach and the events they spoke at. */
+export interface SpeakerPage {
+  id: string;
+  fullNameFa: string;
+  fullNameEn: string | null;
+  headlineFa: string | null;
+  headlineEn: string | null;
+  bioFa: string | null;
+  bioEn: string | null;
+  photoUrl: string | null;
+  linkedinUrl: string | null;
+  courses: {
+    id: string;
+    slug: string;
+    titleFa: string;
+    titleEn: string | null;
+    summaryFa: string | null;
+    coverUrl: string | null;
+    level: string | null;
+    delivery: string;
+    hasCertificate: boolean;
+  }[];
+  events: {
+    id: string;
+    slug: string;
+    titleFa: string;
+    titleEn: string | null;
+    eventType: EventType;
+    startsAt: string;
+    coverUrl: string | null;
+    isOnline: boolean;
+    venueFa: string | null;
+    status: string;
+    roles: SpeakerRole[];
+  }[];
+}
+
+export type FaqPage = 'about' | 'courses' | 'events';
+export interface FaqItem {
+  id: string;
+  questionFa: string;
+  answerFa: string;
+  questionEn: string | null;
+  answerEn: string | null;
+}

@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { listEvents } from '@/lib/content';
+import { getFaqs, listEvents } from '@/lib/content';
 import type { EventType } from '@/lib/content-types';
 import { TYPE_FILTERS, TYPE_LABEL } from '@/lib/events';
 import { faDigits } from '@/lib/fa';
 import { EventCard } from '@/components/events/EventCard';
+import { Faq } from '@/components/site/Faq';
 import { PageIntro } from '@/components/site/PageIntro';
 import { Pagination } from '@/components/site/Pagination';
 import { Icon } from '@/components/ui/Icon';
@@ -45,7 +46,12 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const { type, when, q, page } = parse(await searchParams);
-  const data = await listEvents({ type: type || undefined, when, q: q || undefined, page, pageSize: PAGE_SIZE });
+  // the questions only on the page itself, not on a filtered or later page (those aren't indexed)
+  const plain = !type && when === 'upcoming' && !q && page === 1;
+  const [data, faqs] = await Promise.all([
+    listEvents({ type: type || undefined, when, q: q || undefined, page, pageSize: PAGE_SIZE }),
+    plain ? getFaqs('events') : Promise.resolve([]),
+  ]);
   const now = renderTime();
 
   const href = (over: Partial<{ type: string; when: string; q: string; page: number }>) => {
@@ -132,6 +138,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
         <Pagination page={data.page} pages={data.pages} href={(p) => href({ page: p })} />
       </div>
+      <Faq items={faqs} />
     </>
   );
 }

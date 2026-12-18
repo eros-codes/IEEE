@@ -1,7 +1,8 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { SUPER_ADMIN } from '../support/env';
 import { BASE } from '../support/env';
 import { sql } from '../support/db';
-import { revalidate } from '../support/helpers';
+import { LA as L, revalidate, session } from '../support/helpers';
 
 /**
  * What search engines and AI assistants read: robots.txt (AI crawlers named), the sitemap, /llms.txt, the news feed,
@@ -99,4 +100,61 @@ test('structured data: organization and site search on home, breadcrumbs and the
   }
   await sql(`delete from site_settings where setting_key = 'site.advisor'`);
   await revalidate('site');
+});
+
+test('a question added in the panel shows at the bottom of /courses, open in place, with FAQPage data', async ({ browser, request }) => {
+  const { ctx, pg } = await session(browser, SUPER_ADMIN);
+  await pg.goto('/admin/site?tab=faqs');
+  await pg.getByRole('button', { name: 'سؤال جدید' }).click();
+  const dlg = pg.getByRole('dialog');
+  await L(dlg, 'صفحه').selectOption({ label: 'دوره‌ها' });
+  await L(dlg, 'سؤال').fill('ویدیوهای دوره دانلود می‌شن؟');
+  await L(dlg, 'جواب').fill('نه، فقط روی سایت و با حساب خودت پخش می‌شن.\n\nبرای دیدن آفلاین راهی نداریم.');
+  await dlg.getByRole('button', { name: 'ذخیره' }).click();
+  await expect(pg.getByText('سؤال اضافه شد')).toBeVisible();
+
+  await expect.poll(async () => (await request.get(BASE + '/courses')).text(), { timeout: 20_000 }).toContain('ویدیوهای دوره دانلود می‌شن؟');
+  const faq = ofType(ld(await page(request, '/courses')), 'FAQPage')!;
+  expect(faq.mainEntity).toContainEqual({
+    '@type': 'Question',
+    name: 'ویدیوهای دوره دانلود می‌شن؟',
+    acceptedAnswer: { '@type': 'Answer', text: 'نه، فقط روی سایت و با حساب خودت پخش می‌شن.\n\nبرای دیدن آفلاین راهی نداریم.' },
+  });
+  // not on a filtered list (it isn't the page search engines index)
+  expect(await page(request, '/courses?level=beginner')).not.toContain('FAQPage');
+
+  const site = await ctx.newPage();
+  await site.goto('/courses');
+  const q = site.getByText('ویدیوهای دوره دانلود می‌شن؟');
+  await q.click();
+  await expect(site.getByText('برای دیدن آفلاین راهی نداریم.')).toBeVisible();
+  await sql(`delete from faqs where question_fa = 'ویدیوهای دوره دانلود می‌شن؟'`);
+  await revalidate('faqs');
+  await ctx.close();
+});
+
+test("an instructor's name on a course leads to their page: courses, talks and Person data", async ({ browser, request }) => {
+  const slug = await slugOf('courses', "status = 'published' and exists (select 1 from course_instructors ci where ci.course_id = courses.id)");
+  const ctx = await browser.newContext();
+  const pg = await ctx.newPage();
+  await pg.goto(`/courses/${encodeURIComponent(slug)}`);
+  const teachers = pg.locator('section', { has: pg.getByRole('heading', { name: /^مدرس/ }) });
+  const name = (await teachers.getByRole('link').first().innerText()).trim();
+  await teachers.getByRole('link').first().click();
+  await expect(pg).toHaveURL(/\/speakers\/\d+$/);
+  await expect(pg.getByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(
+    pg
+      .locator('section', { has: pg.getByRole('heading', { name: 'دوره‌ها' }) })
+      .getByRole('link')
+      .first(),
+  ).toBeVisible();
+
+  const items = ld(await page(request, new URL(pg.url()).pathname));
+  const profile = ofType(items, 'ProfilePage')!;
+  expect(profile.mainEntity).toMatchObject({ '@type': 'Person', name });
+  expect(ofType(items, 'BreadcrumbList')).toBeTruthy();
+  expect(await page(request, '/sitemap.xml')).toContain(new URL(pg.url()).pathname);
+  expect((await request.get(BASE + '/speakers/999999999')).status()).toBe(404);
+  await ctx.close();
 });

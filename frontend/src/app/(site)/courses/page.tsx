@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { listCourses } from '@/lib/content';
+import { getFaqs, listCourses } from '@/lib/content';
 import { faDigits } from '@/lib/fa';
 import { CourseCard } from '@/components/courses/CourseCard';
+import { Faq } from '@/components/site/Faq';
 import { PageIntro } from '@/components/site/PageIntro';
 import { Pagination } from '@/components/site/Pagination';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -45,7 +46,12 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 export default async function CoursesPage({ searchParams }: { searchParams: Promise<Search> }) {
   const { level, free, q, page } = parse(await searchParams);
-  const data = await listCourses({ level: level || undefined, free: free || undefined, q: q || undefined, page, pageSize: PAGE_SIZE });
+  // the questions only on the page itself, not on a filtered or later page (those aren't indexed)
+  const plain = !level && !free && !q && page === 1;
+  const [data, faqs] = await Promise.all([
+    listCourses({ level: level || undefined, free: free || undefined, q: q || undefined, page, pageSize: PAGE_SIZE }),
+    plain ? getFaqs('courses') : Promise.resolve([]),
+  ]);
 
   const href = (over: Partial<{ level: string; free: boolean; q: string; page: number }>) => {
     const v = { level, free, q, page: 1, ...over };
@@ -135,6 +141,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
         <Pagination page={data.page} pages={data.pages} href={(p) => href({ page: p })} />
       </div>
+      <Faq items={faqs} />
     </>
   );
 }

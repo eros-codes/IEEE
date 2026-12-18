@@ -11,7 +11,8 @@ import { connection } from 'next/server';
 const API = (process.env.API_INTERNAL_URL ?? 'http://127.0.0.1:3000/api').replace(/\/$/, '');
 
 /** Backend tag names (keep in sync with TAG_RULES). */
-export type ContentTag = 'posts' | 'events' | 'speakers' | 'courses' | 'publications' | 'podcasts' | 'gallery' | 'achievements' | 'team' | 'sponsors' | 'site' | 'elections';
+export type ContentTag =
+  'posts' | 'events' | 'speakers' | 'courses' | 'publications' | 'podcasts' | 'gallery' | 'achievements' | 'team' | 'sponsors' | 'site' | 'elections' | 'faqs';
 
 export class ContentError extends Error {
   constructor(

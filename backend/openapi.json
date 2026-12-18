@@ -1690,6 +1690,52 @@
         ],
         "type": "object"
       },
+      "FaqDto": {
+        "properties": {
+          "answerEn": {
+            "maxLength": 3000,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "answerFa": {
+            "maxLength": 3000,
+            "minLength": 5,
+            "type": "string"
+          },
+          "isPublished": {
+            "type": "boolean"
+          },
+          "page": {
+            "enum": [
+              "about",
+              "courses",
+              "events"
+            ],
+            "type": "string"
+          },
+          "questionEn": {
+            "maxLength": 300,
+            "minLength": 1,
+            "nullable": true,
+            "type": "string"
+          },
+          "questionFa": {
+            "maxLength": 300,
+            "minLength": 5,
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "page",
+          "questionFa",
+          "answerFa"
+        ],
+        "type": "object"
+      },
       "FormFieldItem": {
         "properties": {
           "fieldType": {
@@ -5946,6 +5992,122 @@
         ]
       }
     },
+    "/api/admin/faqs": {
+      "get": {
+        "operationId": "AdminSiteController_faqs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      },
+      "post": {
+        "operationId": "AdminSiteController_addFaq",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      }
+    },
+    "/api/admin/faqs/order": {
+      "put": {
+        "operationId": "AdminSiteController_orderFaqs",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      }
+    },
+    "/api/admin/faqs/{id}": {
+      "delete": {
+        "operationId": "AdminSiteController_delFaq",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminSiteController_editFaq",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FaqDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · site content"
+        ]
+      }
+    },
     "/api/admin/gallery/albums": {
       "get": {
         "operationId": "AdminGalleryController_albums",
@@ -10018,6 +10180,34 @@
         },
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/faqs": {
+      "get": {
+        "operationId": "PublicSiteController_faqs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "enum": [
+                "about",
+                "courses",
+                "events"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "site content"
         ]
       }
     },

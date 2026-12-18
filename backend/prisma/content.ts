@@ -1,7 +1,7 @@
 /**
  * Real site content that ships with the repo: events, news posts with their photo albums, achievements, the council
- * (team members with photos), the Telegram and Instagram links, and courses
- * announced before their videos are in (content-courses.ts).
+ * (team members with photos), the Telegram and Instagram links, courses announced before their videos are in
+ * (content-courses.ts) and the first frequently asked questions of the about, courses and events pages (content-faqs.ts).
  *
  *   npm run db:content -w backend
  *
@@ -23,6 +23,7 @@ import { readingMinutes, sanitizeBody } from '../src/common/utils/html';
 import { signRevalidate } from '../src/frontend/revalidate.service';
 import { seriesOpenFor } from '../src/events/series';
 import { COURSES, type CourseItem, POSTS, TALKS } from './content-courses';
+import { FAQS } from './content-faqs';
 
 const env = validateEnv(process.env);
 const prisma = new PrismaClient({ adapter: pgAdapter(env.DATABASE_URL) });
@@ -833,6 +834,16 @@ async function loadSettings(authorId: bigint) {
   }
 }
 
+/** The first questions of each page (content-faqs.ts), for a page that has none yet: what an admin wrote or removed stays as it is. */
+async function loadFaqs() {
+  for (const [page, items] of Object.entries(FAQS)) {
+    if (await prisma.faq.count({ where: { page } })) continue;
+    await prisma.faq.createMany({ data: items.map((f, i) => ({ page, questionFa: f.q, answerFa: f.a, sortOrder: i })) });
+    console.log(`faqs: ${page} (${items.length})`);
+    changed = true;
+  }
+}
+
 async function main() {
   const authorId = await author();
   const categoryId = await newsCategory();
@@ -854,6 +865,7 @@ async function main() {
   }
   await loadTeam();
   await loadSettings(authorId);
+  await loadFaqs();
   if (changed) await refreshSite();
   console.log('Done.');
 }
@@ -863,7 +875,7 @@ async function refreshSite() {
   const url = env.FRONTEND_REVALIDATE_URL;
   const secret = env.FRONTEND_REVALIDATE_SECRET;
   if (!url || !secret) return console.log('FRONTEND_REVALIDATE_URL not set: the site shows the new content within an hour.');
-  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements', 'courses', 'team', 'site'] });
+  const body = JSON.stringify({ tags: ['posts', 'gallery', 'events', 'speakers', 'achievements', 'courses', 'team', 'site', 'faqs'] });
   try {
     const r = await fetch(url, {
       method: 'POST',

@@ -1,0 +1,125 @@
+.en {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.page {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  margin-block: 36px 72px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  position: sticky;
+  top: 96px;
+}
+.photo {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid var(--brand);
+  background: var(--sunk);
+}
+.initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+  font-size: 56px;
+  font-weight: 700;
+}
+.social {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  min-width: 0;
+}
+.main h2 {
+  margin-bottom: 14px;
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.item {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+.item:hover,
+.item:focus-visible {
+  border-color: var(--brand);
+}
+.cover {
+  width: 132px;
+  aspect-ratio: 16 / 10;
+  flex: none;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.text strong {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+.text small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.summary {
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 1.9;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 760px) {
+  .page {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .card {
+    position: static;
+  }
+  .photo {
+    width: 132px;
+    height: 132px;
+  }
+  .cover {
+    width: 96px;
+  }
+}

@@ -169,6 +169,15 @@
   font-size: 16px;
   color: var(--ink);
 }
+.teachers strong a {
+  color: inherit;
+  text-decoration: none;
+}
+.teachers strong a:hover,
+.teachers strong a:focus-visible {
+  color: var(--brand-ink);
+  text-decoration: underline;
+}
 .teachers span {
   font-size: 13.5px;
   color: var(--muted);

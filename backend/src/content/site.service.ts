@@ -5,7 +5,7 @@ import { pageArgs, paged, toBigInt } from '../common/dto/common.dto';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { AchievementDto, BannerDto, ReorderDto, SpeakerDto, SpeakerQuery, SponsorDto, TeamGroupDto, TeamMemberDto } from './site.dto';
+import { AchievementDto, BannerDto, FaqDto, type FaqPage, ReorderDto, SpeakerDto, SpeakerQuery, SponsorDto, TeamGroupDto, TeamMemberDto } from './site.dto';
 /** The one banner the site shows right now (lowest priority, then newest). */
 export const liveBannerWhere = (now = new Date()): Prisma.BannerWhereInput => ({
   isActive: true,
@@ -57,6 +57,9 @@ const TEAM_PUBLIC = {
   sortOrder: true,
 } satisfies Prisma.TeamMemberSelect;
 
+/** Events the public site shows (events.service PUBLIC; kept here to avoid a module cycle: events imports content). */
+const PUBLIC_EVENT = { status: { in: ['published', 'cancelled'] }, archivedAt: null } satisfies Prisma.EventWhereInput;
+
 @Injectable()
 export class PublicSiteService {
   constructor(private prisma: PrismaService) {}
@@ -82,10 +85,48 @@ export class PublicSiteService {
     return this.prisma.sponsor.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], omit: { isActive: true } });
   }
 
+  /** A speaker or instructor's page: who they are, the courses they teach and the events they spoke at (public ones). */
   async speaker(id: bigint) {
-    const s = await this.prisma.speaker.findFirst({ where: { id, isActive: true }, select: SPEAKER_PUBLIC });
+    const s = await this.prisma.speaker.findFirst({
+      where: { id, isActive: true },
+      select: {
+        ...SPEAKER_PUBLIC,
+        courseInstructors: {
+          where: { course: { status: 'published' } },
+          orderBy: { course: { publishedAt: 'desc' } },
+          select: {
+            course: { select: { id: true, slug: true, titleFa: true, titleEn: true, summaryFa: true, coverUrl: true, level: true, delivery: true, hasCertificate: true } },
+          },
+        },
+        eventSpeakers: {
+          where: { event: PUBLIC_EVENT },
+          orderBy: [{ event: { startsAt: 'desc' } }, { sortOrder: 'asc' }, { id: 'asc' }],
+          select: {
+            role: true,
+            event: { select: { id: true, slug: true, titleFa: true, titleEn: true, eventType: true, startsAt: true, coverUrl: true, isOnline: true, venueFa: true, status: true } },
+          },
+        },
+      },
+    });
     if (!s) throw notFound('speaker_not_found', 'سخنران پیدا نشد');
-    return s;
+    const { courseInstructors, eventSpeakers, ...speaker } = s;
+    // a speaker can have several roles in one event (speaker and judge): one card per event, roles together
+    const events = new Map<string, { event: (typeof eventSpeakers)[number]['event']; roles: string[] }>();
+    for (const e of eventSpeakers) {
+      const k = e.event.id.toString();
+      if (events.has(k)) events.get(k)!.roles.push(e.role);
+      else events.set(k, { event: e.event, roles: [e.role] });
+    }
+    return { ...speaker, courses: courseInstructors.map((c) => c.course), events: [...events.values()].map(({ event, roles }) => ({ ...event, roles })) };
+  }
+
+  /** The published questions of one page, in order. */
+  faqs(page: FaqPage) {
+    return this.prisma.faq.findMany({
+      where: { page, isPublished: true },
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      select: { id: true, questionFa: true, answerFa: true, questionEn: true, answerEn: true },
+    });
   }
 
   /** Banner under the hero; null when none applies. */
@@ -106,12 +147,12 @@ export class AdminSiteService {
   ) {}
 
   /** New rows go to the end of the list unless a position is given. */
-  public async last(model: 'teamMember' | 'achievement' | 'sponsor', where: object = {}) {
+  public async last(model: 'teamMember' | 'achievement' | 'sponsor' | 'faq', where: object = {}) {
     const m = this.prisma[model] as unknown as { aggregate(a: object): Promise<{ _max: { sortOrder: number | null } }> };
     return ((await m.aggregate({ where, _max: { sortOrder: true } }))._max.sortOrder ?? -1) + 1;
   }
 
-  public async reorder(model: 'teamMember' | 'achievement' | 'sponsor', ids: string[]) {
+  public async reorder(model: 'teamMember' | 'achievement' | 'sponsor' | 'faq', ids: string[]) {
     const big = ids.map((x) => toBigInt(x, 'ids'));
     const m = this.prisma[model] as unknown as { update(a: object): Prisma.PrismaPromise<unknown> };
     await this.prisma.$transaction(big.map((id, i) => m.update({ where: { id }, data: { sortOrder: i } })));
@@ -253,6 +294,32 @@ export class AdminSiteService {
 
   orderSponsors(d: ReorderDto) {
     return this.reorder('sponsor', d.ids);
+  }
+
+  faqs() {
+    return this.prisma.faq.findMany({ orderBy: [{ page: 'asc' }, { sortOrder: 'asc' }, { id: 'asc' }] });
+  }
+
+  async addFaq(me: AuthUser, d: FaqDto) {
+    const r = await this.prisma.faq.create({ data: { ...d, sortOrder: d.sortOrder ?? (await this.last('faq', { page: d.page })) } });
+    await this.log(me, 'faq.create', 'faqs', r.id);
+    return r;
+  }
+
+  async editFaq(me: AuthUser, id: bigint, d: FaqDto) {
+    const r = await this.prisma.faq.update({ where: { id }, data: d });
+    await this.log(me, 'faq.update', 'faqs', id);
+    return r;
+  }
+
+  async delFaq(me: AuthUser, id: bigint) {
+    await this.prisma.faq.delete({ where: { id } });
+    await this.log(me, 'faq.delete', 'faqs', id);
+    return { ok: true };
+  }
+
+  orderFaqs(d: ReorderDto) {
+    return this.reorder('faq', d.ids);
   }
 
   async speakers(q: SpeakerQuery) {

@@ -21,6 +21,7 @@ export const TAG_RULES: Record<string, readonly string[]> = {
   team: ['team'],
   'team-groups': ['team'],
   sponsors: ['sponsors', 'events'],
+  faqs: ['faqs'],
   banners: ['site'],
   // elections.enabled shows or hides the election pages
   settings: ['site', 'elections'],

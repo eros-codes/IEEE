@@ -9,6 +9,18 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - Content (`npm run db:content`): the council on the home page and /about (Sina Fakhri, Reza Aliakbari, Taymaz
   Mahdizadeh, Arvin Saghafi, Amirkia Hajipour, with their roles and photos from `media/team`) and the Instagram and
   Telegram links of the footer and contact page. Like the rest of it, nothing an admin has already set is overwritten.
+- **SEO, GEO and AEO, phase 2** (migration `24_faqs`, schema v33):
+  - frequently asked questions at the bottom of /about, /courses and /events (the unfiltered first page only), as
+    disclosure widgets whose answers are in the HTML, with schema.org `FAQPage`. Edited in «صفحه‌های سایت» →
+    «سؤال‌های پرتکرار» (per page, ordered, hide without deleting; `content.manage`, audited); `GET /faqs?page=`.
+    `db:content` writes the first questions (`prisma/content-faqs.ts`, every answer taken from the site and /terms)
+    into a page that has none.
+  - a page for each speaker and instructor, `/speakers/:id`: photo, headline, bio, LinkedIn, the courses they teach
+    and the events they spoke at (upcoming and past, roles together), with `ProfilePage`/`Person` data. Names on
+    course and event pages link to it; the course's `instructor` data carries its URL; listed in the sitemap once
+    the speaker has a public course or event (no bio, course or event: `noindex`).
+  - the about page and /llms.txt mention the podcast once there's a podcast with a published episode.
+  - tests: `backend/test/faqs-speakers.e2e-spec.ts` (3), two more in `e2e/specs/20-seo.spec.ts`.
 - **SEO, GEO and AEO, phase 1** (migration `23_persian_letters`, schema v32):
   - structured data: `Organization` (raster logo `brand/logo.png`, the University of Tabriz and IEEE as parents,
     address, founding year, email, official profiles, faculty advisor) and `WebSite` with site search on the home
@@ -26,7 +38,6 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
     a title whichever keyboard typed it; migration 23 converts what's already stored (logs untouched; a unique column
     where both spellings exist is skipped and reported).
   - tests: `backend/test/persian-text.e2e-spec.ts` (2), `e2e/specs/20-seo.spec.ts` (3).
-  - the about page no longer says the branch has a podcast.
 - **Secure course playback, phase 1** (migration `20_playback_sessions`, schema v29). Every play of a lesson by a
   signed-in viewer is a playback session (IP, browser, start, last activity):
   - one stream at a time per student: a new playback ends the open one (advisory lock namespace 4); its links and its

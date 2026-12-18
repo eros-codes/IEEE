@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next';
 import { courseHref } from '@/lib/courses';
 import { getSettings } from '@/lib/content';
 import { electionHref } from '@/lib/elections';
+import { speakerHref } from '@/lib/speakers';
 import { featuresFrom } from '@/lib/features';
 import { eventHref } from '@/lib/events';
 import { postHref } from '@/lib/posts';
@@ -22,6 +23,7 @@ export interface Listing {
   episodes: { slug: string; publication: string; updatedAt: When }[];
   albums: { slug: string }[];
   elections: { slug: string }[];
+  speakers: { id: string }[];
 }
 
 const STATIC: [string, MetadataRoute.Sitemap[number]['changeFrequency'], number][] = [
@@ -51,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   let d: Listing;
   try {
-    d = await getContent<Listing>('/sitemap', { tags: ['posts', 'events', 'courses', 'publications', 'podcasts', 'gallery', 'elections'], revalidate });
+    d = await getContent<Listing>('/sitemap', { tags: ['posts', 'events', 'courses', 'publications', 'podcasts', 'gallery', 'elections', 'speakers'], revalidate });
   } catch (e) {
     // not a sitemap without events and news cached for 10 minutes: keep the last good one (or build it per request)
     return apiDown(e, '/sitemap');
@@ -66,6 +68,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...d.episodes.map((r) => ({ url: url(itemHref(r.publication, r.slug)), lastModified: at(r.updatedAt) })),
     ...d.albums.map((r) => ({ url: url(`/gallery/${encodeURIComponent(r.slug)}`) })),
     ...d.elections.map((r) => ({ url: url(electionHref(r.slug)) })),
+    ...(d.speakers ?? []).map((r) => ({ url: url(speakerHref(r.id)) })),
   );
   return out;
 }

@@ -83,6 +83,22 @@ export class SponsorDto {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isActive?: boolean;
   @ApiPropertyOptional() @Sort() sortOrder?: number;
 }
+// ───────────────────────── FAQs ─────────────────────────
+export const FAQ_PAGES = ['about', 'courses', 'events'] as const;
+export type FaqPage = (typeof FAQ_PAGES)[number];
+export class FaqDto {
+  @ApiProperty({ enum: FAQ_PAGES }) @IsIn(FAQ_PAGES) page: FaqPage;
+  @ApiProperty() @Text(5, 300) questionFa: string;
+  /** Plain text; a blank line starts a new paragraph. Short and direct: the first sentence should already answer. */
+  @ApiProperty() @Text(5, 3000) answerFa: string;
+  @ApiPropertyOptional({ nullable: true }) @OptText(300) questionEn?: string | null;
+  @ApiPropertyOptional({ nullable: true }) @OptText(3000) answerEn?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() isPublished?: boolean;
+  @ApiPropertyOptional() @Sort() sortOrder?: number;
+}
+export class FaqQuery {
+  @ApiProperty({ enum: FAQ_PAGES }) @IsIn(FAQ_PAGES) page: FaqPage;
+}
 // ───────────────────────── speakers ─────────────────────────
 export class SpeakerDto {
   @ApiProperty() @Text(3, 200) fullNameFa: string;

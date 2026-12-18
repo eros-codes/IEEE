@@ -1,4 +1,4 @@
-import { getSettings, listCourses, listEvents, listPosts, setting } from '@/lib/content';
+import { getSettings, listCourses, listEvents, listPosts, listPublications, setting } from '@/lib/content';
 import { courseHref } from '@/lib/courses';
 import { cardDate, eventHref, TYPE_LABEL } from '@/lib/events';
 import { formatDateTime } from '@/lib/fa';
@@ -19,11 +19,12 @@ const link = (title: string, path: string, note?: string | null) => `- [${one(ti
  * engines (ChatGPT, Claude, Perplexity, Gemini). The facts come from the site settings; the lists from the site.
  */
 export async function GET() {
-  const [s, courses, events, posts] = await Promise.all([
+  const [s, courses, events, posts, publications] = await Promise.all([
     getSettings(),
     listCourses({ pageSize: 20 }),
     listEvents({ when: 'upcoming', pageSize: 20 }),
     listPosts({ pageSize: 15 }),
+    listPublications(),
   ]).catch((e: unknown) => apiDown(e, '/llms.txt')); // the API not answering: no half-empty file cached (see the sitemap)
   const founded = setting(s, 'site.founded_year');
   const advisor = advisorName(s);
@@ -41,7 +42,9 @@ export async function GET() {
     link('رویدادها', '/events', 'رویدادها، کارگاه‌ها و مسابقه‌های پیش رو و گذشته، با ثبت‌نام آنلاین'),
     link('دوره‌ها', '/courses', 'دوره‌های ویدیویی و حضوری، با گواهی پایان دوره برای دوره‌هایی که گواهی دارن'),
     link('اخبار و بلاگ', '/news', 'خبرها و نوشته‌های انجمن؛ فید RSS: /news/feed.xml'),
-    link('نشریه', '/publications', 'شماره‌های نشریهٔ انجمن'),
+    publications.some((p) => p.pubType === 'podcast' && (p.itemCount ?? 0) > 0)
+      ? link('نشریه و پادکست', '/publications', 'شماره‌های نشریه و اپیزودهای پادکست انجمن')
+      : link('نشریه', '/publications', 'شماره‌های نشریهٔ انجمن'),
     link('افتخارات', '/achievements', 'افتخارهای ملی و بین‌المللی اعضا و انجمن'),
     link('گالری', '/gallery', 'عکس و ویدیوی رویدادها'),
     featuresFrom(s).elections ? link('انتخابات', '/elections', 'انتخابات شورای مرکزی و نتایج') : '',

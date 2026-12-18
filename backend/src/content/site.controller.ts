@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Public, RequireAnyPermission, RequirePermission } from '../common/decorators/auth.decorators';
 import { ParseBigIntPipe } from '../common/pipes';
-import { AchievementDto, BannerDto, ReorderDto, SpeakerDto, SpeakerQuery, SponsorDto, TeamGroupDto, TeamMemberDto } from './site.dto';
+import { AchievementDto, BannerDto, FaqDto, FaqQuery, ReorderDto, SpeakerDto, SpeakerQuery, SponsorDto, TeamGroupDto, TeamMemberDto } from './site.dto';
 import { AdminSiteService, PublicSiteService } from './site.service';
 
 // ───────────────────────── public ─────────────────────────
@@ -24,6 +24,10 @@ export class PublicSiteController {
   }
   @Get('speakers/:id') speaker(@Param('id', ParseBigIntPipe) id: bigint) {
     return this.publicSite.speaker(id);
+  }
+  /** Frequently asked questions at the bottom of a page (about | courses | events). */
+  @Get('faqs') faqs(@Query() q: FaqQuery) {
+    return this.publicSite.faqs(q.page);
   }
   /** Banner under the hero; null when none applies. */
   @Get('banners/current') current() {
@@ -84,6 +88,23 @@ export class AdminSiteController {
   }
   @RequirePermission('content.manage') @Put('achievements/order') orderAch(@Body() d: ReorderDto) {
     return this.adminSite.orderAch(d);
+  }
+
+  // frequently asked questions
+  @RequirePermission('content.manage') @Get('faqs') faqs() {
+    return this.adminSite.faqs();
+  }
+  @RequirePermission('content.manage') @Post('faqs') addFaq(@CurrentUser() me: AuthUser, @Body() d: FaqDto) {
+    return this.adminSite.addFaq(me, d);
+  }
+  @RequirePermission('content.manage') @Patch('faqs/:id') editFaq(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() d: FaqDto) {
+    return this.adminSite.editFaq(me, id, d);
+  }
+  @RequirePermission('content.manage') @Delete('faqs/:id') delFaq(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    return this.adminSite.delFaq(me, id);
+  }
+  @RequirePermission('content.manage') @Put('faqs/order') orderFaqs(@Body() d: ReorderDto) {
+    return this.adminSite.orderFaqs(d);
   }
 
   // sponsors

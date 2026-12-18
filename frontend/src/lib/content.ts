@@ -31,6 +31,9 @@ import type {
   IssueDetail,
   PublicationDetail,
   PublicationFull,
+  FaqItem,
+  FaqPage,
+  SpeakerPage,
 } from './content-types';
 import { apiDown, ContentError, findContent, getContent } from './server-api';
 
@@ -182,6 +185,12 @@ export function getPostCategories(type: 'news' | 'blog') {
 export const getTeam = cache(() => soft(getContent<TeamGroup[]>('/team', { tags: ['team'] }), []));
 export const getAchievements = cache(() => soft(getContent<Achievement[]>('/achievements', { tags: ['achievements'] }), []));
 export const getSponsors = cache(() => soft(getContent<SponsorRow[]>('/sponsors', { tags: ['sponsors'] }), []));
+
+/** A speaker or instructor's page; null when there's no such (active) speaker. */
+export const getSpeaker = cache((id: string) => findContent<SpeakerPage>(`/speakers/${encodeURIComponent(id)}`, { tags: ['speakers', 'courses', 'events'], revalidate: 600 }));
+
+/** The questions at the bottom of a page; none (rather than an error page) when the API doesn't answer. */
+export const getFaqs = cache((page: FaqPage) => soft(getContent<FaqItem[]>(`/faqs?page=${page}`, { tags: ['faqs'] }), []));
 
 /** The numbers shown on the home page, about and partnership: a setting wins, otherwise what the site itself counts. */
 export async function siteStats() {

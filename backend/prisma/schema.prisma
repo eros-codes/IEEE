@@ -1386,6 +1386,23 @@ model GalleryPhoto {
   @@map("gallery_photos")
 }
 
+/// A question and its answer at the bottom of a public page (about | courses | events), with FAQPage data.
+model Faq {
+  id          BigInt   @id @default(autoincrement())
+  page        String   @db.VarChar(20)
+  questionFa  String   @map("question_fa") @db.VarChar(300)
+  answerFa    String   @map("answer_fa") @db.Text
+  questionEn  String?  @map("question_en") @db.VarChar(300)
+  answerEn    String?  @map("answer_en") @db.Text
+  isPublished Boolean  @default(true) @map("is_published")
+  sortOrder   Int      @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([page, sortOrder], map: "faqs_page_sort_idx")
+  @@map("faqs")
+}
+
 model Sponsor {
   id        BigInt  @id @default(autoincrement())
   nameFa    String  @map("name_fa") @db.VarChar(200)

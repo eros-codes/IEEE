@@ -11,7 +11,7 @@ export class SitemapService {
 
   async sitemap() {
     const p = this.prisma;
-    const [posts, events, courses, publications, issues, episodes, albums, elections, categories, tags] = await Promise.all([
+    const [posts, events, courses, publications, issues, episodes, albums, elections, categories, tags, speakers] = await Promise.all([
       p.post.findMany({ where: visiblePost(), select: { slug: true, postType: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
       p.event.findMany({
         where: { status: { in: ['published', 'cancelled'] }, archivedAt: null },
@@ -44,6 +44,19 @@ export class SitemapService {
         ),
       p.postCategory.findMany({ select: { slug: true, postType: true }, take: MAX }),
       p.tag.findMany({ select: { slug: true }, take: MAX }),
+      // a speaker's page, once they teach a course or spoke at an event that's on the site (see PublicSiteService.speaker)
+      p.speaker.findMany({
+        where: {
+          isActive: true,
+          OR: [
+            { courseInstructors: { some: { course: { status: 'published' } } } },
+            { eventSpeakers: { some: { event: { status: { in: ['published', 'cancelled'] }, archivedAt: null } } } },
+          ],
+        },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+        take: MAX,
+      }),
     ]);
     const flat = (rows: { slug: string; publishedAt: Date | null; publication: { slug: string } }[]) =>
       rows.map((r) => ({ slug: r.slug, publication: r.publication.slug, updatedAt: r.publishedAt }));
@@ -58,6 +71,7 @@ export class SitemapService {
       albums,
       elections,
       categories: categories.map((r) => ({ slug: r.slug, type: r.postType })),
+      speakers,
       tags,
     };
   }

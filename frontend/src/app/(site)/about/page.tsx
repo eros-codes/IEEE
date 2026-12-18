@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getSettings, getTeam, setting, siteStats } from '@/lib/content';
+import { getFaqs, getSettings, getTeam, listPublications, setting, siteStats } from '@/lib/content';
 import { faDigits } from '@/lib/fa';
 import { advisorName, orgJsonLd } from '@/lib/org';
 import { SITE_URL } from '@/lib/site';
+import { Faq } from '@/components/site/Faq';
 import { JsonLd } from '@/components/site/JsonLd';
 import { ContactForm } from '@/components/contact/ContactForm';
 import { ContactInfo } from '@/components/contact/ContactInfo';
@@ -23,7 +24,9 @@ export const metadata: Metadata = {
 const plus = (n: number) => (n >= 20 ? `${faDigits(n.toLocaleString('en-US'))}+` : faDigits(n));
 
 export default async function AboutPage() {
-  const [settings, team, stats] = await Promise.all([getSettings(), getTeam(), siteStats()]);
+  const [settings, team, stats, faqs, publications] = await Promise.all([getSettings(), getTeam(), siteStats(), getFaqs('about'), listPublications()]);
+  // the podcast is mentioned once there is one with episodes
+  const hasPodcast = publications.some((p) => p.pubType === 'podcast' && (p.itemCount ?? 0) > 0);
   const founded = stats.founded ?? (Number(setting(settings, 'site.founded_year')) || null);
   const facts = [
     stats.events ? { n: plus(stats.events), label: 'رویداد برگزارشده' } : null,
@@ -51,7 +54,10 @@ export default async function AboutPage() {
               <strong>انجمن علمی دانشجویی</strong> مستقل در دانشگاه تبریز که زیر نظر وزارت علوم فعالیت می‌کنه. برای همین اسم کاملمون «انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE
               دانشگاه تبریز»ه و توی سایت کوتاهش می‌کنیم: IEEE دانشگاه تبریز.
             </p>
-            <p>رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و نشریهٔ خودمون رو داریم. ثبت‌نام در سایت رایگانه و عضویت برای همهٔ دانشجوهای علاقه‌مند، از هر دانشگاهی، بازه.</p>
+            <p>
+              رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و {hasPodcast ? 'نشریه و پادکست' : 'نشریهٔ'} خودمون رو داریم. ثبت‌نام در سایت رایگانه و عضویت برای همهٔ دانشجوهای
+              علاقه‌مند، از هر دانشگاهی، بازه.
+            </p>
             {advisor && (
               <p>
                 استاد مشاور انجمن: <strong>{advisor}</strong>
@@ -93,6 +99,8 @@ export default async function AboutPage() {
             <TeamGrid list={g.members} compact={g.compact} />
           </section>
         ))}
+
+        <Faq items={faqs} wrap={false} />
 
         <section className={styles.contact} id="contact">
           <div className={styles.contactForm}>

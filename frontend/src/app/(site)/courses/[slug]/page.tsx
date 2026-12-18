@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getCourse } from '@/lib/content';
 import type { CourseDetail } from '@/lib/content-types';
@@ -6,6 +7,7 @@ import { courseHref, videoTime } from '@/lib/courses';
 import { LEVEL_LABEL } from '@/lib/events';
 import { faDigits, formatJalali } from '@/lib/fa';
 import { og, SITE_URL } from '@/lib/site';
+import { speakerHref } from '@/lib/speakers';
 import { CourseBuyBox } from '@/components/courses/CourseBuyBox';
 import { Curriculum } from '@/components/courses/Curriculum';
 import { Breadcrumb } from '@/components/site/PageIntro';
@@ -153,7 +155,9 @@ export default async function CoursePage({ params }: Params) {
                       </span>
                     )}
                     <div>
-                      <strong>{t.fullNameFa}</strong>
+                      <strong>
+                        <Link href={speakerHref(t.id)}>{t.fullNameFa}</Link>
+                      </strong>
                       {t.headlineFa && <span>{t.headlineFa}</span>}
                     </div>
                   </li>
@@ -202,7 +206,7 @@ function JsonLd({ c }: { c: CourseDetail }) {
     inLanguage: c.contentLang,
     image: c.coverUrl ? new URL(c.coverUrl, SITE_URL).toString() : undefined,
     provider: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', sameAs: SITE_URL },
-    instructor: c.instructors.map((i) => ({ '@type': 'Person', name: i.fullNameFa })),
+    instructor: c.instructors.map((i) => ({ '@type': 'Person', name: i.fullNameFa, url: `${SITE_URL}${speakerHref(i.id)}` })),
     // a course to come with no price yet has no offer to describe
     offers:
       c.comingSoon && BigInt(c.price) === 0n ? undefined : { '@type': 'Offer', price: c.price, priceCurrency: 'IRR', category: BigInt(c.price) === 0n ? 'Free' : 'Paid', url },

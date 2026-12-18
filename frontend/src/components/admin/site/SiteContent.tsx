@@ -279,14 +279,50 @@ const BANNERS: CrudConfig = {
   ],
 };
 
+const FAQ_PAGES = [
+  { value: 'about', label: 'دربارهٔ ما' },
+  { value: 'courses', label: 'دوره‌ها' },
+  { value: 'events', label: 'رویدادها' },
+];
+const FAQS: CrudConfig = {
+  list: '/admin/faqs',
+  create: '/admin/faqs',
+  item: (id) => `/admin/faqs/${id}`,
+  reorder: '/admin/faqs/order',
+  noun: 'سؤال',
+  empty: 'هنوز سؤالی نیست.',
+  groupBy: { key: 'page', labels: Object.fromEntries(FAQ_PAGES.map((p) => [p.value, `صفحهٔ ${p.label}`])), order: FAQ_PAGES.map((p) => p.value) },
+  defaults: { page: 'about', isPublished: true },
+  columns: [
+    { label: 'سؤال', render: (r) => <strong className={styles.clip}>{str(r, 'questionFa')}</strong> },
+    { label: 'وضعیت', render: (r) => (r.isPublished ? <Pill tone="ok">روی سایت</Pill> : <Pill tone="muted">پنهان</Pill>) },
+  ],
+  fields: [
+    { key: 'page', label: 'صفحه', type: 'select', required: true, options: FAQ_PAGES },
+    { key: 'questionFa', label: 'سؤال', type: 'text', required: true, max: 300, wide: true, hint: 'همون‌طور که کاربر می‌پرسه، مثلاً «گواهی پایان دوره می‌دید؟»' },
+    {
+      key: 'answerFa',
+      label: 'جواب',
+      type: 'textarea',
+      required: true,
+      max: 3000,
+      hint: 'جملهٔ اول خودش جواب باشه، بعد توضیح. کوتاه و دقیق؛ موتورهای جستجو و دستیارهای هوش مصنوعی همین رو نقل می‌کنن. خط خالی = پاراگراف جدید',
+    },
+    { key: 'isPublished', label: 'روی سایت نمایش داده بشه', type: 'switch' },
+    { key: 'questionEn', label: 'Question', type: 'text', en: true, max: 300, wide: true },
+    { key: 'answerEn', label: 'Answer', type: 'textarea', en: true, max: 3000 },
+  ],
+};
+
 const TABS = [
   { key: 'team', label: 'تیم', config: null, note: 'صفحهٔ «درباره‌ی ما»، بخش به بخش. ترتیب اعضا و بخش‌ها با فلش‌ها.' },
   { key: 'achievements', label: 'افتخارات', config: ACHIEVEMENTS, note: 'صفحهٔ «افتخارات»؛ موارد ویژه در صفحهٔ اول هم میان.' },
   { key: 'sponsors', label: 'حامیان', config: SPONSORS, note: 'حامی‌ای که توی رویدادی آمده حذف نمی‌شه؛ غیرفعالش کن تا از سایت برداشته بشه.' },
   { key: 'banners', label: 'بنر صفحهٔ اول', config: BANNERS, note: 'از بین بنرهای فعالی که زمانشون رسیده، اونی که اولویتش کمتره نمایش داده می‌شه.' },
+  { key: 'faqs', label: 'سؤال‌های پرتکرار', config: FAQS, note: 'پایین صفحه‌های «دربارهٔ ما»، «دوره‌ها» و «رویدادها» میان. ترتیب هر صفحه با فلش‌ها.' },
 ] as const;
 
-/** «صفحه‌های سایت»: the team, achievements, sponsors and the home-page banner. */
+/** «صفحه‌های سایت»: the team, achievements, sponsors, the home-page banner and the frequently asked questions. */
 export function SiteContent() {
   const params = useSearchParams();
   const router = useRouter();
