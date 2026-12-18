@@ -1,4 +1,5 @@
 /** Public content shapes (events, home page). Money is in Rials, as a string. */
+import type { Tier, TierKind, TierOff } from './tiers';
 
 export interface Paged<T> {
   items: T[];
@@ -159,6 +160,8 @@ export interface Quote {
   price: string;
   memberPrice: string | null;
   isMember: boolean;
+  /** the member's tier discount, taken off the member price (null: none applies) */
+  tier?: TierOff | null;
   base: string;
   discount: { code: string; off: string } | null;
   amount: string;
@@ -649,6 +652,10 @@ export interface MyMembership {
   paidAt: string | null;
   cardIssuedAt: string | null;
   payment: { id: string; status: string; refId: string | null } | null;
+  /** members: their tier, whether they're a graduate (master's/PhD), and the discount that applies (the larger) */
+  tier: Tier | null;
+  graduate: boolean;
+  discount: { kind: TierKind; percent: number } | null;
 }
 
 /** GET /membership/terms: the one-time fee now (rials; '0' = free) and the charity's share of it. */

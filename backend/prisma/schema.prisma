@@ -86,8 +86,11 @@ model User {
   articleSubmissionsReviewed ArticleSubmission[] @relation("ArticleSubmission_reviewedBy")
 
   playbackSessions PlaybackSession[]
-  playbackBlock    PlaybackBlock?    @relation("PlaybackBlock_userId")
-  playbackBlocksBy PlaybackBlock[]   @relation("PlaybackBlock_blockedBy")
+  playbackBlock    PlaybackBlock?         @relation("PlaybackBlock_userId")
+  playbackBlocksBy PlaybackBlock[]        @relation("PlaybackBlock_blockedBy")
+  tierChangesBy    MembershipTierChange[]
+  cardsIssued      MembershipCard[]       @relation("MembershipCard_issuedBy")
+  cardsRevoked     MembershipCard[]       @relation("MembershipCard_revokedBy")
 
   @@map("users")
 }
@@ -396,10 +399,20 @@ model Membership {
   /// the member's RFID card (UID in hex, as the reader shows it)
   cardUid          String?   @unique @map("card_uid") @db.VarChar(32)
   cardIssuedAt     DateTime? @map("card_issued_at") @db.Timestamptz(6)
+  /// activity tier: blue → silver → gold (an admin sets it, with a reason; see membership_tier_changes)
+  tier             String    @default("blue") @db.VarChar(10)
+  tierChangedAt    DateTime? @map("tier_changed_at") @db.Timestamptz(6)
+  /// the photo for the printed card (private storage key), and its review: pending / approved / rejected
+  cardPhotoKey     String?   @map("card_photo_key") @db.VarChar(200)
+  cardPhotoStatus  String?   @map("card_photo_status") @db.VarChar(10)
+  cardPhotoNote    String?   @map("card_photo_note") @db.VarChar(300)
+  cardPhotoAt      DateTime? @map("card_photo_at") @db.Timestamptz(6)
 
-  user        User     @relation("Membership_userId", fields: [userId], references: [id], map: "fk_memberships_user_id", onDelete: NoAction, onUpdate: NoAction)
-  reviewedBy2 User?    @relation("Membership_reviewedBy", fields: [reviewedBy], references: [id], map: "fk_memberships_reviewed_by", onDelete: NoAction, onUpdate: NoAction)
-  payment     Payment? @relation(fields: [paymentId], references: [id], map: "fk_memberships_payment_id", onDelete: NoAction, onUpdate: NoAction)
+  user        User                   @relation("Membership_userId", fields: [userId], references: [id], map: "fk_memberships_user_id", onDelete: NoAction, onUpdate: NoAction)
+  reviewedBy2 User?                  @relation("Membership_reviewedBy", fields: [reviewedBy], references: [id], map: "fk_memberships_reviewed_by", onDelete: NoAction, onUpdate: NoAction)
+  payment     Payment?               @relation(fields: [paymentId], references: [id], map: "fk_memberships_payment_id", onDelete: NoAction, onUpdate: NoAction)
+  tierChanges MembershipTierChange[]
+  cards       MembershipCard[]
 
   @@index([reviewedBy], map: "memberships_reviewed_by_idx")
   @@index([paymentId], map: "memberships_payment_id_idx")
@@ -596,6 +609,8 @@ model Event {
   archivedAt               DateTime? @map("archived_at") @db.Timestamptz(6)
   price                    BigInt    @default(0)
   memberPrice              BigInt?   @map("member_price")
+  /// members get their tier's percent off the member price (false: the price is the same for every tier)
+  tierDiscount             Boolean   @default(true) @map("tier_discount")
   isTeamBased              Boolean   @default(false) @map("is_team_based")
   minTeamSize              Int?      @map("min_team_size")
   maxTeamSize              Int?      @map("max_team_size")
@@ -725,6 +740,9 @@ model EventRegistration {
   holdExpiresAt  DateTime? @map("hold_expires_at") @db.Timestamptz(6)
   amount         BigInt    @default(0)
   discountCodeId BigInt?   @map("discount_code_id")
+  /// the tier discount this registration got: which tier (gold/silver/blue/graduate) and how much (rials)
+  memberTier     String?   @map("member_tier") @db.VarChar(10)
+  tierOff        BigInt?   @map("tier_off")
   paymentId      BigInt?   @map("payment_id")
   checkinCode    String?   @unique @map("checkin_code") @db.VarChar(40)
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -799,6 +817,8 @@ model Course {
   /// struck-through 'was' price; must be > price
   listPrice       BigInt?   @map("list_price")
   memberPrice     BigInt?   @map("member_price")
+  /// members get their tier's percent off the member price (false: the price is the same for every tier)
+  tierDiscount    Boolean   @default(true) @map("tier_discount")
   hasCertificate  Boolean   @default(true) @map("has_certificate")
   isFeatured      Boolean   @default(false) @map("is_featured")
   status          String    @default("draft") @db.VarChar(20)
@@ -916,6 +936,9 @@ model Enrollment {
   status            String    @default("active") @db.VarChar(20)
   amount            BigInt    @default(0)
   discountCodeId    BigInt?   @map("discount_code_id")
+  /// the tier discount this enrollment got: which tier (gold/silver/blue/graduate) and how much (rials)
+  memberTier        String?   @map("member_tier") @db.VarChar(10)
+  tierOff           BigInt?   @map("tier_off")
   paymentId         BigInt?   @map("payment_id")
   enrolledAt        DateTime  @default(now()) @map("enrolled_at") @db.Timestamptz(6)
   videosCompletedAt DateTime? @map("videos_completed_at") @db.Timestamptz(6)
@@ -1768,4 +1791,55 @@ model HlsAsset {
   @@index([lessonId], map: "hls_assets_lesson_id_idx")
   @@index([status], map: "hls_assets_status_idx")
   @@map("hls_assets")
+}
+
+/// A member's tier changed: from what, to what, why and by whom ('admin' now; 'points' once tasks exist).
+model MembershipTierChange {
+  id           BigInt   @id @default(autoincrement())
+  membershipId BigInt   @map("membership_id")
+  fromTier     String   @map("from_tier") @db.VarChar(10)
+  toTier       String   @map("to_tier") @db.VarChar(10)
+  source       String   @default("admin") @db.VarChar(20)
+  reason       String   @db.VarChar(500)
+  actorId      BigInt?  @map("actor_id")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_membership_tier_changes_membership_id")
+  actor      User?      @relation(fields: [actorId], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_membership_tier_changes_actor_id")
+
+  @@index([membershipId, createdAt], map: "membership_tier_changes_membership_idx")
+  @@index([actorId], map: "membership_tier_changes_actor_id_idx")
+  @@map("membership_tier_changes")
+}
+
+/// A printed membership card: its serial, what was printed on it, and whether it's still valid.
+model MembershipCard {
+  id           BigInt    @id @default(autoincrement())
+  membershipId BigInt    @map("membership_id")
+  serial       String    @unique(map: "membership_cards_serial_key") @db.VarChar(12)
+  /// the color when printed: gold / graduate / silver / blue
+  kind         String    @db.VarChar(10)
+  /// the member's tier when printed
+  tier         String    @db.VarChar(10)
+  status       String    @default("active") @db.VarChar(10)
+  validUntil   DateTime  @map("valid_until") @db.Date
+  domain       String    @db.VarChar(200)
+  nameFa       String    @map("name_fa") @db.VarChar(200)
+  majorFa      String?   @map("major_fa") @db.VarChar(200)
+  studentId    String?   @map("student_id") @db.VarChar(30)
+  photoKey     String    @map("photo_key") @db.VarChar(200)
+  issuedBy     BigInt?   @map("issued_by")
+  issuedAt     DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedBy    BigInt?   @map("revoked_by")
+  revokeReason String?   @map("revoke_reason") @db.VarChar(300)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_membership_cards_membership_id")
+  issuer     User?      @relation("MembershipCard_issuedBy", fields: [issuedBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_membership_cards_issued_by")
+  revoker    User?      @relation("MembershipCard_revokedBy", fields: [revokedBy], references: [id], onDelete: SetNull, onUpdate: NoAction, map: "fk_membership_cards_revoked_by")
+
+  @@index([membershipId, status], map: "membership_cards_membership_idx")
+  @@index([issuedBy], map: "membership_cards_issued_by_idx")
+  @@index([revokedBy], map: "membership_cards_revoked_by_idx")
+  @@map("membership_cards")
 }

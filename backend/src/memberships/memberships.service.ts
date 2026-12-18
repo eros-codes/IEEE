@@ -9,6 +9,7 @@ import { SmsService } from '../notify/sms.service';
 import type { AfterCommit } from '../common/after-commit';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { CardsService } from './cards.service';
 import { ApplyDto, CardDto, MembershipQuery, MembershipTermsDto, RejectDto, ReviewDto } from './memberships.dto';
 
 /** site_settings keys for the one-time fee (rials) and the charity's share of it. */
@@ -42,6 +43,7 @@ export class MembershipsService implements OnModuleInit {
     private audit: AuditService,
     private sms: SmsService,
     private payments: PaymentsService,
+    private cards: CardsService,
   ) {}
 
   onModuleInit() {
@@ -135,6 +137,8 @@ export class MembershipsService implements OnModuleInit {
     const m = await tx.membership.findFirst({ where: { paymentId } });
     if (!m || m.status !== 'approved') return;
     await tx.membership.update({ where: { id: m.id }, data: { status: 'cancelled', adminNote: 'حق عضویت بازگردانده شد', cardUid: null, cardIssuedAt: null } });
+    // the printed card stops being valid too (its QR says so)
+    await this.cards.revokeActive(tx, actorId, m.id, 'عضویت لغو شد (بازگشت حق عضویت)', false);
     await tx.auditLog.create({
       data: { actorId, action: 'membership.cancel', entityType: 'memberships', entityId: m.id, ...(m.cardUid ? { details: { cardUid: m.cardUid } } : {}) },
     });
@@ -209,15 +213,24 @@ export class MembershipsService implements OnModuleInit {
       paymentId: null,
       paidAt: null,
     };
+    // a new membership starts at the first tier again (the old one's history stays)
+    const restart = existing && existing.tier !== 'blue';
     const m = existing
-      ? await this.prisma.membership.update({ where: { id: existing.id }, data: { ...data, createdAt: new Date() } })
+      ? await this.prisma.membership.update({
+          where: { id: existing.id },
+          data: { ...data, createdAt: new Date(), ...(restart ? { tier: 'blue', tierChangedAt: new Date() } : {}) },
+        })
       : await this.prisma.membership.create({ data: { userId: u.id, ...data } });
+    if (restart)
+      await this.prisma.membershipTierChange.create({
+        data: { membershipId: m.id, fromTier: existing.tier, toTier: 'blue', source: 'system', reason: 'درخواست عضویت دوباره', actorId: u.id },
+      });
     await this.audit.log({ actorId: u.id, action: existing ? 'membership.reapply' : 'membership.apply', entityType: 'memberships', entityId: m.id });
     return { id: m.id, status: m.status };
   }
 
   async list(q: MembershipQuery) {
-    const where: Prisma.MembershipWhereInput = { status: q.status };
+    const where: Prisma.MembershipWhereInput = { status: q.status, tier: q.tier };
     if (q.q) where.user = { OR: [{ firstNameFa: { contains: q.q } }, { lastNameFa: { contains: q.q } }, { phone: { contains: toLatinDigits(q.q) } }] };
     const [items, total, counts] = await Promise.all([
       this.prisma.membership.findMany({

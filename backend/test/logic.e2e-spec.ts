@@ -317,6 +317,8 @@ describe('courses', () => {
     const svc = app.get(EnrollmentsService);
     await Promise.all([svc.complete(e.id, null, null), svc.complete(e.id, null, null), svc.complete(e.id, null, null)]);
     expect(await prisma.certificate.count({ where: { courseId, userId: e.userId } })).toBe(1);
+    // with Redis the SMS goes through the queue: wait for it before counting
+    await smsTo(app, phone(51));
     expect(smsCount(phone(51), 'تبریک')).toBe(1);
   });
 

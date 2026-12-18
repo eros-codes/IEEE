@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TiersService } from '../memberships/tiers.service';
 import { AttendanceService } from './attendance.service';
 import { CertificatesService } from './certificates.service';
 import { CompetitionService } from './competition.service';
@@ -22,8 +23,9 @@ import { SubmissionsService } from './submissions.service';
     CompetitionService,
     SubmissionsService,
     DiscountsService,
+    TiersService,
   ],
   controllers: [EventsController, CheckinController, AdminEventsController, FilesController],
-  exports: [EventAccess, CertificatesService, RegistrationsService],
+  exports: [EventAccess, CertificatesService, RegistrationsService, TiersService],
 })
 export class EventsModule {}

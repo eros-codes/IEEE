@@ -32,6 +32,7 @@ const CARD = {
   price: true,
   listPrice: true,
   memberPrice: true,
+  tierDiscount: true,
   hasCertificate: true,
   isFeatured: true,
   publishedAt: true,
@@ -272,7 +273,16 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
   private data(
     d: CourseDto,
     admin: boolean,
-    cur?: { price: bigint; listPrice: bigint | null; memberPrice: bigint | null; isFeatured: boolean; sortOrder: number; delivery: string; presale: boolean },
+    cur?: {
+      price: bigint;
+      listPrice: bigint | null;
+      memberPrice: bigint | null;
+      tierDiscount: boolean;
+      isFeatured: boolean;
+      sortOrder: number;
+      delivery: string;
+      presale: boolean;
+    },
   ) {
     const price = admin ? (d.price ?? cur?.price ?? 0n) : (cur?.price ?? 0n);
     const memberPrice = admin ? (d.memberPrice === undefined ? (cur?.memberPrice ?? null) : d.memberPrice) : (cur?.memberPrice ?? null);
@@ -299,6 +309,7 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
       hasCertificate: d.hasCertificate ?? true,
       price,
       memberPrice,
+      tierDiscount: admin ? (d.tierDiscount ?? cur?.tierDiscount ?? true) : (cur?.tierDiscount ?? true),
       listPrice,
       isFeatured: admin ? (d.isFeatured ?? cur?.isFeatured ?? false) : (cur?.isFeatured ?? false),
       sortOrder: admin ? (d.sortOrder ?? cur?.sortOrder ?? 0) : (cur?.sortOrder ?? 0),

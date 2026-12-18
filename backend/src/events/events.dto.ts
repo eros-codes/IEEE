@@ -109,6 +109,7 @@ export class EventDto {
   plannedSessions?: number | null;
   @ApiPropertyOptional({ type: String, example: '2000000', description: 'Rials; 0 = free' }) @IsOptional() @Money() price?: bigint;
   @ApiPropertyOptional({ type: String, nullable: true, description: 'Rials, for approved members' }) @IsOptional() @Money() memberPrice?: bigint | null;
+  @ApiPropertyOptional({ description: 'members get their tier discount off the member price (default true)' }) @IsOptional() @IsBoolean() tierDiscount?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isTeamBased?: boolean;
   @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) minTeamSize?: number | null;
   @ApiPropertyOptional({ type: Number, nullable: true }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) maxTeamSize?: number | null;

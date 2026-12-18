@@ -11,6 +11,7 @@ import { AfterCommit } from '../common/after-commit';
 import { ProtectedFiles } from '../storage/protected-files';
 import { PaymentsService } from '../payments/payments.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { TiersService } from '../memberships/tiers.service';
 import { AnswerDto, RegisterDto } from './events.dto';
 import { optionsOf, regState } from './events.service';
 import { occupied } from './seats';
@@ -95,6 +96,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     private audit: AuditService,
     private cfg: AppConfig,
     private files: ProtectedFiles,
+    private tiers: TiersService,
   ) {}
 
   onModuleInit() {
@@ -120,22 +122,22 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     return tx.$executeRaw`SELECT pg_advisory_xact_lock(1, ${Number(eventId)}::int)`;
   }
 
-  private async isMember(userId: bigint) {
-    return (await this.prisma.membership.findUnique({ where: { userId }, select: { status: true } }))?.status === 'approved';
-  }
-
-  private basePrice(e: { price: bigint; memberPrice: bigint | null }, member: boolean) {
-    return member && e.memberPrice !== null ? e.memberPrice : e.price;
-  }
-
-  /** Price preview for the register button (member price + discount). */
+  /** Price preview for the register button (member price, the member's tier discount, then a code). */
   async quote(u: AuthUser, slug: string, code?: string) {
     const e = await this.prisma.event.findFirst({ where: { slug, status: 'published', archivedAt: null } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
-    const member = await this.isMember(u.id);
-    const base = this.basePrice(e, member);
-    const r = await applyDiscount(this.prisma, code, { userId: u.id, isMember: member, base, eventId: e.id });
-    return { price: e.price, memberPrice: e.memberPrice, isMember: member, base, discount: r.discount ? { code: r.discount.code, off: r.discount.off } : null, amount: r.amount };
+    const s = await this.tiers.standing(u.id);
+    const p = this.tiers.price(e, s);
+    const r = await applyDiscount(this.prisma, code, { userId: u.id, isMember: s.isMember, base: p.base, eventId: e.id });
+    return {
+      price: e.price,
+      memberPrice: e.memberPrice,
+      isMember: s.isMember,
+      tier: p.memberTier ? { kind: p.memberTier, off: p.tierOff } : null,
+      base: p.base,
+      discount: r.discount ? { code: r.discount.code, off: r.discount.off } : null,
+      amount: r.amount,
+    };
   }
 
   private validateAnswers(e: EventRow, userId: bigint, answers: AnswerDto[] = []) {
@@ -201,7 +203,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const answers = this.validateAnswers(e, u.id, d.answers);
     if (e.isTeamBased && !d.team) throw badRequest('team_required', 'تیم بسازید یا با کد به تیمی بپیوندید');
     if (!e.isTeamBased && d.team) throw badRequest('not_team_event', 'این رویداد تیمی نیست');
-    const member = await this.isMember(u.id);
+    const standing = await this.tiers.standing(u.id);
     const holdMin = this.cfg.get('PAYMENT_HOLD_MIN');
 
     const after = new AfterCommit();
@@ -232,9 +234,10 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
           throw conflict(`registration_${st.state}`, msg[st.state] ?? 'ثبت‌نام ممکن نیست');
         }
         const waitlisted = st.state === 'waitlist';
-        const base = this.basePrice(ev, member);
+        const tiered = this.tiers.price(ev, standing);
+        const base = tiered.base;
         // no discount on the waitlist: the code is checked again when a seat opens
-        const priced = waitlisted ? { amount: base, discount: null } : await applyDiscount(tx, d.discountCode, { userId: u.id, isMember: member, base, eventId: e.id });
+        const priced = waitlisted ? { amount: base, discount: null } : await applyDiscount(tx, d.discountCode, { userId: u.id, isMember: standing.isMember, base, eventId: e.id });
 
         let teamId: bigint | null = null;
         let team: { id: bigint; name: string; inviteCode: string } | null = null;
@@ -261,6 +264,8 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
           teamId,
           amount: priced.amount,
           discountCodeId: priced.discount?.id ?? null,
+          memberTier: tiered.memberTier,
+          tierOff: tiered.memberTier ? tiered.tierOff : null,
           paymentId: null,
           cancelledAt: null,
           createdAt: new Date(),
@@ -515,13 +520,18 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     const app = this.cfg.get('APP_URL').replace(/\/$/, '');
     for (const r of next) {
       if (free-- <= 0) break;
-      const member = (await tx.membership.findUnique({ where: { userId: r.userId }, select: { status: true } }))?.status === 'approved';
-      const amount = this.basePrice(e, member);
+      // priced as of now: the tier the member has when the seat opens
+      const tiered = this.tiers.price(e, await this.tiers.standing(r.userId));
+      const amount = tiered.base;
+      const tier = { memberTier: tiered.memberTier, tierOff: tiered.memberTier ? tiered.tierOff : null };
       if (amount === 0n) {
-        await tx.eventRegistration.update({ where: { id: r.id }, data: { status: 'confirmed', amount, checkinCode: ticketCode() } });
+        await tx.eventRegistration.update({ where: { id: r.id }, data: { status: 'confirmed', amount, ...tier, checkinCode: ticketCode() } });
         after.add(() => this.sms.notify(r.user.phone, `از فهرست انتظار «${e.titleFa}» جا باز شد؛ ثبت‌نام شما قطعی است.`));
       } else {
-        await tx.eventRegistration.update({ where: { id: r.id }, data: { status: 'pending_payment', amount, holdExpiresAt: new Date(Date.now() + WAITLIST_HOLD_H * 3_600_000) } });
+        await tx.eventRegistration.update({
+          where: { id: r.id },
+          data: { status: 'pending_payment', amount, ...tier, holdExpiresAt: new Date(Date.now() + WAITLIST_HOLD_H * 3_600_000) },
+        });
         after.add(() => this.sms.notify(r.user.phone, `از فهرست انتظار «${e.titleFa}» جا باز شد. تا ${WAITLIST_HOLD_H} ساعت برای پرداخت فرصت دارید: ${app}/events/${e.slug}`));
       }
     }

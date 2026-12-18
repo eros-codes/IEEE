@@ -430,3 +430,21 @@
     max-width: none;
   }
 }
+
+/* a short history list (e.g. a member's tier changes), newest first */
+.timeline {
+  margin: 8px 0 0;
+  padding: 0 0 0 0;
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid var(--line);
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  font-size: 13.5px;
+}
+.timeline li {
+  color: var(--ink2);
+}
+.timeline strong {
+  color: var(--ink);
+}

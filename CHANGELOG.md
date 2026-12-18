@@ -6,6 +6,43 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Printed membership cards** (migration `26_member_cards`, schema v35; panel «کارت‌های عضویت», `/admin/cards`).
+  - **Artwork.** The designer's SVGs are the card (`backend/assets/card`, the sample member taken out). The server
+    draws each member's name, major, student id, validity, serial, notice, photo and QR on top (sharp/Pango,
+    Vazirmatn). The color is the card's: gold, emerald for graduates, silver, blue. Output: 1012×627 PNG (CR80 at 300
+    dpi), front and back.
+  - **Settings.** The domain printed on cards and in their QR, and the date new cards are valid until. Issuing is
+    closed until both are set; a preview works earlier, marked SAMPLE. Changing the domain after cards are printed
+    shows how many point to the old one.
+  - **Photo.** The member sends a passport-style photo from «عضویت». It is normalized to 3:4 and kept in private
+    storage. An admin approves it, or rejects it with a reason the member sees.
+  - **Issuing.** A serial is the color's prefix and five digits (`GD-48213`). What is printed (name, major, student
+    id, photo, domain, validity) is stored with the card, so reprinting prints the same card. One active card per
+    member: issuing again revokes the old one. Revoking needs a reason and takes the RFID chip back. A refunded
+    membership revokes its card.
+  - **The panel.** It shows members with no card, photos to review, and issued cards with what makes each out of date
+    (expired, another color now, the old domain). Each card's front/back PNG, or a ZIP of several, goes to the
+    printer.
+  - **The member.** They see their card's status and a digital copy they can save.
+  - **The QR.** It opens `/c/<serial>/<signature>`; the HMAC signature stops anyone walking the serials. The page
+    says whether the card is valid, expired or revoked, and the member's tier now. Staff signed in also get the photo
+    on the card, the student id and a link to the member.
+  - Tests: `backend/test/member-cards.e2e-spec.ts`, UI `21-member-cards`.
+- UI tests are steadier. The sign-in helper waits out the OTP resend interval once, when `register()` has just sent a
+  code to the same phone. Spec 19's `play()` retries a start interrupted by the player swapping its source.
+- **Member tiers** (migration `25_member_tiers`, schema v34). Every member has an activity tier: blue → silver →
+  gold, and a new member starts blue. An admin moves a member between tiers from the member panel and must give a
+  reason. The history keeps who, when, why and the source (`admin` now; `points` once tasks exist). The members list
+  shows the tier and filters by it, and the CSV has it. Applying again after a membership ended starts at blue.
+  - Graduate members (master's or PhD, from the education fixed at approval) are recognised automatically.
+  - Each tier, and being a graduate, has a percent off courses and events, set in the panel (`PUT
+    /admin/memberships/tier-discounts`; public `GET /membership/tier-discounts`).
+  - The percent comes off the member price and is rounded down to a whole 1,000 toman. A member who is both gets the
+    larger one. A discount code applies after it.
+  - An event or a course can switch it off ("تخفیف سطح اعضا").
+  - A registration or an enrollment records the tier and the amount it got (`member_tier`, `tier_off`). The checkout
+    shows the line, and the member's membership page shows their tier, their discount and every tier's.
+  - Test: `backend/test/member-tiers.e2e-spec.ts`, UI `20-member-tiers`.
 - Content (`npm run db:content`): the council on the home page and /about (Sina Fakhri, Reza Aliakbari, Taymaz
   Mahdizadeh, Arvin Saghafi, Amirkia Hajipour, with their roles and photos from `media/team`) and the Instagram and
   Telegram links of the footer and contact page. Like the rest of it, nothing an admin has already set is overwritten.

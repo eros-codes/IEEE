@@ -13,7 +13,10 @@ import { Checkbox, Field, FieldSet, FormError, Input, Textarea } from '@/compone
 import { Icon } from '@/components/ui/Icon';
 import { Pill } from '@/components/ui/Pill';
 import { Loading } from '@/components/ui/Spinner';
+import { TierBadge } from '@/components/ui/TierBadge';
+import { TIER_KINDS, TIER_LABEL, type TierDiscounts } from '@/lib/tiers';
 import { PageHead, Panel } from './AccountShell';
+import { MyCard } from './MyCard';
 import styles from './Membership.module.css';
 import { useApi } from '@/lib/query';
 
@@ -301,6 +304,37 @@ function Pay({ m }: { m: MyMembership }) {
   );
 }
 
+/** The member's tier, the discount they get, and what each tier gets (so the next one is visible). */
+function TierInfo({ m }: { m: MyMembership }) {
+  const { data: d } = useApi<TierDiscounts>('/membership/tier-discounts');
+  if (!m.tier) return null;
+  const any = d && TIER_KINDS.some((k) => d[k] > 0);
+  return (
+    <section className={styles.tier} aria-labelledby="my-tier-h" data-testid="my-tier">
+      <h3 id="my-tier-h" className={styles.tierHead}>
+        <TierBadge tier={m.tier} />
+        {m.graduate && <TierBadge tier="graduate" prefix="" />}
+      </h3>
+      <p className={styles.small}>
+        {m.discount
+          ? `روی دوره‌ها و رویدادها ${faDigits(m.discount.percent)}٪ تخفیف ${m.discount.kind === 'graduate' ? 'تحصیلات تکمیلی' : `سطح ${TIER_LABEL[m.discount.kind]}`} می‌گیری (روی قیمت اعضا، خودکار موقع پرداخت).`
+          : 'فعلاً تخفیف سطحی تعریف نشده؛ قیمت ویژهٔ اعضا خودکار برات اعمال می‌شه.'}
+      </p>
+      {any && (
+        <ul className={styles.tierList} aria-label="تخفیف هر سطح">
+          {TIER_KINDS.map((k) => (
+            <li key={k} aria-current={k === m.discount?.kind || undefined}>
+              <TierBadge tier={k} prefix="" />
+              <span>{faDigits(d[k])}٪</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={styles.small}>سطح اعضا رو انجمن بر اساس فعالیتت تعیین می‌کنه؛ هر عضو تازه از سطح آبی شروع می‌کنه.</p>
+    </section>
+  );
+}
+
 function Approved({ m }: { m: MyMembership }) {
   const { elections } = useFeatures();
   const since = m.paidAt ?? m.reviewedAt;
@@ -308,6 +342,8 @@ function Approved({ m }: { m: MyMembership }) {
     <Panel title="عضو IEEE دانشگاه تبریز هستی" actions={<Pill tone="ok">عضو تأییدشده</Pill>}>
       <p className={styles.lead}>{since ? `عضویتت از ${formatDateTime(since)} فعاله.` : 'عضویتت فعاله.'} این‌ها حالا برات فعاله:</p>
       <Perks />
+      <TierInfo m={m} />
+      <MyCard />
       <div className={styles.links}>
         <ButtonLink href="/events" variant="secondary">
           رویدادها
@@ -321,8 +357,8 @@ function Approved({ m }: { m: MyMembership }) {
           </ButtonLink>
         )}
       </div>
-      <p className={styles.small} data-testid="membership-card">
-        {m.cardIssuedAt ? `کارت عضویتت ${formatDateTime(m.cardIssuedAt)} تحویل داده شد.` : 'کارت عضویت RFID ات رو می‌تونی از اتاق انجمن تحویل بگیری.'}
+      <p className={styles.small} data-testid="membership-chip">
+        {m.cardIssuedAt ? `چیپ RFID کارتت ${formatDateTime(m.cardIssuedAt)} برات ثبت شد (برای در اتاق انجمن).` : 'چیپ RFID کارتت موقع تحویل کارت ثبت می‌شه.'}
       </p>
       {m.ieeeMemberNumber && (
         <p className={styles.small}>

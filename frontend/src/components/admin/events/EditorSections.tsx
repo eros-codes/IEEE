@@ -165,6 +165,15 @@ export function BasicsSection({ f, set, err }: SectionProps) {
           )}
         </Field>
         <div className={styles.switchCell}>
+          <Switch
+            checked={f.tierDiscount}
+            onChange={(v) => set('tierDiscount', v)}
+            hint="اعضا علاوه بر قیمت اعضا، درصد تخفیف سطحشون (آبی، نقره‌ای، طلایی، تحصیلات تکمیلی) رو هم می‌گیرن"
+          >
+            تخفیف سطح اعضا
+          </Switch>
+        </div>
+        <div className={styles.switchCell}>
           <Switch checked={f.hasWaitlist} onChange={(v) => set('hasWaitlist', v)} hint="وقتی ظرفیت پر شد، بقیه توی صف می‌رن">
             لیست انتظار
           </Switch>

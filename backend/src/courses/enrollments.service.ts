@@ -9,6 +9,7 @@ import { CertificatesService } from '../events/certificates.service';
 import { Prisma } from '../generated/prisma/client';
 import { SmsService } from '../notify/sms.service';
 import { PaymentsService } from '../payments/payments.service';
+import { TiersService } from '../memberships/tiers.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CourseAccess } from './course-access';
 import { ProgressDto } from './courses.dto';
@@ -33,6 +34,7 @@ export class EnrollmentsService implements OnModuleInit {
     private sms: SmsService,
     private cfg: AppConfig,
     private access: CourseAccess,
+    private tiers: TiersService,
     private playback: PlaybackService,
   ) {}
 
@@ -54,23 +56,19 @@ export class EnrollmentsService implements OnModuleInit {
     if (!c) throw notFound('course_not_found', 'دوره پیدا نشد');
     return c;
   }
-  private async isMember(userId: bigint) {
-    return (await this.prisma.membership.findUnique({ where: { userId }, select: { status: true } }))?.status === 'approved';
-  }
-  private base(c: { price: bigint; memberPrice: bigint | null }, member: boolean) {
-    return member && c.memberPrice !== null ? c.memberPrice : c.price;
-  }
-
+  /** Price preview: member price, the member's tier discount, then a code. */
   async quote(u: AuthUser, slug: string, code?: string) {
     const c = await this.course(slug);
-    const member = await this.isMember(u.id);
-    const base = this.base(c, member);
-    const r = await applyDiscount(this.prisma, code, { userId: u.id, isMember: member, base, courseId: c.id });
+    const s = await this.tiers.standing(u.id);
+    const p = this.tiers.price(c, s);
+    const base = p.base;
+    const r = await applyDiscount(this.prisma, code, { userId: u.id, isMember: s.isMember, base, courseId: c.id });
     return {
       price: c.price,
       listPrice: c.listPrice,
       memberPrice: c.memberPrice,
-      isMember: member,
+      isMember: s.isMember,
+      tier: p.memberTier ? { kind: p.memberTier, off: p.tierOff } : null,
       base,
       discount: r.discount ? { code: r.discount.code, off: r.discount.off } : null,
       amount: r.amount,
@@ -85,13 +83,16 @@ export class EnrollmentsService implements OnModuleInit {
     // starting over from an unpaid attempt: its open payment is dropped (as when paying again)
     if (existing?.status === 'pending_payment' && existing.paymentId)
       await this.prisma.payment.updateMany({ where: { id: existing.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
-    const member = await this.isMember(u.id);
-    const priced = await applyDiscount(this.prisma, code, { userId: u.id, isMember: member, base: this.base(c, member), courseId: c.id });
+    const s = await this.tiers.standing(u.id);
+    const tiered = this.tiers.price(c, s);
+    const priced = await applyDiscount(this.prisma, code, { userId: u.id, isMember: s.isMember, base: tiered.base, courseId: c.id });
     const status = priced.amount > 0n ? 'pending_payment' : 'active';
     const data = {
       status,
       amount: priced.amount,
       discountCodeId: priced.discount?.id ?? null,
+      memberTier: tiered.memberTier,
+      tierOff: tiered.memberTier ? tiered.tierOff : null,
       paymentId: null,
       enrolledAt: new Date(),
       videosCompletedAt: null,

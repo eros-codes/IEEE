@@ -47,6 +47,7 @@ export interface NavItem {
 export const ADMIN_NAV: NavItem[] = [
   { href: '/admin', label: 'پیشخوان', icon: 'grid', perms: ADMIN_PERMS },
   { href: '/admin/members', label: 'درخواست‌های عضویت', icon: 'users', perms: ['members.view', 'members.review'], badge: 'memberships' },
+  { href: '/admin/cards', label: 'کارت‌های عضویت', icon: 'card', perms: ['members.view', 'members.review'] },
   { href: '/admin/events', label: 'رویدادها', icon: 'ticket', perms: ['events.manage', 'events.manage_own'] },
   { href: '/admin/courses', label: 'دوره‌ها', icon: 'book', perms: ['courses.manage'], badge: 'courses' },
   { href: '/admin/payments', label: 'پرداخت‌ها', icon: 'card', perms: ['payments.view'], badge: 'refunds' },

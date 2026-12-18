@@ -260,6 +260,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cards/by-serial/{serial}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_cardPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cards/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CardsController_print"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cards/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_settings"];
+        put: operations["CardsController_setSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cards/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CardsController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/cards/{id}/{side}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_image"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/certificates": {
         parameters: {
             query?: never;
@@ -1460,6 +1556,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/memberships/tier-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["MembershipsController_setTierDiscounts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/memberships/{id}": {
         parameters: {
             query?: never;
@@ -1508,6 +1620,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/memberships/{id}/card-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_photo"];
+        put: operations["CardsController_review"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/memberships/{id}/card-preview/{side}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/memberships/{id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CardsController_issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/memberships/{id}/reject": {
         parameters: {
             query?: never;
@@ -1518,6 +1678,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MembershipsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/memberships/{id}/tier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MembershipsController_tierHistory"];
+        put: operations["MembershipsController_setTier"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2948,6 +3124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cards/{serial}/{sig}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_verify"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/certificates/{code}": {
         parameters: {
             query?: never;
@@ -3748,6 +3940,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/membership/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/membership/card-photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_myPhoto"];
+        put?: never;
+        post: operations["CardsController_uploadPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/membership/card/{side}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CardsController_myImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/membership/pay": {
         parameters: {
             query?: never;
@@ -4012,6 +4252,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["MembershipsController_terms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/membership/tier-discounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MembershipsController_tierDiscounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4569,6 +4825,23 @@ export interface components {
             /** @example 04A1B2C3D4E5F6 */
             uid?: Record<string, never> | null;
         };
+        CardPhotoReviewDto: {
+            approve: boolean;
+            /** @description required when rejecting; shown to the member */
+            note?: string;
+        };
+        CardSettingsDto: {
+            /**
+             * @description no scheme, no path
+             * @example ieee.tabrizu.ac.ir
+             */
+            domain: string;
+            /**
+             * @description YYYY-MM-DD (Gregorian; the panel picks it on a Jalali calendar)
+             * @example 2027-09-22
+             */
+            validUntil: string;
+        };
         CategoryDto: {
             nameEn?: string | null;
             nameFa: string;
@@ -4652,6 +4925,8 @@ export interface components {
             sortOrder?: number;
             summaryEn?: string | null;
             summaryFa?: string | null;
+            /** @description members get their tier discount off the member price (default true); courses.manage only */
+            tierDiscount?: boolean;
             titleEn?: string | null;
             titleFa: string;
         };
@@ -4843,6 +5118,8 @@ export interface components {
             submissionsCloseAt?: string | null;
             summaryEn?: string | null;
             summaryFa?: string | null;
+            /** @description members get their tier discount off the member price (default true) */
+            tierDiscount?: boolean;
             titleEn?: string | null;
             titleFa: string;
             venueEn?: string | null;
@@ -5114,6 +5391,15 @@ export interface components {
              */
             startsOn?: string;
         };
+        PrintCardsDto: {
+            /**
+             * @example [
+             *       "12",
+             *       "13"
+             *     ]
+             */
+            ids: string[];
+        };
         ProgressDto: {
             /** @description current player position, seconds */
             positionSeconds: number;
@@ -5237,6 +5523,10 @@ export interface components {
             /** @enum {string} */
             status: "accepted" | "rejected";
         };
+        RevokeCardDto: {
+            /** @example کارت گم شده */
+            reason: string;
+        };
         RevokeDto: {
             reason: string;
         };
@@ -5293,6 +5583,12 @@ export interface components {
             message?: string | null;
             /** @enum {string} */
             status: "draft" | "published" | "cancelled";
+        };
+        SetTierDto: {
+            /** @example عضو شورای مرکزی */
+            reason: string;
+            /** @enum {string} */
+            tier: "blue" | "silver" | "gold";
         };
         SettingItem: {
             /** @example contact.email */
@@ -5412,6 +5708,19 @@ export interface components {
             sortOrder?: number;
             /** @description link to an account (optional) */
             userId?: string | null;
+        };
+        TierDiscountsDto: {
+            /** @example 5 */
+            blue: number;
+            /** @example 25 */
+            gold: number;
+            /**
+             * @description master's or PhD members
+             * @example 15
+             */
+            graduate: number;
+            /** @example 10 */
+            silver: number;
         };
         UnlockDto: Record<string, never>;
         UpdateMessageDto: {
@@ -5908,6 +6217,146 @@ export interface operations {
                 "application/json": components["schemas"]["ReviewCandidateDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_list: {
+        parameters: {
+            query?: {
+                view?: "queue" | "photos" | "issued";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_cardPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serial: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintCardsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_setSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeCardDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                side: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -7878,7 +8327,9 @@ export interface operations {
     };
     MembershipsController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                tier?: "blue" | "silver" | "gold";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -7920,6 +8371,27 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MembershipTermsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_setTierDiscounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TierDiscountsDto"];
             };
         };
         responses: {
@@ -7996,6 +8468,87 @@ export interface operations {
             };
         };
     };
+    CardsController_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardPhotoReviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                side: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MembershipsController_reject: {
         parameters: {
             query?: never;
@@ -8012,6 +8565,48 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_tierHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_setTier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTierDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10410,6 +11005,26 @@ export interface operations {
             };
         };
     };
+    CardsController_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serial: string;
+                sig: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     EventsController_verify: {
         parameters: {
             query?: never;
@@ -11541,6 +12156,83 @@ export interface operations {
             };
         };
     };
+    CardsController_mine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_myPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_uploadPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CardsController_myImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                side: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     MembershipsController_pay: {
         parameters: {
             query?: never;
@@ -11925,6 +12617,23 @@ export interface operations {
         };
     };
     MembershipsController_terms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MembershipsController_tierDiscounts: {
         parameters: {
             query?: never;
             header?: never;

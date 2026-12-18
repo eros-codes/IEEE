@@ -77,7 +77,7 @@ test('paid membership: the admin sets the fee, approval waits for payment, the m
     await expect(pg.getByText('عضویتت فعال شد', { exact: false })).toBeVisible();
     await pg.getByRole('link', { name: 'صفحهٔ عضویت' }).first().click();
     await expect(pg.getByRole('heading', { name: 'عضو IEEE دانشگاه تبریز هستی' })).toBeVisible();
-    await expect(pg.getByTestId('membership-card')).toContainText('اتاق انجمن');
+    await expect(pg.getByTestId('membership-chip')).toContainText('موقع تحویل کارت ثبت می‌شه');
   });
 
   await test.step('the card is handed out; the report counts the fee and the charity share', async () => {
@@ -89,7 +89,7 @@ test('paid membership: the admin sets the fee, approval waits for payment, the m
     await admin.pg.reload();
     await expect(admin.pg.getByText(/^۵۰.۰۰۰ تومان$/).first()).toBeVisible(); // 20% of 250,000
     await pg.goto('/account/membership');
-    await expect(pg.getByTestId('membership-card')).toContainText('تحویل داده شد');
+    await expect(pg.getByTestId('membership-chip')).toContainText('برات ثبت شد');
   });
   await ctx.close();
   await admin.ctx.close();

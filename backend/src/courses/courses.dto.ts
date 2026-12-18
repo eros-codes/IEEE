@@ -50,6 +50,10 @@ export class CourseDto {
   @ApiPropertyOptional({ type: String, description: 'Rials; courses.manage only' }) @IsOptional() @Money() price?: bigint;
   @ApiPropertyOptional({ type: String, nullable: true, description: 'struck-through old price' }) @IsOptional() @Money() listPrice?: bigint | null;
   @ApiPropertyOptional({ type: String, nullable: true }) @IsOptional() @Money() memberPrice?: bigint | null;
+  @ApiPropertyOptional({ description: 'members get their tier discount off the member price (default true); courses.manage only' })
+  @IsOptional()
+  @IsBoolean()
+  tierDiscount?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() hasCertificate?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isFeatured?: boolean;
   @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) sortOrder?: number;

@@ -145,6 +145,45 @@ export async function api<T>(path: string, init: Init = {}, retry = true): Promi
   return body as T;
 }
 
+/**
+ * A file from the API (an image, a ZIP) as a Blob: same session handling as api() (an expired token is refreshed
+ * once), and an error from the API comes back as an ApiError with its message.
+ */
+export async function apiBlob(path: string, init: { method?: string; json?: unknown; signal?: AbortSignal } = {}, retry = true): Promise<Blob> {
+  const method = (init.method ?? (init.json !== undefined ? 'POST' : 'GET')).toUpperCase();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      credentials: 'same-origin',
+      method,
+      signal: init.signal,
+      headers: { ...(init.json !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(UNSAFE.has(method) ? tokenHeader() : {}) },
+      body: init.json !== undefined ? JSON.stringify(init.json) : undefined,
+    });
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    throw new ApiError(0, 'network_error', NETWORK_ERROR);
+  }
+  if (res.status === 401 && retry && (await refresh())) return apiBlob(path, init, false);
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, body?.code ?? `http_${res.status}`, typeof body?.message === 'string' ? body.message : 'دریافت فایل انجام نشد');
+  }
+  return res.blob();
+}
+
+/** Save a Blob as a file (a download the browser shows). */
+export function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 /** First readable message for a form: a field error from class-validator, or the API's own message. */
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {

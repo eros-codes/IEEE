@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/contexts/ToastContext';
 import { ApiError, api, errorText } from '@/lib/api';
 import type { FormFieldRow, MyRegistration, Quote } from '@/lib/content-types';
+import { TIER_LABEL } from '@/lib/tiers';
 import { TYPE_LABEL } from '@/lib/events';
 import { faDigits, isFree, toLatinDigits, toman } from '@/lib/fa';
 import { copyText } from '@/lib/hooks';
@@ -289,6 +290,12 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                       <div className={styles.off}>
                         <dt>تخفیف اعضای انجمن</dt>
                         <dd>−{toman(BigInt(quote.price) - BigInt(quote.memberPrice))}</dd>
+                      </div>
+                    )}
+                    {quote.tier && (
+                      <div className={styles.off}>
+                        <dt>تخفیف سطح {TIER_LABEL[quote.tier.kind]}</dt>
+                        <dd>−{toman(quote.tier.off)}</dd>
                       </div>
                     )}
                     {quote.discount && (

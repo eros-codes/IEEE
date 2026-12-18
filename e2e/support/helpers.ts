@@ -56,10 +56,17 @@ export function takeErrors() {
 export async function login(page: Page, phone: string) {
   if (!page.url().startsWith(BASE)) await page.goto(BASE + '/login');
   const pos = logPos();
-  const status = await page.evaluate(
-    async (phone) => (await fetch('/api/auth/otp/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })).status,
-    phone,
-  );
+  const ask = () =>
+    page.evaluate(
+      async (phone) => (await fetch('/api/auth/otp/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone }) })).status,
+      phone,
+    );
+  let status = await ask();
+  // a code was just sent to this phone (e.g. by register() a moment ago): wait out the resend interval once
+  if (status === 429) {
+    await page.waitForTimeout(1_500);
+    status = await ask();
+  }
   if (status !== 200) throw new Error(`otp request for ${phone}: ${status}`);
   const code = await otpFor(phone, pos);
   const [s, body] = await page.evaluate(

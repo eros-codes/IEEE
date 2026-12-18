@@ -616,6 +616,40 @@
         },
         "type": "object"
       },
+      "CardPhotoReviewDto": {
+        "properties": {
+          "approve": {
+            "type": "boolean"
+          },
+          "note": {
+            "description": "required when rejecting; shown to the member",
+            "type": "string"
+          }
+        },
+        "required": [
+          "approve"
+        ],
+        "type": "object"
+      },
+      "CardSettingsDto": {
+        "properties": {
+          "domain": {
+            "description": "no scheme, no path",
+            "example": "ieee.tabrizu.ac.ir",
+            "type": "string"
+          },
+          "validUntil": {
+            "description": "YYYY-MM-DD (Gregorian; the panel picks it on a Jalali calendar)",
+            "example": "2027-09-22",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "validUntil"
+        ],
+        "type": "object"
+      },
       "CategoryDto": {
         "properties": {
           "nameEn": {
@@ -905,6 +939,10 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "tierDiscount": {
+            "description": "members get their tier discount off the member price (default true); courses.manage only",
+            "type": "boolean"
           },
           "titleEn": {
             "maxLength": 300,
@@ -1486,6 +1524,10 @@
             "minLength": 1,
             "nullable": true,
             "type": "string"
+          },
+          "tierDiscount": {
+            "description": "members get their tier discount off the member price (default true)",
+            "type": "boolean"
           },
           "titleEn": {
             "maxLength": 300,
@@ -2414,6 +2456,24 @@
         ],
         "type": "object"
       },
+      "PrintCardsDto": {
+        "properties": {
+          "ids": {
+            "example": [
+              "12",
+              "13"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
       "ProgressDto": {
         "properties": {
           "positionSeconds": {
@@ -2817,6 +2877,18 @@
         ],
         "type": "object"
       },
+      "RevokeCardDto": {
+        "properties": {
+          "reason": {
+            "example": "کارت گم شده",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "RevokeDto": {
         "properties": {
           "reason": {
@@ -3026,6 +3098,27 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "SetTierDto": {
+        "properties": {
+          "reason": {
+            "example": "عضو شورای مرکزی",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "blue",
+              "silver",
+              "gold"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier",
+          "reason"
         ],
         "type": "object"
       },
@@ -3437,6 +3530,34 @@
           "fullNameFa",
           "groupId",
           "positionFa"
+        ],
+        "type": "object"
+      },
+      "TierDiscountsDto": {
+        "properties": {
+          "blue": {
+            "example": 5,
+            "type": "number"
+          },
+          "gold": {
+            "example": 25,
+            "type": "number"
+          },
+          "graduate": {
+            "description": "master's or PhD members",
+            "example": 15,
+            "type": "number"
+          },
+          "silver": {
+            "example": 10,
+            "type": "number"
+          }
+        },
+        "required": [
+          "blue",
+          "silver",
+          "gold",
+          "graduate"
         ],
         "type": "object"
       },
@@ -4196,6 +4317,183 @@
         },
         "tags": [
           "elections"
+        ]
+      }
+    },
+    "/api/admin/cards": {
+      "get": {
+        "operationId": "CardsController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queue",
+                "photos",
+                "issued"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/cards/by-serial/{serial}/photo": {
+      "get": {
+        "operationId": "CardsController_cardPhoto",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serial",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/cards/print": {
+      "post": {
+        "operationId": "CardsController_print",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintCardsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/cards/settings": {
+      "get": {
+        "operationId": "CardsController_settings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      },
+      "put": {
+        "operationId": "CardsController_setSettings",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardSettingsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/cards/{id}/revoke": {
+      "post": {
+        "operationId": "CardsController_revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeCardDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/cards/{id}/{side}": {
+      "get": {
+        "operationId": "CardsController_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "side",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
         ]
       }
     },
@@ -6668,7 +6966,21 @@
     "/api/admin/memberships": {
       "get": {
         "operationId": "MembershipsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "enum": [
+                "blue",
+                "silver",
+                "gold"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""
@@ -6702,6 +7014,30 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MembershipTermsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
+    "/api/admin/memberships/tier-discounts": {
+      "put": {
+        "operationId": "MembershipsController_setTierDiscounts",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TierDiscountsDto"
               }
             }
           },
@@ -6809,6 +7145,118 @@
         ]
       }
     },
+    "/api/admin/memberships/{id}/card-photo": {
+      "get": {
+        "operationId": "CardsController_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      },
+      "put": {
+        "operationId": "CardsController_review",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardPhotoReviewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/memberships/{id}/card-preview/{side}": {
+      "get": {
+        "operationId": "CardsController_preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "side",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/admin/memberships/{id}/cards": {
+      "post": {
+        "operationId": "CardsController_issue",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
     "/api/admin/memberships/{id}/reject": {
       "post": {
         "operationId": "MembershipsController_reject",
@@ -6835,6 +7283,62 @@
         },
         "responses": {
           "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
+    "/api/admin/memberships/{id}/tier": {
+      "get": {
+        "operationId": "MembershipsController_tierHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      },
+      "put": {
+        "operationId": "MembershipsController_setTier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTierDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "description": ""
           }
         },
@@ -9658,6 +10162,37 @@
         ]
       }
     },
+    "/api/cards/{serial}/{sig}": {
+      "get": {
+        "operationId": "CardsController_verify",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "serial",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sig",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
     "/api/certificates/{code}": {
       "get": {
         "operationId": "EventsController_verify",
@@ -10975,6 +11510,85 @@
         ]
       }
     },
+    "/api/me/membership/card": {
+      "get": {
+        "operationId": "CardsController_mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/me/membership/card-photo": {
+      "get": {
+        "operationId": "CardsController_myPhoto",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      },
+      "post": {
+        "operationId": "CardsController_uploadPhoto",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
+    "/api/me/membership/card/{side}": {
+      "get": {
+        "operationId": "CardsController_myImage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "side",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "membership cards"
+        ]
+      }
+    },
     "/api/me/membership/pay": {
       "post": {
         "operationId": "MembershipsController_pay",
@@ -11399,6 +12013,20 @@
     "/api/membership/terms": {
       "get": {
         "operationId": "MembershipsController_terms",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "memberships"
+        ]
+      }
+    },
+    "/api/membership/tier-discounts": {
+      "get": {
+        "operationId": "MembershipsController_tierDiscounts",
         "parameters": [],
         "responses": {
           "200": {

@@ -172,3 +172,71 @@
   flex: none;
   margin-top: 0.4rem;
 }
+
+/* the member's tier and each tier's discount */
+.tier {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--sunk);
+}
+.tierHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: inherit;
+}
+.tierList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.tierList li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink2);
+}
+.tierList li[aria-current] span {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* the printed card: the photo for it and the digital copy */
+.cardSides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.cardImg {
+  width: 100%;
+  aspect-ratio: 1012 / 627;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.photoRow {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.photo {
+  width: 96px;
+  aspect-ratio: 680 / 920;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  flex: none;
+}
+.photoSide {
+  display: grid;
+  gap: 6px;
+}

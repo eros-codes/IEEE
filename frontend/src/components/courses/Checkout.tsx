@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { api, errorText } from '@/lib/api';
 import type { CourseDetail, Quote } from '@/lib/content-types';
+import { TIER_LABEL } from '@/lib/tiers';
 import { courseHref, learnHref, videoTime } from '@/lib/courses';
 import { faDigits, formatJalali, isFree, toLatinDigits, toman } from '@/lib/fa';
 import { Button } from '@/components/ui/Button';
@@ -144,6 +145,12 @@ export function Checkout({
                   <dd>−{toman(memberOff)}</dd>
                 </div>
               )}
+              {quote.tier && (
+                <div className={styles.off}>
+                  <dt>تخفیف سطح {TIER_LABEL[quote.tier.kind]}</dt>
+                  <dd>−{toman(quote.tier.off)}</dd>
+                </div>
+              )}
               {quote.discount && (
                 <div className={styles.off}>
                   <dt>
@@ -161,7 +168,7 @@ export function Checkout({
           {quote.isMember ? (
             <p className={styles.memberNote}>
               <Icon name="users" size={18} />
-              چون عضو تأییدشدهٔ انجمنی، قیمت ویژهٔ اعضا خودکار اعمال شد.
+              چون عضو تأییدشدهٔ انجمنی، {quote.tier ? `قیمت اعضا و تخفیف سطح ${TIER_LABEL[quote.tier.kind]}` : 'قیمت ویژهٔ اعضا'} خودکار اعمال شد.
             </p>
           ) : (
             quote.memberPrice !== null &&

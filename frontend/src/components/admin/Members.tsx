@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -9,11 +10,15 @@ import { api, errorText } from '@/lib/api';
 import { faDigits, formatDateTime, formatJalali, timeAgo, toLatinDigits, toman } from '@/lib/fa';
 import { EducationFix } from './EducationFix';
 import { MembershipFees } from './MembershipFees';
+import { MemberTier } from './MemberTier';
+import { TierDiscounts } from './TierDiscounts';
+import { TIERS, TIER_LABEL, type Tier } from '@/lib/tiers';
+import { TierBadge } from '../ui/TierBadge';
 import { DEGREE_LABEL, RESIDENCY_LABEL, STUDENT_STATUS_LABEL, type MembershipStatus, type Profile } from '@/lib/types';
 import { Avatar } from '../layout/Avatar';
 import { Pagination } from '../site/Pagination';
 import { Button } from '../ui/Button';
-import { Field, FormError, Input, Textarea } from '../ui/Form';
+import { Field, FormError, Input, Select, Textarea } from '../ui/Form';
 import { Icon } from '../ui/Icon';
 import { Pill } from '../ui/Pill';
 import { Loading } from '../ui/Spinner';
@@ -54,6 +59,7 @@ interface Row {
   paidAt: string | null;
   cardUid: string | null;
   cardIssuedAt: string | null;
+  tier: Tier;
   user: Applicant;
   reviewedBy2: { firstNameFa: string; lastNameFa: string } | null;
 }
@@ -79,10 +85,16 @@ export function Members() {
   const page = Math.max(1, Number(params.get('page')) || 1);
   const q = params.get('q') ?? '';
   const selected = params.get('id');
+  // members only (approved): filter by tier
+  const tier = status === 'approved' && TIERS.includes(params.get('tier') as Tier) ? (params.get('tier') as Tier) : null;
 
   const setQuery = useSetQuery();
 
-  const { data, failed, reload: load } = useApi<Page>(`/admin/memberships?status=${status}&page=${page}&pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ''}`, { keep: true });
+  const {
+    data,
+    failed,
+    reload: load,
+  } = useApi<Page>(`/admin/memberships?status=${status}&page=${page}&pageSize=20${tier ? `&tier=${tier}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { keep: true });
   const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null, id: null }), [setQuery]);
   const [text, setText] = useSearchBox(q, commitSearch);
 
@@ -102,20 +114,37 @@ export function Members() {
   return (
     <>
       <AdminHead title="درخواست‌های عضویت" crumbs={[{ label: 'اعضا' }]}>
-        <ExportButton status={status} q={q} disabled={!data?.total} />
+        <ExportButton status={status} tier={tier} q={q} disabled={!data?.total} />
       </AdminHead>
       <div className={a.page}>
         <MembershipFees />
+        <TierDiscounts />
         <div className={a.toolbar}>
           <div className={a.tabs} role="tablist" aria-label="وضعیت درخواست">
             {STATUSES.map((s) => (
-              <button key={s} type="button" role="tab" aria-selected={status === s} onClick={() => setQuery({ status: s === 'pending' ? null : s, page: null, id: null }, true)}>
+              <button
+                key={s}
+                type="button"
+                role="tab"
+                aria-selected={status === s}
+                onClick={() => setQuery({ status: s === 'pending' ? null : s, page: null, id: null, tier: null }, true)}
+              >
                 {MEMBERSHIP_SHORT[s]}
                 {data?.counts[s] ? <b>{faDigits(data.counts[s]!)}</b> : null}
               </button>
             ))}
           </div>
           <span className={a.grow} />
+          {status === 'approved' && (
+            <Select aria-label="سطح" value={tier ?? ''} onChange={(e) => setQuery({ tier: e.target.value || null, page: null, id: null })} style={{ width: 'auto' }}>
+              <option value="">همهٔ سطح‌ها</option>
+              {TIERS.map((t) => (
+                <option key={t} value={t}>
+                  {TIER_LABEL[t]}
+                </option>
+              ))}
+            </Select>
+          )}
           <div className={a.search}>
             <Icon name="search" size={16} />
             <Input type="search" aria-label="جستجوی نام یا موبایل" placeholder="جستجوی نام یا موبایل" value={text} maxLength={100} onChange={(e) => setText(e.target.value)} />
@@ -144,6 +173,7 @@ export function Members() {
                       <th scope="col">کد دانشجویی</th>
                       <th scope="col">تاریخ درخواست</th>
                       <th scope="col">وضعیت</th>
+                      {status === 'approved' && <th scope="col">سطح</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -173,6 +203,11 @@ export function Members() {
                         <td>
                           <Pill tone={MEMBERSHIP_TONE[r.status]}>{MEMBERSHIP_SHORT[r.status]}</Pill>
                         </td>
+                        {status === 'approved' && (
+                          <td>
+                            <TierBadge tier={r.tier} prefix="" />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -188,6 +223,7 @@ export function Members() {
                 key={current.id}
                 row={current}
                 rejecting={params.get('reject') === '1'}
+                onRefresh={load}
                 onDone={async () => {
                   setQuery({ id: null, reject: null });
                   await load();
@@ -202,7 +238,7 @@ export function Members() {
 }
 
 /** One applicant: everything they filled in, and the decision. */
-function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDone: () => Promise<void> }) {
+function Detail({ row, rejecting, onDone, onRefresh }: { row: Row; rejecting: boolean; onDone: () => Promise<void>; onRefresh: () => Promise<unknown> }) {
   const { user: me } = useAuth();
   const toast = useToast();
   const { refresh } = useBadges();
@@ -396,6 +432,14 @@ function Detail({ row, rejecting, onDone }: { row: Row; rejecting: boolean; onDo
           {row.paidAt ? ` — پرداخت ${formatDateTime(row.paidAt)}` : row.status === 'awaiting_payment' ? ' — هنوز پرداخت نشده' : ''}
         </p>
       )}
+      {row.status === 'approved' && (
+        <MemberTier
+          membershipId={row.id}
+          canEdit={has(me, 'members.review')}
+          graduate={!!e?.verifiedAt && (e.degreeLevel === 'master' || e.degreeLevel === 'phd')}
+          onChanged={onRefresh}
+        />
+      )}
       {row.status === 'approved' && <Card key={row.cardUid ?? ''} row={row} canEdit={has(me, 'members.review')} onDone={onDone} />}
       {canReview && (
         <>
@@ -456,6 +500,9 @@ function Card({ row, canEdit, onDone }: { row: Row; canEdit: boolean; onDone: ()
           />
         )}
       </Field>
+      <p className={a.small}>
+        عکس، صدور و فایل چاپی کارت: <Link href={`/admin/cards?id=${row.id}`}>کارت‌های عضویت</Link>
+      </p>
       <FormError>{err}</FormError>
       {canEdit && (
         <div className={a.toolbar}>
@@ -474,7 +521,7 @@ function Card({ row, canEdit, onDone }: { row: Row; canEdit: boolean; onDone: ()
 }
 
 /** The current tab as a CSV (all pages). */
-function ExportButton({ status, q, disabled }: { status: MembershipStatus; q: string; disabled: boolean }) {
+function ExportButton({ status, tier, q, disabled }: { status: MembershipStatus; tier: Tier | null; q: string; disabled: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const run = async () => {
@@ -482,12 +529,12 @@ function ExportButton({ status, q, disabled }: { status: MembershipStatus; q: st
     try {
       const all: Row[] = [];
       for (let p = 1; ; p++) {
-        const r = await api<Page>(`/admin/memberships?status=${status}&page=${p}&pageSize=100${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+        const r = await api<Page>(`/admin/memberships?status=${status}&page=${p}&pageSize=100${tier ? `&tier=${tier}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
         all.push(...r.items);
         if (p >= r.pages) break;
       }
       downloadCsv(`memberships-${status}`, [
-        ['نام', 'موبایل', 'ایمیل', 'دانشگاه', 'رشته', 'کد دانشجویی', 'تاریخ درخواست', 'وضعیت'],
+        ['نام', 'موبایل', 'ایمیل', 'دانشگاه', 'رشته', 'کد دانشجویی', 'تاریخ درخواست', 'وضعیت', 'سطح'],
         ...all.map((r) => [
           name(r.user),
           r.user.phone,
@@ -497,6 +544,7 @@ function ExportButton({ status, q, disabled }: { status: MembershipStatus; q: st
           r.user.userEducation?.studentId,
           toLatinDigits(formatJalali(r.createdAt)),
           MEMBERSHIP_SHORT[r.status],
+          r.status === 'approved' ? TIER_LABEL[r.tier] : '',
         ]),
       ]);
     } catch (e) {

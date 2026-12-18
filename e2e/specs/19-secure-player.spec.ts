@@ -18,12 +18,23 @@ async function openLesson(pg: Page) {
   await expect(pg.locator('video').first()).toBeVisible({ timeout: 15_000 });
   await pg.waitForFunction(() => (document.querySelector('video')?.readyState ?? 0) >= 2, undefined, { timeout: 15_000 });
 }
+/**
+ * Starts the video. The player may swap the source while it settles (the HLS stream attaching), which aborts a
+ * play() in flight ("interrupted by a new load request"): that is retried once the new source is ready.
+ */
 const play = (pg: Page) =>
-  pg.evaluate(() => {
-    const v = document.querySelector('video')!;
-    v.muted = true;
-    v.currentTime = 0;
-    return v.play();
+  pg.evaluate(async () => {
+    for (let i = 0; ; i++) {
+      const v = document.querySelector('video')!;
+      v.muted = true;
+      v.currentTime = 0;
+      try {
+        return await v.play();
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError' || i >= 4) throw e;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
   });
 
 test('the watermark shows who is watching, and full screen keeps it', async ({ browser }) => {

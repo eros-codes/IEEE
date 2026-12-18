@@ -77,6 +77,8 @@ export interface AdminEvent {
   seriesOpen: boolean;
   price: string;
   memberPrice: string | null;
+  /** members get their tier discount off the member price */
+  tierDiscount: boolean;
   isTeamBased: boolean;
   minTeamSize: number | null;
   maxTeamSize: number | null;

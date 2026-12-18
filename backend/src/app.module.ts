@@ -24,6 +24,8 @@ import { InvitesService } from './invites/invites.service';
 import { JobsModule } from './jobs/jobs.module';
 import { MembershipsController } from './memberships/memberships.controller';
 import { MembershipsService } from './memberships/memberships.service';
+import { CardsController } from './memberships/cards.controller';
+import { CardsService } from './memberships/cards.service';
 import { NotifyModule } from './notify/notify.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -76,12 +78,13 @@ import { UsersModule } from './users/users.module';
     ElectionsModule,
     FrontendModule,
   ],
-  controllers: [AppController, InvitesController, ReferenceController, AdminReferenceController, MembershipsController, SettingsController],
+  controllers: [AppController, InvitesController, ReferenceController, AdminReferenceController, MembershipsController, CardsController, SettingsController],
   providers: [
     InvitesService,
     AdminReferenceService,
     ReferenceService,
     MembershipsService,
+    CardsService,
     SettingsService,
     AppService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

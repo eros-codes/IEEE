@@ -10,7 +10,7 @@ NestJS 11 · Prisma 7 · PostgreSQL 16 · TypeScript
 npm install                        # هر سه بخش؛ prisma generate خودکار اجرا می‌شه
 npm run env:init -w backend        # backend/.env با سکرت‌ها و PII_KEY تصادفی؛ بعد DATABASE_URL رو درست کن
 npm run env:check -w backend       # همون قوانینی که موقع بالا اومدن چک می‌شه
-npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 24_faqs → v33) + generate
+npm run db:migrate -w backend      # scripts/migrate.js → prisma migrate deploy (00_init … 26_member_cards → v35) + generate
 npm run db:seed -w backend         # استان/شهر، دانشکده/رشته، خوابگاه، لینک‌ها + مدیر ارشد از SEED_SUPER_ADMIN_PHONE
 npm run dev:backend                # http://localhost:3000/api   ·   Swagger: /api/docs
 ```

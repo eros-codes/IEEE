@@ -94,6 +94,8 @@ export interface AdminCourse {
   contentLang: 'fa' | 'en';
   price: string;
   memberPrice: string | null;
+  /** members get their tier discount off the member price */
+  tierDiscount: boolean;
   listPrice: string | null;
   hasCertificate: boolean;
   status: CourseStatus;

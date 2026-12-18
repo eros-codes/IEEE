@@ -89,7 +89,11 @@ export function CoursePage({ id }: { id: string }) {
           </div>
           <aside className={styles.side}>
             <StatusBox course={course} reload={load} />
-            <PriceBox key={`${course.price}-${course.memberPrice}-${course.listPrice}-${course.isFeatured}-${course.delivery}`} course={course} onSaved={setCourse} />
+            <PriceBox
+              key={`${course.price}-${course.memberPrice}-${course.listPrice}-${course.isFeatured}-${course.delivery}-${course.tierDiscount}`}
+              course={course}
+              onSaved={setCourse}
+            />
             {canPresale(course) && <PresaleBox key={`${course.presale}-${course.startsOn}`} course={course} onSaved={setCourse} />}
             {(course.announcedAt || !!course._count?.waitlist) && <Waitlist course={course} />}
             <Instructors key={course.courseInstructors.map((i) => `${i.speaker.id}:${i.revenueSharePercent}:${i.canEdit}`).join()} course={course} onSaved={setCourse} />
@@ -398,6 +402,7 @@ function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: Admin
     listPrice: tomanOf(course.listPrice),
     isFeatured: !!course.isFeatured,
     inPerson: course.delivery === 'in_person',
+    tierDiscount: course.tierDiscount ?? true,
   });
   const [dirty, setDirty] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -432,6 +437,7 @@ function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: Admin
           price,
           memberPrice,
           listPrice,
+          tierDiscount: f.tierDiscount,
           isFeatured: f.isFeatured,
           delivery: f.inPerson ? 'in_person' : 'video',
         },
@@ -468,6 +474,13 @@ function PriceBox({ course, onSaved }: { course: AdminCourse; onSaved: (c: Admin
           <Input id={id} ltr inputMode="numeric" value={f.listPrice} maxLength={14} aria-describedby={describedBy} onChange={(e) => set('listPrice', e.target.value)} />
         )}
       </Field>
+      <Switch
+        checked={f.tierDiscount}
+        onChange={(v) => set('tierDiscount', v)}
+        hint="اعضا علاوه بر قیمت اعضا، درصد تخفیف سطحشون (آبی، نقره‌ای، طلایی، تحصیلات تکمیلی) رو هم می‌گیرن"
+      >
+        تخفیف سطح اعضا
+      </Switch>
       <Switch checked={f.isFeatured} onChange={(v) => set('isFeatured', v)} hint="کارت دوره توی صفحهٔ اول سایت">
         نمایش در صفحهٔ اول
       </Switch>
