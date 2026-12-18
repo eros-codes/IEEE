@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { SITE_URL } from '@/lib/site';
+import { SITE_URL, STAGING } from '@/lib/site';
 
 /** Personal, payment and sign-in pages: out of every crawler's reach. */
 const PRIVATE = [
@@ -39,6 +39,8 @@ const AI_CRAWLERS = [
 
 /** Everything public is listed in the sitemap; /llms.txt describes the site for AI assistants. */
 export default function robots(): MetadataRoute.Robots {
+  // the trial server: no crawler indexes a half-ready site with test payments under the real domain
+  if (STAGING) return { rules: { userAgent: '*', disallow: '/' } };
   return {
     rules: [
       { userAgent: '*', allow: '/', disallow: PRIVATE },

@@ -1,0 +1,854 @@
+#!/usr/bin/env bash
+# ============================================================================
+# ieee: installs, updates and runs the site on one Ubuntu 24.04 server (systemd + nginx + PostgreSQL + Redis).
+#
+#   sudo bash ops/ieee install --domain example.ir first time: everything, up to the site being online
+#   sudo ieee update                               new version from git, with a backup and automatic rollback
+#   sudo ieee help                                 every command
+#
+# Layout on the server:
+#   /srv/ieee/releases/<time>/   one folder per version (code, node_modules, builds); the last 3 are kept
+#   /srv/ieee/current            → the release that runs (switching it is the whole deploy)
+#   /srv/ieee/shared/            uploads/ and private/ (files outlive releases)
+#   /etc/ieee/                   ieee.conf (domains, stage), db.env (database passwords, root only),
+#                                api.env and web.env (the API's and the site's settings, root:ieee 640)
+#   /var/backups/ieee/           daily backups (cron), 14 days
+#
+# Secrets are made here (openssl), stored only in /etc/ieee, never printed and never put on a command line.
+# ============================================================================
+set -Eeuo pipefail
+umask 027
+
+BASE=/srv/ieee
+RELEASES=$BASE/releases
+SHARED=$BASE/shared
+CURRENT=$BASE/current
+ETC=/etc/ieee
+CONF=$ETC/ieee.conf
+DBENV=$ETC/db.env
+APIENV=$ETC/api.env
+WEBENV=$ETC/web.env
+BACKUPS=/var/backups/ieee
+APP_USER=ieee
+DB_NAME=ieee_site
+KEEP_RELEASES=3
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+OPS=$(dirname "$SELF")
+ENVFILE="node $OPS/lib/envfile.js"
+
+# ---------------------------------------------------------------- output
+if [ -t 1 ]; then B=$'\e[1m' G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' N=$'\e[0m'; else B='' G='' Y='' R='' N=''; fi
+step() { printf '\n%s==> %s%s\n' "$B" "$*" "$N"; }
+ok() { printf '%s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { printf '%s!%s %s\n' "$Y" "$N" "$*" >&2; }
+die() {
+  printf '%s✗ %s%s\n' "$R" "$*" "$N" >&2
+  exit 1
+}
+trap 'printf "%s✗ failed at line %s: %s%s\n" "$R" "$LINENO" "$BASH_COMMAND" "$N" >&2' ERR
+
+need_root() { [ "$(id -u)" = 0 ] || die "run it with sudo: sudo ieee $*"; }
+load_conf() {
+  [ -f "$CONF" ] || die "not installed yet: sudo bash $OPS/ieee install --domain <your domain>"
+  # shellcheck source=/dev/null
+  . "$CONF"
+  REPO=${REPO:?} DOMAIN=${DOMAIN:?} API_DOMAIN=${API_DOMAIN:?}
+}
+conf_set() { # KEY VALUE → ieee.conf (simple words only: domains, paths, the stage)
+  [[ $2 =~ ^[A-Za-z0-9@._/:-]*$ ]] || die "bad value for $1: $2"
+  touch "$CONF" && chmod 600 "$CONF"
+  if grep -q "^$1=" "$CONF"; then sed -i "s|^$1=.*|$1=$2|" "$CONF"; else echo "$1=$2" >>"$CONF"; fi
+}
+env_get() { $ENVFILE get "$1" "$2"; }
+env_set() { $ENVFILE set "$1" "$2" "$3"; }
+env_set_secret() { printf '%s' "$3" | $ENVFILE set "$1" "$2"; } # the value goes through stdin, not argv
+secret() { openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 40; }
+as_app() { # runs a command as the app user, in a directory, with HOME set (npm's cache)
+  local dir=$1
+  shift
+  (cd "$dir" && HOME=$BASE runuser -u "$APP_USER" -- "$@")
+}
+owner_url() {
+  # shellcheck source=/dev/null
+  . "$DBENV"
+  echo "postgresql://ieee_owner:${OWNER_PW}@127.0.0.1:5432/$DB_NAME"
+}
+psql_super() { runuser -u postgres -- psql -X -q "$@"; }
+svc() { systemctl "$@"; }
+stage() { env_get "$APIENV" APP_STAGE; }
+
+# ---------------------------------------------------------------- health
+wait_healthy() { # url, seconds
+  local url=$1 t=${2:-60}
+  for _ in $(seq "$t"); do
+    if curl -fsS -m 3 -H 'X-Forwarded-Proto: https' "$url" >/dev/null 2>&1; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+api_ok() { wait_healthy http://127.0.0.1:3000/api/health/ready "${1:-60}"; }
+web_ok() { wait_healthy http://127.0.0.1:3001/ "${1:-90}"; }
+
+# ---------------------------------------------------------------- install steps
+install_packages() {
+  step "packages"
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq postgresql redis-server nginx certbot ufw ffmpeg jq git curl ca-certificates openssl cron >/dev/null
+  local major
+  major=$(node -v 2>/dev/null | sed 's/^v\([0-9]*\).*/\1/' || true)
+  if [ "${major:-0}" -lt 22 ]; then
+    curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
+    apt-get install -y -qq nodejs >/dev/null
+  fi
+  ok "node $(node -v), $(psql --version | awk '{print "postgres " $3}'), $(nginx -v 2>&1 | cut -d/ -f2 | sed 's/^/nginx /')"
+}
+
+install_user_dirs() {
+  step "user and folders"
+  id "$APP_USER" >/dev/null 2>&1 || adduser --system --group --home "$BASE" "$APP_USER" >/dev/null
+  install -d -o "$APP_USER" -g "$APP_USER" -m 750 "$BASE" "$RELEASES" "$SHARED" "$SHARED/uploads" "$SHARED/private"
+  install -d -o root -g "$APP_USER" -m 750 "$ETC"
+  install -d -o root -g root -m 700 "$BACKUPS"
+  ok "$BASE, $ETC, $BACKUPS"
+}
+
+install_firewall() {
+  step "firewall: only SSH and the web"
+  local port
+  port=$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')
+  port=${port:-22}
+  ufw allow "$port/tcp" >/dev/null # SSH first, so enabling can't lock you out
+  ufw allow 80/tcp >/dev/null
+  ufw allow 443/tcp >/dev/null
+  ufw default deny incoming >/dev/null
+  ufw --force enable >/dev/null
+  ok "open: $port (ssh), 80, 443"
+}
+
+install_services() {
+  step "PostgreSQL and Redis"
+  svc enable --now postgresql >/dev/null 2>&1 || true
+  local rc=/etc/redis/redis.conf
+  if [ -f $rc ]; then
+    grep -qE '^bind 127\.0\.0\.1' $rc || sed -i 's/^#\? *bind .*/bind 127.0.0.1 ::1/' $rc
+    sed -i 's/^#\? *protected-mode .*/protected-mode yes/' $rc
+    # the job queues must never be evicted to make room
+    grep -q '^maxmemory-policy noeviction' $rc || echo 'maxmemory-policy noeviction' >>$rc
+  fi
+  svc enable redis-server >/dev/null 2>&1 || true
+  svc restart redis-server
+  ok "both on 127.0.0.1 only"
+}
+
+install_database() {
+  step "database $DB_NAME and its two roles"
+  if [ ! -f "$DBENV" ]; then
+    (
+      umask 077
+      printf 'OWNER_PW=%s\nAPP_PW=%s\n' "$(secret)" "$(secret)" >"$DBENV"
+    )
+  fi
+  psql_super -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1 || runuser -u postgres -- createdb "$DB_NAME"
+  db_grants
+  ok "ieee_owner (migrations) and ieee_app (the API); passwords in $DBENV"
+}
+
+db_grants() { # roles + rights; safe before the first migration and after every one
+  # shellcheck source=/dev/null
+  . "$DBENV"
+  # the passwords reach psql as variables on stdin, not as arguments; the file too (postgres may not read the clone)
+  {
+    printf '\\set owner_pw %s\n\\set app_pw %s\n\\set db %s\n' "$OWNER_PW" "$APP_PW" "$DB_NAME"
+    cat "$REPO/database/security/db-hardening.sql"
+  } | runuser -u postgres -- psql -X -q -o /dev/null
+}
+
+write_env() {
+  step "settings ($APIENV, $WEBENV)"
+  # shellcheck source=/dev/null
+  . "$DBENV"
+  if [ ! -f "$APIENV" ]; then
+    node "$REPO/backend/scripts/gen-env.js" --prod --domain "$DOMAIN" --api-domain "$API_DOMAIN" --out "$APIENV" >/dev/null
+    env_set "$APIENV" APP_STAGE "$STAGE"
+    env_set "$APIENV" LOCAL_STORAGE_DIR "$SHARED/uploads"
+    env_set "$APIENV" PRIVATE_STORAGE_DIR "$SHARED/private"
+    env_set "$APIENV" SEED_SUPER_ADMIN_PHONE "$ADMIN_PHONE"
+    [ -n "$EMAIL" ] && env_set "$APIENV" SEED_SUPER_ADMIN_EMAIL "$EMAIL" && env_set "$APIENV" SECURITY_ALERT_EMAIL "$EMAIL"
+    if [ "$STAGE" = staging ]; then
+      env_set "$APIENV" SMS_DRIVER console
+      env_set "$APIENV" MAIL_DRIVER console
+      env_set "$APIENV" PAYMENT_DRIVER mock
+    fi
+    ok "new secrets made (copy PII_KEY somewhere safe: sudo ieee env get PII_KEY)"
+  else
+    ok "$APIENV exists, kept"
+  fi
+  env_set_secret "$APIENV" DATABASE_URL "postgresql://ieee_app:${APP_PW}@127.0.0.1:5432/$DB_NAME"
+  chown root:"$APP_USER" "$APIENV" && chmod 640 "$APIENV"
+
+  [ -f "$WEBENV" ] || install -o root -g "$APP_USER" -m 640 /dev/null "$WEBENV"
+  env_set "$WEBENV" API_INTERNAL_URL http://127.0.0.1:3000/api
+  env_set "$WEBENV" NEXT_PUBLIC_SITE_URL "https://$DOMAIN"
+  env_set "$WEBENV" NEXT_PUBLIC_SITE_STAGE "$([ "$(stage)" = staging ] && echo staging || true)"
+  env_set_secret "$WEBENV" REVALIDATE_SECRET "$(env_get "$APIENV" FRONTEND_REVALIDATE_SECRET)"
+  chown root:"$APP_USER" "$WEBENV" && chmod 640 "$WEBENV"
+}
+
+write_units() {
+  step "systemd services"
+  local NODE
+  NODE=$(command -v node)
+  local hard='NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+CapabilityBoundingSet=
+LockPersonality=true
+Restart=always
+RestartSec=3'
+  cat >/etc/systemd/system/ieee-api.service <<EOF
+[Unit]
+Description=IEEE site API (NestJS)
+After=network.target postgresql.service redis-server.service
+
+[Service]
+User=$APP_USER
+Group=$APP_USER
+WorkingDirectory=$CURRENT/backend
+Environment=NODE_ENV=production
+ExecStart=$NODE dist/main.js
+# writable: only the uploaded files
+ReadWritePaths=$SHARED
+$hard
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  cat >/etc/systemd/system/ieee-web.service <<EOF
+[Unit]
+Description=IEEE site (Next.js)
+After=network.target ieee-api.service
+
+[Service]
+User=$APP_USER
+Group=$APP_USER
+WorkingDirectory=$CURRENT/frontend
+Environment=NODE_ENV=production
+ExecStart=$NODE $CURRENT/node_modules/next/dist/bin/next start --port 3001 --hostname 127.0.0.1
+# writable: the page cache (ISR) inside the running release
+ReadWritePaths=$RELEASES
+$hard
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  svc daemon-reload
+  svc enable ieee-api ieee-web >/dev/null 2>&1
+  ok "ieee-api (127.0.0.1:3000), ieee-web (127.0.0.1:3001)"
+}
+
+write_cron() {
+  cat >/etc/cron.d/ieee <<EOF
+# daily backup of the database and the uploaded files (ieee backup), kept 14 days in $BACKUPS
+30 3 * * * root /usr/local/bin/ieee backup --quiet >>/var/log/ieee-backup.log 2>&1
+EOF
+  chmod 644 /etc/cron.d/ieee
+}
+
+# ---------------------------------------------------------------- nginx + https
+# IPv6 listeners only where the kernel has IPv6 (some VPSes have it off, and nginx then refuses to start)
+if [ -e /proc/net/if_inet6 ]; then V6_80=$'  listen [::]:80;\n'; else V6_80=''; fi
+nginx_http_only() { # port 80: certbot's challenge, and (until there is a certificate) nothing else
+  install -d -m 755 /var/www/letsencrypt
+  cat >/etc/nginx/sites-available/ieee <<EOF
+server {
+  listen 80;
+$V6_80  server_name $DOMAIN $API_DOMAIN;
+  location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
+  location / { return 503; }
+}
+EOF
+  ln -sf /etc/nginx/sites-available/ieee /etc/nginx/sites-enabled/ieee
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t -q && svc reload nginx
+}
+
+write_nginx() {
+  step "nginx for $DOMAIN and $API_DOMAIN"
+  local cert=/etc/letsencrypt/live/$DOMAIN robots=''
+  # HTTP/2: Ubuntu 24.04 has nginx 1.24, which only knows `listen … http2`; 1.25.1+ wants `http2 on;`
+  local H2_LISTEN=' http2' H2_ON='' V6_443=''
+  if printf '%s\n1.25.1\n' "$(nginx -v 2>&1 | sed 's:.*/::;s: .*::')" | sort -V -C -r; then H2_LISTEN='' H2_ON=$'  http2 on;\n'; fi
+  [ -n "$V6_80" ] && V6_443="  listen [::]:443 ssl$H2_LISTEN;"$'\n'
+  [ "$(stage)" = staging ] && robots='add_header X-Robots-Tag "noindex, nofollow" always;'
+  local tls="ssl_certificate $cert/fullchain.pem;
+  ssl_certificate_key $cert/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_prefer_server_ciphers off;
+  ssl_session_cache shared:ieee_ssl:10m;
+  ssl_session_timeout 1d;
+  server_tokens off;"
+  cat >/etc/nginx/ieee-proxy.conf <<'EOF'
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $remote_addr;   # only the real IP; never pass on what the client sent
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Request-Id $request_id;       # the same id in nginx's log and the API's (OPERATIONS.md)
+EOF
+  # nginx drops the server's add_header lines in any location that has its own, so every location includes these
+  cat >/etc/nginx/ieee-site-headers.conf <<EOF
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+add_header X-Content-Type-Options nosniff always;
+add_header X-Frame-Options DENY always;
+add_header Referrer-Policy strict-origin-when-cross-origin always;
+add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://$API_DOMAIN https://*.arvanstorage.ir; media-src 'self' blob: https://$API_DOMAIN https://*.arvanstorage.ir https://*.arvanvod.ir; font-src 'self'; connect-src 'self' https://*.arvanstorage.ir https://*.arvanvod.ir; worker-src 'self' blob:; frame-src https://www.aparat.com https://www.youtube-nocookie.com https://www.youtube.com https://*.arvanvod.ir; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://$API_DOMAIN https://www.zarinpal.com https://payment.zarinpal.com https://sandbox.zarinpal.com" always;
+$robots
+EOF
+  cat >/etc/nginx/conf.d/ieee-limits.conf <<'EOF'
+server_tokens off;   # no nginx version in headers and error pages, on port 80 too
+# page requests per IP (SETUP.md): 10 a second, bursts of 40
+limit_req_zone $binary_remote_addr zone=ieee_pages:10m rate=10r/s;
+limit_req_status 429;
+EOF
+  cat >/etc/nginx/sites-available/ieee <<EOF
+# written by ops/ieee — changes here are overwritten by: sudo ieee nginx
+server {
+  listen 80;
+$V6_80  server_name $DOMAIN $API_DOMAIN;
+  location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
+  location / { return 301 https://\$host\$request_uri; }
+}
+
+# the API: the payment gateway's callback, tools, direct access
+server {
+  listen 443 ssl$H2_LISTEN;
+$V6_443$H2_ON  server_name $API_DOMAIN;
+  $tls
+  client_max_body_size 310m;          # the largest ordinary upload (podcast, gallery clip: 300MB)
+  $robots
+  location /api/admin/lessons/ {      # course video, up to 4GB
+    client_max_body_size 4100m;
+    proxy_request_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_pass http://127.0.0.1:3000;
+    include /etc/nginx/ieee-proxy.conf;
+  }
+  location / {
+    proxy_pass http://127.0.0.1:3000;
+    include /etc/nginx/ieee-proxy.conf;
+  }
+}
+
+# the site, with the teacher (/teach) and admin (/admin) panels; /api and /files go straight to the API so the
+# sign-in cookies belong to the site itself
+server {
+  listen 443 ssl$H2_LISTEN;
+$V6_443$H2_ON  server_name $DOMAIN;
+  $tls
+  client_max_body_size 5m;            # profile photo and public forms
+  location /api/admin/lessons/ {
+    client_max_body_size 4100m;
+    proxy_request_buffering off;
+    proxy_read_timeout 3600s;
+    proxy_pass http://127.0.0.1:3000;
+    include /etc/nginx/ieee-proxy.conf;
+  }
+  location /api/admin/ {              # panel uploads: pictures, PDFs, podcasts up to 300MB
+    client_max_body_size 310m;
+    proxy_read_timeout 600s;
+    proxy_pass http://127.0.0.1:3000;
+    include /etc/nginx/ieee-proxy.conf;
+  }
+  location /api/ {
+    proxy_pass http://127.0.0.1:3000;
+    include /etc/nginx/ieee-proxy.conf;
+  }
+  location /files/ {
+    proxy_pass http://127.0.0.1:3000;
+    include /etc/nginx/ieee-proxy.conf;
+  }
+  location /_next/static/ {           # build files, hashed names
+    proxy_pass http://127.0.0.1:3001;
+    include /etc/nginx/ieee-proxy.conf;
+    expires 1y;
+    add_header Cache-Control "public, immutable";
+    include /etc/nginx/ieee-site-headers.conf;
+  }
+  location / {
+    limit_req zone=ieee_pages burst=40 nodelay;
+    proxy_pass http://127.0.0.1:3001;
+    include /etc/nginx/ieee-proxy.conf;
+    include /etc/nginx/ieee-site-headers.conf;
+  }
+}
+EOF
+  ln -sf /etc/nginx/sites-available/ieee /etc/nginx/sites-enabled/ieee
+  rm -f /etc/nginx/sites-enabled/default
+  nginx -t -q || die "nginx config test failed (nginx -t)"
+  svc reload nginx
+  ok "https://$DOMAIN, https://$API_DOMAIN"
+}
+
+check_dns() {
+  local ip mine
+  mine=$(curl -fsS -m 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+  for d in "$DOMAIN" "$API_DOMAIN"; do
+    ip=$(getent ahostsv4 "$d" | awk '{print $1; exit}')
+    [ -n "$ip" ] || die "$d has no DNS record yet: add an A record → $mine, wait a few minutes, run the command again"
+    [ "$ip" = "$mine" ] || warn "$d points to $ip, this server looks like $mine (fine behind a CDN; otherwise fix the A record)"
+  done
+}
+
+get_certificate() {
+  step "HTTPS certificate (Let's Encrypt)"
+  if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ] &&
+    openssl x509 -in "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "DNS:$API_DOMAIN"; then
+    ok "already there, renews by itself"
+    return
+  fi
+  check_dns
+  nginx_http_only
+  local who=(--register-unsafely-without-email)
+  [ -n "${EMAIL:-}" ] && who=(--email "$EMAIL")
+  certbot certonly --webroot -w /var/www/letsencrypt -d "$DOMAIN" -d "$API_DOMAIN" --cert-name "$DOMAIN" \
+    "${who[@]}" --agree-tos --non-interactive --deploy-hook 'systemctl reload nginx' --expand
+  ok "certificate for $DOMAIN and $API_DOMAIN"
+}
+
+# ---------------------------------------------------------------- releases
+new_release() { # → path of a built release (code from git, deps, both builds); doesn't touch what's running
+  local ref=${1:-HEAD} rel
+  rel=$RELEASES/$(date +%Y%m%d-%H%M%S)
+  step "release $(basename "$rel") from $(git -C "$REPO" -c safe.directory="$REPO" rev-parse --short "$ref")" >&2
+  install -d -o "$APP_USER" -g "$APP_USER" "$rel"
+  git -C "$REPO" -c safe.directory="$REPO" archive --format=tar "$ref" | tar -x -C "$rel"
+  git -C "$REPO" -c safe.directory="$REPO" rev-parse "$ref" >"$rel/REVISION"
+  ln -s "$APIENV" "$rel/backend/.env"
+  ln -s "$WEBENV" "$rel/frontend/.env.production.local"
+  chown -R "$APP_USER:$APP_USER" "$rel"
+  {
+    as_app "$rel" npm ci --no-audit --no-fund --loglevel=error
+    as_app "$rel" npm run build -w backend
+    as_app "$rel" npm run build -w frontend
+  } >&2 || {
+    rm -rf "$rel"
+    die "the build failed; nothing changed on the running site"
+  }
+  echo "$rel"
+}
+
+check_env() { # $1 = release: the settings pass the API's own startup rules, before anything changes
+  as_app "$1/backend" npm run --silent env:check -- "$APIENV" >&2 || die "fix the settings first (sudo ieee env edit); nothing changed"
+}
+
+migrate() { # $1 = release
+  step "migrations"
+  db_grants # the roles exist before the first migration
+  DATABASE_URL=$(owner_url) as_app "$1/backend" npm run --silent db:migrate -- --no-generate
+  db_grants # and the app gets its rights on new tables
+  local last
+  last=$(find "$1/backend/prisma/migrations" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*_*' -printf '%f\n' | sort | tail -1)
+  ok "database is at $last"
+}
+
+runs_from() { # unit release → the unit's main process works in that release (not a leftover old one)
+  local pid
+  pid=$(systemctl show -p MainPID --value "$1" 2>/dev/null)
+  [ -n "$pid" ] && [ "$pid" != 0 ] && [[ $(readlink -f "/proc/$pid/cwd") == "$2"/* ]]
+}
+
+switch_to() { # $1 = release
+  ln -sfn "$1" "$CURRENT.new" && mv -T "$CURRENT.new" "$CURRENT"
+  svc restart ieee-api
+  api_ok 90 || return 1
+  sleep 5 # a version that crashes right after starting is caught here, not by the users
+  api_ok 5 && runs_from ieee-api "$1" || return 1
+  svc restart ieee-web
+  web_ok 90 && runs_from ieee-web "$1" || return 1
+}
+
+prune_releases() {
+  local cur
+  cur=$(readlink -f "$CURRENT")
+  ls -1d "$RELEASES"/*/ 2>/dev/null | sed 's:/$::' | sort | head -n -"$KEEP_RELEASES" | while read -r r; do
+    [ "$r" = "$cur" ] || rm -rf "$r"
+  done
+}
+
+# ---------------------------------------------------------------- commands
+cmd_install() {
+  need_root install
+  local DOMAIN='' API_DOMAIN='' EMAIL='' ADMIN_PHONE='' STAGE=staging firewall=1 content=1 ssl=1
+  while [ $# -gt 0 ]; do
+    case $1 in
+    --domain) DOMAIN=$2 && shift ;;
+    --api-domain) API_DOMAIN=$2 && shift ;;
+    --email) EMAIL=$2 && shift ;;
+    --admin-phone) ADMIN_PHONE=$2 && shift ;;
+    --stage) STAGE=$2 && shift ;;
+    --no-firewall) firewall=0 ;;
+    --no-content) content=0 ;;
+    --no-ssl) ssl=0 ;; # only for trying the script on a machine without a domain; the API refuses http in production
+    *) die "unknown option: $1 (sudo ieee help)" ;;
+    esac
+    shift
+  done
+  if [ -f "$CONF" ]; then # running install again: what the first run chose stays, unless given now
+    DOMAIN=${DOMAIN:-$(sed -n 's/^DOMAIN=//p' "$CONF")}
+    API_DOMAIN=${API_DOMAIN:-$(sed -n 's/^API_DOMAIN=//p' "$CONF")}
+    EMAIL=${EMAIL:-$(sed -n 's/^EMAIL=//p' "$CONF")}
+  fi
+  [ -z "$ADMIN_PHONE" ] && [ -f "$APIENV" ] && ADMIN_PHONE=$(env_get "$APIENV" SEED_SUPER_ADMIN_PHONE)
+  REPO=$(git -C "$OPS/.." -c safe.directory="$OPS/.." rev-parse --show-toplevel 2>/dev/null) || die "run it from a git clone of the project (git clone … && sudo bash ops/ieee install …)"
+  ask() { [ -t 0 ] || die "$1 is missing (--$2)"; read -r -p "$1: " REPLY && echo "$REPLY"; }
+  [ -n "$DOMAIN" ] || DOMAIN=$(ask "site domain, e.g. ieee-tabriz.ir" domain)
+  API_DOMAIN=${API_DOMAIN:-api.$DOMAIN}
+  [ -n "$ADMIN_PHONE" ] || ADMIN_PHONE=$(ask "super admin's mobile (logs in with it), e.g. 09121234567" admin-phone)
+  [ -n "$EMAIL" ] || EMAIL=$(ask "e-mail for the certificate and security alerts (Enter = none)" email || true)
+  [[ $DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ && $API_DOMAIN =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "not a domain: $DOMAIN / $API_DOMAIN"
+  [[ $ADMIN_PHONE =~ ^09[0-9]{9}$ ]] || die "the mobile must look like 09121234567"
+  [[ $STAGE =~ ^(staging|production)$ ]] || die "--stage is staging or production"
+
+  install_packages
+  install_user_dirs
+  conf_set REPO "$REPO"
+  conf_set DOMAIN "$DOMAIN"
+  conf_set API_DOMAIN "$API_DOMAIN"
+  conf_set EMAIL "$EMAIL"
+  [ $firewall = 1 ] && install_firewall
+  install_services
+  install_database
+  write_env
+  if [ "$STAGE" = production ]; then
+    warn "production needs the SMS, mail and Zarinpal settings before the API starts: sudo ieee env edit, then sudo ieee env check"
+  fi
+  # a wrapper, not a symlink: a clone made from a Windows commit may not have the executable bit on ops/ieee
+  printf '#!/bin/sh\nexec bash %s "$@"\n' "$SELF" >/usr/local/bin/ieee && chmod 755 /usr/local/bin/ieee
+  [ $ssl = 1 ] && get_certificate
+  write_units
+  local rel
+  rel=$(new_release HEAD)
+  check_env "$rel"
+  migrate "$rel"
+  step "first data"
+  as_app "$rel/backend" npm run --silent db:seed
+  [ $content = 1 ] && as_app "$rel/backend" npm run --silent db:content
+  step "start"
+  switch_to "$rel" || die "the site doesn't answer; see: sudo ieee logs api"
+  [ $ssl = 1 ] && write_nginx
+  write_cron
+  ok "backup every night at 03:30 → $BACKUPS"
+  printf '\n%sThe site is online: https://%s%s  (stage: %s)\n' "$B" "$DOMAIN" "$N" "$(stage)"
+  echo "  sign in with $ADMIN_PHONE; the code is shown by: sudo ieee otp"
+  echo "  keep PII_KEY outside the server too (sudo ieee env get PII_KEY): without it encrypted data is lost"
+  echo "  the card domain is set in the panel: /admin/cards → تنظیمات کارت"
+}
+
+cmd_update() {
+  need_root update
+  load_conf
+  local ref='' pull=1 skip_backup=0
+  while [ $# -gt 0 ]; do
+    case $1 in
+    --ref) ref=$2 && shift ;;
+    --no-pull) pull=0 ;;
+    --no-backup) skip_backup=1 ;;
+    *) die "unknown option: $1" ;;
+    esac
+    shift
+  done
+  if [ $pull = 1 ]; then
+    step "git pull"
+    git -C "$REPO" -c safe.directory="$REPO" pull --ff-only
+  fi
+  local prev rel
+  prev=$(readlink -f "$CURRENT")
+  rel=$(new_release "${ref:-HEAD}")
+  if [ "$(cat "$rel/REVISION")" = "$(cat "$prev/REVISION" 2>/dev/null)" ]; then
+    warn "same revision as the running one ($(cut -c1-7 "$rel/REVISION")); deploying it again anyway"
+  fi
+  check_env "$rel"
+  [ $skip_backup = 1 ] || cmd_backup --quiet
+  migrate "$rel"
+  step "switch"
+  if switch_to "$rel"; then
+    prune_releases
+    ok "running $(basename "$rel") ($(cut -c1-7 "$rel/REVISION"))"
+  else
+    warn "the new version doesn't answer: going back to $(basename "$prev")"
+    switch_to "$prev" || die "the previous version doesn't answer either: sudo ieee logs api"
+    die "rolled back. The migrations stay applied (they only go forward)$([ $skip_backup = 1 ] || echo "; the backup made just before is in $BACKUPS")"
+  fi
+}
+
+cmd_rollback() {
+  need_root rollback
+  load_conf
+  local cur prev
+  cur=$(readlink -f "$CURRENT")
+  prev=$(ls -1d "$RELEASES"/*/ | sed 's:/$::' | sort | grep -B1 -x "$cur" | head -1)
+  [ -n "$prev" ] && [ "$prev" != "$cur" ] || die "no older release to go back to"
+  step "back to $(basename "$prev")"
+  switch_to "$prev" || die "it doesn't answer: sudo ieee logs api"
+  ok "running $(basename "$prev"). The database keeps the newer migrations; restore a backup if the old code needs the old schema"
+}
+
+cmd_stage() {
+  need_root stage
+  load_conf
+  local to=${1:-}
+  [[ $to =~ ^(staging|production)$ ]] || die "usage: sudo ieee stage staging|production"
+  if [ "$to" = production ]; then
+    for k in SMS_DRIVER MAIL_DRIVER PAYMENT_DRIVER; do
+      case "$k=$(env_get "$APIENV" $k)" in
+      SMS_DRIVER=console | MAIL_DRIVER=console | PAYMENT_DRIVER=mock | PAYMENT_DRIVER=zarinpal_sandbox | *=)
+        die "$k is still $(env_get "$APIENV" $k): set the real one first (sudo ieee env edit), see SETUP.md" ;;
+      esac
+    done
+    warn "the trial data (test payments, test users) stays in the database. For a clean start: sudo ieee reset-data"
+  fi
+  env_set "$APIENV" APP_STAGE "$to"
+  env_set "$WEBENV" NEXT_PUBLIC_SITE_STAGE "$([ "$to" = staging ] && echo staging || true)"
+  cmd_env check
+  write_nginx
+  step "the site is rebuilt (the stage is read at build time)"
+  cmd_update --no-pull
+}
+
+cmd_reset_data() {
+  need_root reset-data
+  load_conf
+  [ "$(stage)" = staging ] || [ "${1:-}" = --force ] || die "the site is in production: this would delete real data. Only with --force"
+  read -r -p "This deletes EVERY user, payment, upload and setting of $DOMAIN (a backup is made first). Type the domain to go on: " a
+  [ "$a" = "$DOMAIN" ] || die "stopped"
+  cmd_backup
+  svc stop ieee-web ieee-api
+  psql_super -c "DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE)"
+  runuser -u postgres -- createdb "$DB_NAME"
+  find "$SHARED/uploads" "$SHARED/private" -mindepth 1 -delete
+  command -v redis-cli >/dev/null && redis-cli flushall >/dev/null
+  local rel
+  rel=$(readlink -f "$CURRENT")
+  migrate "$rel"
+  as_app "$rel/backend" npm run --silent db:seed
+  as_app "$rel/backend" npm run --silent db:content
+  switch_to "$rel" || die "it doesn't answer: sudo ieee logs api"
+  ok "fresh database with the seed and the content"
+}
+
+cmd_domain() {
+  need_root domain
+  load_conf
+  local d=${1:-} a=${2:-}
+  [[ $d =~ ^[a-z0-9.-]+\.[a-z]{2,}$ ]] || die "usage: sudo ieee domain example.ir [api.example.ir]"
+  a=${a:-api.$d}
+  DOMAIN=$d API_DOMAIN=$a
+  conf_set DOMAIN "$d"
+  conf_set API_DOMAIN "$a"
+  env_set "$APIENV" APP_URL "https://$d"
+  env_set "$APIENV" CORS_ORIGINS "https://$d"
+  env_set "$APIENV" API_PUBLIC_URL "https://$a/api"
+  env_set "$APIENV" PUBLIC_FILES_URL "https://$a/files"
+  env_set "$WEBENV" NEXT_PUBLIC_SITE_URL "https://$d"
+  get_certificate
+  write_nginx
+  cmd_update --no-pull
+  warn "set the new domain for membership cards too: /admin/cards → تنظیمات کارت (cards printed before keep the old QR)"
+}
+
+cmd_env() {
+  local what=${1:-check}
+  case $what in
+  edit)
+    need_root env
+    load_conf
+    "${EDITOR:-nano}" "$APIENV"
+    cmd_env check && warn "restart to apply: sudo ieee restart api"
+    ;;
+  check)
+    load_conf
+    as_app "$CURRENT/backend" npm run --silent env:check -- "$APIENV"
+    ;;
+  get)
+    need_root env
+    load_conf
+    env_get "$APIENV" "${2:?usage: ieee env get KEY}"
+    echo
+    ;;
+  set)
+    need_root env
+    load_conf
+    local k=${2:?usage: ieee env set KEY (the value is asked, not typed on the command line)}
+    read -r -s -p "$k = " v && echo
+    env_set_secret "$APIENV" "$k" "$v"
+    cmd_env check && warn "restart to apply: sudo ieee restart api"
+    ;;
+  web)
+    need_root env
+    load_conf
+    "${EDITOR:-nano}" "$WEBENV"
+    warn "NEXT_PUBLIC_* values are read at build time: sudo ieee update --no-pull"
+    ;;
+  *) die "usage: ieee env check|edit|get KEY|set KEY|web" ;;
+  esac
+}
+
+cmd_db() {
+  need_root db
+  load_conf
+  # shellcheck source=/dev/null
+  . "$DBENV"
+  case ${1:-} in
+  '' | --app) PGPASSWORD=$APP_PW psql -X -h 127.0.0.1 -U ieee_app "$DB_NAME" ;;
+  --owner) PGPASSWORD=$OWNER_PW psql -X -h 127.0.0.1 -U ieee_owner "$DB_NAME" ;;
+  --super) runuser -u postgres -- psql "$DB_NAME" ;;
+  --url)
+    warn "this prints a password; for an SSH tunnel from your computer (pgAdmin, DBeaver):"
+    echo "  ssh -L 5433:127.0.0.1:5432 <you>@<server>   then connect to localhost:5433"
+    echo "  app:   postgresql://ieee_app:${APP_PW}@localhost:5433/$DB_NAME"
+    echo "  owner: postgresql://ieee_owner:${OWNER_PW}@localhost:5433/$DB_NAME"
+    ;;
+  *) die "usage: ieee db [--app|--owner|--super|--url]" ;;
+  esac
+}
+
+cmd_otp() {
+  need_root otp
+  local phone=${1:-} n=${2:-10}
+  # console SMS/mail (staging): the API logs each message as a JSON line with context SMS or Mail
+  journalctl -u ieee-api -o cat --since "-2h" --no-pager 2>/dev/null |
+    jq -Rr --arg p "$phone" 'fromjson? | select(.context=="SMS" or .context=="Mail") | select($p=="" or (.message|contains($p)))
+      | "\(if (.timestamp|type)=="number" then (.timestamp/1000|strflocaltime("%H:%M:%S")) else (.timestamp|tostring|.[11:19]) end)  \(.message)"' |
+    tail -n "$n" | grep . || echo "no codes in the last 2 hours${phone:+ for $phone} (is SMS_DRIVER=console? sudo ieee env check)"
+}
+
+cmd_logs() {
+  local which=${1:-api}
+  shift || true
+  case $which in
+  api | web) journalctl -u "ieee-$which" -o cat -f -n "${1:-100}" ;;
+  errors) journalctl -u ieee-api -o cat --since "${1:--1h}" --no-pager | jq -Rc 'fromjson? | select(.level=="error" or .level=="fatal")' ;;
+  nginx) tail -n "${1:-100}" -f /var/log/nginx/access.log /var/log/nginx/error.log ;;
+  backup) tail -n "${1:-50}" /var/log/ieee-backup.log ;;
+  *) die "usage: ieee logs api|web|errors [since, e.g. -1d]|nginx|backup" ;;
+  esac
+}
+
+cmd_status() {
+  load_conf
+  local cur
+  cur=$(readlink -f "$CURRENT" 2>/dev/null || echo none)
+  echo "${B}$DOMAIN${N}  stage: $(stage 2>/dev/null || echo ?)  release: $(basename "$cur") ($(cut -c1-7 "$cur/REVISION" 2>/dev/null))"
+  for s in ieee-api ieee-web nginx postgresql redis-server; do
+    printf '  %-13s %s\n' "$s" "$(systemctl is-active "$s" 2>/dev/null || true)"
+  done
+  printf '  %-13s %s\n' "api health" "$(curl -fsS -m 3 -H 'X-Forwarded-Proto: https' http://127.0.0.1:3000/api/health/ready 2>/dev/null || echo 'no answer')"
+  printf '  %-13s %s\n' "site" "$(curl -s -o /dev/null -m 5 -w '%{http_code}' http://127.0.0.1:3001/ || true)"
+  printf '  %-13s %s\n' "disk" "$(df -h "$BASE" | awk 'NR==2{print $4 " free of " $2}'), uploads $(du -sh "$SHARED/uploads" 2>/dev/null | cut -f1), private $(du -sh "$SHARED/private" 2>/dev/null | cut -f1)"
+  printf '  %-13s %s\n' "last backup" "$(ls -1d "$BACKUPS"/20*Z 2>/dev/null | tail -1 | xargs -r basename || echo none)"
+  printf '  %-13s %s\n' "certificate" "$(openssl x509 -enddate -noout -in "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" 2>/dev/null | cut -d= -f2 || echo none)"
+  printf '  %-13s %s\n' "releases" "$(ls -1 "$RELEASES" | tr '\n' ' ')"
+}
+
+cmd_restart() {
+  need_root restart
+  case ${1:-all} in
+  api) svc restart ieee-api && api_ok 60 && ok api ;;
+  web) svc restart ieee-web && web_ok 60 && ok web ;;
+  all) svc restart ieee-api && api_ok 60 && svc restart ieee-web && web_ok 60 && ok "api and web" ;;
+  *) die "usage: ieee restart [api|web|all]" ;;
+  esac
+}
+
+cmd_backup() {
+  need_root backup
+  load_conf
+  local quiet=0
+  [ "${1:-}" = --quiet ] && quiet=1
+  [ $quiet = 1 ] || step "backup → $BACKUPS"
+  DATABASE_URL=$(owner_url) UPLOADS_DIR=$SHARED/uploads PRIVATE_DIR=$SHARED/private \
+    bash "$REPO/ops/backup.sh" "$BACKUPS" | { if [ $quiet = 1 ]; then tail -n 2; else cat; fi; }
+}
+
+cmd_restore() {
+  need_root restore
+  load_conf
+  local dir=${1:?usage: sudo ieee restore /var/backups/ieee/<time>   (sudo ieee backups lists them)}
+  svc stop ieee-web ieee-api
+  IEEE_OPS=1 DATABASE_URL=$(owner_url) UPLOADS_DIR=$SHARED/uploads PRIVATE_DIR=$SHARED/private bash "$REPO/ops/restore.sh" "$dir"
+  chown -R "$APP_USER:$APP_USER" "$SHARED"
+  migrate "$(readlink -f "$CURRENT")"
+  switch_to "$(readlink -f "$CURRENT")" || die "it doesn't answer: sudo ieee logs api"
+  ok "restored from $(basename "$dir")"
+}
+
+cmd_backups() { ls -1d "$BACKUPS"/20*Z 2>/dev/null | while read -r d; do echo "$d  $(du -sh "$d" | cut -f1)"; done; }
+
+cmd_run() { # one of the backend's npm scripts in the running release, e.g. ieee run db:content
+  need_root run
+  load_conf
+  as_app "$CURRENT/backend" npm run --silent "$@"
+}
+
+cmd_help() {
+  cat <<EOF
+${B}ieee${N}: the site on this server
+
+  ${B}first time${N} (from a git clone of the project):
+    sudo bash ops/ieee install --domain example.ir --admin-phone 09121234567 [--email you@x.ir]
+                            [--api-domain api.example.ir] [--stage staging|production] [--no-firewall] [--no-content]
+
+  ${B}every day${N}
+    sudo ieee status                    services, health, disk, last backup, certificate
+    sudo ieee otp [phone]               sign-in codes (staging: SMS is only logged)
+    sudo ieee logs api|web|nginx        follow the logs     sudo ieee logs errors [-1d]   only errors
+    sudo ieee restart [api|web]
+
+  ${B}new version${N}
+    sudo ieee update [--ref <tag/commit>] [--no-pull]   backup → build → migrate → switch; rolls back if it doesn't answer
+    sudo ieee rollback                                  the previous release
+
+  ${B}database${N}
+    sudo ieee db [--owner|--super]      psql (app role by default; --owner for schema work)
+    sudo ieee db --url                  connection strings for an SSH tunnel (pgAdmin / DBeaver)
+    sudo ieee backup | backups | restore <folder>
+    sudo ieee run db:content            any backend npm script (db:seed, files:gc, …)
+
+  ${B}settings${N}
+    sudo ieee env check | edit | set KEY | get KEY | web
+    sudo ieee stage production          leave staging (needs the real SMS, mail and Zarinpal settings)
+    sudo ieee domain example.ir         move to another domain (certificate, nginx, rebuild)
+    sudo ieee nginx                     write the nginx config again
+    sudo ieee reset-data                staging only: empty database + seed + content
+EOF
+}
+
+main() {
+  local cmd=${1:-help}
+  shift || true
+  case $cmd in
+  install) cmd_install "$@" ;;
+  update | deploy) cmd_update "$@" ;;
+  rollback) cmd_rollback ;;
+  stage) cmd_stage "$@" ;;
+  domain) cmd_domain "$@" ;;
+  env) cmd_env "$@" ;;
+  db) cmd_db "$@" ;;
+  otp) cmd_otp "$@" ;;
+  logs) cmd_logs "$@" ;;
+  status) cmd_status ;;
+  restart) cmd_restart "$@" ;;
+  backup) cmd_backup "$@" ;;
+  backups) cmd_backups ;;
+  restore) cmd_restore "$@" ;;
+  reset-data) cmd_reset_data "$@" ;;
+  run) cmd_run "$@" ;;
+  nginx) need_root nginx && load_conf && write_nginx ;;
+  help | -h | --help) cmd_help ;;
+  *) die "unknown command: $cmd (ieee help)" ;;
+  esac
+}
+main "$@"

@@ -1,0 +1,13 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 16px;
+  background: #a04a0d; /* the same in both themes: white text needs the dark copper */
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}

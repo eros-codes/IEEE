@@ -19,6 +19,8 @@ async function bootstrap() {
   const port = app.get(AppConfig).get('PORT');
   // behind nginx: listen on localhost only so the API can't be reached around the proxy (set HOST=0.0.0.0 in Docker)
   await app.listen(port, process.env.HOST ?? (prod ? '127.0.0.1' : '0.0.0.0'));
+  if (prod && app.get(AppConfig).get('APP_STAGE') === 'staging')
+    logger.warn('APP_STAGE=staging: a trial server. Console SMS/mail and test payments are allowed; wipe the database before launch', 'Bootstrap');
 }
 bootstrap().catch((e: unknown) => {
   console.error('API failed to start:', e);

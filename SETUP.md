@@ -3,7 +3,7 @@
 دو بخش داره:
 
 - **الف) توسعه روی ویندوز:** PostgreSQL و Redis هر دو مستقیم روی خود ویندوز (بدون WSL و Laragon)
-- **ب) سرور واقعی:** لینوکس، nginx، HTTPS
+- **ب) سرور واقعی:** Ubuntu، با یک ابزار (`ops/ieee`) از نصب تا آنلاین شدن
 
 دستورها رو توی **PowerShell** و از **ریشهٔ ریپو** (پوشه‌ای که `package.json` اصلی توشه) بزن، مگه اینکه جایی گفته شده باشه.
 
@@ -97,6 +97,10 @@ copy frontend\.env.example frontend\.env.local
    - پیام‌های `?????` موقع نصب، متن چینی خود برنامه‌ست که cmd نمی‌تونه نشون بده؛ خطا نیست.
    - اگه `net start` گفت «already been started»، یعنی خود نصب روشنش کرده.
 - **خاموش و روشن کردن دستی:** `net stop Redis` / `net start Redis` (cmd ادمین)، یا `services.msc` → Redis.
+- **`redis-cli` از هر جا:** `D:\Redis` رو یه بار به PATH کاربر اضافه کن و ترمینال رو دوباره باز کن:
+  ```powershell
+  [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";D:\Redis", "User")
+  ```
 - **بدون Redis هم می‌شه کار کرد:** `REDIS_URL` رو خالی بذار. کارهای پس‌زمینه داخل خود API اجرا می‌شن و rate-limit توی حافظه می‌مونه؛ برای توسعه کافیه.
 
 ### ۵. چک کردن تنظیمات
@@ -111,7 +115,7 @@ npm run env:check -w backend
 ### ۶. جدول‌ها و دادهٔ اولیه
 
 ```powershell
-npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 24 → اسکیمای v33)
+npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 26 → اسکیمای v35)
 npm run db:seed -w backend      # استان/شهر، دانشکده/رشته، خوابگاه و… + مدیر ارشد
 npm run db:content -w backend   # محتوای واقعی شاخه: رویدادها، خبرها و آلبوم‌ها، دوره‌ها، افتخارات، اعضای شورا، لینک‌های تلگرام و اینستاگرام، سؤال‌های پرتکرار
 ```
@@ -119,6 +123,21 @@ npm run db:content -w backend   # محتوای واقعی شاخه: رویداد
 - **فقط دادهٔ واقعی:** سایت جز این دو دستور هیچ دادهٔ دیگه‌ای نمی‌گیره؛ نه کاربر ساختگی، نه رویداد یا خبر نمونه. هر دو رو می‌شه دوباره زد: چیزی که هست (یا بعداً توی پنل ادمین عوض شده) دست نمی‌خوره.
 - **دادهٔ ساختگی فقط برای تست:** محتوای نمونه‌ای که تست‌های UI لازم دارن (کاربرهای `0990000000x`، دورهٔ پایتون، انتخابات نمونه و…) توی `e2e/fixtures/seed` هست و فقط روی دیتابیس جدای تست (`E2E_DATABASE_URL`) ریخته می‌شه.
 - **پرداخت نمونه:** با `PAYMENT_DRIVER=mock` به‌جای زرین‌پال یه صفحهٔ «پرداخت موفق / انصراف» باز می‌شه.
+
+#### از اول (دیتابیس خالی، برای تست)
+
+API و سایت رو ببند، بعد (اسم دیتابیس همونیه که آخر `DATABASE_URL` نوشته):
+
+```powershell
+psql -U postgres -c "DROP DATABASE IF EXISTS ieee WITH (FORCE);" -c "CREATE DATABASE ieee;"
+Remove-Item -Recurse -Force backend\uploads, backend\private -ErrorAction SilentlyContinue   # فایل‌های بی‌صاحب دیتابیس قبلی
+redis-cli flushall                                    # فقط اگه REDIS_URL پره (بدون PATH: & "D:\Redis\redis-cli.exe" flushall)
+npm run db:migrate -w backend
+npm run db:seed -w backend
+npm run db:content -w backend
+```
+
+مدیر ارشد همون `SEED_SUPER_ADMIN_PHONE` توی `backend\.env` هست؛ کد ورود توی ترمینال API چاپ می‌شه (`SMS_DRIVER=console`).
 
 ### ۷. اجرا
 
@@ -238,319 +257,145 @@ npm run test:ui
 
 ---
 
-## ب) سرور واقعی (پروداکشن)
+## ب) سرور واقعی
 
-نمونه برای Ubuntu 24.04 (PostgreSQL 16 توی مخزن خودشه؛ روی 22.04 اول مخزن رسمی PGDG رو اضافه کن). فرض: API روی `api.ieee-tabriz.ir` و سایت (همراه پنل مدیریت روی `/admin`) روی `ieee-tabriz.ir`.
-دامنه‌ها رو با دامنهٔ واقعی خودتون عوض کنید.
+همهٔ کار سرور با یک ابزاره: **`ops/ieee`**. نصب، به‌روزرسانی، برگشت، دیتابیس، لاگ، پشتیبان و کد ورود همه یک دستورن. هر چیزی که این ابزار می‌سازه (کانفیگ nginx، سرویس‌های systemd، cron) از روی خود اسکریپت ساخته می‌شه؛ دستی عوضشون نکن، دوباره می‌نویسه.
 
-### ۱. نصب نرم‌افزارها
+سرور: **Ubuntu 24.04**، یک ماشین که همه‌چیز روشه (سایت، API، PostgreSQL، Redis، nginx). برای Docker پایین‌تر رو ببین.
 
-```bash
-sudo apt update && sudo apt install -y postgresql-16 redis-server nginx certbot python3-certbot-nginx ufw ffmpeg   # ffmpeg: ویدیوی دوره‌ها (HLS رمزدار)
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
-sudo adduser --system --group --home /srv/ieee ieee        # کاربر بدون دسترسی برای اجرای API
-```
+### ۰. پیش از نصب
 
-### ۲. فایروال: فقط SSH و وب
+- **دامنه:** دو رکورد A به IP سرور: خود دامنه (سایت و پنل‌ها) و `api.` همون دامنه (درگاه پرداخت و دسترسی مستقیم به API). تا دامنهٔ اصلی آماده نشده، یه ساب‌دامین هم کار می‌کنه؛ بعداً با `ieee domain` عوضش می‌کنی.
+- **دسترسی به گیت:** سرور باید ریپو رو clone کنه. برای ریپوی خصوصی یه **Deploy key** (فقط خواندنی) بساز: روی سرور `ssh-keygen -t ed25519`، کلید عمومی رو در GitHub → Settings → Deploy keys بذار.
+
+### ۱. نصب (یک بار)
 
 ```bash
-sudo ufw default deny incoming
-sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
-sudo ufw enable
+sudo git clone git@github.com:eros-codes/IEEE.git /srv/ieee-repo
+cd /srv/ieee-repo
+sudo bash ops/ieee install --domain test.example.ir --admin-phone 09121234567 --email you@example.ir
 ```
 
-- PostgreSQL (پورت ۵۴۳۲)، Redis (پورت ۶۳۷۹) و خود API (پورت ۳۰۰۰) همه فقط روی `127.0.0.1` گوش می‌دن.
-- `main.ts` در حالت production خودش روی `127.0.0.1` بالا میاد.
-- **Redis:** توی `/etc/redis/redis.conf` مطمئن شو `bind 127.0.0.1 ::1` و `protected-mode yes` هست.
+این یک دستور، به ترتیب:
 
-### ۳. کد و بیلد
+1. **پکیج‌ها:** PostgreSQL، Redis، nginx، certbot، ffmpeg (ویدیوی HLS)، Node 22.
+2. **کاربر `ieee` و پوشه‌ها** (جدول «جای فایل‌ها» پایین).
+3. **فایروال:** فقط پورت SSH (خودش پیدا می‌کنه، اول بازش می‌کنه که قفل نشی)، ۸۰ و ۴۴۳. با `--no-firewall` دست نمی‌خوره.
+4. **Redis و PostgreSQL** فقط روی `127.0.0.1`؛ Redis با `noeviction` (صف‌ها نباید پاک بشن).
+5. **دیتابیس `ieee_site` با دو نقش:** `ieee_owner` (فقط migration) و `ieee_app` (خود API). رمزها تصادفی ساخته می‌شن، فقط در `/etc/ieee/db.env` می‌مونن و هیچ‌جا چاپ نمی‌شن.
+6. **تنظیمات:** `/etc/ieee/api.env` با سکرت‌های تازه و آدرس‌های دامنه، و `/etc/ieee/web.env` برای سایت.
+7. **گواهی HTTPS** از Let's Encrypt برای هر دو دامنه (تمدیدش خودکاره). اگه DNS هنوز به سرور نرسیده، می‌گه و متوقف می‌شه؛ چند دقیقه بعد همون دستور رو دوباره بزن.
+8. **بیلد** در یه پوشهٔ release، **migration**، **`db:seed`** (مدیر ارشد از `--admin-phone`) و **`db:content`** (محتوای واقعی؛ با `--no-content` نه).
+9. **سرویس‌ها** (`ieee-api`، `ieee-web`)، **nginx** (هدرهای امنیتی، سقف آپلود، rate limit صفحه‌ها)، و **پشتیبان شبانه** (cron، ساعت ۳:۳۰).
+
+دوباره زدن `install` امنه: هر چیزی که هست (رمزها، تنظیمات، دیتابیس، گواهی) دست نمی‌خوره و فقط چیزهای جاافتاده رو کامل می‌کنه.
+
+**پیش‌فرض `--stage staging` است** (بخش ۲). اگه پیامک و زرین‌پال از قبل آماده‌ست: `--stage production`، و قبل از بالا اومدن API تنظیماتشون رو بده (`sudo ieee env edit`).
+
+### ۲. staging: نسخهٔ آزمایشی تیم
+
+پیامک و زرین‌پال تا سایت آنلاین نشه گرفته نمی‌شن، ولی production عمداً بدون اون‌ها بالا نمیاد. `APP_STAGE=staging` همون production کامله (HTTPS اجباری، کوکی امن، نقش‌های محدود دیتابیس، ویدیوی رمزدار، Swagger خاموش، لاگ JSON) با سه استثنا:
+
+| چی | staging | production |
+|---|---|---|
+| پیامک | `console`: کد فقط توی لاگ سرور، با **`sudo ieee otp`** | ملی‌پیامک یا SMS.ir |
+| ایمیل | `console` (همون `ieee otp` نشونش می‌ده) | SMTP |
+| پرداخت | `mock` (صفحهٔ «پرداخت موفق/انصراف»، بدون پول) یا `zarinpal_sandbox` | `zarinpal` |
+| سایت | نوار نارنجی «نسخهٔ آزمایشی» بالای همهٔ صفحه‌ها، `robots.txt` همه‌چیز رو می‌بنده، هدر `X-Robots-Tag: noindex` | عادی |
+
+- **ورود:** شماره رو توی سایت بزن، بعد روی سرور `sudo ieee otp` (یا `sudo ieee otp 09121234567`) کد رو نشون می‌ده. همین برای بچه‌های تیم.
+- **کسی از بیرون نمی‌تونه وارد بشه:** کد به هیچ گوشی‌ای نمی‌ره، پس بدون دسترسی به سرور لاگین ممکن نیست.
+
+**رفتن به production** (وقتی پیامک و درگاه آماده شد):
 
 ```bash
-sudo -u ieee git clone <repo> /srv/ieee/app     # یا زیپ رو همین‌جا باز کن
-cd /srv/ieee/app
-sudo -u ieee npm ci
-sudo -u ieee npm run build                       # backend + frontend
+sudo ieee env set SMS_DRIVER            # smsir یا melipayamak (مقدار پرسیده می‌شه، توی history نمی‌ره)
+sudo ieee env set SMSIR_API_KEY         # و SMSIR_OTP_TEMPLATE_ID (یا MELIPAYAMAK_API_KEY و MELIPAYAMAK_OTP_BODY_ID)
+sudo ieee env set PAYMENT_DRIVER        # zarinpal
+sudo ieee env set ZARINPAL_MERCHANT_ID
+sudo ieee env edit                      # MAIL_DRIVER=smtp و SMTP_HOST/PORT/USER/PASS/MAIL_FROM
+sudo ieee reset-data                    # دادهٔ آزمایشی (پرداخت‌های تقلبی، کاربرهای تست) پاک، seed و content از نو
+sudo ieee stage production              # تا وقتی پیامک/ایمیل/درگاه آزمایشی‌ان، قبول نمی‌کنه
 ```
 
-### ۴. دیتابیس با دو نقش جدا
+`stage` سایت رو دوباره می‌سازه (نوار و noindex برداشته می‌شن) و nginx رو به‌روز می‌کنه. `reset-data` فقط در staging کار می‌کنه و قبلش پشتیبان می‌گیره.
 
-```bash
-sudo -u postgres createdb ieee_site
-# جدول‌ها با کاربر postgres ساخته می‌شن
-cd /srv/ieee/app/backend
-sudo -u postgres env DATABASE_URL="postgresql:///ieee_site?host=/var/run/postgresql" npm run db:migrate
-# دو نقش: ieee_owner (فقط migration) و ieee_app (برنامه). دو رمز طولانی تصادفی بساز:
-OWNER_PW=$(openssl rand -base64 30 | tr -d '/+='); APP_PW=$(openssl rand -base64 30 | tr -d '/+=')
-sudo -u postgres psql -v db=ieee_site -v owner_pw="$OWNER_PW" -v app_pw="$APP_PW" -f /srv/ieee/app/database/security/db-hardening.sql
-echo "app: $APP_PW   owner: $OWNER_PW"    # جایی امن یادداشت کن
-```
+### ۳. کارهای روزمره
 
-- **نتیجهٔ آخر اسکریپت:** یه جدول کوچیک چاپ می‌کنه. `audit_logs`، `security_events` و `election_votes` برای `ieee_app` باید فقط `INSERT, SELECT` داشته باشن.
-- **تنظیمات خود سرور Postgres:** `listen_addresses`، `scram-sha-256` و `pg_hba` رو مطابق `database/security/postgresql-hardening.md` انجام بده.
-
-### ۵. تنظیمات پروداکشن
-
-```bash
-cd /srv/ieee/app/backend
-sudo -u ieee npm run env:init -- --prod     # .env.production با سکرت‌های تازه
-sudo -u ieee mv .env.production .env && sudo chmod 600 .env
-sudo -u ieee nano .env
-```
-
-این‌ها رو پر کن:
-
-| متغیر | مقدار |
+| دستور | کار |
 |---|---|
-| `DATABASE_URL` | `postgresql://ieee_app:<APP_PW>@localhost:5432/ieee_site` |
-| `SMS_DRIVER` + کلیدهاش | `smsir` (`SMSIR_API_KEY`، `SMSIR_OTP_TEMPLATE_ID`) یا `melipayamak` |
-| `MAIL_DRIVER=smtp` + `SMTP_*` | سرور ایمیل |
-| `PAYMENT_DRIVER=zarinpal` + `ZARINPAL_MERCHANT_ID` | مرچنت واقعی |
-| `STORAGE_DRIVER` | `s3` با `S3_*` (آروان)، یا `local` |
-| `VOD_DRIVER` | در پروداکشن خودش `hls` است: ویدیوی هر درس بعد از آپلود اینجا با ffmpeg به HLS رمزدار (۳۶۰/۷۲۰/۱۰۸۰) تبدیل می‌شه. `local` (خود MP4) در پروداکشن قبول نمی‌شه. ویدیوهای MP4 قبلی بعد از اولین اجرا خودکار تبدیل می‌شن و تا تموم شدن تبدیل، همون MP4 پخش می‌شه |
-| `SECURITY_ALERT_EMAIL` | ایمیلی که هشدار قفل‌شدن حساب‌ها رو می‌گیره |
-| `ADMIN_ALLOWED_IPS` | اختیاری: IP یا CIDR دفتر یا VPN شاخه. پنل مدرس هم از مسیرهای `/api/admin` استفاده می‌کنه، پس با این تنظیم مدرس‌ها هم فقط از همین شبکه‌ها می‌تونن کار کنن |
-| `SEED_SUPER_ADMIN_PHONE` | شمارهٔ مدیر ارشد |
-| `FRONTEND_REVALIDATE_URL` | `env:init --prod` خودش `http://127.0.0.1:3001/api/revalidate` می‌ذاره (سایت Next روی همین سرور). `FRONTEND_REVALIDATE_SECRET` رو عیناً توی `.env` سایت به اسم `REVALIDATE_SECRET` بذار. این مقدار سرور سایت رو هم به API معرفی می‌کنه تا درخواست‌های رندر صفحه‌ها به ازای IP شمرده نشن؛ اگه دو طرف یکی نباشن، زیر بار صفحه‌ها خطای ۴۲۹ می‌دن |
+| `sudo ieee status` | سرویس‌ها، سلامت API، سایت، دیسک، آخرین پشتیبان، انقضای گواهی، releaseها |
+| `sudo ieee otp [شماره]` | کدهای ورود و ایمیل‌های ۲ ساعت اخیر (staging) |
+| `sudo ieee logs api` / `web` / `nginx` | دنبال کردن لاگ‌ها |
+| `sudo ieee logs errors -1d` | فقط خطاهای یک روز اخیر |
+| `sudo ieee restart [api\|web]` | ری‌استارت، با صبر تا جواب بده |
+| `sudo ieee update` | نسخهٔ جدید (بخش ۴) |
+| `sudo ieee rollback` | برگشت به release قبلی |
+| `sudo ieee db` | psql با نقش برنامه؛ `--owner` برای کار با اسکیما، `--super` با postgres |
+| `sudo ieee db --url` | رشتهٔ اتصال برای تونل SSH (pgAdmin / DBeaver از کامپیوتر خودت) |
+| `sudo ieee backup` / `backups` / `restore <پوشه>` | پشتیبان دستی، فهرست، بازیابی |
+| `sudo ieee run db:content` | هر اسکریپت npm بک‌اند روی release در حال اجرا (`db:seed`، `files:gc`…) |
+| `sudo ieee env check` / `edit` / `set KEY` / `get KEY` / `web` | تنظیمات |
+| `sudo ieee domain example.ir` | رفتن به دامنهٔ دیگه: گواهی، nginx، تنظیمات، بیلد دوباره |
+| `sudo ieee nginx` | نوشتن دوبارهٔ کانفیگ nginx |
+| `sudo ieee reset-data` | (staging) دیتابیس خالی + seed + content |
 
-بعد چک کن و دادهٔ اولیه رو بریز:
-
-```bash
-sudo -u ieee npm run env:check          # باید ✓ بده؛ برنامه با تنظیمات ناامن اصلاً بالا نمیاد
-sudo -u ieee npm run db:seed
-```
-
-### ۶. سرویس systemd
-
-`/etc/systemd/system/ieee-api.service`:
-
-```ini
-[Unit]
-Description=IEEE Tabriz API
-After=network.target postgresql.service redis-server.service
-
-[Service]
-User=ieee
-Group=ieee
-WorkingDirectory=/srv/ieee/app/backend
-Environment=NODE_ENV=production
-ExecStart=/usr/bin/node dist/main.js
-Restart=always
-RestartSec=3
-# محدودیت‌های امنیتی: فقط پوشه‌های آپلود نوشتنی‌اند
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-ReadWritePaths=/srv/ieee/app/backend/uploads /srv/ieee/app/backend/private
-CapabilityBoundingSet=
-LockPersonality=true
-
-[Install]
-WantedBy=multi-user.target
-```
+**دیتابیس از کامپیوتر خودت:** پورت ۵۴۳۲ عمداً بسته‌ست. تونل بزن و به `localhost:5433` وصل شو:
 
 ```bash
-sudo -u ieee mkdir -p /srv/ieee/app/backend/uploads /srv/ieee/app/backend/private
-sudo systemctl daemon-reload && sudo systemctl enable --now ieee-api
-curl -H 'X-Forwarded-Proto: https' http://127.0.0.1:3000/api/health     # {"ok":true,...}
-journalctl -u ieee-api -f                                                # لاگ‌ها
+ssh -L 5433:127.0.0.1:5432 you@server
 ```
 
-**سایت (Next.js):** اول تنظیماتش:
+### ۴. نسخهٔ جدید
 
 ```bash
-cd /srv/ieee/app/frontend
-sudo -u ieee cp .env.example .env.production.local && sudo chmod 600 .env.production.local
-sudo -u ieee nano .env.production.local
+sudo ieee update                  # git pull، یا: --ref v1.2.0 / --ref <commit>
 ```
 
-```ini
-API_INTERNAL_URL=http://127.0.0.1:3000/api
-NEXT_PUBLIC_SITE_URL=https://ieee-tabriz.ir
-REVALIDATE_SECRET=<همون FRONTEND_REVALIDATE_SECRET از backend/.env>
-```
+به ترتیب: `git pull` → release تازه در پوشهٔ جدا (`npm ci` و هر دو بیلد؛ سایت فعلی دست نمی‌خوره) → **پشتیبان** → migration با `ieee_owner` و دسترسی‌های جدول‌های تازه → جابه‌جایی `current` و ری‌استارت → چک سلامت. اگه نسخهٔ جدید جواب نده، **خودش به release قبلی برمی‌گرده**.
 
-`NEXT_PUBLIC_SITE_URL` موقع بیلد خونده می‌شه؛ بعد از عوض کردنش `npm run build -w frontend` بزن.
+- اگه بیلد بشکنه، هیچ چیز سایت در حال اجرا عوض نمی‌شه.
+- migrationها فقط رو به جلو هستن؛ برگشت کد، دیتابیس رو برنمی‌گردونه. برای اون، پشتیبانی که `update` همون لحظه گرفته رو با `sudo ieee restore` برگردون.
+- سه release آخر نگه داشته می‌شن.
 
-`/etc/systemd/system/ieee-web.service`:
+### ۵. جای فایل‌ها
 
-```ini
-[Unit]
-Description=IEEE Tabriz site (Next.js)
-After=network.target ieee-api.service
+| مسیر | چی |
+|---|---|
+| `/srv/ieee-repo` | clone گیت (همون‌جا که `install` رو زدی؛ `update` از همین pull می‌کنه) |
+| `/srv/ieee/releases/<زمان>/` | هر نسخه: کد، `node_modules`، بیلدها |
+| `/srv/ieee/current` | لینک به release در حال اجرا |
+| `/srv/ieee/shared/uploads`، `shared/private` | فایل‌های آپلودی و خصوصی (ویدیوها)؛ بین releaseها مشترک |
+| `/etc/ieee/ieee.conf` | دامنه‌ها و مسیر ریپو |
+| `/etc/ieee/db.env` | رمزهای دیتابیس (فقط root) |
+| `/etc/ieee/api.env`، `web.env` | تنظیمات API و سایت (`root:ieee`، 640) |
+| `/var/backups/ieee/` | پشتیبان‌های شبانه، ۱۴ روز. لاگش: `sudo ieee logs backup` |
 
-[Service]
-User=ieee
-Group=ieee
-WorkingDirectory=/srv/ieee/app/frontend
-Environment=NODE_ENV=production
-ExecStart=/usr/bin/node /srv/ieee/app/node_modules/next/dist/bin/next start --port 3001 --hostname 127.0.0.1
-Restart=always
-RestartSec=3
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-# کش صفحه‌ها (ISR) اینجا نوشته می‌شه
-ReadWritePaths=/srv/ieee/app/frontend/.next
-CapabilityBoundingSet=
-LockPersonality=true
+**`PII_KEY` رو بیرون از سرور هم نگه دار** (`sudo ieee env get PII_KEY` → password manager). کد ملی و شبا با این کلید رمز شدن و پشتیبان‌ها عمداً شاملش نیستن؛ بدون اون، این ستون‌ها با هیچ پشتیبانی برنمی‌گردن. پشتیبان‌ها رو هم با `rsync`/`rclone` به یه جای دیگه کپی کن: پشتیبانی که روی همون دیسکه، با خراب شدن دیسک از بین می‌ره.
 
-[Install]
-WantedBy=multi-user.target
-```
+### ۶. پیش از اعلام عمومی (چک‌لیست)
 
-```bash
-sudo systemctl daemon-reload && sudo systemctl enable --now ieee-web
-curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3001/login     # 200
-```
-
-### ۷. nginx + HTTPS
-
-`/etc/nginx/sites-available/ieee`:
-
-```nginx
-# همهٔ http → https
-server {
-  listen 80;
-  server_name ieee-tabriz.ir api.ieee-tabriz.ir;
-  return 301 https://$host$request_uri;
-}
-
-# API
-server {
-  listen 443 ssl http2;
-  server_name api.ieee-tabriz.ir;
-  # (certbot خطوط ssl_certificate رو اضافه می‌کنه)
-  server_tokens off;
-  client_max_body_size 310m;          # بزرگ‌ترین آپلود عادی (پادکست و کلیپ گالری ۳۰۰MB)
-  location /api/admin/lessons/ {      # ویدیوی دوره تا ۴GB
-    client_max_body_size 4100m;
-    proxy_request_buffering off;
-    proxy_read_timeout 3600s;
-    proxy_pass http://127.0.0.1:3000;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-  location / {
-    proxy_pass http://127.0.0.1:3000;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-}
-
-# سایت (Next.js) همراه پنل مدرس (/teach) و پنل مدیریت (/admin).
-# /api و /files همین دامنه مستقیم به API می‌رن تا کوکی‌های ورود روی خود سایت بشینن.
-server {
-  listen 443 ssl http2;
-  server_name ieee-tabriz.ir;
-  server_tokens off;
-  client_max_body_size 5m;            # عکس پروفایل و فرم‌های عمومی
-  location /api/admin/lessons/ {      # ویدیوی دوره از پنل مدرس و مدیریت، تا ۴GB
-    client_max_body_size 4100m;
-    proxy_request_buffering off;
-    proxy_read_timeout 3600s;
-    proxy_pass http://127.0.0.1:3000;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-  location /api/admin/ {              # آپلودهای پنل: عکس، PDF نشریه، پادکست تا ۳۰۰MB
-    client_max_body_size 310m;
-    proxy_read_timeout 600s;
-    proxy_pass http://127.0.0.1:3000;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-  location /api/ {
-    proxy_pass http://127.0.0.1:3000;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-  location /files/ {
-    proxy_pass http://127.0.0.1:3000;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-  location /_next/static/ {           # فایل‌های بیلد، اسمشون هش داره
-    proxy_pass http://127.0.0.1:3001;
-    include /etc/nginx/ieee-proxy.conf;
-    expires 1y;
-    add_header Cache-Control "public, immutable";
-  }
-  location / {
-    limit_req zone=ieee_pages burst=40 nodelay;   # ieee-limits.conf پایین
-    proxy_pass http://127.0.0.1:3001;
-    include /etc/nginx/ieee-proxy.conf;
-  }
-  include /etc/nginx/ieee-site-headers.conf;
-}
-```
-
-`/etc/nginx/conf.d/ieee-limits.conf`:
-
-```nginx
-# سقف درخواست صفحه‌های سایت برای هر IP. سرور سایت (Next) درخواست‌هاش به API رو با کلید خودش می‌فرسته
-# و API اون‌ها رو به ازای IP نمی‌شمره (وگرنه همهٔ بازدیدکننده‌ها یک سهمیه داشتن)؛ پس جلوی سیل درخواست صفحه،
-# مثلاً ?q= تصادفی که کش رو دور می‌زنه، همین‌جا گرفته می‌شه. ۱۰ صفحه در ثانیه با جای ۴۰ تایی برای انفجار کوتاه.
-limit_req_zone $binary_remote_addr zone=ieee_pages:10m rate=10r/s;
-limit_req_status 429;
-```
-
-`/etc/nginx/ieee-proxy.conf`:
-
-```nginx
-proxy_http_version 1.1;
-proxy_set_header Host $host;
-proxy_set_header X-Real-IP $remote_addr;
-proxy_set_header X-Forwarded-For $remote_addr;   # فقط IP واقعی؛ مقدار کاربر رو جلو نفرست
-proxy_set_header X-Forwarded-Proto $scheme;
-proxy_set_header X-Request-Id $request_id;       # همون شناسه در لاگ nginx و لاگ API (OPERATIONS.md)
-```
-
-`/etc/nginx/ieee-site-headers.conf` (سایت Next؛ اسکریپت‌های inline خود Next، مثل تم بدون پرش، به `'unsafe-inline'` نیاز دارن):
-
-```nginx
-add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
-add_header X-Content-Type-Options nosniff always;
-add_header X-Frame-Options DENY always;
-add_header Referrer-Policy strict-origin-when-cross-origin always;
-add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;   # camera برای اسکن بلیت در پنل
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.ieee-tabriz.ir https://*.arvanstorage.ir; media-src 'self' blob: https://api.ieee-tabriz.ir https://*.arvanstorage.ir https://*.arvanvod.ir; font-src 'self'; connect-src 'self' https://*.arvanstorage.ir https://*.arvanvod.ir; worker-src 'self' blob:; frame-src https://www.aparat.com https://www.youtube-nocookie.com https://www.youtube.com https://*.arvanvod.ir; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://www.zarinpal.com https://sandbox.zarinpal.com" always;
-```
-
-پخش ویدیوی دوره‌ها به این‌ها نیاز داره (اگه یکی‌شون نباشه ویدیو سیاه می‌مونه و خطا فقط توی کنسول مرورگر دیده می‌شه):
-
-- `media-src … https://*.arvanstorage.ir`: لینک امضاشدهٔ MP4 وقتی ویدیوها روی فضای ابری هستن (`STORAGE_DRIVER=s3`).
-- `connect-src https://*.arvanstorage.ir`: تکه‌های رمزدار HLS خودمون (`VOD_DRIVER=hls`) وقتی فایل‌ها روی فضای ابری‌ان. روی bucket هم یه قانون CORS بذار که `GET` و `HEAD` از `https://ieee-tabriz.ir` رو قبول کنه، وگرنه hls.js تکه‌ها رو نمی‌تونه بخونه. تکه‌ها بدون کلید به درد نمی‌خورن، پس عمومی بودنشون (و CDN جلوشون) مشکلی نداره؛ کلید فقط از `/api` خود سایت و فقط به جلسهٔ پخش باز داده می‌شه.
-- `connect-src https://*.arvanvod.ir` و `media-src blob:` و `worker-src blob:`: پخش HLS آروان. کتابخانهٔ `hls.js` تکه‌های ویدیو رو با fetch می‌گیره و توی یه worker پردازش می‌کنه (فقط مرورگرهایی که HLS رو خودشون پخش نمی‌کنن، یعنی غیر از سافاری).
-- `frame-src https://*.arvanvod.ir`: وقتی آروان برای یه ویدیو لینک HLS نده و فقط پلیر خودش رو بده، همون پلیر توی صفحه باز می‌شه.
-
-```bash
-sudo ln -s /etc/nginx/sites-available/ieee /etc/nginx/sites-enabled/ && sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d ieee-tabriz.ir -d api.ieee-tabriz.ir
-```
-
-**کوکی‌ها و آدرس API:** سایت، پنل مدرس و پنل مدیریت همه روی `ieee-tabriz.ir` هستن و `/api` رو از همین دامنه صدا می‌زنن (nginx بالا). پس کوکی‌ها مال خود سایت‌ان و `COOKIE_DOMAIN` خالی می‌مونه؛ `CORS_ORIGINS` هم فقط `https://ieee-tabriz.ir` لازم داره. دامنهٔ `api.` فقط برای درگاه پرداخت، ابزارها و دسترسی مستقیم به API نگه داشته می‌شه.
-
-### ۸. پیش از اعلام عمومی (چک‌لیست)
-
-- [ ] `npm run env:check` بدون خطا. برنامه هم با تنظیمات ناامن (http، کوکی ناامن، درگاه mock، SMS کنسول، رمزهای تکراری یا نمونه، ورود با superuser دیتابیس) اصلاً بالا نمیاد.
-- [ ] `curl -I http://api.ieee-tabriz.ir/api/health` → `301` به https.
-- [ ] `curl -s https://ieee-tabriz.ir/api/health` → `{"ok":true,...}` (مسیر `/api` سایت به API می‌رسه) و `curl -s -X POST https://ieee-tabriz.ir/api/revalidate` → جواب API، نه Next (یعنی revalidate از بیرون در دسترس نیست).
-- [ ] `curl -I https://api.ieee-tabriz.ir/api/health` → هدرهای `Strict-Transport-Security`، `Content-Security-Policy` و `X-Frame-Options: DENY`.
-- [ ] `https://api.ieee-tabriz.ir/api/docs` → `404` (Swagger خاموشه).
+- [ ] `sudo ieee status`: همه `active`، `api health` → `{"ok":true…}`، سایت `200`.
+- [ ] `sudo ieee env check` بدون خطا و بدون هشدار staging.
+- [ ] `curl -I http://api.<دامنه>/api/health` → `301` به https.
+- [ ] `curl -I https://<دامنه>/` → هدرهای `Strict-Transport-Security`، `Content-Security-Policy`، `X-Frame-Options: DENY`؛ و در production **بدون** `X-Robots-Tag`.
+- [ ] `https://api.<دامنه>/api/docs` → `404` (Swagger خاموشه).
 - [ ] `sudo ss -tlnp` → فقط nginx روی ۸۰ و ۴۴۳؛ Node، Postgres و Redis فقط روی `127.0.0.1`.
-- [ ] یه پرداخت واقعی کوچیک با زرین‌پال انجام بده و از پنل «بازگشت وجه» بزن.
-- [ ] پشتیبان روزانهٔ دیتابیس (`pg_dump -Fc`) به جایی بیرون از سرور، و `PII_KEY` جدا از پشتیبان نگه‌داری بشه.
-- [ ] `SECURITY_ALERT_EMAIL` تنظیم شده. یه بار ۸ رمز اشتباه بزن و ببین ایمیل هشدار میاد.
-- [ ] هر ماه `npm run security:audit -w backend` بزن.
-- [ ] تنظیمات جدول بخش «۷-ب» پر شده و روی دیتابیس پروداکشن جز `db:seed` و `db:content` چیزی اجرا نشده.
-- [ ] بیلد سایت (`npm run build`) وقتی اجرا بشه که API بالاست؛ وگرنه صفحهٔ اصلی خالی ساخته می‌شه و تا ۵ دقیقه بعد خودش درست می‌شه.
-- [ ] `https://ieee-tabriz.ir/robots.txt`، `/sitemap.xml`، `/llms.txt` و `/news/feed.xml` باز می‌شن و آدرس‌هاشون با دامنهٔ واقعیه (از `NEXT_PUBLIC_SITE_URL`).
-- [ ] **Google Search Console** و **Bing Webmaster Tools**: سایت رو با روش «HTML tag» اضافه کن، کد رو توی `.env` سایت بذار (`NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` و `NEXT_PUBLIC_BING_SITE_VERIFICATION`)، سایت رو دوباره بیلد کن و دکمهٔ تأیید رو بزن. بعد `sitemap.xml` رو ثبت کن. Bing جواب‌های ChatGPT و Copilot رو هم تغذیه می‌کنه.
-- [ ] صفحهٔ اصلی و یه دوره و یه رویداد رو توی [Rich Results Test](https://search.google.com/test/rich-results) بزن: باید Organization، Course/Event و Breadcrumb بدون خطا دیده بشن.
-- [ ] پنل ← تنظیمات ← «معرفی انجمن» (معرفی کوتاه، استاد مشاور) و «شبکه‌های اجتماعی» (همراه صفحهٔ شاخه در IEEE) پر شده؛ موتورهای جستجو و دستیارهای هوش مصنوعی انجمن رو با همین‌ها معرفی می‌کنن.
-- [ ] اگه جلوی سایت CDN یا فایروال (مثلاً ضدربات آروان) هست، خزنده‌های Googlebot، Bingbot، GPTBot، OAI-SearchBot، ClaudeBot و PerplexityBot رو مسدود نکنه (robots.txt اجازه داده؛ مسدود شدن در CDN یعنی دیده نشدن).
+- [ ] یه دور کامل با پول و پیامک واقعی: ثبت‌نام، پرداخت حق عضویت، بازپرداخت از پنل، ثبت‌نام رویداد، صدور کارت و اسکن QRش.
+- [ ] دامنهٔ کارت‌ها: `/admin/cards` → «تنظیمات کارت». **تا دامنهٔ نهایی قطعی نشده، کارت چاپ نکن**؛ QR کارت چاپ‌شده عوض نمی‌شه.
+- [ ] `SECURITY_ALERT_EMAIL` تنظیم شده؛ یه بار ۸ رمز اشتباه بزن و ببین ایمیل هشدار میاد.
+- [ ] یه بار پشتیبان رو روی دیتابیس جدا بازیابی کن (OPERATIONS.md، بخش ۳)، و یه کپی بیرون از سرور هست.
+- [ ] تنظیمات بخش «۷-ب» پر شده (پنل ← تنظیمات ← «معرفی انجمن» و «شبکه‌های اجتماعی»).
+- [ ] `https://<دامنه>/robots.txt`، `/sitemap.xml`، `/llms.txt` و `/news/feed.xml` باز می‌شن و آدرس‌هاشون با دامنهٔ واقعیه.
+- [ ] **Google Search Console** و **Bing Webmaster Tools**: روش «HTML tag»، کد رو با `sudo ieee env web` در `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` / `NEXT_PUBLIC_BING_SITE_VERIFICATION` بذار، `sudo ieee update --no-pull`، بعد تأیید و ثبت `sitemap.xml`.
+- [ ] صفحهٔ اصلی، یه دوره و یه رویداد در [Rich Results Test](https://search.google.com/test/rich-results): Organization، Course/Event و Breadcrumb بدون خطا.
+- [ ] اگه جلوی سایت CDN یا ضدربات (مثلاً آروان) هست، Googlebot، Bingbot، GPTBot، OAI-SearchBot، ClaudeBot و PerplexityBot مسدود نشن.
+- [ ] هر ماه `sudo ieee run security:audit`.
 
-### به‌روزرسانی‌های بعدی
+### ۷. فایل‌های آپلودی روی فضای ابری (اختیاری)
 
-```bash
-cd /srv/ieee/app && sudo -u ieee git pull && sudo -u ieee npm ci && sudo -u ieee npm run build
-cd backend && sudo -u ieee env DATABASE_URL="postgresql://ieee_owner:<OWNER_PW>@localhost:5432/ieee_site" npm run db:migrate
-sudo -u postgres psql -v db=ieee_site -v owner_pw="<OWNER_PW>" -v app_pw="<APP_PW>" -f /srv/ieee/app/database/security/db-hardening.sql   # دسترسی‌ها برای جدول‌های تازه
-sudo systemctl restart ieee-api ieee-web
-```
+با `STORAGE_DRIVER=s3` و `S3_*` (آروان) عکس‌ها و ویدیوها روی bucket می‌رن. CSP سایت (`/etc/nginx/ieee-site-headers.conf`، از روی `ops/ieee`) از قبل `*.arvanstorage.ir` و `*.arvanvod.ir` رو اجازه داده. روی bucket یه قانون CORS بذار که `GET` و `HEAD` از `https://<دامنه>` رو قبول کنه، وگرنه hls.js تکه‌های ویدیو رو نمی‌تونه بخونه. با s3، پشتیبان شبانه فقط دیتابیس و `private` رو داره؛ bucket رو با ابزار خود آروان پشتیبان بگیر.
+
+### Docker (جایگزین)
+
+`backend/Dockerfile`، `frontend/Dockerfile` و `deploy/docker-compose.prod.yml`: نقش‌های محدود دیتابیس، migration با `scripts/migrate.js` قبل از API، Postgres و Redis فقط روی شبکهٔ داخلی. nginx و HTTPS روی خود سرور می‌مونن (همون کانفیگی که `ops/ieee` می‌سازه، با `proxy_pass` به پورت‌های ۳۰۰۰ و ۳۰۰۱). `ops/ieee` برای مسیر systemd است؛ مسیر اصلی و آزموده همونه.

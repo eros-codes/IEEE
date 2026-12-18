@@ -21,6 +21,7 @@
     "security:audit": "npm audit --audit-level=moderate",
     "security:secrets": "node scripts/scan-secrets.js",
     "db:drift": "node scripts/check-schema-drift.js",
+    "db:schema": "node scripts/dump-schema.js",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "api:contract": "ts-node -T scripts/export-openapi.ts && ts-node -T scripts/export-responses.ts",

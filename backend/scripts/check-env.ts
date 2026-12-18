@@ -17,9 +17,14 @@ if (!existsSync(file)) {
 const parsed = config({ path: file, processEnv: {}, quiet: true }).parsed ?? {};
 try {
   const env = validateEnv(parsed);
-  console.log(`✓ ${file}: valid for NODE_ENV=${env.NODE_ENV}`);
+  console.log(`✓ ${file}: valid for NODE_ENV=${env.NODE_ENV}${env.NODE_ENV === 'production' ? ` (APP_STAGE=${env.APP_STAGE})` : ''}`);
   const warn: string[] = [];
   if (env.NODE_ENV !== 'production') warn.push('not production: console SMS/mail and the mock gateway are allowed here');
+  if (env.APP_STAGE === 'staging') {
+    if (env.SMS_DRIVER === 'console') warn.push('staging: SMS codes are only logged (ops/ieee otp shows them)');
+    if (env.MAIL_DRIVER === 'console') warn.push('staging: e-mails are only logged');
+    if (env.PAYMENT_DRIVER !== 'zarinpal') warn.push(`staging: PAYMENT_DRIVER=${env.PAYMENT_DRIVER}, no real money moves; wipe the database before launch`);
+  }
   if (!env.REDIS_URL) warn.push('REDIS_URL empty: background jobs run in the API process and rate limits are per process');
   if (!env.FRONTEND_REVALIDATE_URL) warn.push('FRONTEND_REVALIDATE_URL empty: the site is not told about admin changes (pages refresh only on their timer)');
   if (!env.SECURITY_ALERT_EMAIL) warn.push('SECURITY_ALERT_EMAIL empty: nobody is emailed when an account gets locked');

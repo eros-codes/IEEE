@@ -6,7 +6,8 @@
 --   ieee_app   : what the running API uses — read/write rows, nothing else
 --                (no DDL, no superuser, can't change audit/security logs or cast votes twice)
 --
--- Run once as the postgres superuser, AFTER the migrations have created the tables:
+-- Run as the postgres superuser before the first migration (it creates the roles) and again after every migration
+-- (it grants the app its rights on new tables):
 --   psql -U postgres -v db=ieee_site -v owner_pw="<long random>" -v app_pw="<long random>" -f db-hardening.sql
 -- Re-running is safe (it also re-applies grants to tables added by later migrations).
 -- Then in backend/.env:   DATABASE_URL=postgresql://ieee_app:<app_pw>@localhost:5432/ieee_site
@@ -62,12 +63,15 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ieee_app;
 GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO ieee_app; -- UPDATE: certificate_code_seq moves past imported paper codes
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO ieee_app;
 
--- logs are append-only for the app: a hacked API can't wipe its tracks
-REVOKE UPDATE, DELETE, TRUNCATE ON audit_logs, security_events FROM ieee_app;
--- a cast ballot can't be changed or removed
-REVOKE UPDATE, DELETE, TRUNCATE ON election_votes FROM ieee_app;
--- migration bookkeeping is the owner's business
-DO $$ BEGIN
+-- logs are append-only for the app: a hacked API can't wipe its tracks; a cast ballot can't be changed or removed;
+-- migration bookkeeping is the owner's business. (Checked one by one: on an empty database, before the first
+-- migration, the tables don't exist yet and this file runs again after the migrations.)
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['audit_logs', 'security_events', 'election_votes'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL THEN EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.%I FROM ieee_app', t); END IF;
+  END LOOP;
   IF to_regclass('public._prisma_migrations') IS NOT NULL THEN EXECUTE 'REVOKE ALL ON public._prisma_migrations FROM ieee_app'; END IF;
 END $$;
 

@@ -1,6 +1,6 @@
 # راهنمای عملیات (Operations)
 
-این سند برای کسیه که سایت رو روی سرور نگه می‌داره: لاگ‌ها، سلامت سرویس، پشتیبان، مانیتورینگ و کارهای دوره‌ای. نصب اولیه در `SETUP.md` (systemd + nginx) یا `deploy/docker-compose.prod.yml` (Docker) اومده.
+این سند برای کسیه که سایت رو روی سرور نگه می‌داره: لاگ‌ها، سلامت سرویس، پشتیبان، مانیتورینگ و کارهای دوره‌ای. نصب و دستورهای روزمره با `ops/ieee` در `SETUP.md` بخش «ب» اومده (`sudo ieee help` همه‌شون رو نشون می‌ده)؛ Docker: `deploy/docker-compose.prod.yml`.
 
 ## ۱. لاگ‌ها
 
@@ -8,7 +8,7 @@
 - **شناسهٔ درخواست:** هر درخواست یه `X-Request-Id` داره. اگه nginx بفرسته (`proxy_set_header X-Request-Id $request_id;`)، همون نگه داشته می‌شه، وگرنه API یکی می‌سازه. این شناسه توی هدر پاسخ برمی‌گرده و روی همهٔ خط‌های لاگ همون درخواست هست. وقتی کاربری خطا گزارش می‌کنه، این شناسه رو از Network مرورگر بگیرید و توی لاگ دنبالش بگردید.
 - **لاگ دسترسی:** یه خط برای هر درخواست: `GET /api/events 200 12ms`. بدون query string، چون ممکنه شمارهٔ موبایل یا کد توش باشه. `/api/health` ثبت نمی‌شه. با `ACCESS_LOG=false` خاموش می‌شه (مثلاً وقتی nginx خودش access log داره).
 - **چی هیچ‌وقت توی لاگ نیست:** رمزها، توکن‌ها، کدهای OTP در production، بدنهٔ درخواست‌ها، کد ملی و شبا. شمارهٔ موبایل در هشدارهای پیامک ماسک می‌شه (`0912***4567`).
-- **کجا:** systemd → `journalctl -u ieee-api -o cat | jq` · Docker → `docker compose logs api`. برای نگه‌داری طولانی، یه log shipper (Loki/Promtail، Vector، Filebeat) خروجی JSON رو مستقیم می‌خونه.
+- **کجا:** `sudo ieee logs api` (یا `web`، `nginx`)، فقط خطاها: `sudo ieee logs errors -1d` · خود systemd → `journalctl -u ieee-api -o cat | jq` · Docker → `docker compose logs api`. برای نگه‌داری طولانی، یه log shipper (Loki/Promtail، Vector، Filebeat) خروجی JSON رو مستقیم می‌خونه.
 
 نمونه‌ها:
 
@@ -31,14 +31,18 @@ liveness عمداً دیتابیس رو چک نمی‌کنه: قطع شدن دی
 ## ۳. پشتیبان‌گیری
 
 ```bash
-DATABASE_URL=postgresql://ieee_owner:…@localhost:5432/ieee_site ops/backup.sh /var/backups/ieee
+sudo ieee backup                      # دستی؛ cron هر شب ۳:۳۰ همین رو می‌زنه (/etc/cron.d/ieee)
+sudo ieee backups                     # فهرست
+sudo ieee logs backup                 # نتیجهٔ شب‌های قبل
 ```
 
+بدون `ops/ieee`: `DATABASE_URL=… UPLOADS_DIR=… PRIVATE_DIR=… ops/backup.sh /var/backups/ieee` (مسیرها مطلق، چون cron از پوشهٔ خونه اجرا می‌شه).
+
 - دیتابیس (`pg_dump` با فرمت custom) + `uploads` + `private` (ویدیوهای دوره) + فایل checksum. پوشه فقط برای مالکش خواندنیه (`umask 077`)، چون اطلاعات شخصی داره.
-- **روزانه با cron:** `30 3 * * * /srv/ieee/ops/backup.sh /var/backups/ieee`. پیش‌فرض ۱۴ روز نگه می‌داره (`KEEP_DAYS`).
+- **روزانه با cron:** `ops/ieee install` خودش نصبش می‌کنه. پیش‌فرض ۱۴ روز نگه می‌داره (`KEEP_DAYS`). اگه پوشهٔ فایل‌ها پیدا نشه، اسکریپت صریحاً می‌گه که فایل‌ها توی این پشتیبان نیستن.
 - **یه نسخه بیرون از سرور:** پشتیبانی که روی همون دیسکه، با خراب شدن دیسک از بین می‌ره. با `rsync`/`rclone` به یه جای دیگه کپی کنید.
 - **`PII_KEY` جزو پشتیبان نیست، عمداً.** کد ملی، شمارهٔ گذرنامه و شبا با این کلید رمز شدن. اگه کلید گم بشه، این ستون‌ها با هیچ پشتیبانی برنمی‌گردن. یه نسخه از `.env` (یا حداقل `PII_KEY`) رو جدا، در password manager یا آفلاین، نگه دارید. پشتیبان و کلید نباید یه جا باشن.
-- **بازیابی:** `ops/restore.sh <پوشهٔ پشتیبان>` (اول API رو متوقف کنید؛ مراحل بعدی بالای خود اسکریپت نوشته شده).
+- **بازیابی:** `sudo ieee restore /var/backups/ieee/<زمان>`: سرویس‌ها رو متوقف می‌کنه، دیتابیس و فایل‌ها رو برمی‌گردونه، دسترسی‌ها و migrationها رو اعمال می‌کنه و دوباره بالا میاره.
 - **تمرین بازیابی:** هر سه ماه یه بار، پشتیبان رو روی یه دیتابیس جدا بازیابی کنید و `/api/health/ready` و ورود به پنل رو چک کنید. پشتیبانی که امتحان نشده، پشتیبان نیست.
 
 ## ۴. مانیتورینگ و هشدار
@@ -73,7 +77,6 @@ npm run files:gc -w backend -- --now       # همین الان، بدون مهل
 ## ۶. انتشار نسخهٔ جدید
 
 1. CI سبز باشه (lint، تایپ، تست‌های API در سه حالت، تست‌های UI، drift).
-2. پشتیبان بگیرید (`ops/backup.sh`).
-3. `npm ci && npm run build`، بعد `npm run db:migrate -w backend` (با `ieee_owner`)؛ `db:migrate` خودش Prisma Client رو هم دوباره می‌سازه، بعد `db-hardening.sql` اگه جدول جدید اضافه شده، بعد ری‌استارت `ieee-api` و `ieee-web`.
-4. `/api/health/ready` و یه صفحهٔ عمومی رو چک کنید.
-5. اگه مشکلی بود: نسخهٔ قبلی رو برگردونید. مایگریشن‌ها فقط رو به جلو هستن، پس برگشت دیتابیس یعنی بازیابی پشتیبان مرحلهٔ ۲.
+2. `sudo ieee update` (یا `--ref <tag>`): build در پوشهٔ جدا، چک تنظیمات، پشتیبان، migration، جابه‌جایی، چک سلامت. اگه نسخهٔ جدید جواب نده، خودش برمی‌گرده.
+3. `sudo ieee status` و یه صفحهٔ عمومی رو چک کنید.
+4. مشکل بعداً پیدا شد: `sudo ieee rollback`. migrationها فقط رو به جلو هستن؛ اگه کد قدیمی با اسکیمای جدید کار نکنه، پشتیبان همون `update` رو با `sudo ieee restore` برگردونید.

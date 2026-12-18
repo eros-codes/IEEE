@@ -9,7 +9,8 @@ import { featuresFrom } from '@/lib/features';
 import { themeScript } from '@/contexts/ThemeContext';
 import { DOC_LANG_SCRIPT } from '@/components/en/DocLang';
 
-import { DEFAULT_OG_IMAGE, SITE_NAME as NAME, SITE_URL as SITE } from '@/lib/site';
+import { StagingBar } from '@/components/layout/StagingBar';
+import { DEFAULT_OG_IMAGE, SITE_NAME as NAME, SITE_URL as SITE, STAGING } from '@/lib/site';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -27,6 +28,7 @@ export const metadata: Metadata = {
     apple: { url: '/apple-touch-icon.png', sizes: '180x180' },
   },
   manifest: '/manifest.webmanifest',
+  ...(STAGING ? { robots: { index: false, follow: false } } : {}),
   // Search Console / Bing Webmaster Tools: the codes go in the site's env (no code change on the server)
   verification: {
     ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } : {}),
@@ -61,6 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       {/* extensions (ColorZilla, Grammarly…) add attributes to <body> before React loads; only this element's attributes are ignored */}
       <body suppressHydrationWarning>
+        {STAGING && <StagingBar />}
         <Providers features={features}>
           <div id="__site">{children}</div>
         </Providers>

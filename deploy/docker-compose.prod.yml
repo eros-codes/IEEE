@@ -7,7 +7,7 @@
 #   docker compose -f deploy/docker-compose.prod.yml up -d
 #
 # Postgres and Redis are on the internal network only (no ports). The data lives in named volumes: back them up
-# with deploy/backup.sh, and keep PII_KEY somewhere else as well (without it the encrypted columns are unreadable).
+# with ops/backup.sh, and keep PII_KEY somewhere else as well (without it the encrypted columns are unreadable).
 name: ieee
 
 x-api: &api
@@ -66,7 +66,7 @@ services:
     image: ieee-api
     environment:
       DATABASE_URL: postgresql://ieee_owner:${DB_OWNER_PASSWORD}@db:5432/ieee
-    command: ['npx', 'prisma', 'migrate', 'deploy']
+    command: ['node', 'scripts/migrate.js', '--no-generate'] # never a bare `prisma migrate deploy` (backend/README.md)
     depends_on: { db-roles: { condition: service_completed_successfully } }
     restart: 'no'
 

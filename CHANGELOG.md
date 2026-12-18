@@ -6,6 +6,43 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **One-command server (`ops/ieee`)** for Ubuntu 24.04 with systemd and nginx (SETUP.md, part «ب»).
+  - **`install --domain … --admin-phone …`.** Packages, firewall (the SSH port first), the app user and folders,
+    PostgreSQL and Redis on localhost only, the database with its two roles (random passwords kept in
+    `/etc/ieee/db.env`, never printed), settings with fresh secrets, a Let's Encrypt certificate, the build,
+    migrations, `db:seed` and `db:content`, the systemd services, nginx and a nightly backup. Running it again
+    completes what is missing and changes nothing else.
+  - **`update`.** Each version is built in its own folder under `/srv/ieee/releases` while the old one keeps running.
+    The settings are checked, a backup is made, migrations run as `ieee_owner`, then `current` is switched. If the new
+    version doesn't answer, the previous one comes back by itself. `rollback` goes back by hand.
+  - **Every day:** `status`, `otp` (sign-in codes from the log in staging), `logs api|web|errors|nginx|backup`,
+    `restart`, `db` (psql as the app, the owner or postgres; `--url` for an SSH tunnel), `backup`, `backups`,
+    `restore`, `env check|edit|set|get|web` (a value is asked, never typed on the command line), `domain`, `nginx`,
+    `run <npm script>`.
+- **Staging** (`APP_STAGE=staging`, only with `NODE_ENV=production`). It is the team's trial server before the SMS
+  panel and the Zarinpal merchant exist. Every production rule stays on; only console SMS and mail and the mock or
+  sandbox gateway are let through. The site shows a «نسخهٔ آزمایشی» bar, its `robots.txt` closes everything, and nginx
+  adds `X-Robots-Tag: noindex`. `ieee stage production` refuses while SMS, mail or payments are still test ones.
+  `ieee reset-data` gives a clean database before launch (staging only, after a backup).
+- **`npm run db:schema -w backend`.** Writes `database/schema.sql`, the current schema made from the migrations, for
+  reading or for ERD tools.
+
+### Fixed
+- **Docker could not install on an empty database.** `db-hardening.sql` revoked rights on `audit_logs` before any
+  migration had created it, and stopped. Those revokes now skip tables that don't exist yet. The Docker migrate step
+  also runs `scripts/migrate.js`, as the docs require, instead of a bare `prisma migrate deploy`.
+- **`env:init --prod` wrote a file production refused.** It left `VOD_DRIVER=local` from the example, which serves the
+  plain MP4. It now writes `hls`. It also takes `--domain`, `--api-domain` and `--out` instead of a fixed domain.
+- **The nightly backup kept only the database.** The documented cron line pointed at a wrong path and had no
+  `DATABASE_URL`. `backup.sh` also looked for `backend/uploads` relative to the folder cron starts in, so uploads and
+  videos were skipped without a word. Both scripts now find the folders from their own location, and say so when a
+  folder is missing.
+- **CI: API tests (redis).** «Finishing twice at the same moment» counted the SMS before the queue had sent it.
+
+### Removed
+- **`database/ieee-site-v14.sql`.** It was 21 schema versions behind and nothing used it. `npm run db:schema` replaces
+  it.
+
 - **Printed membership cards** (migration `26_member_cards`, schema v35; panel «کارت‌های عضویت», `/admin/cards`).
   - **Artwork.** The designer's SVGs are the card (`backend/assets/card`, the sample member taken out). The server
     draws each member's name, major, student id, validity, serial, notice, photo and QR on top (sharp/Pango,

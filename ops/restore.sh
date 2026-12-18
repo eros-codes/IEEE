@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore a backup made by ops/backup.sh. Stop the API first (systemctl stop ieee-api / docker compose stop api).
+# Restore a backup made by ops/backup.sh (on a server set up by ops/ieee: sudo ieee restore <folder>). Stop the API first (systemctl stop ieee-api / docker compose stop api).
 #
 #   DATABASE_URL=postgresql://ieee_owner:…@localhost:5432/ieee_site  ops/restore.sh /var/backups/ieee/20261212T003000Z
 #
@@ -12,8 +12,9 @@ set -euo pipefail
 
 dir=${1:?usage: restore.sh <backup folder>}
 : "${DATABASE_URL:?set DATABASE_URL}"
-uploads=${UPLOADS_DIR:-backend/uploads}
-private=${PRIVATE_DIR:-backend/private}
+root=$(cd "$(dirname "$0")/.." && pwd)
+uploads=${UPLOADS_DIR:-$root/backend/uploads}
+private=${PRIVATE_DIR:-$root/backend/private}
 
 echo "→ checksums"
 (cd "$dir" && sha256sum --check --quiet SHA256SUMS)
@@ -32,4 +33,4 @@ for d in "$uploads" "$private"; do
     tar -C "$(dirname "$d")" -xzf "$f"
   fi
 done
-echo "done. Now: db-hardening.sql, db:migrate, check PII_KEY, start the API (see the top of this script)"
+if [ -n "${IEEE_OPS:-}" ]; then echo "done"; else echo "done. Now: db-hardening.sql, db:migrate, check PII_KEY, start the API (see the top of this script)"; fi

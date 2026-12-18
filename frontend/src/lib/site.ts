@@ -1,6 +1,12 @@
 /** Public address of the site, without a trailing slash (for canonical links, JSON-LD and calendar files). */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3001').replace(/\/$/, '');
 
+/**
+ * The team's trial server before launch (NEXT_PUBLIC_SITE_STAGE=staging, read at build time, set by ops/ieee together
+ * with the API's APP_STAGE): a "test version" bar on every page and nothing indexed by search engines.
+ */
+export const STAGING = process.env.NEXT_PUBLIC_SITE_STAGE === 'staging';
+
 /** The site's name in titles and link previews. */
 export const SITE_NAME = 'IEEE دانشگاه تبریز';
 

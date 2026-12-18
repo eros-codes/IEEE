@@ -56,13 +56,14 @@ npm run security:secrets -w backend   # سکرت لورفته در کل تاری
 
 ## دیتابیس
 
-- آخرین نسخهٔ کامل اسکیما: `database/ieee-site-v14.sql`. v15 همون v14 به‌اضافهٔ `backend/prisma/migrations/06_security_hardening` است: چند ستون برای تشخیص توکن دزدیده‌شده و سقف پیامک. این فایل برای مرجع و import توی ERD Studio است؛ دیتابیس واقعی رو با migrationها بساز.
+- **اسکیمای دیتابیس همون migrationهاست** (`backend/prisma/migrations`) و `schema.prisma` نسخهٔ خوانای اون. برای یه فایل SQL کامل (مثلاً برای ERD Studio): `npm run db:schema -w backend` که اسکیمای فعلی رو از خود migrationها می‌سازه.
 - `database/security/`: اسکریپت نقش‌های محدود دیتابیس (`db-hardening.sql`) و تنظیمات امن خود PostgreSQL.
 - migrationها توی `backend/prisma/migrations` هستن و `npm run db:migrate` همه‌شون رو به ترتیب اجرا می‌کنه. آخرینش `26_member_cards` است: کارت‌های عضویت چاپی (عکس، صدور، سریال، QR، باطل کردن)؛ قبلش `25_member_tiers`: سطح اعضا (آبی، نقره‌ای، طلایی) با تاریخچه و تخفیف هر سطح (و `24_faqs`: سؤال‌های پرتکرار صفحه‌ها، `23_persian_letters`: تبدیل ي/ك عربی به ی/ک فارسی، `22_playback_blocks`: بستن دسترسی ویدیوی یک حساب، `21_hls_assets`: ویدیوی درس‌ها به‌صورت HLS رمزدار، و `20_playback_sessions`: جلسه‌های پخش). اسم پوشه‌ها دو رقمیه (بعدی `27_`)؛ همیشه با `npm run db:migrate` اجراشون کن (توضیح در `backend/README.md`).
 - `npm run db:drift -w backend`: چک می‌کنه `schema.prisma` دقیقاً همون چیزیه که migrationها می‌سازن (CI هم اجراش می‌کنه).
-- پشتیبان و بازیابی: `ops/backup.sh` و `ops/restore.sh` (OPERATIONS.md، بخش ۳). **`PII_KEY` رو جدا از پشتیبان نگه دارید.**
+- پشتیبان و بازیابی: `sudo ieee backup` / `restore` روی سرور (`ops/backup.sh` و `ops/restore.sh`؛ OPERATIONS.md، بخش ۳). **`PII_KEY` رو جدا از پشتیبان نگه دارید.**
 
 ## استقرار
 
-- **systemd + nginx:** [SETUP.md](SETUP.md).
+- **یک دستور:** `sudo bash ops/ieee install --domain <دامنه> --admin-phone <موبایل>` روی Ubuntu 24.04: پکیج‌ها، فایروال، دیتابیس و نقش‌ها، تنظیمات با سکرت‌های تازه، HTTPS، بیلد، migration، داده، systemd، nginx و پشتیبان شبانه. بعدش `sudo ieee update`، `status`، `otp`، `db`، `logs`… ([SETUP.md](SETUP.md)، بخش «ب»؛ `sudo ieee help`).
+- **staging:** نسخهٔ آزمایشی تیم پیش از گرفتن پیامک و درگاه (`APP_STAGE=staging`): همهٔ قواعد production، به‌جز پیامک/ایمیل کنسولی و پرداخت آزمایشی؛ نوار «نسخهٔ آزمایشی» و noindex.
 - **Docker:** `backend/Dockerfile`، `frontend/Dockerfile` و `deploy/docker-compose.prod.yml` (نقش‌های محدود دیتابیس، migration قبل از API، Postgres و Redis فقط روی شبکهٔ داخلی). nginx و HTTPS همچنان روی خود سرور.

@@ -17,6 +17,11 @@ const bool = z
 export const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    // staging: a production server the team tries before launch. Everything production enforces stays on (https,
+    // secure cookies, restricted DB role, encrypted video, no Swagger) except three things that need contracts the
+    // branch gets only after the site is online: SMS and mail may be console (codes go to the log: `ieee otp`), and
+    // payments may be mock or zarinpal_sandbox (no real money). The site shows a "test version" bar and isn't indexed.
+    APP_STAGE: z.enum(['production', 'staging']).default('production'),
     PORT: z.coerce.number().int().default(3000),
     LOG_FORMAT: z.enum(['json', 'text']).optional(), // default: json in production (one object per line, with the request id), text otherwise
     ACCESS_LOG: z
@@ -109,6 +114,8 @@ export const envSchema = z
   })
   .transform((e) => ({ ...e, VOD_DRIVER: e.VOD_DRIVER ?? (e.NODE_ENV === 'production' ? 'hls' : 'local') }))
   .superRefine((e, ctx) => {
+    if (e.APP_STAGE === 'staging' && e.NODE_ENV !== 'production')
+      ctx.addIssue({ code: 'custom', path: ['APP_STAGE'], message: 'APP_STAGE=staging is a production server for the team: it needs NODE_ENV=production' });
     const need = (cond: boolean, keys: (keyof typeof e)[]) => {
       if (!cond) return;
       for (const k of keys) if (!e[k]) ctx.addIssue({ code: 'custom', path: [k], message: `${k} is required` });
@@ -147,12 +154,15 @@ export const envSchema = z
       if (e.VOD_DRIVER === 'local')
         ctx.addIssue({ code: 'custom', path: ['VOD_DRIVER'], message: 'VOD_DRIVER=local serves the plain MP4; use hls (needs ffmpeg) or arvan in production' });
       if (e.FORCE_HTTPS === 'false' || e.FORCE_HTTPS === '0') ctx.addIssue({ code: 'custom', path: ['FORCE_HTTPS'], message: 'FORCE_HTTPS cannot be off in production' });
-      if (e.MAIL_DRIVER === 'console')
+      const staging = e.APP_STAGE === 'staging';
+      if (e.MAIL_DRIVER === 'console' && !staging)
         ctx.addIssue({ code: 'custom', path: ['MAIL_DRIVER'], message: 'console mail driver is not allowed in production (codes would only be logged)' });
       if (/\/\/(postgres|root|admin):(postgres|root|admin|password)?@/i.test(e.DATABASE_URL))
         ctx.addIssue({ code: 'custom', path: ['DATABASE_URL'], message: 'use the restricted app role (database/security/db-hardening.sql), not a default superuser login' });
-      if (e.SMS_DRIVER === 'console') ctx.addIssue({ code: 'custom', path: ['SMS_DRIVER'], message: 'console SMS driver is not allowed in production' });
-      if (e.PAYMENT_DRIVER !== 'zarinpal') ctx.addIssue({ code: 'custom', path: ['PAYMENT_DRIVER'], message: 'production needs PAYMENT_DRIVER=zarinpal' });
+      if (e.SMS_DRIVER === 'console' && !staging)
+        ctx.addIssue({ code: 'custom', path: ['SMS_DRIVER'], message: 'console SMS driver is not allowed in production (APP_STAGE=staging allows it)' });
+      if (e.PAYMENT_DRIVER !== 'zarinpal' && !staging)
+        ctx.addIssue({ code: 'custom', path: ['PAYMENT_DRIVER'], message: 'production needs PAYMENT_DRIVER=zarinpal (APP_STAGE=staging allows mock or zarinpal_sandbox)' });
       if (!e.COOKIE_SECURE) ctx.addIssue({ code: 'custom', path: ['COOKIE_SECURE'], message: 'COOKIE_SECURE must be true in production' });
     }
   });

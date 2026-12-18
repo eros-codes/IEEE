@@ -439,6 +439,37 @@ describe('9. smaller things', () => {
     expect(validateEnv({ ...base, APP_URL: 'http://localhost:3001' }).NODE_ENV).toBe('development');
     expect(validateEnv({ ...base, NODE_ENV: 'development', APP_URL: 'https://staging.ieee-tabriz.ir' }).NODE_ENV).toBe('development'); // on purpose
   });
+
+  it('staging: production rules stay on, only console SMS/mail and test payments are let through', async () => {
+    const { validateEnv } = await import('../src/config/env');
+    const prod = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgresql://ieee_app:x@localhost/ieee',
+      JWT_ACCESS_SECRET: 'Zq8vN2kLp9xR4wZ8mB3cF6hJ1sD5gT0yEaa',
+      JWT_SIGNUP_SECRET: 'Hq4jK8nP2qW6eR9tY3uI7oA1sD5fG0zXcbb',
+      OTP_SECRET: 'Mq3bV7cX1zL5kJ9hG2fD6sA0pO4iU8yTrcc',
+      PII_KEY: Buffer.alloc(32, 9).toString('base64'),
+      APP_URL: 'https://ieee.example',
+      API_PUBLIC_URL: 'https://api.ieee.example/api',
+      PUBLIC_FILES_URL: 'https://api.ieee.example/files',
+      CORS_ORIGINS: 'https://ieee.example',
+      COOKIE_SECURE: 'true',
+      SMS_DRIVER: 'console',
+      MAIL_DRIVER: 'console',
+      PAYMENT_DRIVER: 'mock',
+    };
+    expect(() => validateEnv(prod)).toThrow(/SMS_DRIVER[\s\S]*PAYMENT_DRIVER/);
+    const staging = validateEnv({ ...prod, APP_STAGE: 'staging' });
+    expect(staging.APP_STAGE).toBe('staging');
+    expect(validateEnv({ ...prod, APP_STAGE: 'staging', PAYMENT_DRIVER: 'zarinpal_sandbox', ZARINPAL_MERCHANT_ID: 'x' }).PAYMENT_DRIVER).toBe('zarinpal_sandbox');
+    // everything else production enforces still holds
+    expect(() => validateEnv({ ...prod, APP_STAGE: 'staging', COOKIE_SECURE: 'false' })).toThrow(/COOKIE_SECURE/);
+    expect(() => validateEnv({ ...prod, APP_STAGE: 'staging', APP_URL: 'http://ieee.example' })).toThrow(/APP_URL/);
+    expect(() => validateEnv({ ...prod, APP_STAGE: 'staging', VOD_DRIVER: 'local' })).toThrow(/VOD_DRIVER/);
+    expect(() => validateEnv({ ...prod, APP_STAGE: 'staging', DATABASE_URL: 'postgresql://postgres:postgres@localhost/ieee' })).toThrow(/DATABASE_URL/);
+    // and it is a production setting only
+    expect(() => validateEnv({ ...prod, NODE_ENV: 'development', APP_STAGE: 'staging' })).toThrow(/APP_STAGE/);
+  });
 });
 
 describe('10. frontend: ?next= after login stays on the site', () => {
