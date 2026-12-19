@@ -6,6 +6,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Credits in the footer.** «ساخته‌شده با 🤍 در Tab Studio» («Made with 🤍 by Tab Studio»), the name set in Space Grotesk, and «Powered by
+  ArvanCloud» with ArvanCloud's logo. The font file holds only the letters of «Tab Studio» (2KB, licence beside it).
+  The logo is drawn inline, so its wordmark follows the footer's text colour.
 - **English pages beside /en.** News (`/en/news`), events (`/en/events`), about, partner with us, achievements,
   gallery, speakers and the certificate check. An item is listed in English only when it has its own English
   title; the English pages never mix in Persian text.

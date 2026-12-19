@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getSettings, getUsefulLinks, setting, settingEn } from '@/lib/content';
 import { featuresFrom, withFeatures } from '@/lib/features';
 import { faDigits, jalaliYearNow } from '@/lib/fa';
+import { ArvanLogo } from './ArvanLogo';
 import styles from './Footer.module.css';
 
 const COLUMNS = [
@@ -126,6 +127,22 @@ export async function Footer({ en }: { en?: boolean }) {
             <Link href="/terms">{en ? 'Terms' : 'قوانین'}</Link>
             <Link href="/contact">{en ? 'Contact' : 'تماس'}</Link>
           </span>
+        </div>
+        <div className={styles.credits}>
+          <span>
+            {en ? 'Made with ' : 'ساخته‌شده با '}
+            <span role="img" aria-label={en ? 'love' : 'عشق'}>
+              🤍
+            </span>
+            {en ? ' by ' : ' در '}
+            <span className={styles.studio} lang="en" dir="ltr">
+              Tab Studio
+            </span>
+          </span>
+          <a href="https://www.arvancloud.ir" target="_blank" rel="noopener noreferrer" className={styles.powered}>
+            {en ? 'Powered by' : 'قدرت‌گرفته از'}
+            <ArvanLogo height={16} />
+          </a>
         </div>
       </div>
     </footer>
