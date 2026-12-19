@@ -1,18 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { BASE, L, guest, logPos, nationalCode, otpFor, rand, takeErrors } from '../support/helpers';
+import { BASE, L, guest, logPos, otpFor, rand, takeErrors } from '../support/helpers';
 
-test('signup in four steps, profile edit, logout and login with an SMS code', async ({ browser }) => {
+test('signup in three steps (no identity or address), profile edit, logout and login with an SMS code', async ({ browser }) => {
   const phone = '0935' + rand(7);
   const { ctx, pg } = await guest(browser);
 
-  await test.step('1. identity and phone check', async () => {
+  await test.step('1. names, e-mail and phone check (the identity number and birth date are for membership only)', async () => {
     await pg.goto('/signup');
+    await expect(pg.getByRole('heading', { name: '۱. اطلاعات شخصی' })).toBeVisible();
+    await expect(L(pg, 'کد ملی')).toHaveCount(0);
+    await expect(pg.getByRole('group', { name: 'تاریخ تولد' })).toHaveCount(0);
     await L(pg, 'نام').fill('آروین');
     await L(pg, 'نام خانوادگی').fill('ثقفی');
-    await L(pg, 'کد ملی').fill(nationalCode('00' + rand(7)));
-    await L(pg, 'روز').selectOption('12');
-    await L(pg, 'ماه').selectOption('4');
-    await L(pg, 'سال').selectOption('1383');
     await L(pg, 'ایمیل').fill(`a${phone}@example.com`);
     await L(pg, 'شماره موبایل').fill(phone);
     const pos = logPos();
@@ -40,31 +39,19 @@ test('signup in four steps, profile edit, logout and login with an SMS code', as
     await pg.getByRole('radio', { name: 'مخابرات' }).click();
     await L(pg, 'کد دانشجویی').fill('40312345');
     await pg.getByRole('button', { name: 'مرحلهٔ بعد' }).click();
-    await expect(pg.getByRole('heading', { name: '۳. محل سکونت' })).toBeVisible({ timeout: 10_000 });
+    await expect(pg.getByRole('heading', { name: '۳. بررسی و ثبت' })).toBeVisible({ timeout: 10_000 });
   });
 
-  await test.step('3. residence: province → city, non-native → dormitory', async () => {
-    const pr = L(pg, 'استان محل سکونت');
-    await expect.poll(() => pr.locator('option').count()).toBeGreaterThan(2);
-    await pr.selectOption({ label: 'آذربایجان شرقی' });
-    await expect(L(pg, 'شهر').locator('option', { hasText: 'تبریز' })).toHaveCount(1);
-    await L(pg, 'شهر').selectOption({ label: 'تبریز' });
-    await pg.getByRole('radio', { name: 'غیربومی' }).click();
-    await pg.getByRole('radio', { name: 'فجر' }).click();
-    await L(pg, 'کد پستی یا کد صندوق پستی').fill('5166612345');
-    await pg.getByRole('button', { name: 'مرحلهٔ بعد' }).click();
-    await expect(pg.getByRole('heading', { name: '۴. بررسی و ثبت' })).toBeVisible({ timeout: 10_000 });
-  });
-
-  await test.step('4. review: the terms must be accepted, then the account opens', async () => {
+  await test.step('3. review: the terms must be accepted, then the account opens', async () => {
     await pg.getByRole('button', { name: 'ثبت‌نام' }).click();
     await pg.getByRole('checkbox').click();
     await pg.getByRole('button', { name: 'ثبت‌نام' }).click();
     await pg.waitForURL(BASE + '/account', { timeout: 10_000 });
   });
 
-  await test.step('profile: English name saved', async () => {
+  await test.step('profile: English name saved; the identity number and residence are optional there', async () => {
     await pg.goto('/account/profile');
+    await expect(pg.getByText('فقط برای درخواست عضویت لازمه').first()).toBeVisible();
     await L(pg, 'نام (انگلیسی)').fill('Arvin');
     await L(pg, 'نام خانوادگی (انگلیسی)').fill('Saghafi');
     await pg.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();

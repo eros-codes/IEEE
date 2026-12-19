@@ -163,8 +163,8 @@ const FA: HomeLocale = {
   events: {
     title: 'این ماه کجا باشی؟',
     lead: 'کارگاه، همایش و مسابقه‌هایی که ثبت‌نامشون بازه؛ خیلی‌هاشون برای اعضا رایگانن.',
-    titleNone: 'آخرین رویداد',
-    leadNone: 'فعلاً رویداد پیش‌رویی نداریم؛ گزارش و عکس‌های آخرین رویداد رو ببین.',
+    titleNone: 'اخیراً برگزار شد',
+    leadNone: 'فعلاً رویداد پیش‌رویی نداریم؛ گزارش و عکس‌های آخرین رویدادها رو ببین. رویدادهای بعدی توی کانال‌های انجمن اعلام می‌شن.',
     all: 'همهٔ رویدادها',
     calendar: 'تقویم کامل رویدادها',
     photo: 'عکس رویداد',
@@ -207,7 +207,7 @@ const FA: HomeLocale = {
     stepsTitle: 'سه قدم تا عضویت',
     steps: [
       { t: 'ثبت‌نام با شمارهٔ موبایل', d: 'یه کد تأیید برات پیامک می‌شه.' },
-      { t: 'تکمیل پروفایل تحصیلی', d: 'دانشگاه، رشته و شهر؛ دو دقیقه.' },
+      { t: 'تکمیل پروفایل تحصیلی', d: 'دانشگاه، رشته و سال ورود؛ دو دقیقه.' },
       { t: 'تأیید و فعال شدن عضویت', d: 'معمولاً تا ۴۸ ساعت؛ بعد با پرداخت حق عضویت یک‌باره، عضویتت فعال می‌شه.' },
     ],
     apply: 'درخواست عضویت',
@@ -274,7 +274,7 @@ const FA: HomeLocale = {
     position: (m) => m.positionFa,
   },
   sponsors: {
-    title: 'برندتون رو به بهترین دانشجوهای برق معرفی کنید',
+    title: 'برندتون رو به دانشجوهای فعال برق و کامپیوتر معرفی کنید',
     lead: 'معرفی برند در همایش‌ها و مسابقه‌های انجمن، جذب کارآموز و برگزاری کارگاه صنعتی مشترک با دانشجوهای برق و کامپیوتر.',
     deck: 'دریافت پروپوزال همکاری',
     packages: 'بسته‌های حمایتی',
@@ -330,8 +330,8 @@ const EN: HomeLocale = {
   events: {
     title: 'Where to be this month',
     lead: 'Workshops, conferences and competitions open for registration — many are free for members.',
-    titleNone: 'Our latest event',
-    leadNone: 'Nothing coming up right now; here is the report and photos from our latest event.',
+    titleNone: 'Recently held',
+    leadNone: 'Nothing coming up right now; here are the reports and photos from our latest events. New events are announced on our channels.',
     all: 'All events',
     calendar: 'Full event calendar',
     photo: 'Event photo',
@@ -382,7 +382,7 @@ const EN: HomeLocale = {
     stepsTitle: 'Three steps to join',
     steps: [
       { t: 'Sign up with your phone number', d: 'We text you a verification code.' },
-      { t: 'Complete your study profile', d: 'University, major and city — two minutes.' },
+      { t: 'Complete your study profile', d: 'University, major and year of entry — two minutes.' },
       { t: 'Approval and activation', d: 'Usually within 48 hours; then a one-time membership fee activates it.' },
     ],
     apply: 'Apply for membership',
@@ -457,7 +457,7 @@ const EN: HomeLocale = {
       <>
         Put your brand in front
         <br />
-        of the best EE students
+        of active EE and CE students
       </>
     ),
     lead: 'Brand presence at our conferences and competitions, intern hiring and joint industry workshops with electrical and computer engineering students.',

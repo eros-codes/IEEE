@@ -24,6 +24,7 @@ import { signRevalidate } from '../src/frontend/revalidate.service';
 import { seriesOpenFor } from '../src/events/series';
 import { COURSES, type CourseItem, POSTS, TALKS } from './content-courses';
 import { FAQS } from './content-faqs';
+import { ALBUM_TITLE_EN, CAPTIONS_EN, COURSE_EN, EVENT_DESCRIPTION_EN, POST_BODY_EN, SESSION_TITLES_EN, SPEAKER_EN, TAG_EN } from './content-en';
 
 const env = validateEnv(process.env);
 const prisma = new PrismaClient({ adapter: pgAdapter(env.DATABASE_URL) });
@@ -186,12 +187,12 @@ const EVENTS: EventItem[] = [
     summaryEn:
       'A ceremony honouring Professor Parviz Jabehdar Maralani, a distinguished figure of electrical engineering in Iran, for more than half a century of teaching, research and training generations of Iranian engineers; opened by a special talk by Professor Jawad A. Salehi, “Towards Future Quantum Internet”.',
     descriptionFa: `
-<p>دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز با همکاری انجمن‌های علمی دانشجویی، از جمله IEEE دانشگاه تبریز و انجمن علمی مهندسی پزشکی، آیین بزرگداشت مقام علمی و اخلاقی استاد دکتر پرویز جبه‌دار مارالانی را برگزار کرد. استاد جبه‌دار، استاد تمام دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تهران، مؤلف کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها» است.</p>
+<p>دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز با همکاری انجمن‌های علمی دانشجویی، از جمله IEEE دانشگاه تبریز و انجمن علمی مهندسی پزشکی، آیین بزرگداشت مقام علمی و اخلاقی استاد دکتر پرویز جبه‌دار مارالانی را برگزار کرد. استاد جبه‌دار، استاد تمام دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تهران، مترجم کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها» است.</p>
 <h2>برنامه</h2>
 <p><strong>سخنرانی ویژه (سالن گارنت):</strong> «به سوی آیندهٔ اینترنت کوانتومی»، دکتر جواد صالحی، استاد تمام دانشکدهٔ مهندسی برق دانشگاه صنعتی شریف. این سخنرانی به پاسداشت کارنامهٔ استاد جبه‌دار تقدیم شد.</p>
 <p><strong>آیین بزرگداشت (سالن کهربا):</strong> سخنرانی دکتر علی رستمی (رئیس دانشکدهٔ مهندسی برق و کامپیوتر)، دکتر محمدتقی اعلمی (رئیس دانشگاه تبریز)، دکتر ابراهیم اصل سلیمانی، دکتر جواد صالحی، دکتر سید حسین حسینی، دکتر مسعود شفیعی و دکتر فروهر فرزانه، نمایش فیلم‌هایی از مفاخر آذربایجان و ویدئویی دربارهٔ استاد، سخنان استاد جبه‌دار و آیین تجلیل از ایشان.</p>`,
     descriptionEn: `
-<p>The Faculty of Electrical and Computer Engineering at the University of Tabriz, with student scientific associations including IEEE University of Tabriz and the Biomedical Engineering Scientific Association, held a ceremony honouring the scholarly and moral standing of Professor Parviz Jabehdar Maralani. Professor Jabehdar, a full professor at the School of Electrical and Computer Engineering of the University of Tehran, is the author of textbooks on the basic theory of circuits and networks, electromagnetic fields and waves, and signals and systems.</p>
+<p>The Faculty of Electrical and Computer Engineering at the University of Tabriz, with student scientific associations including IEEE University of Tabriz and the Biomedical Engineering Scientific Association, held a ceremony honouring the scholarly and moral standing of Professor Parviz Jabehdar Maralani. Professor Jabehdar, a full professor at the School of Electrical and Computer Engineering of the University of Tehran, translated the Persian editions of textbooks on the basic theory of circuits and networks, electromagnetic fields and waves, and signals and systems.</p>
 <h2>Programme</h2>
 <p><strong>Special talk (Garnet hall):</strong> “Towards Future Quantum Internet” by Professor Jawad A. Salehi, full professor of electrical engineering at Sharif University of Technology, dedicated to Professor Jabehdar’s legacy.</p>
 <p><strong>Ceremony (Kahroba hall):</strong> talks by the dean of the Faculty of Electrical and Computer Engineering, the president of the University of Tabriz and colleagues of the professor; films about notable figures of Azerbaijan and a video about the professor; Professor Jabehdar’s own words; and the honouring ceremony.</p>`,
@@ -256,7 +257,7 @@ const EVENTS: EventItem[] = [
         fullNameFa: 'دکتر پرویز جبه‌دار مارالانی',
         fullNameEn: 'Parviz Jabehdar Maralani',
         headlineFa: 'استاد تمام دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تهران',
-        bioFa: 'عضو کادر فنی آزمایشگاه‌های بل؛ مؤلف کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها».',
+        bioFa: 'عضو کادر فنی آزمایشگاه‌های بل؛ مترجم کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها».',
         photo: 'jabehdar-1405/speakers/jabehdar.jpg',
         session: 1,
       },
@@ -569,6 +570,8 @@ const TEAM: { fullNameFa: string; fullNameEn: string; positionFa: string; positi
 const SETTINGS: [string, string][] = [
   ['site.instagram', 'https://instagram.com/tbz__ieee'],
   ['site.telegram', 'https://t.me/tabriz_ieee'],
+  ['site.linkedin', 'https://linkedin.com/company/ieee-university-of-tabriz'],
+  ['site.youtube', 'https://www.youtube.com/@IEEE_TBZ_UNI'],
 ];
 
 // ─── loader ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -864,8 +867,19 @@ async function loadTeam() {
 async function loadSettings(authorId: bigint) {
   for (const [settingKey, valueFa] of SETTINGS) {
     const found = await prisma.siteSetting.findUnique({ where: { settingKey } });
-    if (found?.valueFa) continue;
-    await prisma.siteSetting.upsert({ where: { settingKey }, create: { settingKey, valueFa, updatedBy: authorId }, update: { valueFa, updatedBy: authorId } });
+    // the addresses are the same in both languages
+    if (found?.valueFa) {
+      if (!found.valueEn && found.valueFa === valueFa) {
+        await prisma.siteSetting.update({ where: { settingKey }, data: { valueEn: valueFa } });
+        changed = true;
+      }
+      continue;
+    }
+    await prisma.siteSetting.upsert({
+      where: { settingKey },
+      create: { settingKey, valueFa, valueEn: valueFa, updatedBy: authorId },
+      update: { valueFa, valueEn: valueFa, updatedBy: authorId },
+    });
     console.log(`setting: ${settingKey}`);
     changed = true;
   }
@@ -895,6 +909,80 @@ async function loadFaqs() {
   }
 }
 
+/** Text first loaded with a mistake, and its correction: only a row that still has the old text is changed. */
+const CORRECTIONS = [
+  // Professor Jabehdar translated these books (in his own words at the ceremony), he didn't write them
+  { old: 'مؤلف کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»', fixed: 'مترجم کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»' },
+  { old: 'is the author of textbooks on the basic theory', fixed: 'translated the Persian editions of textbooks on the basic theory' },
+];
+
+/** Persian items with their English, one for one; a list that doesn't line up is a mistake in content-en.ts. */
+function pairUp<A, B>(what: string, fa: A[] | undefined, en: B[]): [A, B][] {
+  if (!fa || fa.length !== en.length) throw new Error(`content-en.ts: ${what} has ${en.length} English item(s) for ${fa?.length ?? 'no'} Persian`);
+  return fa.map((x, i) => [x, en[i]]);
+}
+
+/**
+ * The English of content-en.ts, written into every field that is still empty (so nothing typed in the panel is
+ * overwritten), plus the corrections above. Runs on every load, for rows loaded now and before.
+ */
+async function fillEnglish() {
+  let n = 0;
+  const count = (r: { count: number }) => (n += r.count);
+  for (const { old, fixed } of CORRECTIONS) {
+    n += await prisma.$executeRaw`UPDATE events SET description_fa = replace(description_fa, ${old}, ${fixed}) WHERE description_fa LIKE '%' || ${old} || '%'`;
+    n += await prisma.$executeRaw`UPDATE events SET description_en = replace(description_en, ${old}, ${fixed}) WHERE description_en LIKE '%' || ${old} || '%'`;
+    n += await prisma.$executeRaw`UPDATE speakers SET bio_fa = replace(bio_fa, ${old}, ${fixed}) WHERE bio_fa LIKE '%' || ${old} || '%'`;
+  }
+  for (const [slug, body] of Object.entries(POST_BODY_EN)) count(await prisma.post.updateMany({ where: { slug, bodyEn: null }, data: { bodyEn: sanitizeBody(body.trim()) } }));
+  for (const [slug, html] of Object.entries(EVENT_DESCRIPTION_EN))
+    count(await prisma.event.updateMany({ where: { slug, descriptionEn: null }, data: { descriptionEn: sanitizeBody(html.trim()) } }));
+  // sessions, captions and syllabus lines are matched by their Persian text, so one an admin renamed or moved
+  // since keeps whatever it has
+  for (const [slug, titles] of Object.entries(SESSION_TITLES_EN)) {
+    const fa = pairUp(
+      `sessions of ${slug}`,
+      [...EVENTS, ...TALKS].find((e) => e.slug === slug)?.sessions.map((x) => x.titleFa),
+      titles,
+    );
+    for (const [titleFa, titleEn] of fa) count(await prisma.eventSession.updateMany({ where: { event: { slug }, titleFa, titleEn: null }, data: { titleEn } }));
+  }
+  for (const [slug, titleEn] of Object.entries(ALBUM_TITLE_EN)) count(await prisma.galleryAlbum.updateMany({ where: { slug, titleEn: null }, data: { titleEn } }));
+  for (const [slug, captions] of Object.entries(CAPTIONS_EN)) {
+    const fa = pairUp(
+      `captions of ${slug}`,
+      [...NEWS, ...POSTS].find((x) => x.album?.slug === slug)?.album?.photos.map((x) => x.captionFa),
+      captions,
+    );
+    for (const [captionFa, captionEn] of fa) count(await prisma.galleryPhoto.updateMany({ where: { album: { slug }, captionFa, captionEn: null }, data: { captionEn } }));
+  }
+  for (const [fa, v] of Object.entries(SPEAKER_EN)) {
+    count(await prisma.speaker.updateMany({ where: { fullNameFa: fa, fullNameEn: null }, data: { fullNameEn: v.fullNameEn } }));
+    count(await prisma.speaker.updateMany({ where: { fullNameFa: fa, headlineEn: null }, data: { headlineEn: v.headlineEn } }));
+    if (v.bioEn) count(await prisma.speaker.updateMany({ where: { fullNameFa: fa, bioEn: null, bioFa: { not: null } }, data: { bioEn: v.bioEn } }));
+  }
+  for (const [slug, nameEn] of Object.entries(TAG_EN)) count(await prisma.tag.updateMany({ where: { slug, nameEn: null }, data: { nameEn } }));
+  for (const [slug, c] of Object.entries(COURSE_EN)) {
+    const item = COURSES.find((x) => x.slug === slug);
+    const sections = pairUp(`sections of ${slug}`, item?.sections, c.sections);
+    const course = await prisma.course.findUnique({ where: { slug }, select: { id: true } });
+    if (!course) continue;
+    count(await prisma.course.updateMany({ where: { id: course.id, descriptionEn: null }, data: { descriptionEn: sanitizeBody(c.descriptionEn.trim()) } }));
+    if (c.outcomesEn) count(await prisma.course.updateMany({ where: { id: course.id, outcomesEn: null, outcomesFa: { not: null } }, data: { outcomesEn: c.outcomesEn } }));
+    if (c.prerequisitesEn)
+      count(await prisma.course.updateMany({ where: { id: course.id, prerequisitesEn: null, prerequisitesFa: { not: null } }, data: { prerequisitesEn: c.prerequisitesEn } }));
+    for (const [fa, en] of sections) {
+      count(await prisma.courseSection.updateMany({ where: { courseId: course.id, titleFa: fa.titleFa, titleEn: null }, data: { titleEn: en.titleEn } }));
+      for (const [titleFa, titleEn] of pairUp(`lessons of ${slug} / ${fa.titleFa}`, fa.lessons, en.lessons))
+        count(await prisma.courseLesson.updateMany({ where: { section: { courseId: course.id }, titleFa, titleEn: null }, data: { titleEn } }));
+    }
+  }
+  if (n) {
+    console.log(`English: ${n} field(s) filled in`);
+    changed = true;
+  }
+}
+
 async function main() {
   const authorId = await author();
   const categoryId = await newsCategory();
@@ -917,6 +1005,7 @@ async function main() {
   await loadTeam();
   await loadSettings(authorId);
   await loadFaqs();
+  await fillEnglish();
   if (changed) await refreshSite();
   console.log('Done.');
 }

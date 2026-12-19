@@ -302,11 +302,11 @@ describe('profile, education, residence', () => {
     expect(r.body.user.profileCompletedAt).toBeTruthy();
   });
 
-  it('switching to not_student drops the student residence and un-completes the profile', async () => {
+  it('switching to not_student drops the student residence (sign-up stays complete: it needs only the education)', async () => {
     const r = await agent.put('/api/me/education').send({ studentStatus: 'not_student', lastDegree: 'bachelor', majorId: ids.ee }).expect(200);
     expect(r.body.education.majorId).toBeNull();
     expect(r.body.residence).toBeNull();
-    expect(r.body.user.profileCompletedAt).toBeNull();
+    expect(r.body.user.profileCompletedAt).toBeTruthy();
     await agent
       .put('/api/me/residence')
       .send({ provinceId: ids.prov, cityId: ids.tabriz, residency: 'native', address: 'تبریز، خیابان امام، کوچه ۱۲', postalCode: '5166616471' })
@@ -366,6 +366,22 @@ describe('profile, education, residence', () => {
       const other = await login(app, '09130000003');
       const r = await other.post('/api/me/membership').send({ acceptTerms: true }).expect(400);
       expect(r.body.code).toBe('profile_incomplete');
+    });
+    it('sign-up needs only the education; membership also needs the identity number, birth date and residence', async () => {
+      const other = await login(app, '09130000004');
+      const edu = await other
+        .put('/api/me/education')
+        .send({ studentStatus: 'tabriz', facultyId: ids.fac, majorId: ids.ee, degreeLevel: 'bachelor', studentId: '40312346', entryYear: 1403 })
+        .expect(200);
+      expect(edu.body.user.profileCompletedAt).toBeTruthy();
+      let r = await other.post('/api/me/membership').send({ acceptTerms: true }).expect(400);
+      expect(r.body).toMatchObject({ code: 'membership_info_missing', details: { missing: ['identity', 'birthDate', 'residence'] } });
+      await other.patch('/api/me/profile').send({ nationalCode: '0098765434', birthDate: '2004-05-01' }).expect(200);
+      r = await other.post('/api/me/membership').send({ acceptTerms: true }).expect(400);
+      expect(r.body.details).toEqual({ missing: ['residence'] });
+      await other.put('/api/me/residence').send({ provinceId: ids.prov, cityId: ids.tabriz, residency: 'non_native', dormitoryId: ids.dorm, poBox: '124' }).expect(200);
+      await other.post('/api/me/membership').send({ acceptTerms: true }).expect(201);
+      await prisma.membership.deleteMany({ where: { userId: BigInt((await other.get('/api/auth/me')).body.id as string) } });
     });
     it('apply → pending; duplicate → 409; terms required', async () => {
       await agent.post('/api/me/membership').send({ acceptTerms: false }).expect(400);

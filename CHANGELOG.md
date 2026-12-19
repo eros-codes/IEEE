@@ -6,6 +6,31 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **Deleting a user at their request** (panel «کاربران» → a user → «حذف اطلاعات شخصی», `POST /admin/users/:id/anonymize`,
+  `users.manage_roles`). The admin types the user's mobile number again to confirm. Everything that identifies them is
+  erased: phone and e-mail (freed for a new account), names, identity number, birth date, photo, residence, student
+  number, sign-in sessions and codes, video playbacks, registration form answers, contact-form messages, roles and the
+  link to a speaker profile. The membership is cancelled and its cards revoked. Payments, registrations, enrollments
+  and certificates already issued stay, with no name. It can't be undone, and the super admin can't be erased.
+- **Security records are kept for six months** (migration `27_security_retention`, schema v36). Once a day, sign-in
+  sessions that have ended, sign-in codes, video playbacks and security events older than 183 days are deleted, and
+  older audit entries lose their IP. The app may only append to the two log tables, so that part runs through a
+  database function that never touches anything younger than 183 days.
+- **Privacy policy, terms and conditions, refund policy and cookie policy** (`/privacy`, `/terms`, `/refunds`,
+  `/cookies`), each with an English translation under `/en` that says the Persian text is the binding one. Every
+  statement matches what the code does: the data asked for and why, who sees it, the services that receive part of it,
+  the three sign-in cookies and four browser-storage keys, and no analytics (so no cookie banner is needed). The refund
+  policy applies the E-commerce Act's 7 working days to events, courses (pre-sales: until publication) and the
+  membership fee. The footer lists all four; the sign-up, checkout, contact and article forms link to the ones they
+  rely on; the sitemap and the language switch know their twins.
+- **Who runs the site** (name, address, e-mail, contact form) at the top of the privacy policy and the terms, read
+  from the same settings as the footer.
+- **Alt text for pictures in post and event bodies.** After a picture is uploaded in the editor, a field asks for its
+  description before it's placed.
+- **The whole content seed in English.** `prisma/content-en.ts` holds the English for every post body, course
+  description and syllabus, event session, photo caption, speaker and tag, and the courses and events questions; `db:seed` names every city, major, specialisation and dormitory in English. All of it fills only empty
+  fields. The UI tests' demo content is bilingual too.
+- **LinkedIn** in the seed's settings (`https://linkedin.com/company/ieee-university-of-tabriz`).
 - **Credits in the footer.** «ساخته‌شده با 🤍 در Tab Studio» («Made with 🤍 by Tab Studio»), the name set in Space Grotesk, and «Powered by
   ArvanCloud» with ArvanCloud's logo. The font file holds only the letters of «Tab Studio» (2KB, licence beside it).
   The logo is drawn inline, so its wordmark follows the footer's text colour.
@@ -44,7 +69,50 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - **`npm run db:schema -w backend`.** Writes `database/schema.sql`, the current schema made from the migrations, for
   reading or for ERD tools.
 
+### Changed
+- **The networks' own marks** for Telegram, Instagram, LinkedIn and YouTube (`components/ui/BrandIcon.tsx`, filled,
+  in the text colour) everywhere a link goes to a channel or a profile: the footer, the contact page, a publication's
+  links, an event's share box, speaker, team and instructor profiles. The outline LinkedIn icon is gone from `Icon`.
+- **YouTube channel** (`site.youtube`, `https://www.youtube.com/@IEEE_TBZ_UNI`): in the seed, the settings page, the
+  footer and contact icons, and the organisation's structured data.
+- **A tidier footer:** the name, «زیرمجموعهٔ بخش ایران IEEE», the address and e-mail on their own lines with icons;
+  four columns (the branch, activities, useful links, and the policies, which moved out of the bottom line); and one
+  bottom line, with the copyright on one side and Tab Studio and ArvanCloud on the other. The duplicate «تماس» is
+  gone. In the English footer, links go to the English pages where there are some, and «Gallery» is listed.
+- **The home page's membership steps** say sign-up asks for the university, major and year of entry (not the city).
+- **News is signed by the branch.** A news post shows «تیم رسانهٔ انجمن» / "Media team" with the branch's mark, and its
+  structured data names the branch, whoever typed it in. A blog post still shows its member.
+- **Home page, «این ماه کجا باشی؟»:** only what's coming up or running. With nothing ahead it becomes «اخیراً
+  برگزار شد», with the latest events held (up to four). A single event spans the row, with its photo beside the text.
+- **Home page on a phone:** the circuit board is hidden; the first event comes right after the buttons and the awards.
+- **Courses page:** the three promises of a video course (watch any time, a certificate, the member price) and the
+  matching lead wait for the first published video course; until then the lead says they're coming and points to
+  «خبرم کن».
+- **Sign-up asks only what every account needs** (three steps: name, mobile and e-mail; education; review). The
+  national code, birth date and residence are asked in the membership request, and only when they aren't given yet.
+  A profile now counts as complete with its education. On the profile page those fields are optional, and they no
+  longer count toward the completion percentage. `POST /me/membership` answers `membership_info_missing` with the
+  missing items.
+- **Refund rules:** a published course is fully refunded within 7 working days if less than 20% of its lessons
+  (free previews aside) were watched, and an approved refund is paid within 7 working days.
+- **Social links are icons** (Telegram, Instagram, LinkedIn) in the footer, on the contact page, under a publication
+  and in an event's share box. Each keeps its name for screen readers and as a tooltip. The icons are generic (a
+  paper plane, a camera), not the brands' logos.
+- **Claims the site can't back up are softened:** «پرطرفدار» / "Most popular" on the gold package is now «پیشنهاد
+  ما» / "Our pick"; "the best engineering students" is now "active engineering students"; IEEE is "about 500,000
+  members". The gold package offers the CVs only of volunteers who agree to share them.
+- **The refund answers** in the courses and events questions now give the same rules as `/refunds`.
+
 ### Fixed
+- **A picture that fails to load no longer shows the browser's broken-image icon.** A cover shows its striped
+  placeholder; other pictures stay invisible in their box. Screen readers still read their text.
+- **Professor Jabehdar translated his textbooks; he didn't write them** (his own words at the ceremony). The event
+  page and his speaker bio said «مؤلف». `db:content` corrects rows that still have the old text.
+- **The old terms page said the national code was for certificates and that the theme was kept in a cookie.** Neither
+  was true; the new pages say what the code does.
+- **The gallery viewer's picture had no text when it had no caption**; it is now «عکس ۳» / "Photo 3". An exam
+  question's picture is «تصویر سؤال».
+- **Sara Mohammadi's English headline in the demo** described someone else.
 - **`ops/ieee install` could overwrite itself.** On a server where `/usr/local/bin/ieee` was still a symlink to the
   script, writing the new wrapper went through the link into `ops/ieee`. The old file is now removed first.
 - **Accessibility: the member rows in the panel.** Their buttons had a label that left out the name shown on them

@@ -3,12 +3,13 @@ import { AuditService } from '../audit/audit.service';
 import { PUBLIC_USER } from '../auth/auth.service';
 import type { AuthUser } from '../auth/auth.types';
 import { pageArgs, paged } from '../common/dto/common.dto';
-import { badRequest, forbidden } from '../common/errors';
+import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { PiiService } from '../common/pii.service';
 import { normalizeIranMobile, toLatinDigits } from '../common/validators/iran';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { RbacService } from '../rbac/rbac.service';
+import { PrivateStorage, StorageService } from '../storage/storage.service';
 import { ProfileService } from './profile.service';
 import { AdminUsersQuery, EducationDto, SetActiveDto } from './users.dto';
 
@@ -20,6 +21,8 @@ export class AdminUsersService {
     private profile: ProfileService,
     private audit: AuditService,
     private rbac: RbacService,
+    private storage: StorageService,
+    private files: PrivateStorage,
   ) {}
 
   async list(q: AdminUsersQuery) {
@@ -88,6 +91,93 @@ export class AdminUsersService {
       ...(dto.isActive ? [] : [this.prisma.authSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } })]),
     ]);
     await this.audit.log({ actorId: me.id, action: dto.isActive ? 'user.activate' : 'user.deactivate', entityType: 'users', entityId: id });
+    return { ok: true };
+  }
+
+  /**
+   * A user asked for their account to be deleted (the privacy policy's promise). Everything that identifies them goes:
+   * phone, e-mail, names, identity number, birth date, photo, residence, student number, sign-in sessions and codes,
+   * video playbacks, form answers, what they wrote in the contact form, roles and the link to a speaker profile; the
+   * membership ends and its cards are revoked. What the law or the site still needs stays, with no name on it:
+   * payments, registrations and enrollments (counts, refunds), election participation, and certificates already
+   * issued (they carry their own copy of the name, so a code still verifies). Security events and audit entries stay
+   * until the six-month purge (the app may only append to them). Can't be undone.
+   */
+  async anonymize(me: AuthUser, id: bigint) {
+    if (id === me.id) throw badRequest('self', 'نمی‌توانید حساب خودتان را حذف کنید');
+    const target = await this.rbac.access(id);
+    if (target.roles.includes('super_admin')) throw badRequest('super_admin', 'حساب مدیر کل حذف نمی‌شود؛ اول نقشش را بگیرید');
+    const u = await this.prisma.user.findUnique({
+      where: { id },
+      select: { phone: true, email: true, avatarUrl: true, membership: { select: { id: true, cardPhotoKey: true, cards: { select: { photoKey: true } } } } },
+    });
+    if (!u) throw notFound();
+    if (u.phone === `del-${id}`) throw conflict('already_anonymized', 'این حساب قبلاً حذف شده است');
+    const now = new Date();
+    const m = u.membership;
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: {
+          phone: `del-${id}`,
+          phoneVerifiedAt: null,
+          email: `deleted-${id}@deleted.invalid`,
+          emailVerifiedAt: null,
+          passwordHash: null,
+          firstNameFa: 'کاربر',
+          lastNameFa: 'حذف‌شده',
+          firstNameEn: null,
+          lastNameEn: null,
+          nationalCodeEnc: null,
+          nationalCodeHash: null,
+          foreignIdEnc: null,
+          foreignIdHash: null,
+          birthDate: null,
+          avatarUrl: null,
+          isActive: false,
+          updatedAt: now,
+        },
+      });
+      await tx.userResidence.deleteMany({ where: { userId: id } });
+      await tx.userEducation.updateMany({ where: { userId: id }, data: { studentId: null, universityName: null, facultyName: null } });
+      await tx.playbackSession.deleteMany({ where: { userId: id } });
+      await tx.authSession.deleteMany({ where: { userId: id } });
+      await tx.otpCode.deleteMany({ where: { target: { in: [u.phone, u.email] } } });
+      await tx.registrationAnswer.deleteMany({ where: { registration: { userId: id } } });
+      await tx.contactMessage.updateMany({
+        where: { userId: id },
+        // a message must keep a way back (contact_reach_chk): the same dead address as the account's
+        data: { fullName: 'کاربر حذف‌شده', organization: null, email: `deleted-${id}@deleted.invalid`, phone: null, message: '—' },
+      });
+      await tx.speaker.updateMany({ where: { userId: id }, data: { userId: null } });
+      await tx.userRole.deleteMany({ where: { userId: id } });
+      if (m) {
+        await tx.membershipCard.updateMany({
+          where: { membershipId: m.id, status: 'active' },
+          data: { status: 'revoked', revokedAt: now, revokedBy: me.id, revokeReason: 'حساب حذف شد' },
+        });
+        await tx.membershipCard.updateMany({ where: { membershipId: m.id }, data: { nameFa: 'کاربر حذف‌شده', studentId: null } });
+        await tx.membership.update({
+          where: { id: m.id },
+          data: {
+            status: 'cancelled',
+            adminNote: 'حساب حذف شد',
+            applicantNote: null,
+            ieeeMemberNumber: null,
+            cardUid: null,
+            cardIssuedAt: null,
+            cardPhotoKey: null,
+            cardPhotoStatus: null,
+            cardPhotoNote: null,
+          },
+        });
+      }
+    });
+    // the files go after the rows that point at them
+    const avatar = this.storage.keyFromUrl(u.avatarUrl);
+    if (avatar) await this.storage.remove(avatar).catch(() => undefined);
+    for (const key of new Set([m?.cardPhotoKey, ...(m?.cards.map((c) => c.photoKey) ?? [])].filter((k): k is string => !!k))) await this.files.remove(key).catch(() => undefined);
+    await this.audit.log({ actorId: me.id, action: 'user.anonymize', entityType: 'users', entityId: id });
     return { ok: true };
   }
 }

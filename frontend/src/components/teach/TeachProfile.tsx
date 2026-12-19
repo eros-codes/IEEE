@@ -9,6 +9,7 @@ import { PageHead } from '@/components/account/AccountShell';
 import { Button } from '@/components/ui/Button';
 import { Field, FormError, Input, Textarea } from '@/components/ui/Form';
 import { Icon } from '@/components/ui/Icon';
+import { BrandIcon } from '@/components/ui/BrandIcon';
 import { Loading } from '@/components/ui/Spinner';
 import { Failed } from './TeachDashboard';
 import { PayoutAccount } from './TeachEarnings';
@@ -228,7 +229,7 @@ function Editor({ sp, onSaved, payout }: { sp: Speaker; onSaved: (s: Speaker) =>
               </span>
               {f.linkedinUrl && LINKEDIN.test(f.linkedinUrl) && (
                 <a href={f.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label="لینکدین" className={styles.li}>
-                  <Icon name="linkedin" size={18} />
+                  <BrandIcon name="linkedin" size={18} />
                 </a>
               )}
             </div>

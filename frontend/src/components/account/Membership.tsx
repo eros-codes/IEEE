@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
-import { api, errorText } from '@/lib/api';
+import { ApiError, api, errorText } from '@/lib/api';
+import type { Profile } from '@/lib/types';
 import type { MembershipTerms, MyMembership } from '@/lib/content-types';
 import { faDigits, formatDateTime, toLatinDigits, toman } from '@/lib/fa';
 import { useFeatures } from '@/contexts/FeaturesContext';
@@ -18,6 +19,22 @@ import { TIER_KINDS, TIER_LABEL, type TierDiscounts } from '@/lib/tiers';
 import { PageHead, Panel } from './AccountShell';
 import { MyCard } from './MyCard';
 import styles from './Membership.module.css';
+import {
+  PersonalFields,
+  ResidenceFields,
+  emptyPersonal,
+  emptyRes,
+  focusFirstError,
+  hasErrors,
+  personalDto,
+  personalFrom,
+  resDto,
+  resFrom,
+  validatePersonal,
+  validateRes,
+  type PersonalErrors,
+  type ResErrors,
+} from './ProfileFields';
 import { useApi } from '@/lib/query';
 
 const INTERESTS = [
@@ -75,7 +92,7 @@ export function Membership() {
         <Pending m={m} />
       ) : !user.profileCompletedAt ? (
         <Panel title="اول پروفایلت رو کامل کن">
-          <p className={styles.lead}>برای بررسی درخواست عضویت، اطلاعات تحصیلی و محل سکونتت لازمه. چند دقیقه بیشتر طول نمی‌کشه.</p>
+          <p className={styles.lead}>برای بررسی درخواست عضویت، اطلاعات تحصیلی‌ات لازمه. چند دقیقه بیشتر طول نمی‌کشه.</p>
           <div>
             <ButtonLink href="/signup?next=/account/membership">تکمیل پروفایل</ButtonLink>
           </div>
@@ -117,6 +134,22 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const { data: t } = useApi<MembershipTerms>('/membership/terms');
+  // what only membership asks for (sign-up doesn't): the identity number, birth date and residence, if not given yet
+  const { data: profile } = useApi<Profile>('/me/profile');
+  const [personal, setPersonal] = useState(emptyPersonal);
+  const [pErr, setPErr] = useState<PersonalErrors>({});
+  const [res, setRes] = useState(emptyRes);
+  const [rErr, setRErr] = useState<ResErrors>({});
+  const [filledFrom, setFilledFrom] = useState<Profile | null>(null);
+  if (profile && filledFrom !== profile) {
+    setFilledFrom(profile);
+    setPersonal(personalFrom(profile));
+    setRes(resFrom(profile.residence));
+  }
+  const hasIdentity = !!(profile?.user.nationalCode || profile?.user.foreignId);
+  const needIdentity = !!profile && (!hasIdentity || !profile.user.birthDate);
+  const needResidence = !!profile && !profile.residence;
+  const status = profile?.education?.studentStatus ?? null;
   const fee = feeText(t?.fee, t?.charityPercent, t?.charityName);
 
   const toggle = (v: string) => {
@@ -133,10 +166,32 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
       terms: terms ? undefined : 'برای ارسال درخواست باید اساسنامه رو بپذیری',
     };
     setErrs(next);
-    if (next.interests || next.ieee || next.terms) return;
+    const pe = needIdentity ? validatePersonal(personal, { names: false }) : {};
+    const re = needResidence ? validateRes(res, status) : {};
+    setPErr(pe);
+    setRErr(re);
+    if (next.interests || next.ieee || next.terms || hasErrors(pe) || hasErrors(re)) {
+      focusFirstError();
+      return;
+    }
     setBusy(true);
     setFailed(null);
     try {
+      if (needIdentity)
+        try {
+          await api('/me/profile', { method: 'PATCH', json: personalDto(personal, { identity: !hasIdentity, names: false }) });
+        } catch (x) {
+          if (x instanceof ApiError && (x.code === 'id_taken' || x.code === 'one_id_only')) setPErr(personal.foreign ? { foreignId: x.message } : { nationalCode: x.message });
+          if (x instanceof ApiError && x.code === 'bad_birth_date') setPErr({ birth: x.message });
+          throw x;
+        }
+      if (needResidence)
+        try {
+          await api('/me/residence', { method: 'PUT', json: resDto(res, status) });
+        } catch (x) {
+          if (x instanceof ApiError && x.field) setRErr({ [x.field === 'poBox' ? 'postOrBox' : x.field]: x.message });
+          throw x;
+        }
       await api('/me/membership', { json: { interests, applicantNote: note.trim() || undefined, ieeeMemberNumber: num || undefined, acceptTerms: true } });
       toast.ok('درخواست عضویتت ثبت شد');
       await onDone();
@@ -166,6 +221,20 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
       )}
       <Perks />
       <form className={styles.form} onSubmit={submit} noValidate>
+        {(needIdentity || needResidence) && (
+          <fieldset className={styles.extra}>
+            <legend>اطلاعاتی که فقط برای عضویت لازمه</legend>
+            <p className={styles.small}>
+              کد ملی هر نفر رو یکتا شناسایی می‌کنه و این اطلاعات فقط در پروندهٔ عضویتت برای کادر انجمن نمایش داده می‌شه (
+              <Link href="/privacy#why" target="_blank">
+                حریم خصوصی
+              </Link>
+              ).
+            </p>
+            {needIdentity && <PersonalFields value={personal} onChange={(p) => (setPersonal(p), setPErr({}))} errors={pErr} names={false} identityLocked={hasIdentity} />}
+            {needResidence && status && <ResidenceFields value={res} onChange={(r) => (setRes(r), setRErr({}))} errors={rErr} status={status} />}
+          </fieldset>
+        )}
         <FieldSet label="به چه حوزه‌هایی علاقه داری؟" required error={errs.interests} hint="حداقل یکی؛ هرچندتا خواستی">
           <div className={styles.chips} role="group" aria-label="حوزه‌های علاقه">
             {INTERESTS.map((v) => (

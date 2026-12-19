@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { sql, userId } from '../support/db';
 import { register } from '../support/fixtures';
-import { apiAs, media, revalidate, session, takeErrors } from '../support/helpers';
+import { apiAs, media, nationalCode, revalidate, session, takeErrors } from '../support/helpers';
 import { SUPER_ADMIN } from '../support/env';
 
 /**
@@ -25,6 +25,15 @@ test.beforeAll(async () => {
       await sql(`delete from memberships where user_id = ${id}`);
     }
   await sql(`update users set profile_completed_at = now() where phone = '${MEMBER}'`);
+  // what membership asks for beyond sign-up: the identity number and birth date (through the API: the number is
+  // stored encrypted) and the residence
+  const me = await apiAs(MEMBER);
+  await me.call('PATCH', 'me/profile', { nationalCode: nationalCode('007' + MEMBER.slice(-6)), birthDate: '2004-07-02' });
+  await me.dispose();
+  const id = await userId(MEMBER);
+  await sql(
+    `insert into user_residence (user_id, province_id, city_id, address, postal_code) select ${id}, c.province_id, c.id, 'تبریز، خیابان امام', '5166616471' from cities c where not exists (select 1 from user_residence r where r.user_id = ${id}) order by c.id limit 1`,
+  );
 });
 
 test.afterAll(async () => {

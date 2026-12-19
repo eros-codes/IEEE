@@ -96,7 +96,7 @@ export async function homeData() {
     soft(getContent<Achievement[]>('/achievements?featured=true', { tags: ['achievements'] }), []),
     soft(getContent<Banner | null>('/banners/current', { tags: ['site'], revalidate: 300 }), null),
     soft(listEvents({ when: 'upcoming', pageSize: 6 }), emptyPage<EventCard>()),
-    soft(listEvents({ when: 'past', pageSize: 1 }), emptyPage<EventCard>()),
+    soft(listEvents({ when: 'past', pageSize: 4 }), emptyPage<EventCard>()),
     soft(getContent<Paged<CourseCard>>('/courses?pageSize=3', { tags: ['courses'] }), emptyPage<CourseCard>()),
     soft(getContent<ElectionCard[]>('/elections', { tags: ['elections'], revalidate: 300 }), []),
     soft(getContent<Paged<PostCard>>('/posts?type=news&pageSize=4', { tags: ['posts'] }), emptyPage<PostCard>()),
@@ -113,7 +113,8 @@ export async function homeData() {
     achievements,
     banner,
     upcoming: upcoming.items,
-    latestPast: past.items[0] ?? null,
+    // the newest held first: shown on the home page only when nothing is coming up
+    recentPast: past.items,
     courses: courses.items,
     elections,
     news: homeNews(news.items, pinned.items[0]),

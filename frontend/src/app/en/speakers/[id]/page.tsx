@@ -12,7 +12,7 @@ import { speakerHref } from '@/lib/speakers';
 import { JsonLd } from '@/components/site/JsonLd';
 import { PageIntro } from '@/components/site/PageIntro';
 import { Cover } from '@/components/ui/Cover';
-import { Icon } from '@/components/ui/Icon';
+import { BrandIcon } from '@/components/ui/BrandIcon';
 import styles from '@/app/(site)/speakers/[id]/speaker.module.css';
 
 export const revalidate = 600;
@@ -99,7 +99,7 @@ export default async function EnglishSpeaker({ params }: Params) {
           )}
           {s.linkedinUrl && (
             <a href={s.linkedinUrl} target="_blank" rel="noopener noreferrer me" className={styles.social}>
-              <Icon name="linkedin" size={16} /> LinkedIn
+              <BrandIcon name="linkedin" size={16} /> LinkedIn
             </a>
           )}
         </aside>

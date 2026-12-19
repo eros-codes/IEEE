@@ -231,13 +231,13 @@ export class ProfileService {
     return this.get(userId);
   }
 
-  /** profile_completed_at: set once education + residence exist, cleared if one goes missing. */
+  /**
+   * profile_completed_at: sign-up is done once the education exists (cleared if it goes). The identity number, birth
+   * date and residence are asked only when applying for membership (MembershipsService.apply checks them).
+   */
   async refreshCompleted(userId: bigint) {
-    const u = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-      select: { profileCompletedAt: true, userEducation: { select: { id: true } }, userResidence: { select: { id: true } } },
-    });
-    const complete = !!u.userEducation && !!u.userResidence;
+    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { profileCompletedAt: true, userEducation: { select: { id: true } } } });
+    const complete = !!u.userEducation;
     if (complete && !u.profileCompletedAt) await this.prisma.user.update({ where: { id: userId }, data: { profileCompletedAt: new Date() } });
     if (!complete && u.profileCompletedAt) await this.prisma.user.update({ where: { id: userId }, data: { profileCompletedAt: null } });
   }

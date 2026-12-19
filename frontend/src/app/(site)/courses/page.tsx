@@ -48,10 +48,13 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   const { level, free, q, page } = parse(await searchParams);
   // the questions only on the page itself, not on a filtered or later page (those aren't indexed)
   const plain = !level && !free && !q && page === 1;
-  const [data, faqs] = await Promise.all([
+  const [data, faqs, all] = await Promise.all([
     listCourses({ level: level || undefined, free: free || undefined, q: q || undefined, page, pageSize: PAGE_SIZE }),
     plain ? getFaqs('courses') : Promise.resolve([]),
+    listCourses({ pageSize: 50 }),
   ]);
+  // the promises of a video course (watch any time, a certificate, the member price) wait for the first one to be out
+  const videoOut = all.items.some((c) => !c.comingSoon && c.delivery === 'video');
 
   const href = (over: Partial<{ level: string; free: boolean; q: string; page: number }>) => {
     const v = { level, free, q, page: 1, ...over };
@@ -69,20 +72,26 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       <PageIntro
         title="دوره‌ها"
         crumbs={[{ label: 'دوره‌ها' }]}
-        lead="هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن، به‌علاوهٔ کلاس‌های حضوری انجمن."
+        lead={
+          videoOut
+            ? 'هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن، به‌علاوهٔ کلاس‌های حضوری انجمن.'
+            : 'دوره‌های ویدیویی و کلاس‌های حضوری برق و کامپیوتر، از مدرس‌های دانشگاه و صنعت. دوره‌های ویدیویی به‌زودی منتشر می‌شن؛ «خبرم کن» رو بزن تا روز انتشار پیامک بگیری.'
+        }
       />
       <div className="wrap">
-        <ul className={styles.perks}>
-          {PERKS.map((p) => (
-            <li key={p.title}>
-              <Icon name={p.icon} size={22} />
-              <div>
-                <strong>{p.title}</strong>
-                <span>{p.text}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {videoOut && (
+          <ul className={styles.perks}>
+            {PERKS.map((p) => (
+              <li key={p.title}>
+                <Icon name={p.icon} size={22} />
+                <div>
+                  <strong>{p.title}</strong>
+                  <span>{p.text}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className={events.filters}>
           <nav aria-label="سطح دوره" className={events.chips}>

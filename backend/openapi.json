@@ -9668,6 +9668,30 @@
         ]
       }
     },
+    "/api/admin/users/{id}/anonymize": {
+      "post": {
+        "operationId": "AdminUsersController_anonymize",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "admin · users"
+        ]
+      }
+    },
     "/api/admin/users/{id}/education": {
       "put": {
         "operationId": "AdminUsersController_education",

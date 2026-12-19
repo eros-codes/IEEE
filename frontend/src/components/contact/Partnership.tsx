@@ -10,7 +10,7 @@ type Pkg = (typeof PACKAGES)[number]['value'];
 const TIERS: { value: Exclude<Pkg, 'custom'>; perks: string[]; best?: boolean }[] = [
   { value: 'bronze', perks: ['لوگو در صفحهٔ رویداد', 'معرفی در کانال تلگرام'] },
   { value: 'silver', perks: ['همهٔ موارد برنزی', 'غرفه در رویداد', 'لوگو روی پوستر'] },
-  { value: 'gold', perks: ['همهٔ موارد نقره‌ای', 'سخنرانی ۱۵ دقیقه‌ای', 'لوگو روی گواهی‌ها', 'دسترسی به رزومهٔ داوطلب‌ها'], best: true },
+  { value: 'gold', perks: ['همهٔ موارد نقره‌ای', 'سخنرانی ۱۵ دقیقه‌ای', 'لوگو روی گواهی‌ها', 'رزومهٔ داوطلب‌هایی که اجازه بدن'], best: true },
   { value: 'partner', perks: ['حمایت از همهٔ رویدادهای سال', 'کارگاه اختصاصی', 'صفحهٔ معرفی در سایت'] },
 ];
 const label = (v: Pkg) => PACKAGES.find((p) => p.value === v)!.label;
@@ -28,7 +28,7 @@ export function Partnership() {
             <li key={t.value} className={`${styles.tier} ${styles[t.value]} ${t.best ? styles.best : ''}`}>
               <div className={styles.tierHead}>
                 <h3>{label(t.value)}</h3>
-                {t.best && <span className={styles.badge}>پرطرفدار</span>}
+                {t.best && <span className={styles.badge}>پیشنهاد ما</span>}
               </div>
               <ul>
                 {t.perks.map((p) => (

@@ -23,6 +23,10 @@ test('every English section: English document, no Persian text, twin links both 
     ['/en/achievements', 'Achievements'],
     ['/en/gallery', 'Gallery'],
     ['/en/certificates', 'Verify a certificate'],
+    ['/en/privacy', 'Privacy policy'],
+    ['/en/terms', 'Terms and conditions'],
+    ['/en/refunds', 'Refund policy'],
+    ['/en/cookies', 'Cookie policy'],
   ];
   for (const [path, h1] of sections) {
     await pg.goto(path);
@@ -50,14 +54,36 @@ test('news and events: only items with English text, each with its own English p
   await article.click();
   await pg.waitForURL(BASE + '/en/news/ieee-day-2026-report');
   await expect(pg.getByRole('heading', { level: 1 })).toHaveText('300 students celebrated IEEE Day');
-  await expect(pg.getByRole('heading', { name: 'The programme' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'What happened?' })).toBeVisible();
+  // a news post is the branch's: its media team, not the person who typed it in
+  await expect(pg.getByText('Media team', { exact: true })).toBeVisible();
+  const fa = await pg.context().newPage();
+  await fa.goto('/news/ieee-day-2026-report');
+  await expect(fa.getByText('تیم رسانهٔ انجمن', { exact: true })).toBeVisible();
+  await expect(fa.getByText('مدیر سایت')).toHaveCount(0);
+  await fa.close();
   expect(await persianIn(pg)).toBeNull();
   await expect(pg.getByRole('banner').getByRole('link', { name: 'نسخهٔ فارسی' })).toHaveAttribute('href', '/news/ieee-day-2026-report');
 
-  // English title but no English body: the summary and a way to the Persian article
-  await pg.goto('/en/news/committee-call-1405');
-  await expect(pg.getByRole('heading', { level: 1 })).toHaveText('Call for officers: education and media committees');
-  await expect(pg.getByRole('link', { name: 'The full article is in Persian' })).toHaveAttribute('href', '/news/committee-call-1405');
+  // English title but no English body (every demo post has one, so this test makes its own): the summary and a way
+  // to the Persian article
+  const api = await apiAs(SUPER_ADMIN);
+  const half = await api.call('POST', 'admin/posts', {
+    postType: 'news',
+    titleFa: `خبر نیمه‌انگلیسی ${rand(6)}`,
+    titleEn: 'A post with an English title only',
+    summaryFa: 'خلاصهٔ فارسی این خبر.',
+    summaryEn: 'The English summary of this post.',
+    bodyFa: '<p>متن فارسی</p>',
+    status: 'published',
+  });
+  await api.dispose();
+  await revalidate('posts');
+  await pg.goto(`/en/news/${encodeURIComponent(half.slug)}`);
+  await expect(pg.getByRole('heading', { level: 1 })).toHaveText('A post with an English title only');
+  await expect(pg.getByText('The English summary of this post.')).toBeVisible();
+  expect(await persianIn(pg)).toBeNull();
+  await expect(pg.getByRole('link', { name: 'The full article is in Persian' })).toHaveAttribute('href', `/news/${encodeURIComponent(half.slug)}`);
 
   // the English list of events and an event page; registering happens on the Persian page
   await pg.goto('/en/events');
@@ -89,10 +115,18 @@ test('an item with no English text: no English page, and the switch leads to the
 });
 
 test('gallery and photo viewer in English; certificate check in English', async ({ browser }) => {
+  // an album with only a Persian title stays off the English gallery
+  const api = await apiAs(SUPER_ADMIN);
+  const titleFa = `آلبوم فقط فارسی ${rand(6)}`;
+  const album = await api.call('POST', 'admin/gallery/albums', { titleFa, takenAt: '2026-02-01' });
+  await api.call('PATCH', `admin/gallery/albums/${album.id}`, { titleFa, status: 'published' });
+  await api.dispose();
+  await revalidate('gallery');
   const { ctx, pg } = await guest(browser, { locale: 'en-US' });
   await pg.goto('/en/gallery');
   await expect(pg.getByRole('link', { name: /IEEE Day 2026/ })).toHaveAttribute('href', '/en/gallery/ieee-day-2026');
-  await expect(pg.getByText('کارگاه آردوینو')).toHaveCount(0);
+  await expect(pg.getByRole('link', { name: /Arduino workshop/ })).toBeVisible();
+  await expect(pg.getByText(titleFa)).toHaveCount(0);
   await pg.goto('/en/gallery/ieee-day-2026');
   await pg.getByRole('button', { name: 'View photo 1: Student project fair' }).click();
   const viewer = pg.getByRole('dialog', { name: 'Photo 1 of 9' });

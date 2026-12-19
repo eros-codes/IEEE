@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { expectSql, sql, userId } from '../support/db';
-import { BASE, guest, session, takeErrors } from '../support/helpers';
+import { register } from '../support/fixtures';
+import { BASE, L, guest, session, takeErrors } from '../support/helpers';
 
 const ADMIN = '09120000000';
 const fa = (n: number) => String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
@@ -279,3 +280,22 @@ test('members, users, roles and invites', async ({ browser }) => {
 });
 
 test.afterAll(() => expect(takeErrors().filter((e) => !/status of (401|403|404|409)/.test(e))).toEqual([]));
+
+test('a user asks to be deleted: the admin erases their personal data (the phone typed again to confirm)', async ({ browser }) => {
+  const phone = '0939' + String(Date.now()).slice(-7);
+  await (await register(phone, 'پرهام', 'حذفی', `del${phone}@example.com`)).dispose();
+  const id = await userId(phone);
+  const { ctx, pg } = await session(browser, ADMIN);
+  await pg.goto(`/admin/users?id=${id}`);
+  const detail = pg.getByRole('complementary', { name: 'پرهام حذفی' });
+  await detail.getByRole('button', { name: 'حذف اطلاعات شخصی' }).click();
+  const dlg = pg.getByRole('dialog', { name: 'اطلاعات شخصی این کاربر حذف بشه؟' });
+  const go = dlg.getByRole('button', { name: 'حذف برای همیشه' });
+  await expect(go).toBeDisabled();
+  await L(dlg, 'برای تأیید، شمارهٔ موبایلش رو بنویس').fill(phone);
+  await go.click();
+  await expect(pg.getByText('اطلاعات شخصی کاربر حذف شد').first()).toBeVisible();
+  await expectSql(`select phone, first_name_fa, last_name_fa, is_active from users where id=${id}`, `del-${id}|کاربر|حذف‌شده|f`);
+  await expect(pg.getByText('اطلاعات شخصی این حساب به درخواست خودش حذف شده')).toBeVisible();
+  await ctx.close();
+});

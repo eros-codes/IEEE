@@ -10,30 +10,24 @@ import { ApiError, api, errorText } from '@/lib/api';
 import { faDigits, isEmail, maskMobile, normalizeMobile, toLatinDigits } from '@/lib/fa';
 import { mmss, useCountdown } from '@/lib/hooks';
 import { clearTicket, readTicket, saveTicket } from '@/lib/signup-ticket';
-import { DEGREE_LABEL, LAST_DEGREE_LABEL, RESIDENCY_LABEL, STUDENT_STATUS_LABEL, type OtpShape, type Profile, type Session, type VerifyOtpResult } from '@/lib/types';
+import { DEGREE_LABEL, LAST_DEGREE_LABEL, STUDENT_STATUS_LABEL, type OtpShape, type Profile, type Session, type VerifyOtpResult } from '@/lib/types';
 import { safeNext } from '@/components/layout/nav';
 import {
   EducationFields,
   PersonalFields,
-  ResidenceFields,
   eduDto,
   eduFrom,
   emptyEdu,
   emptyPersonal,
-  emptyRes,
   focusFirstError,
   hasErrors,
   personalDto,
   personalFrom,
-  resDto,
-  resFrom,
   validateEdu,
   validatePersonal,
-  validateRes,
   withSpecialization,
   type EduErrors,
   type PersonalErrors,
-  type ResErrors,
 } from '../account/ProfileFields';
 import { Button } from '../ui/Button';
 import { Checkbox, Field, FormError, Input } from '../ui/Form';
@@ -42,12 +36,13 @@ import { Loading } from '../ui/Spinner';
 import styles from './Signup.module.css';
 import { useAdopt, useApi } from '@/lib/query';
 
-const STEPS = ['۱. اطلاعات شخصی', '۲. اطلاعات تحصیلی', '۳. محل سکونت', '۴. بررسی و ثبت'];
+const STEPS = ['۱. اطلاعات شخصی', '۲. اطلاعات تحصیلی', '۳. بررسی و ثبت'];
 
 /**
- * Sign-up in four steps. The account is created at the end of step 1 (the API needs a verified phone, names and e-mail);
- * steps 2–3 are saved to the profile as they are completed, so a visitor who leaves halfway can finish later from here
- * or from the profile page.
+ * Sign-up in three steps, asking only what every account needs. The account is created at the end of step 1 (the API
+ * needs a verified phone, names and e-mail); step 2 is saved to the profile when completed, so a visitor who leaves
+ * halfway can finish later from here or from the profile page. The identity number, birth date and residence are
+ * asked only when applying for membership.
  */
 export function SignupWizard() {
   const { elections } = useFeatures();
@@ -76,14 +71,12 @@ export function SignupWizard() {
   const [resendAt, setResendAt] = useState<number | null>(null);
   const resendIn = useCountdown(resendAt);
 
-  // steps 2–3
+  // step 2
   const [edu, setEdu] = useState(emptyEdu);
   const [eErr, setEErr] = useState<EduErrors>({});
   const [specsExist, setSpecsExist] = useState(false);
-  const [res, setRes] = useState(emptyRes);
-  const [rErr, setRErr] = useState<ResErrors>({});
 
-  // step 4
+  // step 3
   const [profile, setProfile] = useState<Profile | null>(null);
   const [terms, setTerms] = useState(false);
   const [termsErr, setTermsErr] = useState(false);
@@ -110,10 +103,9 @@ export function SignupWizard() {
     setPersonal(personalFrom(pr));
     setEmail(pr.user.email ?? '');
     setEdu(eduFrom(pr.education));
-    setRes(resFrom(pr.residence));
-    const s = !pr.user.birthDate ? 0 : !pr.education ? 1 : 2;
-    setStep(s);
-    setReached(s);
+    // signed in but not complete: the education is what's missing
+    setStep(1);
+    setReached(1);
   });
   useEffect(() => {
     if (complete) router.replace(next);
@@ -184,7 +176,7 @@ export function SignupWizard() {
   }
 
   async function submitPersonal() {
-    const pe = validatePersonal(personal);
+    const pe = validatePersonal(personal, { identity: false });
     const ee = isEmail(email) ? null : 'ایمیل معتبر نیست';
     setPErr(pe);
     setEmailErr(ee);
@@ -228,21 +220,8 @@ export function SignupWizard() {
           throw e;
         }
       }
-      // identity + birth date (the account exists now)
-      try {
-        await api('/me/profile', { method: 'PATCH', json: personalDto(personal, { identity: true }) });
-      } catch (e) {
-        if (e instanceof ApiError && (e.code === 'id_taken' || e.code === 'one_id_only')) {
-          setPErr(personal.foreign ? { foreignId: e.message } : { nationalCode: e.message });
-          focusFirstError();
-          return;
-        }
-        if (e instanceof ApiError && e.code === 'bad_birth_date') {
-          setPErr({ birth: e.message });
-          return;
-        }
-        throw e;
-      }
+      // a signed-in visitor may have corrected the names (a new account already has them)
+      else await api('/me/profile', { method: 'PATCH', json: personalDto(personal, { identity: false, birth: false }) });
       goTo(1);
     } catch (e) {
       setError(errorText(e));
@@ -261,31 +240,10 @@ export function SignupWizard() {
     setBusy(true);
     setError(null);
     try {
-      await api('/me/education', { method: 'PUT', json: eduDto(edu) });
+      setProfile(await api<Profile>('/me/education', { method: 'PUT', json: eduDto(edu) }));
       goTo(2);
     } catch (e) {
       if (e instanceof ApiError && e.field) setEErr({ [e.field]: e.message });
-      else setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function submitResidence() {
-    const re = validateRes(res, edu.studentStatus);
-    setRErr(re);
-    if (hasErrors(re)) {
-      focusFirstError();
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const pr = await api<Profile>('/me/residence', { method: 'PUT', json: resDto(res, edu.studentStatus) });
-      setProfile(pr);
-      goTo(3);
-    } catch (e) {
-      if (e instanceof ApiError && e.field) setRErr({ [e.field === 'poBox' ? 'postOrBox' : e.field]: e.message });
       else setError(errorText(e));
     } finally {
       setBusy(false);
@@ -310,7 +268,6 @@ export function SignupWizard() {
   const onNext = () => {
     if (step === 0) void submitPersonal();
     else if (step === 1) void submitEducation();
-    else if (step === 2) void submitResidence();
     else void finish();
   };
 
@@ -361,6 +318,7 @@ export function SignupWizard() {
                     setPErr({});
                   }}
                   errors={pErr}
+                  identity={false}
                 />
                 <Field label="ایمیل" required error={emailErr} hint="اجباریه؛ گواهی‌ها و اطلاعیه‌ها به این آدرس میاد و بعد از ثبت‌نام با یه کد تأییدش می‌کنی">
                   {({ id, invalid, describedBy }) => (
@@ -448,19 +406,7 @@ export function SignupWizard() {
               />
             )}
 
-            {step === 2 && (
-              <ResidenceFields
-                value={res}
-                onChange={(r) => {
-                  setRes(r);
-                  setRErr({});
-                }}
-                errors={rErr}
-                status={edu.studentStatus}
-              />
-            )}
-
-            {step === 3 && profile && (
+            {step === 2 && profile && (
               <div className={styles.review}>
                 <p>اطلاعاتت رو یه بار دیگه چک کن. بعد از ثبت، از پنل کاربری هم می‌تونی ویرایششون کنی.</p>
                 <dl className={styles.summary}>
@@ -485,13 +431,6 @@ export function SignupWizard() {
                       )}
                     </>
                   )}
-                  {profile.residence && (
-                    <>
-                      <Row k="استان و شهر" v={`${profile.residence.province.nameFa}، ${profile.residence.city.nameFa}`} />
-                      <Row k="سکونت" v={profile.residence.residency ? RESIDENCY_LABEL[profile.residence.residency] : '—'} />
-                      {profile.residence.residency === 'non_native' && <Row k="خوابگاه" v={profile.residence.dormitory?.nameFa ?? profile.residence.dormitoryOther} />}
-                    </>
-                  )}
                 </dl>
                 <Checkbox
                   checked={terms}
@@ -503,7 +442,11 @@ export function SignupWizard() {
                 >
                   <span>
                     <Link href="/terms" target="_blank" className={styles.inlineLink}>
-                      قوانین و حریم خصوصی
+                      قوانین
+                    </Link>{' '}
+                    و{' '}
+                    <Link href="/privacy" target="_blank" className={styles.inlineLink}>
+                      حریم خصوصی
                     </Link>{' '}
                     رو خوندم و قبول دارم
                   </span>
@@ -523,7 +466,7 @@ export function SignupWizard() {
                 <span />
               )}
               <Button type="submit" loading={busy}>
-                {step === 3 ? 'ثبت‌نام' : 'مرحلهٔ بعد'}
+                {step === 2 ? 'ثبت‌نام' : 'مرحلهٔ بعد'}
               </Button>
             </div>
           </form>

@@ -39,6 +39,9 @@ test('public pages: no broken internal links', async ({ browser }) => {
     '/partnership',
     '/contact',
     '/terms',
+    '/privacy',
+    '/refunds',
+    '/cookies',
     '/search?q=IEEE',
     '/login',
     '/signup',
@@ -59,6 +62,10 @@ test('public pages: no broken internal links', async ({ browser }) => {
     '/en/gallery',
     '/en/gallery/ieee-day-2026',
     '/en/certificates',
+    '/en/privacy',
+    '/en/terms',
+    '/en/refunds',
+    '/en/cookies',
   ];
   const hrefs = await collect(pg, pages, 'a[href]');
   expect(hrefs.length).toBeGreaterThan(50);

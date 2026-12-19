@@ -40,12 +40,16 @@ insert into events (slug,event_type,title_fa,title_en,summary_fa,summary_en,leve
 select 'team-test',event_type,'مسابقهٔ آزمایشی تیمی',title_en,summary_fa,summary_en,level,outcomes_fa,outcomes_en,description_fa,description_en,cover_url,venue_fa,venue_en,is_online,online_link,now()+interval '5 days',now()+interval '6 days',now()-interval '1 day',now()+interval '4 days',null,capacity,has_waitlist,price,member_price,is_team_based,min_team_size,max_team_size,has_certificate,certificate_min_attendance,false,status,created_by,now(),now() from events where slug='robotabriz-1405';
 insert into event_form_fields (event_id,label_fa,label_en,field_type,options,is_required,sort_order)
 select (select id from events where slug='team-test'),label_fa,label_en,field_type,options,is_required,sort_order from event_form_fields where event_id=(select id from events where slug='robotabriz-1405');
-insert into event_form_fields (event_id,label_fa,field_type,options,is_required,sort_order) values ((select id from events where slug='team-test'),'کارت دانشجویی','file',null,false,10),((select id from events where slug='team-test'),'قوانین مسابقه رو می‌پذیرم','checkbox',null,true,11),((select id from events where slug='team-test'),'زمینه‌های علاقه','multiselect','["کنترل","بینایی ماشین","مکانیک"]',false,12);
+insert into event_form_fields (event_id,label_fa,label_en,field_type,options,is_required,sort_order) values ((select id from events where slug='team-test'),'کارت دانشجویی','Student card','file',null,false,10),((select id from events where slug='team-test'),'قوانین مسابقه رو می‌پذیرم','I accept the competition rules','checkbox',null,true,11),((select id from events where slug='team-test'),'زمینه‌های علاقه','Areas of interest','multiselect','["کنترل","بینایی ماشین","مکانیک"]',false,12);
 insert into discount_codes (code,percent_off,applies_to,members_only,is_active,used_count) values ('TEST20',20,'events',false,true,0) on conflict (code) do nothing;
 insert into discount_codes (code,percent_off,applies_to,members_only,is_active,used_count) values ('CRS30',30,'courses',false,true,0) on conflict (code) do nothing;
 
 -- elections and members
--- members: 07 approved (votes), 05 profile done and no membership (applies)
+-- members: 07 approved (votes), 05 signed up (education, no identity number or residence yet) and no membership (applies)
+insert into user_education (user_id, student_status, faculty_id, major_id, degree_level, student_id, entry_year)
+select u.id, 'tabriz', fm.faculty_id, fm.major_id, 'bachelor', '4021234' || right(u.phone, 1), 1402
+from users u, (select faculty_id, major_id from faculty_majors order by id limit 1) fm
+where u.phone in ('09900000005','09900000007') and not exists (select 1 from user_education e where e.user_id = u.id);
 update users set profile_completed_at = coalesce(profile_completed_at, now()) where phone in ('09900000005','09900000007');
 delete from memberships where user_id in (select id from users where phone in ('09900000005','09900000007'));
 insert into memberships(user_id, status, terms_accepted_at, reviewed_at) select id, 'approved', now(), now() from users where phone='09900000007';
@@ -58,10 +62,10 @@ delete from election_votes where election_id in (select id from elections where 
 delete from election_voters where election_id in (select id from elections where slug='council-5');
 delete from election_candidates where election_id in (select id from elections where slug='council-5');
 delete from elections where slug='council-5';
-insert into elections(slug, title_fa, term_number, seats, max_choices, members_only, voting_starts_at, voting_ends_at, results_published_at, status, description_fa)
- values ('council-5','انتخابات شورای مرکزی دورهٔ پنجم',5,2,2,true, now()-interval '370 days', now()-interval '367 days', now()-interval '366 days','published','دورهٔ قبل');
-insert into election_candidates(election_id, full_name_fa, status, is_elected, sort_order)
- select e.id, x.n, 'approved', x.el, x.o from elections e, (values ('علی رضایی',true,0),('مریم نوری',true,1),('رضا احمدی',false,2)) x(n,el,o) where e.slug='council-5';
+insert into elections(slug, title_fa, title_en, term_number, seats, max_choices, members_only, voting_starts_at, voting_ends_at, results_published_at, status, description_fa, description_en)
+ values ('council-5','انتخابات شورای مرکزی دورهٔ پنجم','Central council election — term 5',5,2,2,true, now()-interval '370 days', now()-interval '367 days', now()-interval '366 days','published','دورهٔ قبل','The previous term');
+insert into election_candidates(election_id, full_name_fa, full_name_en, status, is_elected, sort_order)
+ select e.id, x.n, x.en, 'approved', x.el, x.o from elections e, (values ('علی رضایی','Ali Rezaei',true,0),('مریم نوری','Maryam Nouri',true,1),('رضا احمدی','Reza Ahmadi',false,2)) x(n,en,el,o) where e.slug='council-5';
 insert into election_votes(election_id, candidate_id) select c.election_id, c.id from election_candidates c, generate_series(1, 5) g where c.full_name_fa='علی رضایی' and c.election_id=(select id from elections where slug='council-5');
 insert into election_votes(election_id, candidate_id) select c.election_id, c.id from election_candidates c, generate_series(1, 3) g where c.full_name_fa='مریم نوری' and c.election_id=(select id from elections where slug='council-5');
 insert into election_votes(election_id, candidate_id) select c.election_id, c.id from election_candidates c, generate_series(1, 1) g where c.full_name_fa='رضا احمدی' and c.election_id=(select id from elections where slug='council-5');

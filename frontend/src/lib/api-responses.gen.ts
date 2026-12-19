@@ -289,6 +289,7 @@ export interface ApiResponses {
   "POST /api/admin/team-groups": { id: string; slug: string; createdAt: string; sortOrder: number; nameFa: string; nameEn: string | null; introFa: string | null; introEn: string | null; linkLabelFa: string | null; linkLabelEn: string | null; linkUrl: string | null; onHome: boolean; compact: boolean };
   "POST /api/admin/uploads/{kind}": { key: string; url: string; width: number; height: number } | { key: string; url: string; mime: string; size: number } | { durationSeconds: number | null; key: string; url: string; mime: string; size: number };
   "POST /api/admin/useful-links": { id: string; titleFa: string; titleEn: string | null; sortOrder: number; url: string; linkGroup: string };
+  "POST /api/admin/users/{id}/anonymize": { ok: boolean };
   "POST /api/admin/users/{id}/roles": { id: string; userId: string; expiresAt: string | null; roleId: string; grantedBy: string | null; grantedAt: string };
   "POST /api/auth/email/confirm": { user: { hasPassword: boolean; hasIdentityNumber: boolean; roles: Array<string>; permissions: Array<string>; membership: { status: string; reviewedAt: string | null } | null; id: string; createdAt: string; isActive: boolean; phone: string; phoneVerifiedAt: string | null; email: string; emailVerifiedAt: string | null; firstNameFa: string; lastNameFa: string; firstNameEn: string | null; lastNameEn: string | null; avatarUrl: string | null; preferredLang: string; profileCompletedAt: string | null } };
   "POST /api/auth/email/request": { expiresIn: number; resendIn: number; digits: number };

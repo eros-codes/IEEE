@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectSql, sql } from '../support/db';
-import { BASE, guest, session, takeErrors } from '../support/helpers';
+import { BASE, L, guest, nationalCode, session, takeErrors } from '../support/helpers';
 
 test('contact form: validation, hidden honeypot, Persian digits, sent', async ({ browser }) => {
   const { ctx, pg } = await guest(browser);
@@ -177,31 +177,50 @@ test('elections: a non-member is sent to membership; a member votes once', async
   await ctx.close();
 });
 
-test('membership: request, validation, rejected with a reason, apply again, approved', async ({ browser }) => {
+test('membership: request (with the identity and residence sign-up skipped), validation, rejected with a reason, apply again, approved', async ({ browser }) => {
   const { ctx, pg } = await session(browser, '09900000005');
   const member = "(select id from users where phone='09900000005')";
   await pg.goto('/account/membership');
   await expect(pg.getByRole('heading', { name: 'درخواست عضویت در IEEE دانشگاه تبریز' })).toBeVisible();
+  await expect(pg.getByRole('group', { name: 'اطلاعاتی که فقط برای عضویت لازمه' })).toBeVisible();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
   await expect(pg.getByText('حداقل یکی رو انتخاب کن').first()).toBeVisible();
   await expect(pg.getByText('برای ارسال درخواست باید اساسنامه رو بپذیری').first()).toBeVisible();
+  await expect(pg.getByText('کد ملی معتبر نیست').first()).toBeVisible();
+  // what only membership asks for
+  await L(pg, 'کد ملی').fill(nationalCode('009' + String(Date.now()).slice(-6)));
+  await L(pg, 'روز').selectOption('12');
+  await L(pg, 'ماه').selectOption('4');
+  await L(pg, 'سال').selectOption('1383');
+  const pr = L(pg, 'استان محل سکونت');
+  await expect.poll(() => pr.locator('option').count()).toBeGreaterThan(2);
+  await pr.selectOption({ label: 'آذربایجان شرقی' });
+  await expect(L(pg, 'شهر').locator('option', { hasText: 'تبریز' })).toHaveCount(1);
+  await L(pg, 'شهر').selectOption({ label: 'تبریز' });
+  await pg.getByRole('radio', { name: 'غیربومی' }).click();
+  await pg.getByRole('radio', { name: 'فجر' }).click();
+  await L(pg, 'کد پستی یا کد صندوق پستی').fill('5166612345');
   await pg.getByRole('button', { name: 'رباتیک' }).click();
   await pg.getByRole('button', { name: 'هوش مصنوعی' }).click();
   await expect(pg.getByRole('button', { name: 'رباتیک' })).toHaveAttribute('aria-pressed', 'true');
   await pg.getByLabel('شمارهٔ عضویت IEEE جهانی').fill('abc');
-  await pg.getByRole('checkbox').check();
+  await pg.getByRole('checkbox', { name: /اساسنامه/ }).check();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
   await expect(pg.getByText('شمارهٔ عضویت IEEE فقط عدده').first()).toBeVisible();
   await pg.getByLabel('شمارهٔ عضویت IEEE جهانی').fill('۹۸۷۶۵۴۳۲');
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
   await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
   await expect(pg.getByText('حوزه‌های علاقه: رباتیک، هوش مصنوعی').first()).toBeVisible();
+  await expectSql(`select birth_date::text, national_code_hash is not null from users where id=${member}`, '2004-07-02|t');
+  await expectSql(`select count(*) from user_residence where user_id=${member}`, '1');
   await expectSql(`select status, interests, ieee_member_number from memberships where user_id=${member}`, 'pending|رباتیک,هوش مصنوعی|98765432');
   await sql(`update memberships set status='rejected', admin_note='شمارهٔ دانشجویی با کارت نمی‌خونه', reviewed_at=now() where user_id=${member}`);
   await pg.reload();
   await expect(pg.getByText('دلیل: شمارهٔ دانشجویی با کارت نمی‌خونه').first()).toBeVisible();
+  // given once: not asked again
+  await expect(pg.getByRole('group', { name: 'اطلاعاتی که فقط برای عضویت لازمه' })).toHaveCount(0);
   await expect(pg.getByRole('button', { name: 'رباتیک' })).toHaveAttribute('aria-pressed', 'true');
-  await pg.getByRole('checkbox').check();
+  await pg.getByRole('checkbox', { name: /اساسنامه/ }).check();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
   await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
   await sql(`update memberships set status='approved', reviewed_at=now() where user_id=${member}`);

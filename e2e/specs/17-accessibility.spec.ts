@@ -77,6 +77,9 @@ test('public pages: no axe violations, light and dark', async ({ browser }) => {
     '/contact',
     '/partnership',
     '/terms',
+    '/privacy',
+    '/refunds',
+    '/cookies',
     '/search?q=ieee',
     '/login',
     '/signup',
@@ -86,6 +89,7 @@ test('public pages: no axe violations, light and dark', async ({ browser }) => {
     '/en/about',
     '/en/partnership',
     '/en/gallery/ieee-day-2026',
+    '/en/cookies',
     '/no-such-page',
     '/events/no-such-event', // notFound() inside the site's frame: one header, one <main>
   ];

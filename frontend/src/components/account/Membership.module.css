@@ -240,3 +240,16 @@
   display: grid;
   gap: 6px;
 }
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.extra legend {
+  padding: 0 6px;
+  font-weight: 600;
+}

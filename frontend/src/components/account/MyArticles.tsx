@@ -302,7 +302,13 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
             />
           </div>
         </FieldSet>
-        <p className={styles.small}>با ارسال، تأیید می‌کنی نوشته مال خودت (و نویسنده‌های همراه) است و اجازهٔ انتشارش در نشریه رو می‌دی.</p>
+        <p className={styles.small}>
+          با ارسال، تأیید می‌کنی نوشته مال خودت (و نویسنده‌های همراه) است، حق کس دیگه‌ای رو نقض نمی‌کنه و اجازهٔ انتشارش در نشریه رو می‌دی (
+          <Link href="/terms#articles" target="_blank">
+            قوانین نشریه
+          </Link>
+          ).
+        </p>
         <FormError>{err}</FormError>
       </form>
     </Modal>

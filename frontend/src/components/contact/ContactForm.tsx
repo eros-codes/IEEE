@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { ApiError, api, errorText } from '@/lib/api';
 import { faDigits, isEmail, normalizeMobile } from '@/lib/fa';
@@ -222,6 +223,9 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
           <input tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} name="website" />
         </label>
       </div>
+      <p className={styles.note}>
+        نام و راه تماسی که می‌نویسی فقط برای جواب دادن به همین پیام نگه داشته می‌شه (<Link href="/privacy">حریم خصوصی</Link>).
+      </p>
       <FormError>{failed}</FormError>
       <div className={styles.foot}>
         <span className={styles.note}>{partner ? 'معمولاً تا سه روز کاری تماس می‌گیریم.' : 'معمولاً تا دو روز کاری جواب می‌دیم.'}</span>

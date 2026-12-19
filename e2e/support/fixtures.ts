@@ -87,16 +87,34 @@ export async function prepareContent() {
     sections: [
       {
         titleFa: 'آشنایی و نصب',
+        titleEn: 'Getting started',
         lessons: [
-          { titleFa: 'معرفی دوره', isFreePreview: true, descriptionFa: 'این دوره برای کیه و چی یاد می‌گیری.' },
-          { titleFa: 'نصب پایتون و VS Code', isFreePreview: true },
+          {
+            titleFa: 'معرفی دوره',
+            titleEn: 'About this course',
+            isFreePreview: true,
+            descriptionFa: 'این دوره برای کیه و چی یاد می‌گیری.',
+            descriptionEn: 'Who this course is for and what you will learn.',
+          },
+          { titleFa: 'نصب پایتون و VS Code', titleEn: 'Installing Python and VS Code', isFreePreview: true },
         ],
       },
       {
         titleFa: 'مبانی زبان',
+        titleEn: 'Language basics',
         lessons: [
-          { titleFa: 'متغیرها و انواع داده', descriptionFa: 'عدد، رشته، لیست و دیکشنری با مثال‌های مدار.' },
-          { titleFa: 'شرط و حلقه', descriptionFa: 'شبیه‌سازی یه فیوز ساده که با جریان بیش از حد قطع می‌شه.' },
+          {
+            titleFa: 'متغیرها و انواع داده',
+            titleEn: 'Variables and data types',
+            descriptionFa: 'عدد، رشته، لیست و دیکشنری با مثال‌های مدار.',
+            descriptionEn: 'Numbers, strings, lists and dictionaries, with circuit examples.',
+          },
+          {
+            titleFa: 'شرط و حلقه',
+            titleEn: 'Conditions and loops',
+            descriptionFa: 'شبیه‌سازی یه فیوز ساده که با جریان بیش از حد قطع می‌شه.',
+            descriptionEn: 'Simulating a simple fuse that blows on overcurrent.',
+          },
         ],
       },
     ],
@@ -113,7 +131,9 @@ export async function prepareContent() {
   await api.call('POST', `admin/lessons/${lessons[3].id}/attachments`, { title: 'اسلایدهای درس', fileUrl: up.url });
   await api.call('PUT', `admin/courses/${c.id}/exam`, {
     titleFa: 'آزمون پایانی دوره',
+    titleEn: 'Final exam',
     instructionsFa: 'به هر سؤال یک جواب بده؛ جواب‌ها خودکار ذخیره می‌شن.',
+    instructionsEn: 'Give one answer to each question; your answers are saved automatically.',
     passingScore: 60,
     timeLimitMinutes: 15,
     maxAttempts: 3,
@@ -121,21 +141,42 @@ export async function prepareContent() {
     isActive: true,
   });
   const exam = await api.call('GET', `admin/courses/${c.id}/exam`);
-  for (const [bodyFa, opts, explanationFa] of [
-    ['خروجی print(2 ** 3) چیه؟', ['8', '6', '9'], 'عملگر ** توان است.'],
-    ['کدوم نوع داده برای ذخیرهٔ ولتاژ ۳.۳ مناسبه؟', ['float', 'int', 'bool'], 'عدد اعشاری با float ذخیره می‌شه.'],
-    ['حلقهٔ for i in range(3) چند بار اجرا می‌شه؟', ['۳ بار', '۲ بار', '۴ بار'], 'range(3) یعنی ۰، ۱ و ۲.'],
+  for (const [bodyFa, bodyEn, opts, explanationFa, explanationEn] of [
+    ['خروجی print(2 ** 3) چیه؟', 'What does print(2 ** 3) output?', [['8'], ['6'], ['9']], 'عملگر ** توان است.', 'The ** operator raises to a power.'],
+    [
+      'کدوم نوع داده برای ذخیرهٔ ولتاژ ۳.۳ مناسبه؟',
+      'Which data type suits storing a voltage of 3.3?',
+      [['float'], ['int'], ['bool']],
+      'عدد اعشاری با float ذخیره می‌شه.',
+      'A decimal number is stored as a float.',
+    ],
+    [
+      'حلقهٔ for i in range(3) چند بار اجرا می‌شه؟',
+      'How many times does the loop for i in range(3) run?',
+      [
+        ['۳ بار', '3 times'],
+        ['۲ بار', '2 times'],
+        ['۴ بار', '4 times'],
+      ],
+      'range(3) یعنی ۰، ۱ و ۲.',
+      'range(3) means 0, 1 and 2.',
+    ],
   ] as const) {
-    await api.call('POST', `admin/exams/${exam.id}/questions`, { bodyFa, explanationFa, options: opts.map((o, k) => ({ bodyFa: o, isCorrect: k === 0 })) });
+    await api.call('POST', `admin/exams/${exam.id}/questions`, {
+      bodyFa,
+      bodyEn,
+      explanationFa,
+      explanationEn,
+      options: opts.map((o, k) => ({ bodyFa: o[0], bodyEn: o[1] ?? o[0], isCorrect: k === 0 })),
+    });
   }
 
-  // gallery: «IEEE Day 2026» tied to the IEEE Day event (9 photos) and «کارگاه آردوینو» (4 photos)
+  // gallery: «IEEE Day 2026» tied to the IEEE Day event (9 photos) and «کارگاه آردوینو» (4 photos), both bilingual
   const ev = (await api.call('GET', 'admin/events?pageSize=50')).items.find((e: any) => e.slug === 'ieee-day-2026');
   const photos = Array.from({ length: 9 }, (_, i) => `p${i + 1}.jpg`);
-  // the first has English text (listed on /en/gallery), the second hasn't
-  for (const [titleFa, titleEn, takenAt, eventId, pics] of [
-    ['IEEE Day 2026', 'IEEE Day 2026', '2026-11-19', ev?.id, photos],
-    ['کارگاه آردوینو', null, '2026-01-10', undefined, photos.slice(0, 4)],
+  for (const [titleFa, titleEn, takenAt, eventId, pics, caption] of [
+    ['IEEE Day 2026', 'IEEE Day 2026', '2026-11-19', ev?.id, photos, ['نمایشگاه پروژه‌های دانشجویی', 'Student project fair']],
+    ['کارگاه آردوینو', 'Arduino workshop', '2026-01-10', undefined, photos.slice(0, 4), ['تمرین عملی با برد آردوینو', 'Hands-on practice with an Arduino board']],
   ] as const) {
     const a = await api.call('POST', 'admin/gallery/albums', { titleFa, titleEn, takenAt, ...(eventId ? { eventId } : {}) });
     for (const f of pics)
@@ -147,7 +188,7 @@ export async function prepareContent() {
       await new Promise((r) => setTimeout(r, 500));
     }
     await api.call('PATCH', `admin/gallery/albums/${a.id}`, { titleFa, titleEn, status: 'published' });
-    await api.call('PATCH', `admin/gallery/photos/${ph[0].id}`, { captionFa: 'نمایشگاه پروژه‌های دانشجویی', ...(titleEn ? { captionEn: 'Student project fair' } : {}) });
+    await api.call('PATCH', `admin/gallery/photos/${ph[0].id}`, { captionFa: caption[0], captionEn: caption[1] });
   }
   await api.dispose();
 }

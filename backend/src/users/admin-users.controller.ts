@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, RequirePermission } from '../common/decorators/auth.decorators';
@@ -35,5 +35,13 @@ export class AdminUsersController {
   @RequirePermission('users.manage_roles')
   setActive(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint, @Body() dto: SetActiveDto) {
     return this.adminUsers.setActive(me, id, dto);
+  }
+
+  /** Deletes what identifies the user, at their request (payments, certificates and statistics stay). Can't be undone. */
+  @Post(':id/anonymize')
+  @HttpCode(200)
+  @RequirePermission('users.manage_roles')
+  anonymize(@CurrentUser() me: AuthUser, @Param('id', ParseBigIntPipe) id: bigint) {
+    return this.adminUsers.anonymize(me, id);
   }
 }

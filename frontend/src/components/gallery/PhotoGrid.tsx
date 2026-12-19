@@ -215,7 +215,7 @@ export function PhotoGrid({ photos: all, title, en }: { photos: Photo[]; title: 
                   <iframe src={APARAT(p.aparatHash)} title={p.captionFa ?? T.aparat} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
                 </span>
               ) : (
-                <img key={p.id} src={p.urlMedium ?? p.urlOriginal ?? undefined} alt={p.captionFa ?? ''} />
+                <img key={p.id} src={p.urlMedium ?? p.urlOriginal ?? undefined} alt={p.captionFa ?? `${T.item(false)} ${T.num((open ?? 0) + 1)}`} />
               )}
               <figcaption>
                 <span aria-live="polite">

@@ -26,6 +26,7 @@ import {
   resFrom,
   validateEdu,
   validatePersonal,
+  identityEmpty,
   validateRes,
   type EduErrors,
   type EduState,
@@ -91,7 +92,9 @@ export function ProfilePage() {
     const pChanged = !same(personal, saved.personal);
     const eChanged = !same(edu, saved.edu);
     const rChanged = !same(res, saved.res) || (eChanged && !!profile?.residence);
-    const pe = pChanged ? validatePersonal(personal, { english: true }) : {};
+    // the identity number and birth date are optional here (membership asks for them); once one is typed, both are checked
+    const withIdentity = identityLocked || !identityEmpty(personal);
+    const pe = pChanged ? validatePersonal(personal, { english: true, identity: withIdentity }) : {};
     const ee = eChanged ? validateEdu(edu, specsExist) : {};
     const re = rChanged ? validateRes(res, edu.studentStatus) : {};
     setPErr(pe);
@@ -107,7 +110,10 @@ export function ProfilePage() {
     try {
       if (pChanged) {
         try {
-          latest = await api<Profile>('/me/profile', { method: 'PATCH', json: personalDto(personal, { identity: !identityLocked, english: true }) });
+          latest = await api<Profile>('/me/profile', {
+            method: 'PATCH',
+            json: personalDto(personal, { identity: !identityLocked && withIdentity, birth: withIdentity, english: true }),
+          });
         } catch (e) {
           if (e instanceof ApiError && (e.code === 'id_taken' || e.code === 'one_id_only')) setPErr(personal.foreign ? { foreignId: e.message } : { nationalCode: e.message });
           throw e;
@@ -167,6 +173,7 @@ export function ProfilePage() {
           }}
           errors={pErr}
           identityLocked={identityLocked}
+          identityOptional={!identityLocked}
           english
         />
       </Panel>
@@ -186,6 +193,7 @@ export function ProfilePage() {
       </Panel>
 
       <Panel title="محل سکونت" id="residence">
+        <p className={styles.muted}>فقط برای درخواست عضویت لازمه؛ اگه عضو نمی‌شی، می‌تونی خالیش بذاری.</p>
         {!edu.studentStatus ? (
           <p className={styles.muted}>اول اطلاعات تحصیلی رو کامل کن.</p>
         ) : (
@@ -225,12 +233,10 @@ export function ProfilePage() {
 /** Rough share of what the branch asks for: names, identity, birth date, verified e-mail, education, residence, English names. */
 function completion(p: Profile, u: Me): number {
   const checks = [
+    // what everyone needs; the identity number, birth date and residence count only for membership, so not here
     !!(p.user.firstNameFa && p.user.lastNameFa),
-    !!(p.user.nationalCode || p.user.foreignId),
-    !!p.user.birthDate,
     !!u.emailVerifiedAt,
     !!p.education,
-    !!p.residence,
     !!(p.user.firstNameEn && p.user.lastNameEn),
   ];
   return Math.round((checks.filter(Boolean).length / checks.length) * 100);

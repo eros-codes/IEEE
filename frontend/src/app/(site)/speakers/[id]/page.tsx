@@ -15,7 +15,7 @@ import { AltLang } from '@/components/site/AltLang';
 import { en, enHref } from '@/lib/en';
 import { PageIntro } from '@/components/site/PageIntro';
 import { Cover } from '@/components/ui/Cover';
-import { Icon } from '@/components/ui/Icon';
+import { BrandIcon } from '@/components/ui/BrandIcon';
 import styles from './speaker.module.css';
 
 export const revalidate = 600;
@@ -82,7 +82,7 @@ export default async function SpeakerPage({ params }: Params) {
           )}
           {s.linkedinUrl && (
             <a href={s.linkedinUrl} target="_blank" rel="noopener noreferrer me" className={styles.social}>
-              <Icon name="linkedin" size={16} /> لینکدین
+              <BrandIcon name="linkedin" size={16} /> لینکدین
             </a>
           )}
         </aside>

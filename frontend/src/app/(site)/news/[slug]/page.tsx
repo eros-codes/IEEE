@@ -36,7 +36,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       description: p.summaryFa ?? undefined,
       publishedTime: p.publishedAt ?? undefined,
       modifiedTime: p.updatedAt,
-      authors: p.author ? [authorName(p)] : undefined,
+      // a news post is the branch's (its media team), whoever typed it in; a blog post is its member's
+      authors: p.postType === 'blog' && p.author ? [authorName(p)] : undefined,
       tags: p.tags.map((t) => t.nameFa),
       cover: p.coverUrl,
     }),
@@ -72,7 +73,7 @@ export default async function ArticlePage({ params }: Params) {
         </div>
         <h1 className={styles.h1}>{p.titleFa}</h1>
         <div className={styles.byline}>
-          {p.author ? (
+          {p.postType === 'blog' && p.author ? (
             <span className={styles.author}>
               {p.author.avatarUrl ? (
                 <img src={p.author.avatarUrl} alt="" className={styles.avatar} />
@@ -83,11 +84,17 @@ export default async function ArticlePage({ params }: Params) {
               )}
               <span>
                 <strong>{authorName(p)}</strong>
-                <small>{p.postType === 'blog' ? 'نویسندهٔ وبلاگ' : 'تیم رسانهٔ انجمن'}</small>
+                <small>نویسندهٔ وبلاگ</small>
               </span>
             </span>
           ) : (
-            <span />
+            <span className={styles.author}>
+              <img src="/favicon.svg" alt="" className={`${styles.avatar} ${styles.mark}`} />
+              <span>
+                <strong>تیم رسانهٔ انجمن</strong>
+                <small>IEEE دانشگاه تبریز</small>
+              </span>
+            </span>
           )}
           <ShareButton title={p.titleFa} />
         </div>
@@ -136,7 +143,8 @@ function JsonLd({ p }: { p: PostDetail }) {
     datePublished: p.publishedAt ?? undefined,
     dateModified: p.updatedAt,
     image: p.coverUrl ? [new URL(p.coverUrl, SITE_URL).toString()] : undefined,
-    author: p.author ? { '@type': 'Person', name: authorName(p) } : { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
+    author:
+      p.postType === 'blog' && p.author ? { '@type': 'Person', name: authorName(p) } : { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
     publisher: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
     keywords: p.tags.map((t) => t.nameFa).join('، ') || undefined,
   };

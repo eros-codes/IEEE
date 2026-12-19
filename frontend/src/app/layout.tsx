@@ -8,6 +8,7 @@ import { getSettings } from '@/lib/content';
 import { featuresFrom } from '@/lib/features';
 import { themeScript } from '@/contexts/ThemeContext';
 import { DOC_LANG_SCRIPT } from '@/components/en/DocLang';
+import { BROKEN_IMAGES_SCRIPT } from '@/lib/broken-images';
 
 import { StagingBar } from '@/components/layout/StagingBar';
 import { DEFAULT_OG_IMAGE, SITE_NAME as NAME, SITE_URL as SITE, STAGING } from '@/lib/site';
@@ -54,6 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: DOC_LANG_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: BROKEN_IMAGES_SCRIPT }} />
         {/* the Persian text of the first screen (body and headings): fetched with the page, so it isn't drawn twice */}
         <link rel="preload" href="/fonts/plex-arabic-v1/arabic-400.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/plex-arabic-v1/arabic-700.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

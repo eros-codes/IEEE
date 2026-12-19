@@ -9,7 +9,7 @@ import styles from './partnership.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'همکاری و حمایت',
-  description: 'با حمایت از رویدادهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، مستقیم با بهترین دانشجوهای مهندسی شمال‌غرب کشور در ارتباط باشید.',
+  description: 'با حمایت از رویدادهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، مستقیم با دانشجوهای فعال و علاقه‌مند مهندسی شمال‌غرب کشور در ارتباط باشید.',
   alternates: { canonical: '/partnership', languages: { fa: '/partnership', en: '/en/partnership', 'x-default': '/partnership' } },
 };
 
@@ -38,7 +38,7 @@ export default async function PartnershipPage() {
       <PageIntro
         title="همکاری و حمایت"
         crumbs={[{ label: 'همکاری و حمایت' }]}
-        lead="با حمایت از رویدادهای IEEE دانشگاه تبریز، مستقیم با بهترین دانشجوهای مهندسی شمال‌غرب کشور در ارتباط باشید."
+        lead="با حمایت از رویدادهای IEEE دانشگاه تبریز، مستقیم با دانشجوهای فعال و علاقه‌مند مهندسی شمال‌غرب کشور در ارتباط باشید."
       >
         <div className={styles.cta}>
           {/^https?:\/\//.test(proposal) && (

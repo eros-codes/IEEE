@@ -10,6 +10,7 @@ import { dateLong, faDigits, isFree, toman, untilText } from '@/lib/fa';
 import { copyText, mmss, useCountdown, useNow } from '@/lib/hooks';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { Icon } from '@/components/ui/Icon';
+import { BrandIcon } from '@/components/ui/BrandIcon';
 import { Pill, type Tone } from '@/components/ui/Pill';
 import { RegisterModal, type Registered } from './RegisterModal';
 import styles from './RegisterBox.module.css';
@@ -261,11 +262,23 @@ function Share({ slug, title }: { slug: string; title: string }) {
         <Icon name="copy" size={15} />
         کپی لینک
       </button>
-      <a href={url ? `https://t.me/share/url?url=${enc(url)}&text=${enc(title)}` : undefined} target="_blank" rel="noopener noreferrer">
-        تلگرام
+      <a
+        href={url ? `https://t.me/share/url?url=${enc(url)}&text=${enc(title)}` : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="اشتراک در تلگرام"
+        title="تلگرام"
+      >
+        <BrandIcon name="telegram" size={16} />
       </a>
-      <a href={url ? `https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}` : undefined} target="_blank" rel="noopener noreferrer">
-        لینکدین
+      <a
+        href={url ? `https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}` : undefined}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="اشتراک در لینکدین"
+        title="لینکدین"
+      >
+        <BrandIcon name="linkedin" size={16} />
       </a>
     </div>
   );

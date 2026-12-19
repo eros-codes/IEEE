@@ -115,7 +115,7 @@ npm run env:check -w backend
 ### ۶. جدول‌ها و دادهٔ اولیه
 
 ```powershell
-npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 26 → اسکیمای v35)
+npm run db:migrate -w backend   # همهٔ migrationها به ترتیب (00 تا 27 → اسکیمای v36)
 npm run db:seed -w backend      # استان/شهر، دانشکده/رشته، خوابگاه و… + مدیر ارشد
 npm run db:content -w backend   # محتوای واقعی شاخه: رویدادها، خبرها و آلبوم‌ها، دوره‌ها، افتخارات، اعضای شورا، لینک‌های تلگرام و اینستاگرام، سؤال‌های پرتکرار
 ```

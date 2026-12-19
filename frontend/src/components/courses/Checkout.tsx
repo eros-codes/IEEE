@@ -253,7 +253,11 @@ export function Checkout({
               }}
             >
               <Link href="/terms" target="_blank">
-                قوانین خرید و بازگشت وجه
+                قوانین
+              </Link>{' '}
+              و{' '}
+              <Link href="/refunds" target="_blank">
+                بازگشت وجه
               </Link>{' '}
               رو خوندم و قبول دارم
             </Checkbox>

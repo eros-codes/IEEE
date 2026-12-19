@@ -35,6 +35,8 @@ export function RichEditor({
   const range = useRef<Range | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [link, setLink] = useState<string | null>(null);
+  // an uploaded picture waiting for its description (alt text), which screen readers read in its place
+  const [pic, setPic] = useState<{ url: string; alt: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [empty, setEmpty] = useState(!value);
@@ -102,15 +104,24 @@ export function RichEditor({
     setBusy(true);
     try {
       const up = await upload<{ url: string }>('/admin/uploads/image', f);
-      restore();
-      document.execCommand('insertHTML', false, `<img src="${up.url.replace(/"/g, '&quot;')}" alt="">`);
-      emit();
+      setPic({ url: up.url, alt: '' });
     } catch (e) {
       setErr(errorText(e));
     } finally {
       setBusy(false);
       if (file.current) file.current.value = '';
     }
+  };
+
+  const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  /** Puts the uploaded picture in, with its description; an empty one marks it decorative. */
+  const addPic = () => {
+    if (!pic) return;
+    const { url, alt } = pic;
+    setPic(null);
+    restore();
+    document.execCommand('insertHTML', false, `<img src="${esc(url)}" alt="${esc(alt.trim())}">`);
+    emit();
   };
 
   const tools: { c: Cmd; label: string; text: string }[] = [
@@ -193,6 +204,28 @@ export function RichEditor({
           />
           <button type="button" className={styles.linkBtn} onClick={addLink}>
             افزودن
+          </button>
+        </div>
+      )}
+      {pic && (
+        <div className={styles.linkRow}>
+          <input
+            className={styles.linkInput}
+            aria-label="توضیح عکس (متن جایگزین)"
+            placeholder="توضیح عکس برای کسی که اون رو نمی‌بینه، مثلاً «غرفهٔ انجمن در شب علم»"
+            value={pic.alt}
+            maxLength={200}
+            autoFocus
+            onChange={(e) => setPic({ ...pic, alt: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                addPic();
+              }
+            }}
+          />
+          <button type="button" className={styles.linkBtn} onClick={addPic}>
+            افزودن عکس
           </button>
         </div>
       )}

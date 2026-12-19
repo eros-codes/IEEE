@@ -55,6 +55,7 @@ const GROUPS: { title: string; note?: string; fields: SettingField[] }[] = [
       { key: 'site.telegram', lang: 'fa', label: 'تلگرام', kind: 'url', both: true },
       { key: 'site.instagram', lang: 'fa', label: 'اینستاگرام', kind: 'url', both: true },
       { key: 'site.linkedin', lang: 'fa', label: 'لینکدین', kind: 'url', both: true },
+      { key: 'site.youtube', lang: 'fa', label: 'یوتیوب', kind: 'url', both: true },
       {
         key: 'site.ieee_url',
         lang: 'fa',

@@ -324,6 +324,11 @@ html[data-auth='maybe'] [data-guest-only] {
 }
 
 /* striped placeholder where a photo will go (covers, avatars) */
+/* a picture that failed to load (lib/broken-images.ts): no broken-image icon, its box shows through (still read
+   out by screen readers: opacity, not visibility) */
+img[data-broken] {
+  opacity: 0;
+}
 .ph {
   background-color: var(--sunk);
   background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line2) 45%, transparent) 10px 11px);

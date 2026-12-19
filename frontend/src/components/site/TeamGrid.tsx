@@ -1,6 +1,7 @@
 import type { TeamMember } from '@/lib/content-types';
 import { en as enText } from '@/lib/en';
 import { Icon } from '@/components/ui/Icon';
+import { BrandIcon } from '@/components/ui/BrandIcon';
 import { TeamBio } from './TeamBio';
 import styles from './TeamGrid.module.css';
 
@@ -34,7 +35,7 @@ export function TeamGrid({ list, compact = false, en }: { list: TeamMember[]; co
               <span className={styles.links}>
                 {m.linkedinUrl && (
                   <a href={m.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label={en ? `${m.fullNameFa} on LinkedIn` : `لینکدین ${m.fullNameFa}`}>
-                    <Icon name="linkedin" size={17} />
+                    <BrandIcon name="linkedin" size={17} />
                   </a>
                 )}
                 {m.githubUrl && (

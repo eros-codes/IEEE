@@ -88,7 +88,7 @@ export function AboutIeee() {
           <div className={styles.text}>
             <h2 className={styles.h2}>از تبریز تا همهٔ دنیا</h2>
             <p>
-              عضویت در IEEE از همین دانشگاه شروع می‌شه، ولی همین‌جا تموم نمی‌شه: با پیوستن به IEEE وارد جامعه‌ای جهانی با بیش از ۵۰۰ هزار عضو در بیش از ۱۹۰ کشور می‌شی که مهندس‌ها،
+              عضویت در IEEE از همین دانشگاه شروع می‌شه، ولی همین‌جا تموم نمی‌شه: با پیوستن به IEEE وارد جامعه‌ای جهانی با حدود ۵۰۰ هزار عضو در بیش از ۱۹۰ کشور می‌شی که مهندس‌ها،
               پژوهشگرها و دانشجوهای سراسر دنیا رو به هم وصل می‌کنه. دنیا اون‌قدرها هم دور نیست؛ گاهی اولین قدمش همین‌جاست.
             </p>
           </div>
@@ -185,8 +185,8 @@ export function AboutIeeeEn() {
           <div className={styles.text}>
             <h2 className={styles.h2}>From Tabriz to the world</h2>
             <p>
-              IEEE membership starts at this university but doesn&apos;t end here: it joins you to a worldwide community of more than 500,000 members in over 190 countries, linking
-              engineers, researchers and students everywhere. The world isn&apos;t so far away; sometimes the first step is right here.
+              IEEE membership starts at this university but doesn&apos;t end here: it joins you to a worldwide community of about 500,000 members in more than 190 countries,
+              linking engineers, researchers and students everywhere. The world isn&apos;t so far away; sometimes the first step is right here.
             </p>
           </div>
         </div>

@@ -156,6 +156,10 @@ describe('member tiers', () => {
   it('applying again after the membership ended starts at blue again (the history says so)', async () => {
     await prisma.membership.update({ where: { id: aMid }, data: { status: 'cancelled' } });
     await prisma.user.update({ where: { id: await meId(a) }, data: { profileCompletedAt: new Date() } });
+    // what membership asks for beyond sign-up
+    await a.patch('/api/me/profile').send({ nationalCode: '0011122234', birthDate: '2003-01-15' }).expect(200);
+    const city = await prisma.city.findFirstOrThrow({ select: { id: true, provinceId: true } });
+    await prisma.userResidence.create({ data: { userId: await meId(a), provinceId: city.provinceId, cityId: city.id, address: 'تبریز، خیابان امام', postalCode: '5166616471' } });
     await a.post('/api/me/membership').send({ acceptTerms: true }).expect(201);
     const h = (await admin.get(`/api/admin/memberships/${aMid}/tier`).expect(200)).body;
     expect(h.tier).toBe('blue');

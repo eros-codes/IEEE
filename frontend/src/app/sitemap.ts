@@ -28,7 +28,7 @@ export interface Listing {
 }
 
 /** The sections with an English page at /en/<section> (each also listed in STATIC). */
-const EN_STATIC = new Set(['/events', '/news', '/gallery', '/about', '/achievements', '/partnership', '/certificates']);
+const EN_STATIC = new Set(['/events', '/news', '/gallery', '/about', '/achievements', '/partnership', '/certificates', '/privacy', '/terms', '/cookies', '/refunds']);
 
 const STATIC: [string, MetadataRoute.Sitemap[number]['changeFrequency'], number][] = [
   ['/events', 'daily', 0.9],
@@ -42,7 +42,10 @@ const STATIC: [string, MetadataRoute.Sitemap[number]['changeFrequency'], number]
   ['/partnership', 'monthly', 0.5],
   ['/contact', 'yearly', 0.4],
   ['/certificates', 'yearly', 0.3],
+  ['/privacy', 'yearly', 0.2],
   ['/terms', 'yearly', 0.2],
+  ['/refunds', 'yearly', 0.2],
+  ['/cookies', 'yearly', 0.2],
 ];
 
 /** Every public page: the fixed sections, then each published event, course, post, issue, episode, album and election. */

@@ -225,7 +225,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
           <h2 id={`q-${q.id}`} className={styles.question}>
             {q.bodyFa}
           </h2>
-          {q.imageUrl && <img src={q.imageUrl} alt="" className={styles.qImg} />}
+          {q.imageUrl && <img src={q.imageUrl} alt="تصویر سؤال" className={styles.qImg} />}
           <div role="radiogroup" aria-labelledby={`q-${q.id}`} className={styles.options}>
             {q.options.map((o, k) => (
               <label key={o.id} className={`${styles.option} ${picks[q.id] === o.id ? styles.picked : ''}`}>

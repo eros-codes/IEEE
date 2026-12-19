@@ -1,14 +1,9 @@
 import Link from 'next/link';
 import type { Settings } from '@/lib/content-types';
 import { setting, settingEn } from '@/lib/content';
+import { SocialLinks, socialLinks } from '@/components/site/SocialLinks';
 import { Icon } from '@/components/ui/Icon';
 import styles from './ContactInfo.module.css';
-
-const SOCIAL: [string, string, string][] = [
-  ['site.telegram', 'تلگرام', 'Telegram'],
-  ['site.instagram', 'اینستاگرام', 'Instagram'],
-  ['site.linkedin', 'لینکدین', 'LinkedIn'],
-];
 
 /** Address, hours, email and channels, from the site settings (each line only when it's filled in). */
 export function ContactInfo({ settings, title, en }: { settings: Settings; title?: string; en?: boolean }) {
@@ -16,7 +11,7 @@ export function ContactInfo({ settings, title, en }: { settings: Settings; title
   const address = en ? settingEn(settings, 'site.address') : setting(settings, 'site.address');
   const hours = en ? settingEn(settings, 'site.office_hours') : setting(settings, 'site.office_hours');
   const email = setting(settings, 'site.email');
-  const social = SOCIAL.map(([k, fa, enLabel]) => [setting(settings, k), en ? enLabel : fa] as const).filter(([url]) => /^https:\/\//.test(url));
+  const social = socialLinks(settings);
   const L = en
     ? { title: 'Other ways to reach us', office: 'Office', hours: 'Office hours', email: 'Email', channels: 'Channels' }
     : { title: 'راه‌های دیگه', office: 'دفتر انجمن', hours: 'ساعت حضور', email: 'ایمیل', channels: 'کانال‌ها' };
@@ -53,12 +48,8 @@ export function ContactInfo({ settings, title, en }: { settings: Settings; title
           <div>
             <Icon name="share" size={18} />
             <dt>{L.channels}</dt>
-            <dd className={styles.social}>
-              {social.map(([url, label]) => (
-                <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-                  {label}
-                </a>
-              ))}
+            <dd>
+              <SocialLinks settings={settings} en={en} className={styles.social} size={18} />
             </dd>
           </div>
         )}

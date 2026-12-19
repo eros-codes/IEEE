@@ -191,14 +191,22 @@ export class MembershipsService implements OnModuleInit {
     return { ...m, interests: m.interests ? m.interests.split(',') : [], adminNote: m.status === 'rejected' || m.status === 'cancelled' ? m.adminNote : null };
   }
 
-  /** Apply, or re-apply after a rejection. Needs a completed profile. */
+  /**
+   * Apply, or re-apply after a rejection. Needs the sign-up's education plus what only membership asks for: an
+   * identity number (national code or foreign id), the birth date and the residence.
+   */
   async apply(u: AuthUser, dto: ApplyDto) {
     const existing = await this.prisma.membership.findUnique({ where: { userId: u.id } });
     if (existing?.status === 'pending') throw conflict('already_pending', 'درخواست شما در حال بررسی است');
     if (existing?.status === 'approved') throw conflict('already_member', 'شما عضو هستید');
     if (existing?.status === 'awaiting_payment') throw conflict('awaiting_payment', 'درخواستتان تأیید شده؛ برای فعال شدن، حق عضویت را بپردازید');
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: u.id }, select: { profileCompletedAt: true } });
-    if (!user.profileCompletedAt) throw badRequest('profile_incomplete', 'ابتدا اطلاعات تحصیلی و محل سکونت را تکمیل کنید');
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: u.id },
+      select: { profileCompletedAt: true, nationalCodeHash: true, foreignIdHash: true, birthDate: true, userResidence: { select: { id: true } } },
+    });
+    if (!user.profileCompletedAt) throw badRequest('profile_incomplete', 'ابتدا اطلاعات تحصیلی را تکمیل کنید');
+    const missing = [...(user.nationalCodeHash || user.foreignIdHash ? [] : ['identity']), ...(user.birthDate ? [] : ['birthDate']), ...(user.userResidence ? [] : ['residence'])];
+    if (missing.length) throw badRequest('membership_info_missing', 'برای عضویت، کد ملی (یا شمارهٔ اتباع)، تاریخ تولد و محل سکونت لازم است', { missing });
     const data = {
       status: 'pending',
       applicantNote: dto.applicantNote ?? null,

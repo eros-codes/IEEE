@@ -498,6 +498,22 @@
 .calBtn {
   align-self: flex-start;
 }
+/* one event only: the big card across the row, its photo beside the text, the calendar link under it */
+.evSingle {
+  grid-template-columns: minmax(0, 1fr);
+}
+.evSingle .feature {
+  flex-direction: row;
+}
+.evSingle .featureCover {
+  flex: 0 0 46%;
+  height: auto;
+  min-height: 300px;
+}
+.evSingle .featureBody {
+  flex: 1;
+  justify-content: center;
+}
 
 /* ------------------------------------------------------------------ membership / sponsors (navy bands) */
 .joinGrid {
@@ -998,6 +1014,18 @@
 @media (max-width: 767px) {
   .sec {
     padding: 64px 0;
+  }
+  .evSingle .feature {
+    flex-direction: column;
+  }
+  .evSingle .featureCover {
+    flex: none;
+    min-height: 0;
+    height: 220px;
+  }
+  /* on a phone the board takes a whole screen before the first event: its figures are elsewhere on the page */
+  .board {
+    display: none;
   }
   .hero {
     padding: 40px 0 120px;

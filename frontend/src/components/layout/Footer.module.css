@@ -2,35 +2,67 @@
   margin-top: auto;
   background: var(--foot);
   color: var(--foot-ink);
-  padding: 72px 0 28px;
+  padding: 64px 0 24px;
 }
 .grid {
   display: grid;
-  grid-template-columns: 1.6fr 3fr;
-  gap: 48px;
+  grid-template-columns: minmax(260px, 1.2fr) 3fr;
+  gap: 56px;
 }
 .about {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   max-width: 340px;
 }
 .about img {
   align-self: flex-start;
 }
-.about p {
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 14px;
+  font-weight: 600;
+  color: var(--foot-head);
+  line-height: 1.7;
+}
+.name span {
+  font-size: 13px;
+  font-weight: 400;
   color: var(--foot-muted);
 }
-.about :global(.mono) {
-  font-size: 13px;
-  text-align: right;
+.reach {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--foot-muted);
+}
+.reach li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.7;
+}
+.reach svg {
+  flex: none;
+  margin-top: 4px;
+  color: var(--foot-muted);
+}
+.reach a {
   color: var(--foot-ink);
+}
+.reach a:hover {
+  color: var(--foot-head);
 }
 .cols {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 48px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 32px;
 }
 .col {
   display: flex;
@@ -46,38 +78,34 @@
   color: var(--foot-head);
 }
 .title {
+  margin-bottom: 4px;
   font-weight: 600;
   color: var(--foot-head);
   font-size: 15px;
 }
+/* one quiet line: the copyright, and who built the site and what it runs on */
 .bottom {
-  margin-top: 56px;
+  margin-top: 48px;
   padding-top: 20px;
   border-top: 1px solid var(--foot-line);
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--foot-muted);
-}
-.bottomLinks {
-  display: flex;
-  gap: 16px;
-}
-.bottomLinks a:hover {
-  color: var(--foot-ink);
-}
-/* who built the site and what it runs on: a quieter line under the copyright */
-.credits {
-  margin-top: 14px;
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 10px 16px;
+  gap: 12px 24px;
   flex-wrap: wrap;
   font-size: 12.5px;
   color: var(--foot-muted);
+}
+.credits {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.sep {
+  width: 1px;
+  height: 14px;
+  background: var(--foot-line);
 }
 .studio {
   font-family: 'Space Grotesk', var(--font);
@@ -99,19 +127,31 @@
 @media (max-width: 1199px) {
   .grid {
     grid-template-columns: 1fr;
-    gap: 36px;
+    gap: 40px;
+  }
+  .about {
+    max-width: 560px;
   }
 }
 @media (max-width: 767px) {
   .footer {
-    padding: 48px 0 28px;
+    padding: 48px 0 24px;
   }
   .cols {
     grid-template-columns: 1fr 1fr;
-    gap: 28px;
+    gap: 32px 24px;
   }
   .bottom {
-    margin-top: 36px;
+    margin-top: 40px;
+    flex-direction: column;
+    text-align: center;
+  }
+  .credits {
+    flex-direction: column;
+    justify-content: center;
+  }
+  .sep {
+    display: none;
   }
 }
 
@@ -148,16 +188,20 @@
 .social {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  margin-top: 4px;
-  font-size: 14px;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.about a {
-  color: var(--foot-ink);
+.social a {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--foot-line);
 }
-.about a:hover {
-  color: var(--foot-head);
-}
-.about :global(.mono):dir(ltr) {
-  text-align: start;
+.social a:hover,
+.social a:focus-visible {
+  border-color: var(--foot-muted);
 }

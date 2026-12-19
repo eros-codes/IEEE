@@ -16,7 +16,8 @@ export const orgDescription = (s: Settings) =>
   );
 
 /** The branch's official profiles (schema.org sameAs): whichever the admin filled in. */
-export const orgProfiles = (s: Settings) => ['site.instagram', 'site.telegram', 'site.linkedin', 'site.ieee_url'].map((k) => setting(s, k)).filter((u) => /^https?:\/\//.test(u));
+export const orgProfiles = (s: Settings) =>
+  ['site.instagram', 'site.telegram', 'site.linkedin', 'site.youtube', 'site.ieee_url'].map((k) => setting(s, k)).filter((u) => /^https?:\/\//.test(u));
 
 /** Founding year: kept in the Persian calendar (site.founded_year); a Persian year mostly falls in Gregorian year + 621. */
 export const foundedGregorian = (s: Settings) => {

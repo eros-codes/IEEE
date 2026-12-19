@@ -55,3 +55,53 @@
     order: -1;
   }
 }
+.docs {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.docs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.docs [aria-current='page'] {
+  color: var(--brand);
+  font-weight: 600;
+}
+.notice {
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-inline-start: 4px solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 14.5px;
+}
+.tableWrap {
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.table th,
+.table td {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+.table th {
+  background: var(--surface);
+  font-weight: 600;
+}
+.table code {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

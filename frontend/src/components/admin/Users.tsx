@@ -7,7 +7,7 @@ import { fullName, useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
 import { MEMBERSHIP_SHORT, MEMBERSHIP_TONE, has, isSuper } from '@/lib/admin';
 import { api, errorText } from '@/lib/api';
-import { faDigits, formatJalali, jalaliToIso, jalaliYearNow, timeAgo, type JDate } from '@/lib/fa';
+import { faDigits, formatJalali, jalaliToIso, jalaliYearNow, timeAgo, toLatinDigits, type JDate } from '@/lib/fa';
 import { STUDENT_STATUS_LABEL, type MembershipStatus, type Profile } from '@/lib/types';
 import { Avatar } from '../layout/Avatar';
 import { Pagination } from '../site/Pagination';
@@ -249,9 +249,25 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
   const [grant, setGrant] = useState(false);
   const [confirm, setConfirm] = useState<null | { kind: 'revoke'; roleKey: string; label: string } | { kind: 'active'; on: boolean }>(null);
   const [busy, setBusy] = useState(false);
+  // deleting the user's personal data at their request: the mobile number is typed again to confirm
+  const [erase, setErase] = useState<string | null>(null);
   const manage = has(me, 'users.manage_roles');
 
   const { data: d, failed, reload: load } = useApi<Detail>(`/admin/users/${id}`);
+
+  const eraseNow = async () => {
+    setBusy(true);
+    try {
+      await api(`/admin/users/${id}/anonymize`, { method: 'POST' });
+      toast.ok('اطلاعات شخصی کاربر حذف شد');
+      setErase(null);
+      await Promise.all([load(), onChange()]);
+    } catch (x) {
+      toast.error(errorText(x));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const act = async () => {
     if (!confirm) return;
@@ -288,6 +304,7 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
   const u = d.user;
   const e = d.education;
   const self = u.id === me?.id;
+  const erased = u.phone.startsWith('del-');
   const current = d.roles.filter(live);
   return (
     <aside className={`${a.box} ${a.detail}`} aria-label={`${u.firstNameFa} ${u.lastNameFa}`}>
@@ -296,7 +313,7 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
           <Avatar user={u} size={48} />
           <span>
             <strong style={{ fontSize: 16 }}>{fullName(u)}</strong>
-            <small>{u.isActive ? `عضو سایت از ${formatJalali(u.createdAt)}` : 'حساب غیرفعاله'}</small>
+            <small>{erased ? 'اطلاعات شخصی این حساب به درخواست خودش حذف شده' : u.isActive ? `عضو سایت از ${formatJalali(u.createdAt)}` : 'حساب غیرفعاله'}</small>
           </span>
         </div>
         <button type="button" className={a.iconBtn} aria-label="بستن" onClick={onClose}>
@@ -369,11 +386,45 @@ function UserDetail({ id, roles, onChange, onClose }: { id: string; roles: RoleR
           ))}
         </ul>
       )}
-      {manage && !self && (
-        <Button variant={u.isActive ? 'ghost' : 'secondary'} size="sm" onClick={() => setConfirm({ kind: 'active', on: !u.isActive })}>
-          <Icon name={u.isActive ? 'lock' : 'check'} size={14} />
-          {u.isActive ? 'غیرفعال کردن حساب' : 'فعال کردن حساب'}
-        </Button>
+      {manage && !self && !erased && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Button variant={u.isActive ? 'ghost' : 'secondary'} size="sm" onClick={() => setConfirm({ kind: 'active', on: !u.isActive })}>
+            <Icon name={u.isActive ? 'lock' : 'check'} size={14} />
+            {u.isActive ? 'غیرفعال کردن حساب' : 'فعال کردن حساب'}
+          </Button>
+          {!current.some((r) => r.role.roleKey === 'super_admin') && (
+            <Button variant="ghost" size="sm" onClick={() => setErase('')}>
+              <Icon name="x" size={14} />
+              حذف اطلاعات شخصی
+            </Button>
+          )}
+        </div>
+      )}
+      {erase !== null && (
+        <Modal
+          open
+          busy={busy}
+          onClose={() => setErase(null)}
+          title="اطلاعات شخصی این کاربر حذف بشه؟"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setErase(null)} disabled={busy}>
+                برگشت
+              </Button>
+              <Button variant="danger" onClick={eraseNow} loading={busy} disabled={toLatinDigits(erase).trim() !== u.phone}>
+                حذف برای همیشه
+              </Button>
+            </>
+          }
+        >
+          <p>
+            فقط وقتی که خود {fullName(u)} درخواست حذف حسابش رو داده. نام، موبایل، ایمیل، کد ملی، تاریخ تولد، عکس، محل سکونت، شمارهٔ دانشجویی، نقش‌ها و پیام‌هاش پاک می‌شه، عضویتش لغو
+            و کارتش باطل می‌شه و دیگه نمی‌تونه با این حساب وارد بشه. پرداخت‌ها، ثبت‌نام‌ها و گواهی‌های صادرشده بدون اسم باقی می‌مونن. این کار برنمی‌گرده.
+          </p>
+          <Field label="برای تأیید، شمارهٔ موبایلش رو بنویس">
+            {({ id: fid }) => <Input id={fid} ltr inputMode="numeric" value={erase} onChange={(x) => setErase(x.target.value)} placeholder={u.phone} />}
+          </Field>
+        </Modal>
       )}
       {grant && roles && (
         <GrantModal

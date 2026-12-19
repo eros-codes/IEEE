@@ -8,6 +8,7 @@ describe('language switch', () => {
     expect(toEn('/events/yol')).toBe('/en/events/yol');
     expect(toEn('/certificates/TBZ_000117')).toBe('/en/certificates/TBZ_000117');
     expect(toEn('/speakers/12')).toBe('/en/speakers/12');
+    for (const p of ['/privacy', '/terms', '/cookies', '/refunds']) expect(toEn(p)).toBe(`/en${p}`);
   });
 
   it('a page without one leads to the English home page', () => {

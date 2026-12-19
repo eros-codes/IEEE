@@ -10,7 +10,7 @@ import styles from '@/app/(site)/partnership/partnership.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'Partner with us',
-  description: `Support the events of the ${EN_NAME} and meet some of the best engineering students in north-west Iran.`,
+  description: `Support the events of the ${EN_NAME} and meet active, motivated engineering students in north-west Iran.`,
   alternates: { canonical: '/en/partnership', languages: { fa: '/partnership', en: '/en/partnership', 'x-default': '/partnership' } },
 };
 
@@ -23,7 +23,7 @@ const WHY: { icon: IconName; title: string; text: string }[] = [
 const TIERS: { value: string; name: string; perks: string[]; best?: boolean }[] = [
   { value: 'bronze', name: 'Bronze', perks: ['Logo on the event page', 'A feature on our Telegram channel'] },
   { value: 'silver', name: 'Silver', perks: ['Everything in Bronze', 'A booth at the event', 'Logo on the poster'] },
-  { value: 'gold', name: 'Gold', perks: ['Everything in Silver', 'A 15-minute talk', 'Logo on the certificates', "Access to volunteers' CVs"], best: true },
+  { value: 'gold', name: 'Gold', perks: ['Everything in Silver', 'A 15-minute talk', 'Logo on the certificates', 'CVs of volunteers who agree to share them'], best: true },
   { value: 'partner', name: 'Annual partner', perks: ["Support for the whole year's events", 'A dedicated workshop', 'A page about you on our website'] },
 ];
 
@@ -50,7 +50,7 @@ export default async function EnglishPartnership() {
         en
         title="Partner with us"
         crumbs={[{ label: 'Partner with us' }]}
-        lead="Support the events of IEEE University of Tabriz and meet some of the best engineering students in north-west Iran."
+        lead="Support the events of IEEE University of Tabriz and meet active, motivated engineering students in north-west Iran."
       >
         <div className={styles.cta}>
           {/^https?:\/\//.test(proposal) && (
@@ -96,7 +96,7 @@ export default async function EnglishPartnership() {
               <li key={t.value} className={`${pk.tier} ${pk[t.value]} ${t.best ? pk.best : ''}`}>
                 <div className={pk.tierHead}>
                   <h3>{t.name}</h3>
-                  {t.best && <span className={pk.badge}>Most popular</span>}
+                  {t.best && <span className={pk.badge}>Our pick</span>}
                 </div>
                 <ul>
                   {t.perks.map((p) => (

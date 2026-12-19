@@ -18,3 +18,7 @@
   font-size: 12px;
   color: var(--muted);
 }
+/* the photo failed to load: the placeholder's stripes, as if there were none */
+.cover:has(> img[data-broken]) {
+  background-image: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in srgb, var(--line2) 45%, transparent) 10px 11px);
+}

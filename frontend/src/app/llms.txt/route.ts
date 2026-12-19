@@ -69,6 +69,16 @@ export async function GET() {
     );
   if (courses.items.length) out.push('', '## دوره‌ها', '', ...courses.items.map((c) => link(c.titleFa, courseHref(c.slug), c.summaryFa)));
   if (posts.items.length) out.push('', '## تازه‌ترین نوشته‌ها', '', ...posts.items.map((p) => link(p.titleFa, postHref(p.slug), p.summaryFa)));
-  out.push('', '## Optional', '', link('قوانین و حریم خصوصی', '/terms'), link('English', '/en', 'a short introduction in English'), '');
+  out.push(
+    '',
+    '## Optional',
+    '',
+    link('قوانین و شرایط استفاده', '/terms'),
+    link('حریم خصوصی', '/privacy'),
+    link('بازگشت وجه', '/refunds'),
+    link('کوکی‌ها', '/cookies'),
+    link('English', '/en', 'a short introduction in English'),
+    '',
+  );
   return new Response(out.join('\n'), { headers: { 'Content-Type': 'text/markdown; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
 }

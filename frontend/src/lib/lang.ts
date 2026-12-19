@@ -5,7 +5,20 @@
  * (the override lives in alt-lang.ts, which only client components import).
  */
 /** Persian sections that have an English twin at /en/<section>/… (the items inside need English text of their own). */
-export const EN_SECTIONS = ['/news', '/events', '/about', '/partnership', '/achievements', '/gallery', '/speakers', '/certificates'] as const;
+export const EN_SECTIONS = [
+  '/news',
+  '/events',
+  '/about',
+  '/partnership',
+  '/achievements',
+  '/gallery',
+  '/speakers',
+  '/certificates',
+  '/privacy',
+  '/terms',
+  '/cookies',
+  '/refunds',
+] as const;
 
 export const isEnPath = (path: string) => path === '/en' || path.startsWith('/en/');
 

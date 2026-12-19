@@ -35,7 +35,7 @@ export async function HomePage({ lang }: { lang: Lang }) {
   const members = Number(setting(s, 'home.stat_members')) || 0;
 
   const events = d.upcoming.filter(L.shows.event);
-  const latestPast = d.latestPast && L.shows.event(d.latestPast) ? d.latestPast : null;
+  const recentPast = d.recentPast.filter(L.shows.event);
   const courses = d.courses.filter(L.shows.course);
   const news = d.news.filter(L.shows.news);
   const team = d.team.filter(L.shows.member);
@@ -52,7 +52,7 @@ export async function HomePage({ lang }: { lang: Lang }) {
           <Banner b={d.banner} en={en} visual={<span className={styles.art} dangerouslySetInnerHTML={{ __html: BANNER_ART }} />} />
         </div>
       )}
-      <Events L={L} list={events} past={latestPast} now={now} />
+      <Events L={L} list={events} past={recentPast} now={now} />
       <Membership L={L} elections={featuresFrom(s).elections} />
       {courses.length > 0 && <Courses L={L} list={courses} />}
       {featuresFrom(s).elections && <Election L={L} list={d.elections} now={now} />}
@@ -159,27 +159,27 @@ function Head({ L, title, lead, href, more }: { L: HomeLocale; title: string; le
 }
 
 /**
- * What to go to next. The API orders by the next session (a series waiting for the date of its next part goes last).
- * The big card goes to something running right now, else a featured event, else the soonest; a cancelled event never
- * takes it. When there's room, the latest event held closes the list so its report and photos are one click away;
- * with nothing coming up it's the only one shown.
+ * What to go to next: only what's coming up or running. The API orders by the next session (a series waiting for the
+ * date of its next part goes last). The big card goes to something running right now, else a featured event, else
+ * the soonest; a cancelled event never takes it. With nothing coming up the section becomes «اخیراً برگزار شد»:
+ * the latest events held, so their reports and photos are one click away.
  */
-function Events({ L, list, past, now }: { L: HomeLocale; list: Ev[]; past: Ev | null; now: number }) {
-  const active = list.filter((e) => e.status !== 'cancelled');
-  const feature = active.find((e) => liveNow(e, now)) ?? active.find((e) => e.isFeatured) ?? active[0] ?? list[0] ?? past;
+function Events({ L, list, past, now }: { L: HomeLocale; list: Ev[]; past: Ev[]; now: number }) {
+  const nothingAhead = list.length === 0;
+  const shown = nothingAhead ? past : list;
+  const active = shown.filter((e) => e.status !== 'cancelled');
+  const feature = active.find((e) => liveNow(e, now)) ?? active.find((e) => e.isFeatured) ?? active[0] ?? shown[0];
   if (!feature) return null;
-  const rest = list.filter((e) => e !== feature).slice(0, 3);
-  const recent = past && past !== feature && rest.length < 3 ? past : null;
+  const rest = shown.filter((e) => e !== feature).slice(0, 3);
   const phase = phaseOf(feature, now);
   const series = L.events.series(feature);
   const where = L.events.where(feature);
-  const nothingAhead = list.length === 0;
   const T = L.events;
   return (
     <section className={styles.sec}>
       <div className="wrap">
         <Head L={L} title={nothingAhead ? T.titleNone : T.title} lead={nothingAhead ? T.leadNone : T.lead} href={L.to('/events')} more={T.all} />
-        <div className={styles.evGrid}>
+        <div className={`${styles.evGrid} ${rest.length === 0 ? styles.evSingle : ''}`}>
           <Link href={L.to(eventHref(feature.slug))} className={`${styles.panel} ${styles.lift} ${styles.feature}`}>
             <Cover src={feature.coverUrl} label={T.photo} className={styles.featureCover} />
             <div className={styles.featureBody}>
@@ -222,9 +222,8 @@ function Events({ L, list, past, now }: { L: HomeLocale; list: Ev[]; past: Ev | 
           </Link>
           <div className={styles.evList}>
             {rest.map((e) => (
-              <EventRow key={e.id} L={L} e={e} now={now} />
+              <EventRow key={e.id} L={L} e={e} now={now} held={nothingAhead} />
             ))}
-            {recent && <EventRow L={L} e={recent} now={now} held />}
             <ButtonLink href={L.to('/events')} variant="secondary" className={styles.calBtn}>
               {T.calendar}
             </ButtonLink>

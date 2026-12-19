@@ -62,7 +62,18 @@ export default async function EnglishArticle({ params }: Params) {
         </div>
         <h1 className={styles.h1}>{title}</h1>
         <div className={styles.byline}>
-          <span />
+          {/* a news post is the branch's; a member's blog post has no English name to show */}
+          {p.postType === 'blog' ? (
+            <span />
+          ) : (
+            <span className={styles.author}>
+              <img src="/favicon.svg" alt="" className={`${styles.avatar} ${styles.mark}`} />
+              <span>
+                <strong>Media team</strong>
+                <small>IEEE University of Tabriz</small>
+              </span>
+            </span>
+          )}
           <ShareButton title={title} en />
         </div>
         {p.coverUrl && <Cover src={p.coverUrl} alt="" className={styles.cover} eager />}

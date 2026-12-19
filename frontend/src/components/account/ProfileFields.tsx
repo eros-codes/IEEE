@@ -41,15 +41,25 @@ export type PersonalErrors = Partial<Record<'firstNameFa' | 'lastNameFa' | 'firs
 
 export const emptyPersonal: PersonalState = { firstNameFa: '', lastNameFa: '', firstNameEn: '', lastNameEn: '', foreign: false, nationalCode: '', foreignId: '', birth: {} };
 
-export function validatePersonal(p: PersonalState, opts: { english?: boolean } = {}): PersonalErrors {
+/** Nothing typed in the identity number or the birth date (both are asked only for membership). */
+export const identityEmpty = (p: PersonalState) => !p.nationalCode.trim() && !p.foreignId.trim() && !p.birth.y && !p.birth.m && !p.birth.d;
+
+/**
+ * names: the Persian (and, with english, English) names; identity: the identity number and birth date, which only
+ * membership needs (sign-up leaves them out; the profile page checks them once one of them is typed).
+ */
+export function validatePersonal(p: PersonalState, opts: { english?: boolean; names?: boolean; identity?: boolean } = {}): PersonalErrors {
   const e: PersonalErrors = {};
   const fa = (v: string) => v.trim().length >= 2 && FA_NAME.test(v.trim());
-  if (!fa(p.firstNameFa)) e.firstNameFa = 'نام را فارسی بنویس';
-  if (!fa(p.lastNameFa)) e.lastNameFa = 'نام خانوادگی را فارسی بنویس';
+  if (opts.names !== false) {
+    if (!fa(p.firstNameFa)) e.firstNameFa = 'نام را فارسی بنویس';
+    if (!fa(p.lastNameFa)) e.lastNameFa = 'نام خانوادگی را فارسی بنویس';
+  }
   if (opts.english) {
     if (p.firstNameEn.trim() && (p.firstNameEn.trim().length < 2 || !EN_NAME.test(p.firstNameEn.trim()))) e.firstNameEn = 'فقط حروف انگلیسی';
     if (p.lastNameEn.trim() && (p.lastNameEn.trim().length < 2 || !EN_NAME.test(p.lastNameEn.trim()))) e.lastNameEn = 'فقط حروف انگلیسی';
   }
+  if (opts.identity === false) return e;
   if (p.foreign) {
     const v = p.foreignId.trim();
     if (v.length < 5 || v.length > 30) e.foreignId = 'شمارهٔ اتباع یا گذرنامه را کامل وارد کن';
@@ -59,13 +69,13 @@ export function validatePersonal(p: PersonalState, opts: { english?: boolean } =
   return e;
 }
 
-export function personalDto(p: PersonalState, opts: { identity: boolean; english?: boolean }) {
+/** identity: send the identity number; birth: send the birth date; names: send the names (default yes). */
+export function personalDto(p: PersonalState, opts: { identity: boolean; birth?: boolean; english?: boolean; names?: boolean }) {
   return {
-    firstNameFa: p.firstNameFa.trim(),
-    lastNameFa: p.lastNameFa.trim(),
+    ...(opts.names !== false ? { firstNameFa: p.firstNameFa.trim(), lastNameFa: p.lastNameFa.trim() } : {}),
     ...(opts.english ? { firstNameEn: p.firstNameEn.trim() || null, lastNameEn: p.lastNameEn.trim() || null } : {}),
     ...(opts.identity ? (p.foreign ? { foreignId: p.foreignId.trim() } : { nationalCode: toLatinDigits(p.nationalCode).trim() }) : {}),
-    birthDate: jalaliToIso(p.birth as JDate),
+    ...(opts.birth !== false ? { birthDate: jalaliToIso(p.birth as JDate) } : {}),
   };
 }
 
@@ -75,25 +85,36 @@ export function PersonalFields({
   errors,
   identityLocked,
   english,
+  names = true,
+  identity = true,
+  identityOptional,
 }: {
   value: PersonalState;
   onChange: (p: PersonalState) => void;
   errors: PersonalErrors;
   identityLocked?: boolean;
   english?: boolean;
+  /** the name fields (off where only the identity is asked, as in the membership request) */
+  names?: boolean;
+  /** the identity number and birth date (off in sign-up: only membership needs them) */
+  identity?: boolean;
+  /** shown as not required (the profile page: needed only to apply for membership) */
+  identityOptional?: boolean;
 }) {
   const set = (patch: Partial<PersonalState>) => onChange({ ...p, ...patch });
   const year = jalaliYearNow();
   return (
     <div className={styles.stack}>
-      <div className={styles.grid2}>
-        <Field label="نام" required error={errors.firstNameFa}>
-          {({ id, invalid }) => <Input id={id} autoComplete="given-name" value={p.firstNameFa} onChange={(e) => set({ firstNameFa: e.target.value })} invalid={invalid} />}
-        </Field>
-        <Field label="نام خانوادگی" required error={errors.lastNameFa}>
-          {({ id, invalid }) => <Input id={id} autoComplete="family-name" value={p.lastNameFa} onChange={(e) => set({ lastNameFa: e.target.value })} invalid={invalid} />}
-        </Field>
-      </div>
+      {names && (
+        <div className={styles.grid2}>
+          <Field label="نام" required error={errors.firstNameFa}>
+            {({ id, invalid }) => <Input id={id} autoComplete="given-name" value={p.firstNameFa} onChange={(e) => set({ firstNameFa: e.target.value })} invalid={invalid} />}
+          </Field>
+          <Field label="نام خانوادگی" required error={errors.lastNameFa}>
+            {({ id, invalid }) => <Input id={id} autoComplete="family-name" value={p.lastNameFa} onChange={(e) => set({ lastNameFa: e.target.value })} invalid={invalid} />}
+          </Field>
+        </div>
+      )}
       {english && (
         <div className={styles.grid2}>
           <Field label="نام (انگلیسی)" error={errors.firstNameEn} hint="برای گواهی‌های انگلیسی لازمه">
@@ -127,47 +148,61 @@ export function PersonalFields({
           </Field>
         </div>
       )}
-      <div className={styles.grid2}>
-        {p.foreign ? (
-          <Field label="شماره اتباع یا گذرنامه" required error={errors.foreignId} hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : undefined}>
-            {({ id, invalid, describedBy }) => (
-              <Input
-                id={id}
-                ltr
-                value={p.foreignId}
-                onChange={(e) => set({ foreignId: e.target.value })}
-                invalid={invalid}
-                aria-describedby={describedBy}
-                readOnly={identityLocked}
-              />
+      {identity && (
+        <>
+          <div className={styles.grid2}>
+            {p.foreign ? (
+              <Field
+                label="شماره اتباع یا گذرنامه"
+                required={!identityOptional}
+                error={errors.foreignId}
+                hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : undefined}
+              >
+                {({ id, invalid, describedBy }) => (
+                  <Input
+                    id={id}
+                    ltr
+                    value={p.foreignId}
+                    onChange={(e) => set({ foreignId: e.target.value })}
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    readOnly={identityLocked}
+                  />
+                )}
+              </Field>
+            ) : (
+              <Field
+                label="کد ملی"
+                required={!identityOptional}
+                error={errors.nationalCode}
+                hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : identityOptional ? 'فقط برای درخواست عضویت لازمه' : 'بدون خط تیره، رقم کنترلی چک می‌شه'}
+              >
+                {({ id, invalid, describedBy }) => (
+                  <Input
+                    id={id}
+                    ltr
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="۱۰ رقم"
+                    value={p.nationalCode}
+                    onChange={(e) => set({ nationalCode: toLatinDigits(e.target.value).replace(/\D/g, '') })}
+                    invalid={invalid}
+                    aria-describedby={describedBy}
+                    readOnly={identityLocked}
+                  />
+                )}
+              </Field>
             )}
-          </Field>
-        ) : (
-          <Field label="کد ملی" required error={errors.nationalCode} hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : 'بدون خط تیره، رقم کنترلی چک می‌شه'}>
-            {({ id, invalid, describedBy }) => (
-              <Input
-                id={id}
-                ltr
-                inputMode="numeric"
-                maxLength={10}
-                placeholder="۱۰ رقم"
-                value={p.nationalCode}
-                onChange={(e) => set({ nationalCode: toLatinDigits(e.target.value).replace(/\D/g, '') })}
-                invalid={invalid}
-                aria-describedby={describedBy}
-                readOnly={identityLocked}
-              />
-            )}
-          </Field>
-        )}
-        <FieldSet label="تاریخ تولد" required error={errors.birth}>
-          <JalaliDateSelect value={p.birth} onChange={(birth) => set({ birth })} fromYear={year - 80} toYear={year - 12} invalid={!!errors.birth} />
-        </FieldSet>
-      </div>
-      {!identityLocked && (
-        <Checkbox checked={p.foreign} onChange={(foreign) => set({ foreign })}>
-          تبعهٔ غیرایرانی هستم
-        </Checkbox>
+            <FieldSet label="تاریخ تولد" required={!identityOptional} error={errors.birth}>
+              <JalaliDateSelect value={p.birth} onChange={(birth) => set({ birth })} fromYear={year - 80} toYear={year - 12} invalid={!!errors.birth} />
+            </FieldSet>
+          </div>
+          {!identityLocked && (
+            <Checkbox checked={p.foreign} onChange={(foreign) => set({ foreign })}>
+              تبعهٔ غیرایرانی هستم
+            </Checkbox>
+          )}
+        </>
       )}
     </div>
   );
