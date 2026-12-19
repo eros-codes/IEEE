@@ -132,11 +132,12 @@ export async function prepareContent() {
   // gallery: «IEEE Day 2026» tied to the IEEE Day event (9 photos) and «کارگاه آردوینو» (4 photos)
   const ev = (await api.call('GET', 'admin/events?pageSize=50')).items.find((e: any) => e.slug === 'ieee-day-2026');
   const photos = Array.from({ length: 9 }, (_, i) => `p${i + 1}.jpg`);
-  for (const [titleFa, takenAt, eventId, pics] of [
-    ['IEEE Day 2026', '2026-11-19', ev?.id, photos],
-    ['کارگاه آردوینو', '2026-01-10', undefined, photos.slice(0, 4)],
+  // the first has English text (listed on /en/gallery), the second hasn't
+  for (const [titleFa, titleEn, takenAt, eventId, pics] of [
+    ['IEEE Day 2026', 'IEEE Day 2026', '2026-11-19', ev?.id, photos],
+    ['کارگاه آردوینو', null, '2026-01-10', undefined, photos.slice(0, 4)],
   ] as const) {
-    const a = await api.call('POST', 'admin/gallery/albums', { titleFa, takenAt, ...(eventId ? { eventId } : {}) });
+    const a = await api.call('POST', 'admin/gallery/albums', { titleFa, titleEn, takenAt, ...(eventId ? { eventId } : {}) });
     for (const f of pics)
       await api.call('POST', `admin/gallery/albums/${a.id}/photos`, undefined, { multipart: { files: { name: f, mimeType: 'image/jpeg', buffer: readFileSync(media(f)) } } });
     let ph: any[] = [];
@@ -145,8 +146,8 @@ export async function prepareContent() {
       if (ph.length === pics.length && ph.every((x) => x.status === 'ready')) break;
       await new Promise((r) => setTimeout(r, 500));
     }
-    await api.call('PATCH', `admin/gallery/albums/${a.id}`, { titleFa, status: 'published' });
-    await api.call('PATCH', `admin/gallery/photos/${ph[0].id}`, { captionFa: 'نمایشگاه پروژه‌های دانشجویی' });
+    await api.call('PATCH', `admin/gallery/albums/${a.id}`, { titleFa, titleEn, status: 'published' });
+    await api.call('PATCH', `admin/gallery/photos/${ph[0].id}`, { captionFa: 'نمایشگاه پروژه‌های دانشجویی', ...(titleEn ? { captionEn: 'Student project fair' } : {}) });
   }
   await api.dispose();
 }

@@ -97,3 +97,100 @@ export function AboutIeee() {
     </>
   );
 }
+
+const TIMELINE_EN = [
+  { year: '1884', title: 'AIEE is founded', text: 'The American Institute of Electrical Engineers is set up to advance electrical power, power systems and communications.' },
+  { year: '1912', title: 'IRE is formed', text: 'As radio and wireless communication grew, the Institute of Radio Engineers formed for the new field.' },
+  { year: '1963', title: 'IEEE is born', text: 'On 1 January 1963 the two merged into IEEE, which today covers a wide range of engineering and technology.' },
+  {
+    year: 'IEEE Day',
+    title: 'A worldwide celebration',
+    text: 'Since 2009, held every year on the first Tuesday of October in memory of the first gathering of engineers in 1884.',
+  },
+];
+
+const SOCIETIES_EN: { icon: IconName; name: string; text: string }[] = [
+  { icon: 'grid', name: 'Computer Society', text: 'Programming, computing and artificial intelligence' },
+  { icon: 'settings', name: 'Robotics and Automation Society', text: 'Robots and intelligent systems' },
+  { icon: 'sun', name: 'Power & Energy Society', text: 'Electric power, power plants and renewable energy' },
+  { icon: 'online', name: 'Communications Society', text: 'The internet, wireless and next-generation networks' },
+  { icon: 'shield', name: 'Engineering in Medicine and Biology Society', text: 'Technology for human health' },
+];
+
+/** The same introduction to IEEE, for /en/about. */
+export function AboutIeeeEn() {
+  return (
+    <>
+      <section className={styles.sec} aria-labelledby="ieee-t">
+        <div className={styles.head}>
+          <h2 id="ieee-t">What is IEEE?</h2>
+        </div>
+        <div className={styles.two}>
+          <div className={styles.text}>
+            <p>
+              IEEE stands for the Institute of Electrical and Electronics Engineers, but today it reaches far beyond electrical and electronic engineering. It brings engineers,
+              students and researchers together across technology: electrical and computer engineering, telecommunications, robotics and artificial intelligence.
+            </p>
+            <p>
+              Its purpose is to advance technology and use it to build a better world: <span className={styles.motto}>Advancing Technology for Humanity</span>
+            </p>
+            <p>
+              Much of the technology we use every day runs on IEEE standards: Wi‑Fi on IEEE 802.11, wired Ethernet on IEEE 802.3 and computer floating-point arithmetic on IEEE 754.
+              These standards give devices from different makers a common language, and IEEE now plays a large part in shaping artificial intelligence, the Internet of Things and
+              smart grids.
+            </p>
+          </div>
+          <ol className={styles.timeline} aria-label="A short history of IEEE">
+            {TIMELINE_EN.map((t) => (
+              <li key={t.year}>
+                <span className={styles.year}>{t.year}</span>
+                <strong>{t.title}</strong>
+                <p>{t.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section className={styles.sec} aria-labelledby="soc-t">
+        <div className={styles.head}>
+          <h2 id="soc-t">Societies: a path for every interest</h2>
+        </div>
+        <p className={styles.intro}>
+          Engineering is a big world and not everyone takes the same road. IEEE has technical societies, each focused on one field. You don&apos;t need to be an expert on day one:
+          be curious, find your path and learn and build alongside others.
+        </p>
+        <ul className={styles.societies}>
+          {SOCIETIES_EN.map((s) => (
+            <li key={s.name}>
+              <Icon name={s.icon} size={20} />
+              <strong>{s.name}</strong>
+              <span>{s.text}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={styles.sec} aria-labelledby="why-t">
+        <div className={styles.two}>
+          <div className={styles.text}>
+            <h2 id="why-t" className={styles.h2}>
+              Why join? Beyond the classroom
+            </h2>
+            <p>
+              Some things you won&apos;t find in lecture notes or exams. Here you pick up new skills in workshops and courses, get hands-on in student teams, practise teamwork,
+              management and presenting, meet students, professors and people from industry, and build a CV that helps with a job, further study or starting a business.
+            </p>
+          </div>
+          <div className={styles.text}>
+            <h2 className={styles.h2}>From Tabriz to the world</h2>
+            <p>
+              IEEE membership starts at this university but doesn&apos;t end here: it joins you to a worldwide community of more than 500,000 members in over 190 countries, linking
+              engineers, researchers and students everywhere. The world isn&apos;t so far away; sometimes the first step is right here.
+            </p>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}

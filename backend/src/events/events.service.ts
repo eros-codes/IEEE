@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { pageArgs, paged } from '../common/dto/common.dto';
+import { hasEnglishTitle, pageArgs, paged } from '../common/dto/common.dto';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { sanitizeBody } from '../common/utils/html';
 import { uniqueSlug } from '../common/utils/slug';
@@ -116,7 +116,7 @@ export class EventsService {
             : {};
     const where: Prisma.EventWhereInput = {
       AND: [
-        { ...PUBLIC, eventType: q.type, isFeatured: q.featured },
+        { ...PUBLIC, eventType: q.type, isFeatured: q.featured, ...hasEnglishTitle(q.lang) },
         phase,
         q.q ? { OR: [{ titleFa: { contains: q.q, mode: 'insensitive' } }, { titleEn: { contains: q.q, mode: 'insensitive' } }] } : {},
       ],

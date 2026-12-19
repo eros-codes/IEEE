@@ -13,7 +13,9 @@ import { Leaderboard } from '@/components/events/Leaderboard';
 import { RegisterBox } from '@/components/events/RegisterBox';
 import { SpeakerCard } from '@/components/events/SpeakerCard';
 import { SubmissionCall } from '@/components/events/SubmissionCall';
+import { AltLang } from '@/components/site/AltLang';
 import { Breadcrumb } from '@/components/site/PageIntro';
+import { en, enHref } from '@/lib/en';
 import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
 import { Pill } from '@/components/ui/Pill';
@@ -36,7 +38,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: e.titleFa,
     description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
-    alternates: { canonical: url },
+    alternates: { canonical: url, ...(en(e.titleEn) && { languages: { fa: url, en: enHref(url), 'x-default': url } }) },
     openGraph: og({ type: 'website', url, title: e.titleFa, description: e.summaryFa ?? undefined, cover: e.coverUrl }),
   };
 }
@@ -89,6 +91,7 @@ export default async function EventPage({ params }: Params) {
   return (
     <article className={styles.page}>
       <JsonLd e={e} />
+      {!en(e.titleEn) && <AltLang href="/en/events" />}
       <div className="wrap">
         <div className={styles.coverWrap}>
           <Cover src={e.coverUrl} alt="" className={styles.cover} eager label="عکس رویداد" />
@@ -286,7 +289,7 @@ function Reports({ e }: { e: EventDetail }) {
 
 /** Only what the registration box needs travels to the browser (the description HTML stays on the server). */
 function stripForClient(e: EventDetail) {
-  const { descriptionFa: _d, outcomesFa: _o, speakers: _s, sponsors: _sp, posts: _p, albums: _a, ...rest } = e;
+  const { descriptionFa: _d, outcomesFa: _o, descriptionEn: _de, outcomesEn: _oe, speakers: _s, sponsors: _sp, posts: _p, albums: _a, ...rest } = e;
   return rest;
 }
 

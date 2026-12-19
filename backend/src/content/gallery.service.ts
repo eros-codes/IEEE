@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { readFile, unlink } from 'node:fs/promises';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { pageArgs, paged, PageQuery, toBigInt } from '../common/dto/common.dto';
+import { hasEnglishTitle, LangQuery, pageArgs, paged, PageQuery, toBigInt } from '../common/dto/common.dto';
 import { badRequest, notFound } from '../common/errors';
 import { uniqueSlug } from '../common/utils/slug';
 import { JobsService } from '../jobs/jobs.service';
@@ -199,8 +199,8 @@ export class GalleryService implements OnModuleInit {
 export class PublicGalleryService {
   constructor(private prisma: PrismaService) {}
 
-  async albums(q: PageQuery) {
-    const where = { status: 'published', galleryPhotos: { some: READY } };
+  async albums(q: LangQuery) {
+    const where = { status: 'published', galleryPhotos: { some: READY }, ...hasEnglishTitle(q.lang) };
     const [rows, total] = await Promise.all([
       this.prisma.galleryAlbum.findMany({
         where,

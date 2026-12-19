@@ -1,5 +1,5 @@
 /** Formatting for the English landing (/en): Gregorian dates in Tehran time, toman amounts, English labels. */
-import type { EventCard, EventType } from './content-types';
+import type { EventCard, EventType, SessionType, SpeakerRole } from './content-types';
 
 const TZ = 'Asia/Tehran';
 const F_MD = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', day: 'numeric' });
@@ -7,6 +7,8 @@ const F_MDY = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short', d
 const F_Y = new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric' });
 const F_D = new Intl.DateTimeFormat('en-US', { timeZone: TZ, day: 'numeric' });
 const F_M = new Intl.DateTimeFormat('en-US', { timeZone: TZ, month: 'short' });
+const F_T = new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const F_WD = new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'short' });
 
 export const enDay = (iso: string) => F_D.format(new Date(iso));
 export const enMonth = (iso: string) => F_M.format(new Date(iso));
@@ -71,3 +73,27 @@ export function priceLabelEn(e: Pick<EventCard, 'price' | 'isTeamBased'>): strin
 export const hasPersian = (s: string | null | undefined) => !!s && /[؀-ۿ]/.test(s);
 /** The English text if the admin filled it in (and it really is English), otherwise null. */
 export const en = (s: string | null | undefined) => (s && s.trim() && !hasPersian(s) ? s.trim() : null);
+
+/** An event's state on its card and page. */
+export const PHASE_EN = { upcoming: 'Upcoming', ongoing: 'Happening now', past: 'Held', cancelled: 'Cancelled' } as const;
+
+/** The English twin of a link to a Persian page with one (/events/x → /en/events/x). */
+export const enHref = (path: string) => `/en${path}`;
+
+/** The branch's name on the English pages. */
+export const EN_NAME = 'IEEE Student Branch, University of Tabriz';
+/** og() for an English page: English site name and locale. */
+export const enOg = { siteName: EN_NAME, locale: 'en_US', alternateLocale: 'fa_IR' } as const;
+
+/** "4:30 PM" and "Wed", Tehran time. */
+export const enTime = (iso: string) => F_T.format(new Date(iso));
+export const enWeekday = (iso: string) => F_WD.format(new Date(iso));
+
+export const ROLE_EN: Record<SpeakerRole, string> = { speaker: 'Speaker', instructor: 'Instructor', judge: 'Judge', mentor: 'Mentor', host: 'Host' };
+export const SESSION_EN: Record<SessionType, string> = { session: 'Session', talk: 'Talk', panel: 'Panel', workshop: 'Workshop', break: 'Break', ceremony: 'Ceremony' };
+
+/** "12 photos · 1 video" */
+export const mediaCountEn = (a: { photoCount: number; videoCount: number }) =>
+  [a.photoCount && `${a.photoCount} ${a.photoCount === 1 ? 'photo' : 'photos'}`, a.videoCount && `${a.videoCount} ${a.videoCount === 1 ? 'video' : 'videos'}`]
+    .filter(Boolean)
+    .join(' · ');

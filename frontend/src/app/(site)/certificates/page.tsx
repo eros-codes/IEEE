@@ -6,7 +6,7 @@ import { CertForm, normalizeCode } from '@/components/site/CertForm';
 export const metadata: Metadata = {
   title: 'استعلام گواهی',
   description: 'اصالت گواهی‌های صادرشده توسط انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز را با کد گواهی بررسی کنید.',
-  alternates: { canonical: '/certificates' },
+  alternates: { canonical: '/certificates', languages: { fa: '/certificates', en: '/en/certificates', 'x-default': '/certificates' } },
 };
 
 export default async function Certificates({ searchParams }: { searchParams: Promise<{ code?: string }> }) {

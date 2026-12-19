@@ -85,7 +85,7 @@ function Hero({ L, d, now, founded, members }: { L: HomeLocale; d: HomeData; now
               <ButtonLink href="/account/membership" size="lg">
                 {L.hero.join}
               </ButtonLink>
-              <ButtonLink href="/about" variant="secondary" size="lg">
+              <ButtonLink href={L.to('/about')} variant="secondary" size="lg">
                 {L.hero.about}
               </ButtonLink>
             </div>
@@ -106,7 +106,7 @@ function Hero({ L, d, now, founded, members }: { L: HomeLocale; d: HomeData; now
           <div className={styles.awards}>
             <div className={styles.awardsHead}>
               <h2>{L.hero.awards}</h2>
-              <Link className={styles.more} href="/achievements">
+              <Link className={styles.more} href={L.to('/achievements')}>
                 {L.hero.all}
                 <Icon name={L.forward} size={16} />
               </Link>
@@ -178,9 +178,9 @@ function Events({ L, list, past, now }: { L: HomeLocale; list: Ev[]; past: Ev | 
   return (
     <section className={styles.sec}>
       <div className="wrap">
-        <Head L={L} title={nothingAhead ? T.titleNone : T.title} lead={nothingAhead ? T.leadNone : T.lead} href="/events" more={T.all} />
+        <Head L={L} title={nothingAhead ? T.titleNone : T.title} lead={nothingAhead ? T.leadNone : T.lead} href={L.to('/events')} more={T.all} />
         <div className={styles.evGrid}>
-          <Link href={eventHref(feature.slug)} className={`${styles.panel} ${styles.lift} ${styles.feature}`}>
+          <Link href={L.to(eventHref(feature.slug))} className={`${styles.panel} ${styles.lift} ${styles.feature}`}>
             <Cover src={feature.coverUrl} label={T.photo} className={styles.featureCover} />
             <div className={styles.featureBody}>
               <span className={`${styles.tag} ${phase === 'ongoing' ? styles.tagOk : ''}`}>
@@ -225,7 +225,7 @@ function Events({ L, list, past, now }: { L: HomeLocale; list: Ev[]; past: Ev | 
               <EventRow key={e.id} L={L} e={e} now={now} />
             ))}
             {recent && <EventRow L={L} e={recent} now={now} held />}
-            <ButtonLink href="/events" variant="secondary" className={styles.calBtn}>
+            <ButtonLink href={L.to('/events')} variant="secondary" className={styles.calBtn}>
               {T.calendar}
             </ButtonLink>
           </div>
@@ -241,7 +241,7 @@ function EventRow({ L, e, now, held = false }: { L: HomeLocale; e: Ev; now: numb
   const undated = e.seriesOpen && !e.nextSessionAt; // a series whose next part has no date yet
   const where = T.where(e);
   return (
-    <Link href={eventHref(e.slug)} className={`${styles.panel} ${styles.lift} ${styles.evRow}`}>
+    <Link href={L.to(eventHref(e.slug))} className={`${styles.panel} ${styles.lift} ${styles.evRow}`}>
       <span className={styles.date} aria-hidden="true">
         <b>{undated ? T.undated[0] : T.day(date)}</b>
         <i>{undated ? T.undated[1] : T.month(date)}</i>
@@ -405,9 +405,9 @@ function News({ L, list }: { L: HomeLocale; list: PostCard[] }) {
   return (
     <section className={styles.sec}>
       <div className="wrap">
-        <Head L={L} title={T.title} href="/news" more={T.all} />
+        <Head L={L} title={T.title} href={L.to('/news')} more={T.all} />
         <div className={styles.newsGrid}>
-          <Link href={`/news/${encodeURIComponent(top.slug)}`} className={styles.newsTop}>
+          <Link href={L.to(`/news/${encodeURIComponent(top.slug)}`)} className={styles.newsTop}>
             <Cover src={top.coverUrl} label={T.photo} className={styles.newsCover} />
             <span className={styles.newsLine}>{T.line(top)}</span>
             <h3>{T.name(top)}</h3>
@@ -417,7 +417,7 @@ function News({ L, list }: { L: HomeLocale; list: PostCard[] }) {
             <ul className={styles.newsList}>
               {rest.slice(0, 3).map((p) => (
                 <li key={p.id}>
-                  <Link href={`/news/${encodeURIComponent(p.slug)}`}>
+                  <Link href={L.to(`/news/${encodeURIComponent(p.slug)}`)}>
                     <span className={styles.newsLine}>{T.line(p)}</span>
                     <strong>{T.name(p)}</strong>
                   </Link>
@@ -513,7 +513,7 @@ function Team({ L, list }: { L: HomeLocale; list: TeamMember[] }) {
   return (
     <section className={styles.sec}>
       <div className="wrap">
-        <Head L={L} title={T.title} lead={T.lead} href="/about#council" more={T.all} />
+        <Head L={L} title={T.title} lead={T.lead} href={L.to('/about#council')} more={T.all} />
         <ul className={styles.team}>
           {list.slice(0, 5).map((m) => (
             <li key={m.id}>
@@ -539,10 +539,10 @@ function Sponsors({ L, list }: { L: HomeLocale; list: HomeData['sponsors'] }) {
           </h2>
           <p className={styles.lead}>{T.lead}</p>
           <div className={styles.cta}>
-            <ButtonLink href="/partnership" size="lg">
+            <ButtonLink href={L.to('/partnership')} size="lg">
               {T.deck}
             </ButtonLink>
-            <ButtonLink href="/partnership#packages" variant="secondary" size="lg">
+            <ButtonLink href={L.to('/partnership#packages')} variant="secondary" size="lg">
               {T.packages}
             </ButtonLink>
           </div>

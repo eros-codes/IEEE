@@ -15,7 +15,10 @@ const paras = (t: string) =>
  * questions as schema.org FAQPage. Nothing when the page has no questions.
  */
 /** `wrap={false}` inside a page column that already has the site's width. */
-export function Faq({ items, title = 'سؤال‌های پرتکرار', wrap = true }: { items: FaqItem[]; title?: string; wrap?: boolean }) {
+export function Faq({ items: all, title, wrap = true, en }: { items: FaqItem[]; title?: string; wrap?: boolean; en?: boolean }) {
+  // English: only the questions that have both an English question and answer
+  const items = en ? all.filter((f) => f.questionEn?.trim() && f.answerEn?.trim()).map((f) => ({ ...f, questionFa: f.questionEn!, answerFa: f.answerEn! })) : all;
+  title ??= en ? 'Frequently asked questions' : 'سؤال‌های پرتکرار';
   if (!items.length) return null;
   const ld = {
     '@context': 'https://schema.org',

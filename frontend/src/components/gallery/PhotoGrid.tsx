@@ -21,7 +21,43 @@ const isVideo = (p: Photo) => p.mediaType !== 'photo';
 /** the player handles its own keys and drags (seek, volume): they don't move to the next item */
 const inPlayer = (t: EventTarget | null) => t instanceof Element && !!t.closest('video, iframe');
 
-export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string }) {
+const FA = {
+  num: faDigits,
+  copied: (video: boolean): string => (video ? 'لینک این ویدیو کپی شد' : 'لینک این عکس کپی شد'),
+  open: (video: boolean): string => (video ? 'پخش ویدیو' : 'نمایش عکس'),
+  item: (video: boolean): string => (video ? 'ویدیو' : 'عکس'),
+  of: 'از',
+  viewer: 'نمایش عکس',
+  close: 'بستن',
+  prev: 'قبلی',
+  next: 'بعدی',
+  aparat: 'ویدیو در آپارات',
+  onAparat: 'در آپارات',
+  download: 'دانلود',
+  share: 'اشتراک',
+  sep: ': ',
+};
+const EN: typeof FA = {
+  num: (n) => String(n),
+  copied: (video) => (video ? 'Link to this video copied' : 'Link to this photo copied'),
+  open: (video) => (video ? 'Play video' : 'View photo'),
+  item: (video) => (video ? 'Video' : 'Photo'),
+  of: 'of',
+  viewer: 'Photo viewer',
+  close: 'Close',
+  prev: 'Previous',
+  next: 'Next',
+  aparat: 'Video on Aparat',
+  onAparat: 'On Aparat',
+  download: 'Download',
+  share: 'Share',
+  sep: ': ',
+};
+
+/** `en`: English labels, English captions only (a Persian caption isn't shown), and left-to-right arrows and swipes. */
+export function PhotoGrid({ photos: all, title, en }: { photos: Photo[]; title: string; en?: boolean }) {
+  const T = en ? EN : FA;
+  const photos = en ? all.map((ph) => ({ ...ph, captionFa: ph.captionEn?.trim() && !/[؀-ۿ]/.test(ph.captionEn) ? ph.captionEn.trim() : null })) : all;
   const toast = useToast();
   const [open, setOpen] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -94,7 +130,7 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
         if ((e as Error).name === 'AbortError') return;
       }
     }
-    if (await copyText(url)) toast.ok(isVideo(p) ? 'لینک این ویدیو کپی شد' : 'لینک این عکس کپی شد');
+    if (await copyText(url)) toast.ok(T.copied(isVideo(p)));
   };
 
   return (
@@ -113,7 +149,7 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
                   opener.current = e.currentTarget;
                   show(i);
                 }}
-                aria-label={`${video ? 'پخش ویدیو' : 'نمایش عکس'} ${faDigits(i + 1)}${ph.captionFa ? `: ${ph.captionFa}` : ''}`}
+                aria-label={`${T.open(video)} ${T.num(i + 1)}${ph.captionFa ? `${T.sep}${ph.captionFa}` : ''}`}
                 style={ph.width && ph.height ? { aspectRatio: `${ph.width} / ${ph.height}` } : video ? { aspectRatio: '16 / 9' } : undefined}
               >
                 {thumb ? (
@@ -136,37 +172,37 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
       <dialog
         ref={dialog}
         className={styles.viewer}
-        aria-label={p ? `${isVideo(p) ? 'ویدیو' : 'عکس'} ${faDigits((open ?? 0) + 1)} از ${faDigits(photos.length)}` : 'نمایش عکس'}
+        aria-label={p ? `${T.item(isVideo(p))} ${T.num((open ?? 0) + 1)} ${T.of} ${T.num(photos.length)}` : T.viewer}
         onCancel={(e) => {
           e.preventDefault();
           show(null);
         }}
         onKeyDown={(e) => {
           if (inPlayer(e.target)) return;
-          // RTL: the next photo is to the left
-          if (e.key === 'ArrowLeft') step(1);
-          else if (e.key === 'ArrowRight') step(-1);
+          // the next photo is to the left in Persian, to the right in English
+          if (e.key === 'ArrowLeft') step(en ? -1 : 1);
+          else if (e.key === 'ArrowRight') step(en ? 1 : -1);
         }}
         onTouchStart={(e) => (touch.current = inPlayer(e.target) ? null : e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touch.current === null) return;
           const dx = e.changedTouches[0].clientX - touch.current;
           touch.current = null;
-          if (Math.abs(dx) > 50) step(dx > 0 ? 1 : -1);
+          if (Math.abs(dx) > 50) step(dx > 0 === !en ? 1 : -1);
         }}
       >
         {p && (
           <>
-            <button type="button" className={styles.close} onClick={() => show(null)} aria-label="بستن">
+            <button type="button" className={styles.close} onClick={() => show(null)} aria-label={T.close}>
               <Icon name="close" size={22} />
             </button>
             {photos.length > 1 && (
               <>
-                <button type="button" className={`${styles.nav} ${styles.prev}`} onClick={() => step(-1)} aria-label="قبلی">
-                  <Icon name="arrowBack" size={22} />
+                <button type="button" className={`${styles.nav} ${styles.prev}`} onClick={() => step(-1)} aria-label={T.prev}>
+                  <Icon name={en ? 'arrowNext' : 'arrowBack'} size={22} />
                 </button>
-                <button type="button" className={`${styles.nav} ${styles.next}`} onClick={() => step(1)} aria-label="بعدی">
-                  <Icon name="arrowNext" size={22} />
+                <button type="button" className={`${styles.nav} ${styles.next}`} onClick={() => step(1)} aria-label={T.next}>
+                  <Icon name={en ? 'arrowBack' : 'arrowNext'} size={22} />
                 </button>
               </>
             )}
@@ -176,7 +212,7 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
                 <video key={p.id} className={styles.player} src={p.videoUrl} poster={p.urlMedium ?? undefined} controls playsInline preload="metadata" />
               ) : p.mediaType === 'aparat' && p.aparatHash ? (
                 <span key={p.id} className={styles.frame}>
-                  <iframe src={APARAT(p.aparatHash)} title={p.captionFa ?? 'ویدیو در آپارات'} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
+                  <iframe src={APARAT(p.aparatHash)} title={p.captionFa ?? T.aparat} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
                 </span>
               ) : (
                 <img key={p.id} src={p.urlMedium ?? p.urlOriginal ?? undefined} alt={p.captionFa ?? ''} />
@@ -184,23 +220,23 @@ export function PhotoGrid({ photos, title }: { photos: Photo[]; title: string })
               <figcaption>
                 <span aria-live="polite">
                   {p.captionFa && `${p.captionFa} — `}
-                  {faDigits((open ?? 0) + 1)} از {faDigits(photos.length)}
+                  {T.num((open ?? 0) + 1)} {T.of} {T.num(photos.length)}
                 </span>
                 <span className={styles.actions}>
                   {p.mediaType === 'aparat' && p.aparatHash ? (
                     <a href={`https://www.aparat.com/v/${encodeURIComponent(p.aparatHash)}`} target="_blank" rel="noopener noreferrer">
                       <Icon name="link" size={16} />
-                      در آپارات
+                      {T.onAparat}
                     </a>
                   ) : (
                     <a href={(p.mediaType === 'video' ? p.videoUrl : p.urlOriginal) ?? undefined} download target="_blank" rel="noopener noreferrer">
                       <Icon name="download" size={16} />
-                      دانلود
+                      {T.download}
                     </a>
                   )}
                   <button type="button" onClick={share}>
                     <Icon name="share" size={16} />
-                    اشتراک
+                    {T.share}
                   </button>
                 </span>
               </figcaption>

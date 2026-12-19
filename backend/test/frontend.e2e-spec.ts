@@ -120,6 +120,8 @@ describe('sitemap', () => {
     const slugs = r.body.posts.map((p: { slug: string }) => p.slug);
     expect(slugs).toContain(pub.body.slug);
     expect(slugs).not.toContain(draft.body.slug);
+    // a post with no English title has no /en page
+    expect(r.body.posts.find((p: { slug: string }) => p.slug === pub.body.slug).en).toBe(false);
     for (const k of ['events', 'courses', 'publications', 'issues', 'episodes', 'albums', 'elections', 'categories', 'tags']) expect(Array.isArray(r.body[k])).toBe(true);
     expect(JSON.stringify(r.body)).not.toMatch(/"id"/);
     // other specs count posts in the shared test database

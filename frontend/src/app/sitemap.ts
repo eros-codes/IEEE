@@ -15,16 +15,20 @@ export const revalidate = 3600;
 
 type When = string | null;
 export interface Listing {
-  posts: { slug: string; updatedAt: When }[];
-  events: { slug: string; updatedAt: When }[];
+  /** en: it has an English page under /en */
+  posts: { slug: string; updatedAt: When; en?: boolean }[];
+  events: { slug: string; updatedAt: When; en?: boolean }[];
   courses: { slug: string; updatedAt: When }[];
   publications: { slug: string }[];
   issues: { slug: string; publication: string; updatedAt: When }[];
   episodes: { slug: string; publication: string; updatedAt: When }[];
-  albums: { slug: string }[];
+  albums: { slug: string; en?: boolean }[];
   elections: { slug: string }[];
-  speakers: { id: string }[];
+  speakers: { id: string; en?: boolean }[];
 }
+
+/** The sections with an English page at /en/<section> (each also listed in STATIC). */
+const EN_STATIC = new Set(['/events', '/news', '/gallery', '/about', '/achievements', '/partnership', '/certificates']);
 
 const STATIC: [string, MetadataRoute.Sitemap[number]['changeFrequency'], number][] = [
   ['/events', 'daily', 0.9],
@@ -49,7 +53,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const out: MetadataRoute.Sitemap = [
     { url: home.fa, changeFrequency: 'daily', priority: 1, alternates: { languages: home } },
     { url: home.en, changeFrequency: 'weekly', priority: 0.7, alternates: { languages: home } },
-    ...STATIC.filter(([p]) => p !== '/elections' || featuresFrom(settings).elections).map(([p, changeFrequency, priority]) => ({ url: url(p), changeFrequency, priority })),
+    ...STATIC.filter(([p]) => p !== '/elections' || featuresFrom(settings).elections).flatMap(([p, changeFrequency, priority]) => {
+      if (!EN_STATIC.has(p)) return [{ url: url(p), changeFrequency, priority }];
+      const languages = { fa: url(p), en: url(`/en${p}`) };
+      return [
+        { url: url(p), changeFrequency, priority, alternates: { languages } },
+        { url: url(`/en${p}`), changeFrequency, priority: Math.round(priority * 7) / 10, alternates: { languages } },
+      ];
+    }),
   ];
   let d: Listing;
   try {
@@ -59,16 +70,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return apiDown(e, '/sitemap');
   }
   const at = (w: When) => (w ? new Date(w) : undefined);
+  /** a page and, when it has one, its English twin, each pointing at the other */
+  const both = (path: string, hasEn: boolean | undefined, lastModified?: Date) => {
+    if (!hasEn) return [{ url: url(path), lastModified }];
+    const languages = { fa: url(path), en: url(`/en${path}`) };
+    return [
+      { url: url(path), lastModified, alternates: { languages } },
+      { url: url(`/en${path}`), lastModified, alternates: { languages } },
+    ];
+  };
   out.push(
-    ...d.events.map((r) => ({ url: url(eventHref(r.slug)), lastModified: at(r.updatedAt) })),
+    ...d.events.flatMap((r) => both(eventHref(r.slug), r.en, at(r.updatedAt))),
     ...d.courses.map((r) => ({ url: url(courseHref(r.slug)), lastModified: at(r.updatedAt) })),
-    ...d.posts.map((r) => ({ url: url(postHref(r.slug)), lastModified: at(r.updatedAt) })),
+    ...d.posts.flatMap((r) => both(postHref(r.slug), r.en, at(r.updatedAt))),
     ...d.publications.map((r) => ({ url: url(`/publications/${encodeURIComponent(r.slug)}`) })),
     ...d.issues.map((r) => ({ url: url(itemHref(r.publication, r.slug)), lastModified: at(r.updatedAt) })),
     ...d.episodes.map((r) => ({ url: url(itemHref(r.publication, r.slug)), lastModified: at(r.updatedAt) })),
-    ...d.albums.map((r) => ({ url: url(`/gallery/${encodeURIComponent(r.slug)}`) })),
+    ...d.albums.flatMap((r) => both(`/gallery/${encodeURIComponent(r.slug)}`, r.en)),
     ...d.elections.map((r) => ({ url: url(electionHref(r.slug)) })),
-    ...(d.speakers ?? []).map((r) => ({ url: url(speakerHref(r.id)) })),
+    ...(d.speakers ?? []).flatMap((r) => both(speakerHref(r.id), r.en)),
   );
   return out;
 }

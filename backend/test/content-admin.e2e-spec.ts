@@ -49,6 +49,56 @@ describe('admin content (panel part 4)', () => {
       .expect(200);
   });
 
+  it('?lang=en lists only news and events with an English title; the English body is cleaned like the Persian one', async () => {
+    const pub = { postType: 'news', bodyFa: '<p>متن</p>', status: 'published' };
+    const withEn = (
+      await admin
+        .post('/api/admin/posts')
+        .send({ ...pub, titleFa: `${T} انگلیسی‌دار`, titleEn: 'With English', bodyEn: '<p>Body</p><script>alert(1)</script>' })
+        .expect(201)
+    ).body;
+    const faOnly = (
+      await admin
+        .post('/api/admin/posts')
+        .send({ ...pub, titleFa: `${T} فقط فارسی` })
+        .expect(201)
+    ).body;
+    const http = () => request(app.getHttpServer());
+    const ids = (b: { items: { id: string }[] }) => b.items.map((x) => x.id);
+    const en = (await http().get('/api/posts?type=news&lang=en&pageSize=100').expect(200)).body;
+    expect(ids(en)).toContain(withEn.id);
+    expect(ids(en)).not.toContain(faOnly.id);
+    expect(ids((await http().get('/api/posts?type=news&pageSize=100').expect(200)).body)).toEqual(expect.arrayContaining([withEn.id, faOnly.id]));
+    const detail = (
+      await http()
+        .get(`/api/posts/${encodeURIComponent(withEn.slug)}`)
+        .expect(200)
+    ).body;
+    expect(detail.bodyEn).toContain('<p>Body</p>');
+    expect(detail.bodyEn).not.toContain('script');
+    await http().get('/api/posts?lang=fr').expect(400);
+
+    const me = BigInt((await admin.get('/api/auth/me')).body.id);
+    const ev = (titleFa: string, titleEn: string | null) =>
+      prisma.event.create({
+        data: {
+          slug: `content-en-${titleFa.length}-${Date.now()}`,
+          titleFa,
+          titleEn,
+          eventType: 'workshop',
+          status: 'published',
+          startsAt: later(24),
+          endsAt: later(26),
+          createdBy: me,
+        },
+      });
+    const e1 = await ev(`${T} رویداد انگلیسی‌دار`, 'English event');
+    const e2 = await ev(`${T} رویداد فارسی`, '');
+    const evs = (await http().get('/api/events?when=all&lang=en&pageSize=100').expect(200)).body;
+    expect(ids(evs)).toContain(e1.id.toString());
+    expect(ids(evs)).not.toContain(e2.id.toString());
+  });
+
   it('team, sponsors: new rows go last in their group; a sponsor used by an event is not deleted; edits are audited', async () => {
     const secretary = (await prisma.teamGroup.findUniqueOrThrow({ where: { slug: 'secretary' } })).id.toString();
     const last = await prisma.teamMember.aggregate({ where: { groupId: BigInt(secretary) }, _max: { sortOrder: true } });

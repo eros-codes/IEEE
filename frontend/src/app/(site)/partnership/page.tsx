@@ -10,7 +10,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'همکاری و حمایت',
   description: 'با حمایت از رویدادهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، مستقیم با بهترین دانشجوهای مهندسی شمال‌غرب کشور در ارتباط باشید.',
-  alternates: { canonical: '/partnership' },
+  alternates: { canonical: '/partnership', languages: { fa: '/partnership', en: '/en/partnership', 'x-default': '/partnership' } },
 };
 
 const WHY: { icon: IconName; title: string; text: string }[] = [

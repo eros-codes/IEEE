@@ -11,6 +11,8 @@ import { og, SITE_URL } from '@/lib/site';
 import { renderTime } from '@/lib/render-time';
 import { speakerHref } from '@/lib/speakers';
 import { JsonLd } from '@/components/site/JsonLd';
+import { AltLang } from '@/components/site/AltLang';
+import { en, enHref } from '@/lib/en';
 import { PageIntro } from '@/components/site/PageIntro';
 import { Cover } from '@/components/ui/Cover';
 import { Icon } from '@/components/ui/Icon';
@@ -43,7 +45,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: s.fullNameFa,
     description,
-    alternates: { canonical: speakerHref(s.id) },
+    alternates: { canonical: speakerHref(s.id), ...(en(s.fullNameEn) && { languages: { fa: speakerHref(s.id), en: enHref(speakerHref(s.id)), 'x-default': speakerHref(s.id) } }) },
     openGraph: og({ type: 'profile', url: speakerHref(s.id), title: s.fullNameFa, description, cover: s.photoUrl }),
     // nothing to show yet (no bio, no course or event on the site): kept out of search results
     ...(!s.bioFa && !s.courses.length && !s.events.length ? { robots: { index: false, follow: true } } : {}),
@@ -61,6 +63,7 @@ export default async function SpeakerPage({ params }: Params) {
   return (
     <>
       <JsonLd data={personLd(s)} />
+      {!en(s.fullNameEn) && <AltLang href="/en" />}
       <PageIntro title={s.fullNameFa} crumbs={[{ label: s.fullNameFa }]} lead={about(s)}>
         {s.fullNameEn && (
           <p className={styles.en} dir="ltr" lang="en">

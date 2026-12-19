@@ -10,7 +10,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'افتخارات',
   description: 'مقام‌هایی که اعضای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز از مسابقه‌های ملی و بین‌المللی به تبریز آوردن.',
-  alternates: { canonical: '/achievements' },
+  alternates: { canonical: '/achievements', languages: { fa: '/achievements', en: '/en/achievements', 'x-default': '/achievements' } },
 };
 
 const RANKS: [RegExp, number][] = [

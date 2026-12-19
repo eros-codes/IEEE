@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { EventSpeakerRow } from '@/lib/content-types';
+import { ROLE_EN, en as enText, enHref } from '@/lib/en';
 import { ROLE_LABEL } from '@/lib/events';
 import { speakerHref } from '@/lib/speakers';
 import styles from './SpeakerCard.module.css';
@@ -13,12 +14,14 @@ const initials = (name: string) =>
     .join('‌');
 
 /** A speaker or instructor: photo (or initials), name (to their page), headline. `card` is the conference grid tile. */
-export function SpeakerCard({ p, variant = 'row' }: { p: EventSpeakerRow; variant?: 'row' | 'card' }) {
+export function SpeakerCard({ p, variant = 'row', en }: { p: EventSpeakerRow; variant?: 'row' | 'card'; en?: boolean }) {
+  const name = (en && enText(p.fullNameEn)) || p.fullNameFa;
+  const headline = en ? (enText(p.headlineEn) ?? ROLE_EN[p.role]) : p.headlineFa || ROLE_LABEL[p.role];
   const photo = p.photoUrl ? (
     <img src={p.photoUrl} alt="" loading="lazy" className={styles.photo} />
   ) : (
     <span className={`${styles.photo} ${styles.initials}`} aria-hidden="true">
-      {initials(p.fullNameFa)}
+      {initials(name)}
     </span>
   );
   return (
@@ -26,11 +29,11 @@ export function SpeakerCard({ p, variant = 'row' }: { p: EventSpeakerRow; varian
       {photo}
       <div className={styles.text}>
         <strong>
-          <Link href={speakerHref(p.id)} className={styles.name}>
-            {p.fullNameFa}
+          <Link href={en ? enHref(speakerHref(p.id)) : speakerHref(p.id)} className={styles.name}>
+            {name}
           </Link>
         </strong>
-        <span>{p.headlineFa || ROLE_LABEL[p.role]}</span>
+        <span>{headline}</span>
       </div>
     </div>
   );

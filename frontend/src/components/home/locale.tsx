@@ -5,6 +5,7 @@
  */
 import type { homeData } from '@/lib/content';
 import type { CourseCard, ElectionCard, EventCard, PostCard, TeamMember } from '@/lib/content-types';
+import { toEn } from '@/lib/lang';
 import { LEVEL_EN, en, enDate, enDay, enMonth, enToman, enYear, gregorianYear, hasPersian, isFreeAmount, priceLabelEn, seriesLineEn, typeLineEn, whenLineEn } from '@/lib/en';
 import { LEVEL_LABEL, PHASE_LABEL, priceLabel, seriesLine, typeLine, whenLine, type Phase } from '@/lib/events';
 import { dayNum, faDigits, formatJalali, isFree, isoToJalali, monthName, toman } from '@/lib/fa';
@@ -24,6 +25,8 @@ export interface HomeLocale {
   /** the arrow that points "forward" in this direction of reading */
   forward: IconName;
   num: (n: number | string) => string;
+  /** a link to a section of the site: its English page on /en when it has one (/events → /en/events), else as it is */
+  to: (path: string) => string;
   /** which items have text in this language (the English page never mixes in Persian titles) */
   shows: {
     event: (e: EventCard) => boolean;
@@ -139,6 +142,7 @@ const FA: HomeLocale = {
   lang: 'fa',
   forward: 'arrowNext',
   num: faDigits,
+  to: (path) => path,
   shows: { event: () => true, course: () => true, news: () => true, member: () => true, magazine: () => true, podcast: () => true, banner: () => true, achievement: () => true },
   hero: {
     h1: (brand) => (
@@ -287,6 +291,7 @@ const EN: HomeLocale = {
   lang: 'en',
   forward: 'arrowBack',
   num: (n) => String(n),
+  to: (path) => (toEn(path.split('#')[0]) ? `/en${path === '/' ? '' : path}` : path),
   shows: {
     event: (e) => !!en(e.titleEn),
     course: (c) => !!en(c.titleEn),

@@ -8,14 +8,14 @@ export function normalizeCode(raw: string) {
   return m ? `TBZ_${m[1].padStart(6, '0')}` : c.replace(/[^A-Z0-9_-]/g, '').slice(0, 40);
 }
 
-export function CertForm({ value = '' }: { value?: string }) {
+export function CertForm({ value = '', en }: { value?: string; en?: boolean }) {
   return (
-    <form action="/certificates" className={styles.form}>
+    <form action={en ? '/en/certificates' : '/certificates'} className={styles.form}>
       <label htmlFor="cert-q" className="sr-only">
-        کد گواهی
+        {en ? 'Certificate code' : 'کد گواهی'}
       </label>
       <input id="cert-q" name="code" dir="ltr" className="mono" defaultValue={value} placeholder="TBZ_000000" required maxLength={40} autoComplete="off" spellCheck={false} />
-      <button type="submit">استعلام</button>
+      <button type="submit">{en ? 'Verify' : 'استعلام'}</button>
     </form>
   );
 }

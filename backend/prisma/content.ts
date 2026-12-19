@@ -42,6 +42,8 @@ interface Album {
   /** the event (by slug) the album belongs to; its page then shows the album */
   event?: string;
   titleFa: string;
+  /** English, for /en/gallery (the album is listed there only with it) */
+  titleEn?: string;
   takenAt: string; // yyyy-mm-dd
   /** the photo (by file) that becomes the album cover */
   cover: string;
@@ -104,6 +106,8 @@ export interface EventItem {
   summaryEn?: string;
   /** HTML; run through the same sanitizer as the admin editor */
   descriptionFa: string;
+  /** the same in English, for /en/events */
+  descriptionEn?: string;
   venueFa: string;
   venueEn?: string;
   /** what an earlier version of this file loaded by mistake: corrected where the event still has it, never an edit made in the panel */
@@ -136,6 +140,12 @@ const EVENTS: EventItem[] = [
 <h2>شرکت در نشست‌ها</h2>
 <p>شرکت در نشست‌ها برای همهٔ علاقه‌مندان آزاد و رایگان است و نیازی به ثبت‌نام ندارد. نشست‌ها در تالار خداپناه دانشکدهٔ مهندسی برق و کامپیوتر برگزار می‌شوند.</p>
 <p>با توجه به مجازی شدن کلاس‌های دانشگاه، زمان نشست‌های بعدی متعاقباً از طریق همین صفحه و کانال‌های شاخه اعلام خواهد شد.</p>`,
+    descriptionEn: `
+<p>“Yol” means “road” in Turkish. The IEEE Student Branch at the University of Tabriz runs this talk series with the Computer Engineering Scientific Association, so that students learn about the roads ahead before they graduate.</p>
+<p>In each part, a successful figure from industry and entrepreneurship shares their experience: working on industrial projects, filing patents, investment and entering the job market. The series has five parts.</p>
+<h2>Attending</h2>
+<p>The talks are free and open to everyone, with no registration. They are held in Khodapanah Hall at the Faculty of Electrical and Computer Engineering.</p>
+<p>As university classes have moved online, the dates of the next talks will be announced on this page and on the branch’s channels.</p>`,
     venueFa: 'تالار خداپناه، دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز',
     cover: 'yol-1405/event-cover.jpg',
     registrationRequired: false,
@@ -156,6 +166,9 @@ const EVENTS: EventItem[] = [
     descriptionFa: `
 <p>روز IEEE هر سال در نخستین سه‌شنبهٔ ماه اکتبر، به یاد نخستین گردهمایی اعضای IEEE برای تبادل ایده‌های فنی در سال ۱۸۸۴، در سراسر جهان گرامی داشته می‌شود. شاخهٔ دانشجویی IEEE دانشگاه تبریز جشن سال ۲۰۲۵ این روز را با همکاری شاخهٔ دانشجویی IEEE دانشگاه صنعتی سهند و با شعار جهانی «بهره‌گیری از فناوری برای فردایی بهتر» (<span dir="ltr" lang="en">Leveraging Technology for a Better Tomorrow</span>) برگزار کرد.</p>
 <p>برنامهٔ جشن شامل سخنرانی معرفی IEEE، برش کیک صد و چهل و یکمین سالگرد و پذیرایی بود.</p>`,
+    descriptionEn: `
+<p>IEEE Day is celebrated around the world every year on the first Tuesday of October, in memory of the first gathering of IEEE members to share technical ideas in 1884. The IEEE Student Branch at the University of Tabriz held the 2025 celebration together with the IEEE Student Branch at Sahand University of Technology, under the global theme “Leveraging Technology for a Better Tomorrow”.</p>
+<p>The programme included a talk introducing IEEE, a cake for the 141st anniversary, and refreshments.</p>`,
     venueFa: 'تالار خداپناه، دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز',
     cover: 'ieee-day-1404/event-cover.jpg',
     registrationRequired: true,
@@ -177,6 +190,11 @@ const EVENTS: EventItem[] = [
 <h2>برنامه</h2>
 <p><strong>سخنرانی ویژه (سالن گارنت):</strong> «به سوی آیندهٔ اینترنت کوانتومی»، دکتر جواد صالحی، استاد تمام دانشکدهٔ مهندسی برق دانشگاه صنعتی شریف. این سخنرانی به پاسداشت کارنامهٔ استاد جبه‌دار تقدیم شد.</p>
 <p><strong>آیین بزرگداشت (سالن کهربا):</strong> سخنرانی دکتر علی رستمی (رئیس دانشکدهٔ مهندسی برق و کامپیوتر)، دکتر محمدتقی اعلمی (رئیس دانشگاه تبریز)، دکتر ابراهیم اصل سلیمانی، دکتر جواد صالحی، دکتر سید حسین حسینی، دکتر مسعود شفیعی و دکتر فروهر فرزانه، نمایش فیلم‌هایی از مفاخر آذربایجان و ویدئویی دربارهٔ استاد، سخنان استاد جبه‌دار و آیین تجلیل از ایشان.</p>`,
+    descriptionEn: `
+<p>The Faculty of Electrical and Computer Engineering at the University of Tabriz, with student scientific associations including IEEE University of Tabriz and the Biomedical Engineering Scientific Association, held a ceremony honouring the scholarly and moral standing of Professor Parviz Jabehdar Maralani. Professor Jabehdar, a full professor at the School of Electrical and Computer Engineering of the University of Tehran, is the author of textbooks on the basic theory of circuits and networks, electromagnetic fields and waves, and signals and systems.</p>
+<h2>Programme</h2>
+<p><strong>Special talk (Garnet hall):</strong> “Towards Future Quantum Internet” by Professor Jawad A. Salehi, full professor of electrical engineering at Sharif University of Technology, dedicated to Professor Jabehdar’s legacy.</p>
+<p><strong>Ceremony (Kahroba hall):</strong> talks by the dean of the Faculty of Electrical and Computer Engineering, the president of the University of Tabriz and colleagues of the professor; films about notable figures of Azerbaijan and a video about the professor; Professor Jabehdar’s own words; and the honouring ceremony.</p>`,
     venueFa: 'سالن‌های کهربا و گارنت، دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز',
     venueEn: 'Kahroba and Garnet halls, Faculty of Electrical and Computer Engineering, University of Tabriz',
     cover: 'jabehdar-1405/event-cover.jpg',
@@ -279,6 +297,7 @@ const NEWS: NewsItem[] = [
       slug: 'ieee-day-2025',
       event: 'ieee-day-2025',
       titleFa: 'جشن روز جهانی IEEE، مهر ۱۴۰۴',
+      titleEn: 'IEEE Day 2025',
       takenAt: '2025-10-09',
       cover: 'ieee-day-1404/05-group.jpg',
       photos: [
@@ -323,6 +342,7 @@ const NEWS: NewsItem[] = [
       slug: 'yol-episode-1',
       event: 'yol',
       titleFa: 'یول | نشست اول',
+      titleEn: 'YOL: first session',
       takenAt: '2026-12-05',
       cover: 'yol-1405/03-hall.jpg',
       photos: [
@@ -377,6 +397,7 @@ const NEWS: NewsItem[] = [
     album: {
       slug: HAREKAT_ALBUM,
       titleFa: 'بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت',
+      titleEn: 'The 19th Harekat Festival, university round',
       takenAt: '2026-12-06',
       cover: 'harekat-1405/2-booth.jpg',
       photos: [
@@ -420,6 +441,7 @@ const NEWS: NewsItem[] = [
     album: {
       slug: SHAB_ELM_ALBUM,
       titleFa: 'شب علم دانشگاه تبریز ۱۴۰۵',
+      titleEn: 'University of Tabriz Science Night 2026',
       takenAt: '2026-12-10',
       cover: 'shab-elm-1405/1-booth.jpg',
       photos: [
@@ -482,6 +504,7 @@ const NEWS: NewsItem[] = [
       slug: JABEHDAR_ALBUM,
       event: 'jabehdar-maralani-tribute',
       titleFa: 'آیین بزرگداشت استاد پرویز جبه‌دار مارالانی',
+      titleEn: 'Tribute to Professor Parviz Jabehdar Maralani',
       takenAt: '2026-12-16',
       cover: 'jabehdar-1405/06-kahroba.jpg',
       photos: [
@@ -603,7 +626,12 @@ const told = (what: string, filled: object) => (Object.keys(filled).length ? `${
 async function loadEvent(ev: EventItem, authorId: bigint) {
   const existing = await prisma.event.findUnique({ where: { slug: ev.slug }, include: { eventSessions: { select: { sessionType: true } } } });
   if (existing) {
-    const data: Prisma.EventUpdateInput = missing(existing, { titleEn: ev.titleEn, summaryEn: ev.summaryEn, venueEn: ev.venueEn });
+    const data: Prisma.EventUpdateInput = missing(existing, {
+      titleEn: ev.titleEn,
+      summaryEn: ev.summaryEn,
+      venueEn: ev.venueEn,
+      descriptionEn: ev.descriptionEn && sanitizeBody(ev.descriptionEn.trim()),
+    });
     const english = { ...data };
     const fixed: string[] = [];
     if (ev.wrong?.venueFa && existing.venueFa === ev.wrong.venueFa) {
@@ -633,6 +661,7 @@ async function loadEvent(ev: EventItem, authorId: bigint) {
       summaryEn: ev.summaryEn ?? null,
       venueEn: ev.venueEn ?? null,
       descriptionFa: sanitizeBody(ev.descriptionFa.trim()),
+      descriptionEn: ev.descriptionEn ? sanitizeBody(ev.descriptionEn.trim()) : null,
       venueFa: ev.venueFa,
       coverUrl: cover.url,
       startsAt: new Date(Math.min(...sessions.map((x) => x.startsAt.getTime()))),
@@ -658,9 +687,17 @@ async function loadEvent(ev: EventItem, authorId: bigint) {
 }
 
 async function loadAlbum(a: Album) {
-  if (await prisma.galleryAlbum.findUnique({ where: { slug: a.slug } })) return console.log(`  album ${a.slug}: exists, skipped`);
+  const existing = await prisma.galleryAlbum.findUnique({ where: { slug: a.slug } });
+  if (existing) {
+    const english = missing(existing, { titleEn: a.titleEn });
+    if (Object.keys(english).length) {
+      await prisma.galleryAlbum.update({ where: { id: existing.id }, data: english });
+      changed = true;
+    }
+    return console.log(`  ${told(`album ${a.slug}: exists`, english)}${Object.keys(english).length ? '' : ', skipped'}`);
+  }
   const album = await prisma.galleryAlbum.create({
-    data: { slug: a.slug, titleFa: a.titleFa, takenAt: new Date(a.takenAt), status: 'draft', eventId: a.event ? await eventId(a.event) : null },
+    data: { slug: a.slug, titleFa: a.titleFa, titleEn: a.titleEn ?? null, takenAt: new Date(a.takenAt), status: 'draft', eventId: a.event ? await eventId(a.event) : null },
   });
   let coverUrl: string | null = null;
   for (const [i, p] of a.photos.entries()) {
@@ -837,8 +874,22 @@ async function loadSettings(authorId: bigint) {
 /** The first questions of each page (content-faqs.ts), for a page that has none yet: what an admin wrote or removed stays as it is. */
 async function loadFaqs() {
   for (const [page, items] of Object.entries(FAQS)) {
-    if (await prisma.faq.count({ where: { page } })) continue;
-    await prisma.faq.createMany({ data: items.map((f, i) => ({ page, questionFa: f.q, answerFa: f.a, sortOrder: i })) });
+    if (await prisma.faq.count({ where: { page } })) {
+      // already there: the English of a question still asked in the same words, where it has none yet
+      let added = 0;
+      for (const f of items.filter((x) => x.qEn && x.aEn)) {
+        const r = await prisma.faq.updateMany({ where: { page, questionFa: f.q, questionEn: null, answerEn: null }, data: { questionEn: f.qEn, answerEn: f.aEn } });
+        added += r.count;
+      }
+      if (added) {
+        console.log(`faqs: ${page}, English added to ${added}`);
+        changed = true;
+      }
+      continue;
+    }
+    await prisma.faq.createMany({
+      data: items.map((f, i) => ({ page, questionFa: f.q, answerFa: f.a, questionEn: f.qEn ?? null, answerEn: f.aEn ?? null, sortOrder: i })),
+    });
     console.log(`faqs: ${page} (${items.length})`);
     changed = true;
   }

@@ -9,11 +9,11 @@ export interface Crumb {
 }
 
 /** The top of an inner page: breadcrumb, title and a short lead, with a rule under it. */
-export function PageIntro({ title, lead, crumbs, children }: { title: string; lead?: React.ReactNode; crumbs?: Crumb[]; children?: React.ReactNode }) {
+export function PageIntro({ title, lead, crumbs, children, en }: { title: string; lead?: React.ReactNode; crumbs?: Crumb[]; children?: React.ReactNode; en?: boolean }) {
   return (
     <div className={styles.intro}>
       <div className="wrap">
-        {crumbs && <Breadcrumb items={crumbs} />}
+        {crumbs && <Breadcrumb items={crumbs} en={en} />}
         <h1 className={styles.title}>{title}</h1>
         {lead && <p className={styles.lead}>{lead}</p>}
         {children}
@@ -22,9 +22,10 @@ export function PageIntro({ title, lead, crumbs, children }: { title: string; le
   );
 }
 
-/** The visible trail, and the same trail as a schema.org BreadcrumbList (search results show it instead of the URL). */
-export function Breadcrumb({ items }: { items: Crumb[] }) {
-  const trail = [{ href: '/', label: 'خانه' }, ...items];
+/** The visible trail, and the same trail as a schema.org BreadcrumbList (search results show it instead of the URL). `en`: from /en. */
+export function Breadcrumb({ items, en }: { items: Crumb[]; en?: boolean }) {
+  const home = en ? { href: '/en', label: 'Home' } : { href: '/', label: 'خانه' };
+  const trail = [home, ...items];
   const ld = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -37,11 +38,11 @@ export function Breadcrumb({ items }: { items: Crumb[] }) {
     })),
   };
   return (
-    <nav aria-label="مسیر صفحه" className={styles.crumbs}>
+    <nav aria-label={en ? 'Breadcrumb' : 'مسیر صفحه'} className={styles.crumbs}>
       <JsonLd data={ld} />
       <ol>
         <li>
-          <Link href="/">خانه</Link>
+          <Link href={home.href}>{home.label}</Link>
         </li>
         {items.map((c, i) => (
           <li key={i}>{c.href && i < items.length - 1 ? <Link href={c.href}>{c.label}</Link> : <span aria-current="page">{c.label}</span>}</li>

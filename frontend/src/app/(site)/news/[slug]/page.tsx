@@ -3,11 +3,13 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPost } from '@/lib/content';
 import type { PostDetail } from '@/lib/content-types';
+import { en, enHref } from '@/lib/en';
 import { POST_TYPE_LABEL, authorName, postDate, postHref, readTime } from '@/lib/posts';
 import { og, SITE_URL } from '@/lib/site';
 import { PostRow } from '@/components/news/PostRow';
 import { ShareButton } from '@/components/news/ShareButton';
 import { ViewBeacon } from '@/components/news/ViewBeacon';
+import { AltLang } from '@/components/site/AltLang';
 import { Breadcrumb } from '@/components/site/PageIntro';
 import { Cover } from '@/components/ui/Cover';
 import styles from './article.module.css';
@@ -25,7 +27,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: p.titleFa,
     description: p.summaryFa ?? undefined,
-    alternates: { canonical: postHref(p.slug) },
+    // its English page exists only when it has an English title
+    alternates: { canonical: postHref(p.slug), ...(en(p.titleEn) && { languages: { fa: postHref(p.slug), en: enHref(postHref(p.slug)), 'x-default': postHref(p.slug) } }) },
     openGraph: og({
       type: 'article',
       url: postHref(p.slug),
@@ -55,6 +58,7 @@ export default async function ArticlePage({ params }: Params) {
     <div className={`wrap ${styles.layout} ${p.related.length ? '' : styles.solo}`}>
       <JsonLd p={p} />
       <ViewBeacon slug={p.slug} />
+      {!en(p.titleEn) && <AltLang href="/en/news" />}
       <article className={styles.article}>
         <Breadcrumb items={crumbs} />
         <div className={styles.pills}>

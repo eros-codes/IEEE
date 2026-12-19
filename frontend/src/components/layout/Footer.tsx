@@ -125,15 +125,6 @@ export async function Footer({ en }: { en?: boolean }) {
           <span className={styles.bottomLinks}>
             <Link href="/terms">{en ? 'Terms' : 'قوانین'}</Link>
             <Link href="/contact">{en ? 'Contact' : 'تماس'}</Link>
-            {en ? (
-              <Link href="/" lang="fa" hrefLang="fa">
-                فارسی
-              </Link>
-            ) : (
-              <Link href="/en" lang="en" hrefLang="en">
-                English
-              </Link>
-            )}
           </span>
         </div>
       </div>

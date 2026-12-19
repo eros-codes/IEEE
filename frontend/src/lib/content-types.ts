@@ -56,10 +56,12 @@ export type SpeakerRole = 'speaker' | 'instructor' | 'judge' | 'mentor' | 'host'
 export interface EventSessionRow {
   id: string;
   titleFa: string | null;
+  titleEn?: string | null;
   sessionType: SessionType;
   startsAt: string;
   endsAt: string;
   venueFa: string | null;
+  venueEn?: string | null;
   onlineLink: string | null;
 }
 
@@ -68,6 +70,7 @@ export interface EventSpeakerRow {
   fullNameFa: string;
   fullNameEn: string | null;
   headlineFa: string | null;
+  headlineEn?: string | null;
   photoUrl: string | null;
   role: SpeakerRole;
   sessionId: string | null;
@@ -95,7 +98,9 @@ export type RegStatus = 'pending_payment' | 'confirmed' | 'waitlisted' | 'cancel
 
 export interface EventDetail extends EventCard {
   outcomesFa: string | null;
+  outcomesEn?: string | null;
   descriptionFa: string | null;
+  descriptionEn?: string | null;
   onlineLink: string | null;
   submissionsCloseAt: string | null;
   minTeamSize: number | null;
@@ -179,6 +184,7 @@ export interface Achievement {
   rankLabelFa: string | null;
   rankLabelEn?: string | null;
   descriptionFa?: string | null;
+  descriptionEn?: string | null;
   people?: string | null;
   isFeatured?: boolean;
   achievedAt: string | null;
@@ -528,6 +534,7 @@ export interface PostListItem extends PostCard {
 
 export interface PostDetail extends PostListItem {
   bodyFa: string;
+  bodyEn?: string | null;
   updatedAt: string;
   related: PostListItem[];
 }
@@ -538,6 +545,7 @@ export interface AlbumCard {
   id: string;
   slug: string;
   titleFa: string;
+  titleEn?: string | null;
   coverUrl: string | null;
   takenAt: string | null;
   photoCount: number;
@@ -561,12 +569,14 @@ export interface Photo {
   aparatHash: string | null;
   durationSeconds: number | null;
   captionFa: string | null;
+  captionEn?: string | null;
 }
 
 export interface AlbumDetail {
   id: string;
   slug: string;
   titleFa: string;
+  titleEn?: string | null;
   coverUrl: string | null;
   takenAt: string | null;
   event: { slug: string; titleFa: string } | null;

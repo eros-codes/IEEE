@@ -115,6 +115,16 @@ export async function addEnglish(prisma: Db) {
     count(await prisma.course.updateMany({ where: { slug, titleEn: null }, data: { titleEn: v.titleEn } }));
     count(await prisma.course.updateMany({ where: { slug, summaryEn: null }, data: { summaryEn: v.summaryEn } }));
   }
+  // one post with its whole text in English (the others fall back to the summary and a link to the Persian article)
+  count(
+    await prisma.post.updateMany({
+      where: { slug: 'ieee-day-2026-report', bodyEn: null },
+      data: {
+        bodyEn:
+          '<p>For the first time, three student branches from north-west Iran held IEEE Day together.</p><h2>The programme</h2><p>A project fair, an industry panel and a cake.</p>',
+      },
+    }),
+  );
   for (const [slug, v] of Object.entries(POSTS)) {
     count(await prisma.post.updateMany({ where: { slug, titleEn: null }, data: { titleEn: v.titleEn } }));
     count(await prisma.post.updateMany({ where: { slug, summaryEn: null }, data: { summaryEn: v.summaryEn } }));

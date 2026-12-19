@@ -19,7 +19,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { BigIntField, PageQuery } from '../common/dto/common.dto';
+import { BigIntField, LangQuery, PageQuery } from '../common/dto/common.dto';
 import { OptSlug, OptText, OptUrl, Text } from '../common/dto/fields';
 
 export const EVENT_TYPES = ['workshop', 'class', 'conference', 'competition', 'webinar', 'visit', 'other'] as const;
@@ -170,7 +170,7 @@ export class FormFieldsDto {
   @ApiProperty({ type: [FormFieldItem] }) @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => FormFieldItem) items: FormFieldItem[];
 }
 
-export class PublicEventsQuery extends PageQuery {
+export class PublicEventsQuery extends LangQuery {
   @IsOptional() @IsIn(EVENT_TYPES) type?: string;
   @IsOptional() @IsIn(['upcoming', 'ongoing', 'past', 'all']) when?: 'upcoming' | 'ongoing' | 'past' | 'all';
   @IsOptional() @Transform(({ value }) => value === 'true' || value === true) @IsBoolean() featured?: boolean;

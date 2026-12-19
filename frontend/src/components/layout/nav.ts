@@ -9,15 +9,15 @@ export const MAIN_NAV = [
   { href: '/about', label: 'دربارهٔ ما' },
 ] as const;
 
-/** The English landing's menu: /en itself, then the (Persian) sections of the site. */
+/** The English pages' menu: the sections that have English pages (courses, the magazine and elections are Persian only). */
 export const MAIN_NAV_EN = [
   { href: '/en', label: 'Home' },
-  { href: '/events', label: 'Events' },
-  { href: '/courses', label: 'Courses' },
-  { href: '/news', label: 'News' },
-  { href: '/publications', label: 'Magazine & podcast' },
-  { href: '/elections', label: 'Elections' },
-  { href: '/about', label: 'About' },
+  { href: '/en/events', label: 'Events' },
+  { href: '/en/news', label: 'News' },
+  { href: '/en/achievements', label: 'Achievements' },
+  { href: '/en/gallery', label: 'Gallery' },
+  { href: '/en/about', label: 'About' },
+  { href: '/en/partnership', label: 'Partner with us' },
 ] as const;
 
 /** The instructor panel (/teach); shown to people who teach. */

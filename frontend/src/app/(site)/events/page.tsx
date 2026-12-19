@@ -38,7 +38,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return {
     title: type ? `${TYPE_LABEL[type as EventType]}‌ها` : 'رویدادها',
     description: 'کارگاه‌ها، کلاس‌ها، همایش‌ها، مسابقه‌ها و بازدیدهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ ثبت‌نام آنلاین و تخفیف برای اعضا.',
-    alternates: { canonical: '/events' },
+    alternates: { canonical: '/events', languages: { fa: '/events', en: '/en/events', 'x-default': '/events' } },
     // filtered and paged views are for people, the plain list is the one to index
     robots: filtered ? { index: false, follow: true } : undefined,
   };

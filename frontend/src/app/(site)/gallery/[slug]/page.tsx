@@ -10,6 +10,8 @@ import { Icon } from '@/components/ui/Icon';
 import { countItems, mediaCount } from '@/lib/gallery';
 import styles from './album.module.css';
 import { og } from '@/lib/site';
+import { en, enHref } from '@/lib/en';
+import { AltLang } from '@/components/site/AltLang';
 
 export const revalidate = 600;
 export function generateStaticParams() {
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title: `${a.titleFa} — گالری`,
     description: `${mediaCount(countItems(a.photos))} از ${a.titleFa}`,
-    alternates: { canonical: href },
+    alternates: { canonical: href, ...(en(a.titleEn) && { languages: { fa: href, en: enHref(href), 'x-default': href } }) },
     openGraph: og({ type: 'website', url: href, title: a.titleFa, cover: a.coverUrl }),
   };
 }
@@ -35,6 +37,7 @@ export default async function AlbumPage({ params }: Params) {
   if (!a) notFound();
   return (
     <div className={`wrap ${styles.page}`}>
+      {!en(a.titleEn) && <AltLang href="/en/gallery" />}
       <Breadcrumb items={[{ href: '/gallery', label: 'گالری' }, { label: a.titleFa }]} />
       <div className={styles.head}>
         <div>

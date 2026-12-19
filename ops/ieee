@@ -526,6 +526,8 @@ cmd_install() {
     warn "production needs the SMS, mail and Zarinpal settings before the API starts: sudo ieee env edit, then sudo ieee env check"
   fi
   # a wrapper, not a symlink: a clone made from a Windows commit may not have the executable bit on ops/ieee
+  # (rm first: writing through an old symlink there would overwrite this very script)
+  rm -f /usr/local/bin/ieee
   printf '#!/bin/sh\nexec bash %s "$@"\n' "$SELF" >/usr/local/bin/ieee && chmod 755 /usr/local/bin/ieee
   [ $ssl = 1 ] && get_certificate
   write_units

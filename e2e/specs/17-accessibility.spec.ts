@@ -81,6 +81,11 @@ test('public pages: no axe violations, light and dark', async ({ browser }) => {
     '/login',
     '/signup',
     '/en',
+    '/en/news/ieee-day-2026-report',
+    '/en/events/kicad-pcb-workshop',
+    '/en/about',
+    '/en/partnership',
+    '/en/gallery/ieee-day-2026',
     '/no-such-page',
     '/events/no-such-event', // notFound() inside the site's frame: one header, one <main>
   ];

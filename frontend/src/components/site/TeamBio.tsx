@@ -9,7 +9,7 @@ import styles from './TeamGrid.module.css';
  * A member's introduction on their card: the first three lines, and «بیشتر» when the text runs longer, which opens
  * all of it. Whether it runs longer is measured, not guessed from its length: cards are narrower on a phone.
  */
-export function TeamBio({ member, role, photo }: { member: TeamMember; role: React.ReactNode; photo: React.ReactNode }) {
+export function TeamBio({ member, role, photo, en }: { member: TeamMember; role: React.ReactNode; photo: React.ReactNode; en?: boolean }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [clipped, setClipped] = useState(false);
   const [open, setOpen] = useState(false);
@@ -31,7 +31,8 @@ export function TeamBio({ member, role, photo }: { member: TeamMember; role: Rea
       </p>
       {clipped && (
         <button type="button" className={styles.more} onClick={() => setOpen(true)} aria-haspopup="dialog">
-          بیشتر<span className="sr-only"> دربارهٔ {member.fullNameFa}</span>
+          {en ? 'More' : 'بیشتر'}
+          <span className="sr-only">{en ? ` about ${member.fullNameFa}` : ` دربارهٔ ${member.fullNameFa}`}</span>
         </button>
       )}
       <Modal open={open} onClose={() => setOpen(false)} title={member.fullNameFa}>

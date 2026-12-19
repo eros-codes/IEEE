@@ -180,15 +180,12 @@ export function Members() {
                     {data.items.map((r) => (
                       <tr key={r.id} className={a.pick} aria-selected={current?.id === r.id} onClick={() => setQuery({ id: r.id, reject: null })}>
                         <td>
-                          <button
-                            type="button"
-                            className={a.rowBtn}
-                            onClick={(e) => (e.stopPropagation(), setQuery({ id: r.id, reject: null }))}
-                            aria-label={`نمایش درخواست ${name(r.user)}`}
-                          >
+                          <button type="button" className={a.rowBtn} onClick={(e) => (e.stopPropagation(), setQuery({ id: r.id, reject: null }))}>
                             <span className={a.person}>
                               <Avatar user={r.user} size={32} />
                               <span>
+                                {/* the name a screen reader hears is the visible one, with what the button does before it */}
+                                <span className="sr-only">نمایش درخواست </span>
                                 <strong>{name(r.user)}</strong>
                               </span>
                             </span>

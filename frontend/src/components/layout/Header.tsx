@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { fullName, useAuth } from '@/contexts/AuthContext';
 import { ButtonLink } from '../ui/Button';
 import { Icon } from '../ui/Icon';
+import { LangSwitch } from './LangSwitch';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { useFeatures } from '@/contexts/FeaturesContext';
@@ -39,7 +40,7 @@ const EN: typeof FA = {
 };
 type T = typeof FA;
 
-/** The site header. `en` is the English landing's version: English menu (to the Persian sections), no search. */
+/** The site header. `en` is the English pages' version: English menu, no search. «EN / فا» leads to the same page in the other language. */
 export function Header({ en }: { en?: boolean }) {
   const t = en ? EN : FA;
   const features = useFeatures();
@@ -66,6 +67,7 @@ export function Header({ en }: { en?: boolean }) {
               <Icon name="search" size={19} />
             </Link>
           )}
+          <LangSwitch />
           <ThemeToggle en={en} />
           <AuthSlot t={t} en={en} />
           <button type="button" className={`${styles.iconBtn} ${styles.burger}`} aria-label={t.open} aria-expanded={open} aria-controls="mobile-menu" onClick={() => setOpen(true)}>

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
-import { pageArgs, paged } from '../common/dto/common.dto';
+import { hasEnglishTitle, pageArgs, paged } from '../common/dto/common.dto';
 import { badRequest, notFound } from '../common/errors';
 import { readingMinutes, sanitizeBody } from '../common/utils/html';
 import { slugify, uniqueSlug } from '../common/utils/slug';
@@ -45,6 +45,7 @@ export class PostsService {
     return {
       postType: q.type,
       isFeatured: q.featured,
+      ...hasEnglishTitle(q.lang),
       category: q.category ? { slug: q.category } : undefined,
       postTags: q.tag ? { some: { tag: { slug: q.tag } } } : undefined,
       OR: q.q

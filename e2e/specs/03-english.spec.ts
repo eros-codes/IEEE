@@ -23,6 +23,7 @@ test('English landing: document, sections, certificate form', async ({ browser }
   const [a, b] = [await timer.locator('span').nth(0).boundingBox(), await timer.locator('span').nth(1).boundingBox()];
   expect(a!.x, 'days box is on the left in English').toBeLessThan(b!.x);
 
+  // the landing's certificate box still checks on the Persian page; /en/certificates is the English one (spec 22)
   await pg.getByLabel('Certificate code').fill('TBZ_999999');
   await pg.getByRole('button', { name: 'Verify' }).click();
   await pg.waitForURL(/\/certificates\/TBZ_999999/);
@@ -33,22 +34,28 @@ test('English landing: document, sections, certificate form', async ({ browser }
 test('switching language both ways keeps html lang/dir in step (client navigation)', async ({ browser }) => {
   const { ctx, pg } = await guest(browser, { locale: 'en-US' });
   await pg.goto('/en');
-  await pg.getByRole('contentinfo').getByRole('link', { name: 'فارسی' }).click();
+  // the switch is in the header now
+  await expect(pg.getByRole('contentinfo').getByRole('link', { name: /^(English|فارسی)$/ })).toHaveCount(0);
+  await pg.getByRole('banner').getByRole('link', { name: 'نسخهٔ فارسی' }).click();
   await pg.waitForURL(BASE + '/');
   await expect(pg.getByRole('heading', { level: 1 })).toContainText('دانشگاه تبریز');
   expect(await langDir(pg)).toEqual(['fa', 'rtl']);
-  await pg.getByRole('contentinfo').getByRole('link', { name: 'English' }).click();
+  await pg.getByRole('banner').getByRole('link', { name: 'English version' }).click();
   await pg.waitForURL(BASE + '/en');
   await expect(pg.getByRole('heading', { level: 1 })).toContainText('University of Tabriz');
   expect(await langDir(pg)).toEqual(['en', 'ltr']);
-  // an English menu link leads to the Persian section, and back
+  // an English menu link stays in English; a Persian page reached from there switches back
   await pg.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Events' }).click();
+  await pg.waitForURL(BASE + '/en/events');
+  await expect(pg.getByRole('heading', { level: 1 })).toHaveText('Events');
+  expect(await langDir(pg)).toEqual(['en', 'ltr']);
+  await pg.getByRole('banner').getByRole('link', { name: 'نسخهٔ فارسی' }).click();
   await pg.waitForURL(BASE + '/events');
   await expect(pg.getByRole('heading', { level: 1 })).toContainText('رویداد');
   expect(await langDir(pg)).toEqual(['fa', 'rtl']);
   await pg.goBack();
-  await pg.waitForURL(BASE + '/en');
-  await expect(pg.getByRole('heading', { level: 1 })).toContainText('University of Tabriz');
+  await pg.waitForURL(BASE + '/en/events');
+  await expect(pg.getByRole('heading', { level: 1 })).toHaveText('Events');
   expect((await langDir(pg))[1]).toBe('ltr');
   await ctx.close();
 });
@@ -58,7 +65,7 @@ test('English mobile menu and signed-in user menu', async ({ browser }) => {
   await mp.goto('/en');
   await mp.getByRole('button', { name: 'Open menu' }).click();
   const dlg = mp.getByRole('dialog', { name: 'Menu' });
-  await expect(dlg.getByRole('link', { name: 'Magazine & podcast' })).toBeVisible();
+  await expect(dlg.getByRole('link', { name: 'Partner with us' })).toBeVisible();
   await expect(dlg.getByRole('link', { name: 'Join' })).toBeVisible();
   await dlg.getByRole('button', { name: 'Close menu' }).click();
   await expect(dlg).toHaveCount(0);

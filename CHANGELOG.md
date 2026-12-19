@@ -6,6 +6,20 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 ## [Unreleased]
 
 ### Added
+- **English pages beside /en.** News (`/en/news`), events (`/en/events`), about, partner with us, achievements,
+  gallery, speakers and the certificate check. An item is listed in English only when it has its own English
+  title; the English pages never mix in Persian text.
+  - A news post with no English body shows its summary and a link to the Persian article.
+  - Registering for an event and the contact forms stay on the Persian pages.
+  - The certificate check works for every certificate. A certificate issued without English text shows its Persian
+    name and title, marked as Persian.
+  - Each page and its twin point at each other (`hreflang`), and the sitemap lists the English twins.
+  - `?lang=en` on `GET /posts`, `/events` and `/gallery/albums` lists only items with an English title.
+- **«EN / فا» in the header.** It leads to the same page in the other language. When an item has no English text,
+  it leads to the English list of that section instead. It replaces the link in the footer. The English menu now leads
+  to the English sections.
+- **English text in the content seed.** English album titles, English descriptions for the three events, and
+  English answers for the about page's questions. `db:content` fills these only into rows where they're still empty.
 - **One-command server (`ops/ieee`)** for Ubuntu 24.04 with systemd and nginx (SETUP.md, part «ب»).
   - **`install --domain … --admin-phone …`.** Packages, firewall (the SSH port first), the app user and folders,
     PostgreSQL and Redis on localhost only, the database with its two roles (random passwords kept in
@@ -28,6 +42,12 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Fixed
+- **`ops/ieee install` could overwrite itself.** On a server where `/usr/local/bin/ieee` was still a symlink to the
+  script, writing the new wrapper went through the link into `ops/ieee`. The old file is now removed first.
+- **Accessibility: the member rows in the panel.** Their buttons had a label that left out the name shown on them
+  (axe, «label-content-name-mismatch»). The words for screen readers now sit inside the button, before the name.
+- **The event page sent its English description to the browser.** The registration box received it along with the
+  Persian description it already left out; both now stay on the server.
 - **Docker could not install on an empty database.** `db-hardening.sql` revoked rights on `audit_logs` before any
   migration had created it, and stopped. Those revokes now skip tables that don't exist yet. The Docker migrate step
   also runs `scripts/migrate.js`, as the docs require, instead of a bare `prisma migrate deploy`.

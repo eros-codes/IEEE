@@ -7,6 +7,9 @@
 export interface FaqItem {
   q: string;
   a: string;
+  /** English, for the /en pages (a question is shown there only with both) */
+  qEn?: string;
+  aEn?: string;
 }
 
 export const FAQS: Record<'about' | 'courses' | 'events', FaqItem[]> = {
@@ -14,26 +17,38 @@ export const FAQS: Record<'about' | 'courses' | 'events', FaqItem[]> = {
     {
       q: 'انجمن IEEE دانشگاه تبریز چیه؟',
       a: 'ما هم‌زمان شاخهٔ دانشجویی IEEE (زیرمجموعهٔ بخش ایران IEEE) و انجمن علمی دانشجویی دانشگاه تبریز هستیم. رویداد، کارگاه، مسابقه و دوره برگزار می‌کنیم و نشریهٔ خودمون رو داریم.',
+      qEn: 'What is IEEE University of Tabriz?',
+      aEn: 'We are both an IEEE Student Branch (part of the IEEE Iran Section) and the student scientific association of the University of Tabriz. We run events, workshops, competitions and courses, and publish our own magazine.',
     },
     {
       q: 'عضویت فقط برای دانشجوهای دانشگاه تبریزه؟',
       a: 'نه. عضویت برای همهٔ دانشجوهای علاقه‌مند، از هر دانشگاهی، بازه.',
+      qEn: 'Is membership only for University of Tabriz students?',
+      aEn: 'No. Membership is open to every interested student, from any university.',
     },
     {
       q: 'چطور عضو انجمن بشم؟',
       a: 'اول در سایت ثبت‌نام کن؛ ساختن حساب رایگانه. بعد از پنل کاربری درخواست عضویت بده. درخواست با بررسی کادر انجمن تأیید می‌شه و بعد از پرداخت حق عضویت یک‌باره فعال می‌شه.',
+      qEn: 'How do I become a member?',
+      aEn: 'Sign up on the site first; creating an account is free. Then apply for membership from your account. The branch reviews and approves the application, and it becomes active once the one-time membership fee is paid. The sign-up and membership pages are in Persian.',
     },
     {
       q: 'حق عضویت چقدره و صرف چی می‌شه؟',
       a: 'مبلغ رو انجمن تعیین می‌کنه و در صفحهٔ عضویت اعلام می‌شه. بخش اصلیش صرف تهیهٔ کارت عضویت RFID می‌شه و درصدی از اون، که همون‌جا اعلام می‌شه، به خیریه اهدا می‌شه.',
+      qEn: 'How much is the membership fee and what is it for?',
+      aEn: 'The branch sets the amount and shows it on the membership page. Most of it pays for the RFID membership card, and a share, stated on the same page, goes to charity.',
     },
     {
       q: 'عضو انجمن بودن چه مزیتی داره؟',
       a: 'عضو تأییدشده کارت عضویت می‌گیره و از قیمت ویژهٔ اعضا در دوره‌ها و رویدادهایی که این قیمت رو دارن استفاده می‌کنه.',
+      qEn: 'What do members get?',
+      aEn: 'Approved members receive a membership card and pay the member price for courses and events that have one.',
     },
     {
       q: 'چطور درستی یه گواهی رو بررسی کنم؟',
       a: 'هر گواهی یه کد یکتا داره. کد رو توی صفحهٔ «استعلام گواهی» سایت بزن؛ نام، عنوان رویداد یا دوره و تاریخ نمایش داده می‌شه. گواهی باطل‌شده هم همون‌جا «باطل‌شده» دیده می‌شه.',
+      qEn: 'How can I check that a certificate is genuine?',
+      aEn: 'Every certificate has a unique code. Enter it on the “Verify a certificate” page: the name, the event or course and the date are shown. A revoked certificate is shown there as revoked.',
     },
   ],
   courses: [

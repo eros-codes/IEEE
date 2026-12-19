@@ -58,6 +58,8 @@ export interface EventQuery {
   page?: number;
   pageSize?: number;
   featured?: boolean;
+  /** only events with an English title (the /en pages) */
+  lang?: 'en';
 }
 
 export function listEvents(q: EventQuery = {}) {
@@ -168,6 +170,8 @@ export interface PostQuery {
   q?: string;
   page?: number;
   pageSize?: number;
+  /** only posts with an English title (the /en pages) */
+  lang?: 'en';
 }
 
 export function listPosts(q: PostQuery = {}) {
@@ -205,8 +209,8 @@ export async function siteStats() {
 
 /* ------------------------------------------------------------------ gallery */
 
-export function listAlbums(page = 1, pageSize = 12) {
-  return getContent<Paged<AlbumCard>>(`/gallery/albums?page=${page}&pageSize=${pageSize}`, { tags: ['gallery', 'events'], revalidate: 600 });
+export function listAlbums(page = 1, pageSize = 12, lang?: 'en') {
+  return getContent<Paged<AlbumCard>>(`/gallery/albums?page=${page}&pageSize=${pageSize}${lang ? `&lang=${lang}` : ''}`, { tags: ['gallery', 'events'], revalidate: 600 });
 }
 export const getAlbum = cache((slug: string) => findContent<AlbumDetail>(`/gallery/albums/${encodeURIComponent(slug)}`, { tags: ['gallery', 'events'], revalidate: 600 }));
 

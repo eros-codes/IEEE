@@ -18,7 +18,7 @@ export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'دربارهٔ ما',
   description: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: شورای مرکزی، دبیرها و راه‌های ارتباط با ما.',
-  alternates: { canonical: '/about' },
+  alternates: { canonical: '/about', languages: { fa: '/about', en: '/en/about', 'x-default': '/about' } },
 };
 
 const plus = (n: number) => (n >= 20 ? `${faDigits(n.toLocaleString('en-US'))}+` : faDigits(n));

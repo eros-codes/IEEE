@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsDate, IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
-import { BigIntField, PageQuery } from '../common/dto/common.dto';
+import { BigIntField, LangQuery } from '../common/dto/common.dto';
 import { OptSlug, OptText, OptUrl, Text } from '../common/dto/fields';
 
 export const POST_TYPES = ['news', 'blog'] as const;
@@ -60,7 +60,7 @@ export class UpdatePostDto implements Partial<PostDto> {
   @ApiPropertyOptional({ type: [String] }) @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @Length(1, 100, { each: true }) tags?: string[];
 }
 
-export class PublicPostsQuery extends PageQuery {
+export class PublicPostsQuery extends LangQuery {
   @IsOptional() @IsIn(POST_TYPES) type?: 'news' | 'blog';
   @IsOptional() @IsString() @MaxLength(100) category?: string;
   @IsOptional() @IsString() @MaxLength(100) tag?: string;

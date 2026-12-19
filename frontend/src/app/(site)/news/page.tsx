@@ -30,7 +30,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   return {
     title: type === 'blog' ? 'وبلاگ اعضا' : 'اخبار و وبلاگ',
     description: 'خبرهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن.',
-    alternates: { canonical: type === 'blog' ? '/news?type=blog' : '/news' },
+    alternates: type === 'blog' ? { canonical: '/news?type=blog' } : { canonical: '/news', languages: { fa: '/news', en: '/en/news', 'x-default': '/news' } },
     robots: category || tag || q || page > 1 ? { index: false, follow: true } : undefined,
   };
 }

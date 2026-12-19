@@ -49,6 +49,16 @@ test('public pages: no broken internal links', async ({ browser }) => {
     '/elections/council-6',
     '/gallery/ieee-day-2026',
     '/courses/python-for-electrical-engineers',
+    '/en/news',
+    '/en/news/ieee-day-2026-report',
+    '/en/events',
+    '/en/events/kicad-pcb-workshop',
+    '/en/about',
+    '/en/partnership',
+    '/en/achievements',
+    '/en/gallery',
+    '/en/gallery/ieee-day-2026',
+    '/en/certificates',
   ];
   const hrefs = await collect(pg, pages, 'a[href]');
   expect(hrefs.length).toBeGreaterThan(50);

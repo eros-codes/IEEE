@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser, Public, RequirePermission } from '../common/decorators/auth.decorators';
-import { PageQuery } from '../common/dto/common.dto';
+import { LangQuery, PageQuery } from '../common/dto/common.dto';
 import { ParseBigIntPipe } from '../common/pipes';
 import { UPLOAD_KINDS, uploadLimits } from '../storage/storage.service';
 import { AlbumDto, PhotoDto, ReorderDto, VideoDto } from './gallery.dto';
@@ -18,7 +18,7 @@ import { AdminGalleryService, GalleryService, MAX_FILES, PublicGalleryService } 
 export class PublicGalleryController {
   constructor(private publicGallery: PublicGalleryService) {}
 
-  @Get('albums') albums(@Query() q: PageQuery) {
+  @Get('albums') albums(@Query() q: LangQuery) {
     return this.publicGallery.albums(q);
   }
 

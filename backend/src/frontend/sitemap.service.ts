@@ -4,6 +4,8 @@ import { live } from '../content/publications.service';
 import { VISIBLE } from '../courses/courses.service';
 import { PrismaService } from '../prisma/prisma.service';
 export const MAX = 5000;
+/** It has an English page: an English text that isn't empty and isn't Persian (the same rule as the /en pages). */
+const hasEn = (t: string | null) => !!t?.trim() && !/[\u0600-\u06FF]/.test(t);
 
 @Injectable()
 export class SitemapService {
@@ -12,10 +14,10 @@ export class SitemapService {
   async sitemap() {
     const p = this.prisma;
     const [posts, events, courses, publications, issues, episodes, albums, elections, categories, tags, speakers] = await Promise.all([
-      p.post.findMany({ where: visiblePost(), select: { slug: true, postType: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
+      p.post.findMany({ where: visiblePost(), select: { slug: true, postType: true, titleEn: true, updatedAt: true }, orderBy: { publishedAt: 'desc' }, take: MAX }),
       p.event.findMany({
         where: { status: { in: ['published', 'cancelled'] }, archivedAt: null },
-        select: { slug: true, eventType: true, updatedAt: true },
+        select: { slug: true, eventType: true, titleEn: true, updatedAt: true },
         orderBy: { startsAt: 'desc' },
         take: MAX,
       }),
@@ -33,7 +35,7 @@ export class SitemapService {
         orderBy: { episodeNumber: 'desc' },
         take: MAX,
       }),
-      p.galleryAlbum.findMany({ where: { status: 'published', galleryPhotos: { some: { status: 'ready' } } }, select: { slug: true }, take: MAX }),
+      p.galleryAlbum.findMany({ where: { status: 'published', galleryPhotos: { some: { status: 'ready' } } }, select: { slug: true, titleEn: true }, take: MAX }),
       // none while elections are switched off for the site
       p.siteSetting
         .findUnique({ where: { settingKey: 'elections.enabled' } })
@@ -53,7 +55,7 @@ export class SitemapService {
             { eventSpeakers: { some: { event: { status: { in: ['published', 'cancelled'] }, archivedAt: null } } } },
           ],
         },
-        select: { id: true },
+        select: { id: true, fullNameEn: true },
         orderBy: { id: 'asc' },
         take: MAX,
       }),
@@ -62,16 +64,16 @@ export class SitemapService {
       rows.map((r) => ({ slug: r.slug, publication: r.publication.slug, updatedAt: r.publishedAt }));
     return {
       generatedAt: new Date(),
-      posts: posts.map((r) => ({ slug: r.slug, type: r.postType, updatedAt: r.updatedAt })),
-      events: events.map((r) => ({ slug: r.slug, type: r.eventType, updatedAt: r.updatedAt })),
+      posts: posts.map((r) => ({ slug: r.slug, type: r.postType, updatedAt: r.updatedAt, en: hasEn(r.titleEn) })),
+      events: events.map((r) => ({ slug: r.slug, type: r.eventType, updatedAt: r.updatedAt, en: hasEn(r.titleEn) })),
       courses,
       publications,
       issues: flat(issues),
       episodes: flat(episodes),
-      albums,
+      albums: albums.map((r) => ({ slug: r.slug, en: hasEn(r.titleEn) })),
       elections,
       categories: categories.map((r) => ({ slug: r.slug, type: r.postType })),
-      speakers,
+      speakers: speakers.map((r) => ({ id: r.id, en: hasEn(r.fullNameEn) })),
       tags,
     };
   }
