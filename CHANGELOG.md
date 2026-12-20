@@ -104,6 +104,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
 - **The refund answers** in the courses and events questions now give the same rules as `/refunds`.
 
 ### Fixed
+- **`ieee install` stopped at «firewall» on a fresh Ubuntu 24.04** (ArvanCloud image): the SSH-port lookup
+  (`sshd -T | awk …`) failed under `pipefail` and ended the install. It now falls back to 22, and a domain with no DNS
+  record gets the intended message instead of the same kind of silent stop.
 - **A picture that fails to load no longer shows the browser's broken-image icon.** A cover shows its striped
   placeholder; other pictures stay invisible in their box. Screen readers still read their text.
 - **Professor Jabehdar translated his textbooks; he didn't write them** (his own words at the ceremony). The event
