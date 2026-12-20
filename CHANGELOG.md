@@ -70,6 +70,18 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **`www.<domain>` redirects to `<domain>`** (path and query kept). When `www` has a DNS record, the certificate
+  covers it too; on a running site `sudo ieee nginx` widens the certificate without taking the site down, then writes
+  the redirect.
+- **Formal Persian across the public site, sign-in/sign-up, the user panel, SMS texts and error messages**, addressing
+  the reader as «شما» (the admin and teacher panels are unchanged). «انجمن علمی-دانشجویی» is written with a hyphen
+  everywhere; «لیست انتظار» is «فهرست انتظار»; «ادمین» shown to users is «مدیر سایت»; «پیدا نشد» is «یافت نشد». The
+  home page's lead and the about page's story use the branch's own formal text; the «خبرها زودتر» perk is gone.
+- **The council**: Ali Morsali (دبیر انجمن و رئیس شاخه, Branch Chair) joins, Amirkia Hajipour leaves, and the order is
+  Sina, Ali, Arvin, Taymaz, Reza. `npm run db:content` applies this to a site whose council is still exactly as the
+  earlier load left it; one already changed in the panel is left alone.
+- **FAQs reworded.** `db:content` replaces an FAQ that still holds the earlier wording word for word
+  (`FAQS_EARLIER` in `prisma/content-faqs.ts`); one edited in the panel stays as it is.
 - **The networks' own marks** for Telegram, Instagram, LinkedIn and YouTube (`components/ui/BrandIcon.tsx`, filled,
   in the text colour) everywhere a link goes to a channel or a profile: the footer, the contact page, a publication's
   links, an event's share box, speaker, team and instructor profiles. The outline LinkedIn icon is gone from `Icon`.

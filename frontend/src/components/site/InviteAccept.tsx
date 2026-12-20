@@ -31,7 +31,7 @@ export function InviteAccept({ token }: { token: string }) {
   const [busy, setBusy] = useState(false);
 
   const preview = useApi<Preview>(`/invites/${encodeURIComponent(token)}`, {
-    why: (e) => (e instanceof ApiError && e.status === 404 ? 'این دعوت‌نامه پیدا نشد. لینک رو کامل باز کردی؟' : null),
+    why: (e) => (e instanceof ApiError && e.status === 404 ? 'این دعوت‌نامه یافت نشد. لطفاً بررسی کنید که لینک را کامل باز کرده باشید.' : null),
   });
   const p = preview.data ?? null;
   const missing = preview.failed;
@@ -62,23 +62,23 @@ export function InviteAccept({ token }: { token: string }) {
   return (
     <div className={styles.card}>
       <Icon name="send" size={28} />
-      <h1>{p.fullNameFa} عزیز، خوش اومدی</h1>
+      <h1>{p.fullNameFa} گرامی، خوش آمدید</h1>
       <p>
-        به‌عنوان <strong>{p.role.nameFa}</strong> به سایت انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز دعوت شدی.
+        به‌عنوان <strong>{p.role.nameFa}</strong> به سایت انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز دعوت شده‌اید.
       </p>
       {p.accepted ? (
         <>
-          <p className={styles.muted}>این دعوت‌نامه قبلاً پذیرفته شده.</p>
+          <p className={styles.muted}>این دعوت‌نامه پیش‌تر پذیرفته شده است.</p>
           <ButtonLink href={p.role.roleKey === 'instructor' ? '/teach' : '/admin'}>{p.role.roleKey === 'instructor' ? 'رفتن به پنل مدرس' : 'رفتن به پنل مدیریت'}</ButtonLink>
         </>
       ) : p.expired ? (
-        <p className={styles.muted}>مهلت این دعوت‌نامه تموم شده. از کسی که دعوتت کرده بخواه یه دعوت تازه بفرسته.</p>
+        <p className={styles.muted}>مهلت این دعوت‌نامه به پایان رسیده است. لطفاً از دعوت‌کننده بخواهید دعوت‌نامهٔ جدیدی ارسال کند.</p>
       ) : p.revoked ? (
-        <p className={styles.muted}>این دعوت‌نامه دیگه معتبر نیست، چون کسی که دعوتت کرده الان اجازهٔ دادن این نقش رو نداره. از مدیران سایت یه دعوت تازه بخواه.</p>
+        <p className={styles.muted}>این دعوت‌نامه دیگر معتبر نیست، زیرا دعوت‌کننده در حال حاضر اجازهٔ واگذاری این نقش را ندارد. لطفاً از مدیران سایت دعوت‌نامهٔ جدیدی درخواست کنید.</p>
       ) : status !== 'user' || !user ? (
         <>
           <p>
-            برای پذیرفتن، با شمارهٔ <span className="ltr mono">{faDigits(p.phoneHint)}</span> وارد شو. اگه هنوز حساب نداری، با همین شماره ثبت‌نام کن.
+            برای پذیرفتن، با شمارهٔ <span className="ltr mono">{faDigits(p.phoneHint)}</span> وارد شوید. اگر هنوز حساب کاربری ندارید، با همین شماره ثبت‌نام کنید.
           </p>
           <ButtonLink href={`/login?next=${encodeURIComponent(next)}`} size="lg">
             ورود با شمارهٔ دعوت‌شده
@@ -92,7 +92,8 @@ export function InviteAccept({ token }: { token: string }) {
           </Button>
           <FormError>{err}</FormError>
           <p className={styles.muted}>
-            با شمارهٔ <span className="ltr mono">{user.phone}</span> وارد شدی. اگه دعوت برای شمارهٔ دیگه‌ای بوده، <Link href="/account">خارج شو</Link> و با همون شماره وارد شو.
+            با شمارهٔ <span className="ltr mono">{user.phone}</span> وارد شده‌اید. اگر دعوت برای شمارهٔ دیگری ارسال شده است، <Link href="/account">خارج شوید</Link> و با همان شماره
+            وارد شوید.
           </p>
         </>
       )}

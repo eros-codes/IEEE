@@ -37,7 +37,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const filtered = type || when !== 'upcoming' || q || page > 1;
   return {
     title: type ? `${TYPE_LABEL[type as EventType]}‌ها` : 'رویدادها',
-    description: 'کارگاه‌ها، کلاس‌ها، همایش‌ها، مسابقه‌ها و بازدیدهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ ثبت‌نام آنلاین و تخفیف برای اعضا.',
+    description: 'کارگاه‌ها، کلاس‌ها، همایش‌ها، مسابقه‌ها و بازدیدهای انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ ثبت‌نام آنلاین و تخفیف برای اعضا.',
     alternates: { canonical: '/events', languages: { fa: '/events', en: '/en/events', 'x-default': '/events' } },
     // filtered and paged views are for people, the plain list is the one to index
     robots: filtered ? { index: false, follow: true } : undefined,
@@ -70,7 +70,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <PageIntro
         title="رویدادها"
         crumbs={[{ label: 'رویدادها' }]}
-        lead="از کارگاه یک‌روزه تا مسابقهٔ سه‌روزه؛ هر چیزی که این ترم توی انجمن برگزار می‌شه اینجاست. ثبت‌نام بیشترشون برای اعضا رایگانه."
+        lead="از کارگاه یک‌روزه تا مسابقهٔ سه‌روزه؛ همهٔ برنامه‌های این نیم‌سال انجمن در این صفحه آمده است. ثبت‌نام در بیشتر آن‌ها برای اعضا رایگان است."
       />
       <div className="wrap">
         <div className={styles.filters}>
@@ -105,7 +105,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
         {q && (
           <p className={styles.found} aria-live="polite">
-            {data.total ? `${faDigits(data.total)} رویداد برای «${q}»` : `رویدادی برای «${q}» پیدا نشد`}
+            {data.total ? `${faDigits(data.total)} رویداد برای «${q}»` : `رویدادی برای «${q}» یافت نشد`}
             {'، '}
             <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
           </p>
@@ -125,8 +125,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           !q && (
             <div className={styles.empty}>
               <Icon name="calendar" size={28} />
-              <h2>{when === 'ongoing' ? 'الان رویدادی در جریان نیست' : when === 'past' ? 'هنوز رویدادی ثبت نشده' : 'فعلاً رویداد پیش‌رویی نداریم'}</h2>
-              <p>{when === 'upcoming' ? 'رویدادهای جدید معمولاً اول ترم اعلام می‌شن. رویدادهای برگزارشده رو ببین.' : 'یه بازهٔ دیگه یا نوع دیگه‌ای رو امتحان کن.'}</p>
+              <h2>
+                {when === 'ongoing' ? 'در حال حاضر رویدادی در جریان نیست' : when === 'past' ? 'هنوز رویدادی ثبت نشده است' : 'در حال حاضر رویداد پیش‌رویی برنامه‌ریزی نشده است'}
+              </h2>
+              <p>{when === 'upcoming' ? 'رویدادهای جدید معمولاً در آغاز هر نیم‌سال اعلام می‌شود. رویدادهای برگزارشده را ببینید.' : 'بازهٔ زمانی یا نوع دیگری را امتحان کنید.'}</p>
               {when === 'upcoming' && (
                 <Link href={href({ when: 'past' })} className={styles.emptyLink}>
                   رویدادهای برگزارشده

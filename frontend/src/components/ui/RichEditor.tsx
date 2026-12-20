@@ -212,7 +212,7 @@ export function RichEditor({
           <input
             className={styles.linkInput}
             aria-label="توضیح عکس (متن جایگزین)"
-            placeholder="توضیح عکس برای کسی که اون رو نمی‌بینه، مثلاً «غرفهٔ انجمن در شب علم»"
+            placeholder="توضیح عکس برای کسی که آن را نمی‌بیند، مانند «غرفهٔ انجمن در شب علم»"
             value={pic.alt}
             maxLength={200}
             autoFocus

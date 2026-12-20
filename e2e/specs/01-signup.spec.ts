@@ -51,7 +51,7 @@ test('signup in three steps (no identity or address), profile edit, logout and l
 
   await test.step('profile: English name saved; the identity number and residence are optional there', async () => {
     await pg.goto('/account/profile');
-    await expect(pg.getByText('فقط برای درخواست عضویت لازمه').first()).toBeVisible();
+    await expect(pg.getByText('تنها برای درخواست عضویت لازم است').first()).toBeVisible();
     await L(pg, 'نام (انگلیسی)').fill('Arvin');
     await L(pg, 'نام خانوادگی (انگلیسی)').fill('Saghafi');
     await pg.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();

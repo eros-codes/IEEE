@@ -20,7 +20,7 @@ type Params = { params: Promise<{ pub: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = await getPublication(decodeURIComponent((await params).pub));
-  if (!p) return { title: 'پیدا نشد' };
+  if (!p) return { title: 'یافت نشد' };
   return {
     title: p.pubType === 'magazine' ? `آرشیو نشریهٔ ${p.nameFa}` : `پادکست ${p.nameFa}`,
     description: p.descriptionFa ?? undefined,
@@ -47,7 +47,7 @@ export default async function PublicationPage({ params }: Params) {
         <section className={styles.sec}>
           <h2 className="sr-only">{mag ? `${faDigits(p.items.length)} شماره` : `${faDigits(p.items.length)} قسمت`}</h2>
           {p.items.length === 0 ? (
-            <p className={styles.empty}>{mag ? 'اولین شماره به‌زودی منتشر می‌شه.' : 'اولین قسمت به‌زودی منتشر می‌شه.'}</p>
+            <p className={styles.empty}>{mag ? 'نخستین شماره به‌زودی منتشر می‌شود.' : 'نخستین قسمت به‌زودی منتشر می‌شود.'}</p>
           ) : mag ? (
             <ul className={styles.issues}>
               {(p.items as IssueFull[]).map((i, n) => (

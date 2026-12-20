@@ -42,7 +42,7 @@ export class SubmissionsService {
     const e = await this.prisma.event.findFirst({ where: { slug, status: 'published', archivedAt: null } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     if (!e.submissionsCloseAt) throw badRequest('no_call', 'این رویداد فراخوان ندارد');
-    if (e.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');
+    if (e.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده است');
     this.ownFile(u, d.fileUrl);
     return this.prisma.$transaction(async (tx) => {
       // one live submission per person and event: a double click mustn't send two (namespace 3 = submissions)
@@ -68,7 +68,7 @@ export class SubmissionsService {
     const s = await this.prisma.eventSubmission.findFirst({ where: { id, userId: u.id }, include: { event: true } });
     if (!s) throw notFound();
     if (s.status !== 'submitted') throw badRequest('not_editable', 'فقط اثرِ در حال بررسی ویرایش می‌شود');
-    if (!s.event.submissionsCloseAt || s.event.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده');
+    if (!s.event.submissionsCloseAt || s.event.submissionsCloseAt <= new Date()) throw badRequest('call_closed', 'مهلت ارسال تمام شده است');
     if (d.fileUrl !== s.fileUrl) this.ownFile(u, d.fileUrl); // keeping the file already attached is fine
     return this.prisma.eventSubmission.update({
       where: { id },
@@ -101,7 +101,7 @@ export class SubmissionsService {
       where: { id, status: { not: 'withdrawn' } },
       data: { status: d.status, reviewNote: d.reviewNote ?? null, reviewedBy: u.id, reviewedAt: new Date() },
     });
-    if (!r.count) throw badRequest('withdrawn', 'این اثر پس گرفته شده');
+    if (!r.count) throw badRequest('withdrawn', 'این اثر پس گرفته شده است');
     await this.sms.notify(
       s.user.phone,
       d.status === 'accepted' ? `اثر شما «${s.title}» برای «${s.event.titleFa}» پذیرفته شد.` : `اثر شما «${s.title}» برای «${s.event.titleFa}» پذیرفته نشد. جزئیات در پنل کاربری.`,

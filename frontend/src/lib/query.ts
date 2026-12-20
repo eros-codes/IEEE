@@ -60,7 +60,7 @@ export interface ApiOptions {
   keep?: boolean | string;
   /** Data copied into a form (see useAdopt): fetched when the form opens, never refetched on its own. */
   manual?: boolean;
-  /** The page's own wording for an error (e.g. 404 → «این دوره پیدا نشد»); falls back to errorText. */
+  /** The page's own wording for an error (e.g. 404 → «این دوره یافت نشد»); falls back to errorText. */
   why?: (e: unknown) => string | null | undefined;
   /** Poll: a fixed interval, or one decided from the data (e.g. while photos are still processing). */
   refetchInterval?: number | ((data: unknown) => number | false | undefined);

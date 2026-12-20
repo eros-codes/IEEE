@@ -94,7 +94,7 @@ test('tiers: the discounts, moving a member, what the member sees, the checkout'
     await member.pg.goto(`/courses/${SLUG}/checkout`);
     await expect(member.pg.getByText('تخفیف سطح طلایی', { exact: true })).toBeVisible();
     await expect(member.pg.getByRole('button', { name: 'پرداخت ۶۰۰,۰۰۰ تومان' })).toBeVisible();
-    await expect(member.pg.getByText(/قیمت اعضا و تخفیف سطح طلایی خودکار اعمال شد/)).toBeVisible();
+    await expect(member.pg.getByText(/تخفیف اعضا و تخفیف سطح طلایی به‌طور خودکار اعمال شد/)).toBeVisible();
   });
 
   await test.step('the course opts out: back to the member price', async () => {

@@ -110,7 +110,7 @@ export class ProfileService {
         !same(cur.entryYear, d.entryYear) ||
         !same(cur.studentId, d.studentId)
       )
-        throw badRequest('education_locked', 'اطلاعات تحصیلی بعد از تأیید عضویت فقط با درخواست از ادمین عوض می‌شود', { field: 'studentStatus' });
+        throw badRequest('education_locked', 'اطلاعات تحصیلی بعد از تأیید عضویت فقط با درخواست از مدیر سایت تغییر می‌کند', { field: 'studentStatus' });
     }
     const need = (ok: unknown, field: string, msg: string) => {
       if (ok === undefined || ok === null || ok === '') throw badRequest('education_invalid', msg, { field });

@@ -187,7 +187,7 @@ export class HlsService implements OnModuleInit, OnApplicationBootstrap {
         await this.prisma.courseLesson.update({
           where: { id: a.lessonId },
           data: l.videoAssetId
-            ? { videoStatus: 'ready', videoError: 'تبدیل ویدیوی جدید ناموفق بود؛ ویدیوی قبلی همچنان پخش می‌شه' }
+            ? { videoStatus: 'ready', videoError: 'تبدیل ویدیوی جدید ناموفق بود؛ ویدیوی قبلی همچنان پخش می‌شود' }
             : { videoStatus: 'failed', videoError: 'تبدیل ویدیو ناموفق بود؛ فایل MP4 سالم دیگری بفرست' },
         });
     } finally {

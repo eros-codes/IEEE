@@ -36,8 +36,8 @@ export function MyCourses() {
       ) : list.length === 0 ? (
         <div className={styles.empty}>
           <Icon name="book" size={30} />
-          <h2>هنوز دوره‌ای نداری</h2>
-          <p>دوره‌های ویدیویی انجمن رو هر وقت خواستی ببین؛ با گواهی پایان دوره.</p>
+          <h2>هنوز دوره‌ای ندارید</h2>
+          <p>دوره‌های ویدیویی انجمن را هر زمان که بخواهید ببینید؛ همراه با گواهی پایان دوره.</p>
           <ButtonLink href="/courses" variant="secondary">
             دیدن دوره‌ها
           </ButtonLink>
@@ -52,7 +52,7 @@ export function MyCourses() {
             ))}
           </ul>
           <div className={styles.more}>
-            <span>دنبال دورهٔ بعدی هستی؟</span>
+            <span>به دنبال دورهٔ بعدی هستید؟</span>
             <ButtonLink href="/courses" variant="secondary">
               مشاهدهٔ همهٔ دوره‌ها
             </ButtonLink>
@@ -96,15 +96,15 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
     );
   } else if (early) {
     note = m.refundRequestedAt
-      ? 'پیش‌خرید، درخواست بازپرداختت ثبت شده'
-      : `پیش‌خرید، ${m.course.startsOn ? `${formatJalali(m.course.startsOn)} منتشر می‌شه` : 'به‌زودی منتشر می‌شه'}؛ روز انتشار پیامک می‌گیری`;
+      ? 'پیش‌خرید؛ درخواست بازپرداخت شما ثبت شده است'
+      : `پیش‌خرید، ${m.course.startsOn ? `در ${formatJalali(m.course.startsOn)} منتشر می‌شود` : 'به‌زودی منتشر می‌شود'}؛ در روز انتشار پیامک دریافت می‌کنید`;
     action = (
       <ButtonLink href={href} variant="secondary">
         صفحهٔ دوره
       </ButtonLink>
     );
   } else if (m.certificate) {
-    note = 'تموم شده، گواهی صادر شد';
+    note = 'به پایان رسیده؛ گواهی صادر شد';
     action = (
       <ButtonLink href={`/certificates/${m.certificate.code}`} variant="secondary">
         <Icon name="award" size={17} />
@@ -117,10 +117,15 @@ function Row({ m, onChange }: { m: MyCourse; onChange: () => void }) {
       : `${faDigits(m.lessonsDone)} از ${faDigits(m.lessonsTotal)} درس`;
     action = <ButtonLink href={href}>{m.lessonsDone ? 'ادامهٔ یادگیری' : 'شروع دوره'}</ButtonLink>;
   } else if (m.exam && !m.exam.passed && (m.exam.open || m.exam.attemptsLeft > 0)) {
-    note = m.exam.open ? 'همهٔ درس‌ها دیده شد، آزمونت نیمه‌کاره مونده' : `همهٔ درس‌ها دیده شد، آزمون پایانی باز است (${faDigits(m.exam.attemptsLeft)} فرصت)`;
+    note = m.exam.open ? 'همهٔ درس‌ها دیده شد؛ آزمون شما نیمه‌کاره مانده است' : `همهٔ درس‌ها دیده شد، آزمون پایانی باز است (${faDigits(m.exam.attemptsLeft)} فرصت)`;
     action = <ButtonLink href={`/courses/${encodeURIComponent(slug)}/exam`}>{m.exam.open ? 'ادامهٔ آزمون' : 'شرکت در آزمون'}</ButtonLink>;
   } else {
-    note = m.exam && !m.exam.passed ? 'همهٔ درس‌ها دیده شد، فرصت‌های آزمون تموم شده' : m.course.hasCertificate && m.exam?.passed ? 'تموم شده، گواهی در حال صدوره' : 'دوره تموم شده';
+    note =
+      m.exam && !m.exam.passed
+        ? 'همهٔ درس‌ها دیده شد؛ فرصت‌های آزمون به پایان رسیده است'
+        : m.course.hasCertificate && m.exam?.passed
+          ? 'به پایان رسیده؛ گواهی در حال صدور است'
+          : 'دوره به پایان رسیده است';
     action = (
       <ButtonLink href={learnHref(slug)} variant="secondary">
         مرور دوره

@@ -40,7 +40,7 @@ export class OtpService {
     const perIp = this.cfg.get('OTP_MAX_PER_IP_HOUR');
     if (ip && perIp > 0 && (await this.prisma.otpCode.count({ where: { ip, channel: 'sms', createdAt: { gt: new Date(Date.now() - 3_600_000) } } })) >= perIp) {
       await this.security.record('otp_ip_limit', ctx, { details: { perHour: perIp } });
-      throw tooMany('otp_ip_limit', 'از این شبکه کد زیادی درخواست شده؛ کمی بعد دوباره امتحان کنید');
+      throw tooMany('otp_ip_limit', 'از این شبکه کد زیادی درخواست شده است؛ کمی بعد دوباره امتحان کنید');
     }
     const perDay = this.cfg.get('OTP_MAX_SMS_PER_DAY');
     const day = new Date(Date.now() - 86_400_000);
@@ -69,7 +69,7 @@ export class OtpService {
       const retryAfter = Math.ceil((resend - (now - recent[0].createdAt.getTime())) / 1000);
       throw tooMany('otp_wait', `برای ارسال دوباره ${retryAfter} ثانیه صبر کنید`, { retryAfter });
     }
-    if (recent.length >= this.cfg.get('OTP_MAX_PER_HOUR')) throw tooMany('otp_hourly_limit', 'تعداد درخواست کد زیاد بوده؛ یک ساعت دیگر دوباره امتحان کنید');
+    if (recent.length >= this.cfg.get('OTP_MAX_PER_HOUR')) throw tooMany('otp_hourly_limit', 'تعداد درخواست کد زیاد بوده است؛ یک ساعت دیگر دوباره امتحان کنید');
     if (channel === 'sms') await this.assertSmsBudget(ctx);
 
     const code = numericCode(OTP_DIGITS);
@@ -86,7 +86,7 @@ export class OtpService {
   /** Throws if wrong/expired; consumes the code on success. */
   async verify(target: string, purpose: OtpPurpose, code: string) {
     const row = await this.prisma.otpCode.findFirst({ where: { target, purpose, consumedAt: null }, orderBy: { createdAt: 'desc' } });
-    if (!row || row.expiresAt < new Date()) throw badRequest('otp_expired', 'کد منقضی شده؛ دوباره کد بگیرید');
+    if (!row || row.expiresAt < new Date()) throw badRequest('otp_expired', 'کد منقضی شده است؛ دوباره کد بگیرید');
     const max = this.cfg.get('OTP_MAX_ATTEMPTS');
     if (row.attempts >= max) throw tooMany('otp_locked', 'تعداد تلاش‌ها زیاد بود؛ کد جدید بگیرید');
     // count the attempt first, atomically, so parallel guesses can't exceed the limit
@@ -97,6 +97,6 @@ export class OtpService {
       throw badRequest('otp_wrong', left > 0 ? `کد اشتباه است؛ ${left} بار دیگر می‌توانید امتحان کنید` : 'کد اشتباه است؛ کد جدید بگیرید', { attemptsLeft: left });
     }
     const used = await this.prisma.otpCode.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: new Date() } });
-    if (used.count !== 1) throw badRequest('otp_expired', 'کد منقضی شده؛ دوباره کد بگیرید');
+    if (used.count !== 1) throw badRequest('otp_expired', 'کد منقضی شده است؛ دوباره کد بگیرید');
   }
 }

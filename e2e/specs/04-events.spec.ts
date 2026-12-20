@@ -13,9 +13,9 @@ test('free class: register, ticket with QR, calendar file, cancel', async ({ bro
   const dlg = pg.getByRole('dialog');
   await expect(dlg.getByText('رایگان').first()).toBeVisible();
   await dlg.getByRole('button', { name: 'ثبت‌نام قطعی' }).click();
-  await expect(dlg.getByRole('heading', { name: 'ثبت‌نامت قطعی شد' })).toBeVisible();
+  await expect(dlg.getByRole('heading', { name: 'ثبت‌نام شما قطعی شد' })).toBeVisible();
   await dlg.getByRole('button', { name: 'بستن' }).last().click();
-  await expect(pg.getByText('ثبت‌نامت قطعیه').first()).toBeVisible();
+  await expect(pg.getByText('ثبت‌نام شما قطعی است').first()).toBeVisible();
   await expect(pg.getByRole('link', { name: 'مشاهدهٔ بلیت' })).toBeVisible();
 
   await pg.goto('/account/events');
@@ -34,7 +34,7 @@ test('free class: register, ticket with QR, calendar file, cancel', async ({ bro
 
   await t.getByRole('button', { name: 'لغو ثبت‌نام' }).click();
   await pg.getByRole('dialog').getByRole('button', { name: 'لغو ثبت‌نام' }).click();
-  await expect(pg.getByText('ثبت‌نامت لغو شد').first()).toBeVisible();
+  await expect(pg.getByText('ثبت‌نام شما لغو شد').first()).toBeVisible();
   await expect(pg.locator('article', { hasText: 'کارگاه طراحی PCB' })).toHaveCount(0);
   await ctx.close();
 });
@@ -62,7 +62,7 @@ test('paid conference: wrong and good discount code, bank success, result page, 
   await expect(pg.getByText('۱۲۰,۰۰۰ تومان').first()).toBeVisible();
   await pg.getByRole('link', { name: 'بازگشت به رویداد' }).click();
   await pg.waitForURL(/\/events\/ai-in-power-systems-1405$/);
-  await expect(pg.getByText('ثبت‌نامت قطعیه').first()).toBeVisible();
+  await expect(pg.getByText('ثبت‌نام شما قطعی است').first()).toBeVisible();
   await ctx.close();
 });
 
@@ -98,8 +98,8 @@ test('team competition: validation, every question type, create a team, join it 
     const dlg = pg.getByRole('dialog');
     await expect(dlg.getByText('مبلغ نهایی')).toBeVisible();
     await dlg.getByRole('button', { name: 'ادامه و پرداخت' }).click(); // empty → errors, no request
-    await expect(dlg.getByText('نام تیم حداقل ۲ حرف')).toBeVisible();
-    await expect(dlg.getByText('باید تأیید کنی')).toBeVisible();
+    await expect(dlg.getByText('نام تیم باید دست‌کم ۲ حرف باشد')).toBeVisible();
+    await expect(dlg.getByText('تأیید این مورد الزامی است')).toBeVisible();
     await dlg.getByLabel(/^نام تیم/).fill('Test Bots');
     await dlg.getByLabel(/^سطح آشنایی/).selectOption('متوسط');
     await dlg.getByLabel(/^بردی که/).selectOption('ESP32');

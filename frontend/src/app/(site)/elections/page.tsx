@@ -12,7 +12,7 @@ import styles from './elections.module.css';
 export const revalidate = 300;
 export const metadata: Metadata = {
   title: 'انتخابات',
-  description: 'انتخابات شورای مرکزی انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: نامزدها، رأی‌گیری آنلاین و نتیجه‌ها.',
+  description: 'انتخابات شورای مرکزی انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: نامزدها، رأی‌گیری آنلاین و نتیجه‌ها.',
   alternates: { canonical: '/elections' },
 };
 
@@ -24,9 +24,13 @@ export default async function ElectionsPage() {
   const past = all.filter((e) => !live.includes(e));
   return (
     <>
-      <PageIntro title="انتخابات" crumbs={[{ label: 'انتخابات' }]} lead="شورای مرکزی هر سال با رأی اعضای تأییدشدهٔ انجمن انتخاب می‌شه؛ آنلاین، مخفی و یک رأی برای هر نفر." />
+      <PageIntro
+        title="انتخابات"
+        crumbs={[{ label: 'انتخابات' }]}
+        lead="شورای مرکزی هر سال با رأی اعضای تأییدشدهٔ انجمن انتخاب می‌شود؛ به‌صورت آنلاین، محرمانه و با یک رأی برای هر نفر."
+      />
       <div className={`wrap ${styles.page}`}>
-        {all.length === 0 && <p className={styles.empty}>هنوز انتخاباتی برگزار نشده.</p>}
+        {all.length === 0 && <p className={styles.empty}>هنوز انتخاباتی برگزار نشده است.</p>}
         {live.length > 0 && (
           <ul className={styles.live}>
             {live.map((e) => (
@@ -41,7 +45,7 @@ export default async function ElectionsPage() {
                     {faDigits(e.seats)} کرسی، رأی‌گیری {dateRange(e.votingStartsAt, e.votingEndsAt)}
                   </span>
                   <span className={styles.go}>
-                    {e.phase === 'voting' ? 'رأی بده' : e.phase === 'candidacy' ? 'نامزدها و ثبت‌نام' : 'جزئیات'} <Icon name="arrowNext" size={16} />
+                    {e.phase === 'voting' ? 'رأی دهید' : e.phase === 'candidacy' ? 'نامزدها و ثبت‌نام' : 'جزئیات'} <Icon name="arrowNext" size={16} />
                   </span>
                 </Link>
               </li>
@@ -50,7 +54,7 @@ export default async function ElectionsPage() {
         )}
         {past.length > 0 && (
           <section className={styles.past} aria-labelledby="past-t">
-            <h2 id="past-t">دوره‌های قبل</h2>
+            <h2 id="past-t">دوره‌های پیشین</h2>
             <ul>
               {past.map((e) => (
                 <li key={e.id}>

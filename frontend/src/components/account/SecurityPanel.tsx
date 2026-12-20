@@ -69,7 +69,7 @@ function CodeChange({ kind, initial, onDone, onCancel }: ChangeProps) {
   async function confirm() {
     const c = toLatinDigits(code).trim();
     if (!/^\d{5}$/.test(c) || !sentTo) {
-      setError('کد ۵ رقمی را وارد کن');
+      setError('کد ۵ رقمی را وارد کنید');
       return;
     }
     setBusy(true);
@@ -77,7 +77,7 @@ function CodeChange({ kind, initial, onDone, onCancel }: ChangeProps) {
     try {
       const r = await api<{ user: Me }>(`/auth/${kind}/confirm`, { json: kind === 'email' ? { email: sentTo, code: c } : { phone: sentTo, code: c } });
       onDone(r.user);
-      toast.ok(kind === 'email' ? 'ایمیل تأیید شد' : 'شمارهٔ موبایل عوض شد');
+      toast.ok(kind === 'email' ? 'ایمیل تأیید شد' : 'شمارهٔ موبایل تغییر کرد');
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -88,7 +88,7 @@ function CodeChange({ kind, initial, onDone, onCancel }: ChangeProps) {
   return (
     <div className={styles.change}>
       <div className={styles.changeRow}>
-        <Field label={kind === 'email' ? 'ایمیل' : 'شمارهٔ موبایل تازه'}>
+        <Field label={kind === 'email' ? 'ایمیل' : 'شمارهٔ موبایل جدید'}>
           {({ id }) => (
             <Input
               id={id}
@@ -231,7 +231,7 @@ function PasswordRow({ user, onUser }: { user: Me; onUser: (u: Me) => void }) {
     try {
       await api('/auth/password', { json: user.hasPassword ? { currentPassword: current, newPassword: next } : { newPassword: next } });
       onUser({ ...user, hasPassword: true });
-      toast.ok(user.hasPassword ? 'رمز عبور عوض شد؛ از دستگاه‌های دیگر خارج شدی' : 'رمز عبور ذخیره شد');
+      toast.ok(user.hasPassword ? 'رمز عبور تغییر کرد؛ از دستگاه‌های دیگر خارج شدید' : 'رمز عبور ذخیره شد');
       setOpen(false);
       setCurrent('');
       setNext('');
@@ -247,11 +247,11 @@ function PasswordRow({ user, onUser }: { user: Me; onUser: (u: Me) => void }) {
       <div className={styles.rowHead}>
         <div>
           <span className={styles.label}>رمز عبور</span>
-          <span className={styles.value}>{user.hasPassword ? 'گذاشته شده' : 'نداری، ورود فقط با کد پیامکی'}</span>
+          <span className={styles.value}>{user.hasPassword ? 'تعیین شده است' : 'تعیین نشده؛ ورود تنها با کد پیامکی'}</span>
         </div>
         {!open && (
           <Button variant="secondary" onClick={() => setOpen(true)}>
-            {user.hasPassword ? 'تغییر رمز' : 'گذاشتن رمز'}
+            {user.hasPassword ? 'تغییر رمز' : 'تعیین رمز'}
           </Button>
         )}
       </div>
@@ -279,7 +279,7 @@ function PasswordRow({ user, onUser }: { user: Me; onUser: (u: Me) => void }) {
                 )}
               </Field>
             )}
-            <Field label="رمز تازه" hint="حداقل ۸ کاراکتر، با حرف انگلیسی و عدد">
+            <Field label="رمز جدید" hint="دست‌کم ۸ کاراکتر، شامل حرف انگلیسی و عدد">
               {({ id, describedBy }) => (
                 <div style={{ position: 'relative' }}>
                   <Input
@@ -344,7 +344,7 @@ function Sessions() {
     setBusy('others');
     try {
       const r = await api<{ revoked: number }>('/auth/sessions/revoke-others', { method: 'POST' });
-      toast.ok(`از ${faDigits(r.revoked)} دستگاه دیگر خارج شدی`);
+      toast.ok(`از ${faDigits(r.revoked)} دستگاه دیگر خارج شدید`);
       await load();
     } catch (e) {
       toast.error(errorText(e));
@@ -358,7 +358,7 @@ function Sessions() {
   return (
     <div className={styles.sessions}>
       <div className={styles.sessHead}>
-        <span className={styles.label}>دستگاه‌هایی که وارد شدی</span>
+        <span className={styles.label}>دستگاه‌هایی که با آن‌ها وارد شده‌اید</span>
         {others > 0 && (
           <button type="button" className={styles.cancel} onClick={() => void revokeOthers()} disabled={busy === 'others'}>
             خروج از همهٔ دستگاه‌های دیگر

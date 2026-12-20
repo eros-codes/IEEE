@@ -66,8 +66,8 @@ export class AuthService {
 
   async register(dto: RegisterDto, req: Request, res: Response) {
     const phone = this.tokens.verifySignup(dto.signupToken);
-    if (!phone) throw badRequest('signup_expired', 'مهلت ثبت‌نام تمام شده؛ دوباره شماره را تأیید کنید');
-    if (await this.prisma.user.findUnique({ where: { phone }, select: { id: true } })) throw conflict('phone_taken', 'این شماره قبلاً ثبت‌نام کرده؛ وارد شوید');
+    if (!phone) throw badRequest('signup_expired', 'مهلت ثبت‌نام تمام شده است؛ دوباره شماره را تأیید کنید');
+    if (await this.prisma.user.findUnique({ where: { phone }, select: { id: true } })) throw conflict('phone_taken', 'این شماره قبلاً ثبت‌نام کرده است؛ وارد شوید');
     if (await this.prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } })) throw conflict('email_taken', 'این ایمیل قبلاً استفاده شده است');
     const user = await this.prisma.user.create({
       data: {
@@ -115,7 +115,7 @@ export class AuthService {
     const ctx = contextOf(req);
     await this.security.guarded('otp_failed', phone, ctx, () => this.otp.verify(phone, 'reset_password', code));
     const user = await this.prisma.user.findUnique({ where: { phone }, select: { id: true } });
-    if (!user) throw badRequest('otp_expired', 'کد منقضی شده؛ دوباره کد بگیرید');
+    if (!user) throw badRequest('otp_expired', 'کد منقضی شده است؛ دوباره کد بگیرید');
     await this.prisma.$transaction([
       this.prisma.user.update({ where: { id: user.id }, data: { passwordHash: await argon2.hash(newPassword), updatedAt: new Date() } }),
       this.prisma.authSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } }),
@@ -189,7 +189,7 @@ export class AuthService {
   async refresh(token: string | undefined, req: Request, res: Response) {
     const r = token ? await this.tokens.rotate(token, req, res) : null;
     // lost a race against another tab of the same browser: keep the cookies (they're the other tab's fresh ones)
-    if (r?.raced) throw conflict('refresh_raced', 'نشست همین الان در تب دیگری تازه شد؛ دوباره امتحان کنید');
+    if (r?.raced) throw conflict('refresh_raced', 'نشست هم‌اکنون در زبانهٔ دیگری تازه شد؛ دوباره امتحان کنید');
     if (r?.reused) {
       // an already-replaced refresh token came back: a copy of it exists somewhere → the session was revoked
       await this.security.record('refresh_reuse', contextOf(req), { userId: r.userId, details: { sessionId: r.sessionId.toString() } });
@@ -197,7 +197,7 @@ export class AuthService {
     } else if (!r && token) await this.security.record('refresh_invalid', contextOf(req), { details: { hint: 'unknown, revoked or expired refresh token' } });
     if (!r || r.reused || !('accessToken' in r)) {
       this.tokens.clearCookies(res);
-      throw unauthorized('session_expired', 'نشست شما تمام شده؛ دوباره وارد شوید');
+      throw unauthorized('session_expired', 'نشست شما تمام شده است؛ دوباره وارد شوید');
     }
     return { ok: true, csrfToken: this.tokens.csrfFor(r.sessionId) };
   }

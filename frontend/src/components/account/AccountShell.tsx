@@ -33,7 +33,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
           <Avatar user={user} size={44} />
           <div>
             <strong>{fullName(user)}</strong>
-            <span className={m?.status === 'approved' ? styles.approved : styles.sub}>{m ? MEMBERSHIP_LABEL[m.status] : 'هنوز عضو نشدی'}</span>
+            <span className={m?.status === 'approved' ? styles.approved : styles.sub}>{m ? MEMBERSHIP_LABEL[m.status] : 'هنوز عضو نشده‌اید'}</span>
           </div>
         </div>
         <nav aria-label="حساب کاربری" className={styles.nav}>

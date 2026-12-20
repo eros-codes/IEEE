@@ -11,7 +11,7 @@ export const STAGING = process.env.NEXT_PUBLIC_SITE_STAGE === 'staging';
 export const SITE_NAME = 'IEEE دانشگاه تبریز';
 
 /** The link preview (Telegram, WhatsApp, X…) of a page without a picture of its own: public/og.jpg, 1200×630. */
-export const DEFAULT_OG_IMAGE = { url: '/og.jpg', width: 1200, height: 630, alt: 'انجمن علمی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' };
+export const DEFAULT_OG_IMAGE = { url: '/og.jpg', width: 1200, height: 630, alt: 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' };
 
 /**
  * A page's openGraph block. A page's openGraph replaces the layout's whole block (Next merges metadata one level

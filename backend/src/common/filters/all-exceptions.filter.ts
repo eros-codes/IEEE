@@ -23,7 +23,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const message = typeof r === 'object' && r && 'message' in r ? (r as { message: unknown }).message : ex.message;
       const code = status === 400 ? 'validation_failed' : status === 404 ? 'not_found' : status === 429 ? 'too_many_requests' : `http_${status}`;
       // unknown routes: don't echo the method/path back
-      const msg = status === 400 ? 'اطلاعات ارسالی معتبر نیست' : status === 404 ? 'پیدا نشد' : String(message);
+      const msg = status === 400 ? 'اطلاعات ارسالی معتبر نیست' : status === 404 ? 'یافت نشد' : String(message);
       return [status, { statusCode: status, code, message: msg, ...(status === 400 ? { details: message } : {}) }];
     }
     if (ex instanceof Prisma.PrismaClientKnownRequestError && (ex.meta?.code === '23514' || /Code: `23514`/.test(ex.message))) {
@@ -35,7 +35,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         case 'P2002':
           return [409, { statusCode: 409, code: 'duplicate', message: 'این مقدار قبلاً ثبت شده است', details: { fields } }];
         case 'P2025':
-          return [404, { statusCode: 404, code: 'not_found', message: 'مورد درخواستی پیدا نشد' }];
+          return [404, { statusCode: 404, code: 'not_found', message: 'مورد درخواستی یافت نشد' }];
         case 'P2003':
           return [400, { statusCode: 400, code: 'invalid_reference', message: 'به رکوردی ارجاع داده شده که وجود ندارد یا هنوز استفاده می‌شود', details: { fields } }];
         case 'P2004':

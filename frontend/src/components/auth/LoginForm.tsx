@@ -26,7 +26,7 @@ const TITLE: Record<Mode, string> = {
   code: 'ورود به حساب',
   password: 'ورود با رمز عبور',
   reset: 'بازیابی رمز عبور',
-  resetCode: 'رمز عبور تازه',
+  resetCode: 'رمز عبور جدید',
 };
 
 export function LoginForm() {
@@ -70,7 +70,7 @@ export function LoginForm() {
   async function sendCode(purpose: 'login' | 'reset', target = phoneRaw) {
     const p = normalizeMobile(target);
     if (!p) {
-      setFieldError('شمارهٔ موبایل معتبر نیست؛ مثل ۰۹۱۲۱۲۳۴۵۶۷');
+      setFieldError('شمارهٔ موبایل معتبر نیست؛ مانند ۰۹۱۲۱۲۳۴۵۶۷');
       return;
     }
     setBusy(true);
@@ -103,7 +103,7 @@ export function LoginForm() {
         return;
       }
       signIn(r);
-      toast.ok(`خوش اومدی ${r.user.firstNameFa}`);
+      toast.ok(`${r.user.firstNameFa} گرامی، خوش آمدید`);
     } catch (e) {
       fail(e);
       setCode('');
@@ -122,7 +122,7 @@ export function LoginForm() {
     e.preventDefault();
     const id = toLatinDigits(login.trim());
     if (!id || !password) {
-      setError('شماره موبایل (یا ایمیل) و رمز عبور را وارد کن');
+      setError('شمارهٔ موبایل (یا ایمیل) و رمز عبور را وارد کنید');
       return;
     }
     setBusy(true);
@@ -130,7 +130,7 @@ export function LoginForm() {
     try {
       const r = await api<Session>('/auth/login', { json: { login: normalizeMobile(id) ?? id, password } });
       signIn(r);
-      toast.ok(`خوش اومدی ${r.user.firstNameFa}`);
+      toast.ok(`${r.user.firstNameFa} گرامی، خوش آمدید`);
     } catch (err) {
       fail(err);
     } finally {
@@ -141,7 +141,7 @@ export function LoginForm() {
   async function resetPassword(e: React.FormEvent) {
     e.preventDefault();
     if (code.length !== 5) {
-      setError('کد ۵ رقمی پیامک‌شده را وارد کن');
+      setError('کد ۵ رقمی پیامک‌شده را وارد کنید');
       return;
     }
     if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
@@ -153,7 +153,7 @@ export function LoginForm() {
     setFieldError(null);
     try {
       await api('/auth/password/reset', { json: { phone, code, newPassword } });
-      toast.ok('رمز عبور عوض شد؛ حالا با رمز تازه وارد شو');
+      toast.ok('رمز عبور تغییر کرد؛ اکنون با رمز جدید وارد شوید');
       setLogin(phone);
       setPassword('');
       setCode('');
@@ -196,7 +196,7 @@ export function LoginForm() {
             }}
             noValidate
           >
-            <Field label="شماره موبایل" required hint={!fieldError && 'کد تأیید ۵ رقمی برات پیامک می‌شه'} error={fieldError}>
+            <Field label="شماره موبایل" required hint={!fieldError && 'کد تأیید ۵ رقمی برای شما پیامک می‌شود'} error={fieldError}>
               {({ id, describedBy, invalid }) => (
                 <Input
                   id={id}
@@ -236,7 +236,7 @@ export function LoginForm() {
             }}
           >
             <p className={styles.lead}>
-              کد ارسال‌شده به <span className="ltr">{faDigits(maskMobile(phone))}</span> رو وارد کن.
+              کد ارسال‌شده به <span className="ltr">{faDigits(maskMobile(phone))}</span> را وارد کنید.
             </p>
             <OtpInput value={code} onChange={setCode} invalid={!!error} autoFocus disabled={busy} />
             {resend('login')}
@@ -284,7 +284,7 @@ export function LoginForm() {
                   go('reset');
                 }}
               >
-                رمز رو فراموش کردم
+                رمز را فراموش کرده‌ام
               </button>
             </div>
           </form>
@@ -299,7 +299,7 @@ export function LoginForm() {
             }}
             noValidate
           >
-            <p className={styles.lead}>شمارهٔ موبایل حسابت رو بنویس تا یه کد برات بفرستیم. با اون کد رمز تازه می‌ذاری.</p>
+            <p className={styles.lead}>شمارهٔ موبایل حساب خود را وارد کنید تا کدی برای شما ارسال شود. با آن کد می‌توانید رمز جدید تعیین کنید.</p>
             <Field label="شماره موبایل" required error={fieldError}>
               {({ id, invalid }) => (
                 <Input
@@ -329,11 +329,11 @@ export function LoginForm() {
         {mode === 'resetCode' && (
           <form className={styles.stack} onSubmit={resetPassword} noValidate>
             <p className={styles.lead}>
-              اگه این شماره حساب داشته باشه، کدی به <span className="ltr">{faDigits(maskMobile(phone))}</span> فرستادیم.
+              اگر این شماره حساب کاربری داشته باشد، کدی به <span className="ltr">{faDigits(maskMobile(phone))}</span> ارسال شد.
             </p>
             <OtpInput value={code} onChange={setCode} autoFocus />
             {resend('reset')}
-            <Field label="رمز عبور تازه" required hint="حداقل ۸ کاراکتر، با حرف انگلیسی و عدد. بعد از تغییر، از همهٔ دستگاه‌ها خارج می‌شی." error={fieldError}>
+            <Field label="رمز عبور جدید" required hint="دست‌کم ۸ کاراکتر، شامل حرف انگلیسی و عدد. پس از تغییر، از همهٔ دستگاه‌ها خارج می‌شوید." error={fieldError}>
               {({ id, describedBy, invalid }) => (
                 <div style={{ position: 'relative' }}>
                   <Input
@@ -353,13 +353,13 @@ export function LoginForm() {
             </Field>
             <FormError>{error}</FormError>
             <Button type="submit" size="lg" full loading={busy}>
-              ذخیرهٔ رمز تازه
+              ذخیرهٔ رمز جدید
             </Button>
           </form>
         )}
 
         <span className={styles.foot}>
-          حساب نداری؟ <Link href="/signup">ثبت‌نام کن</Link>
+          حساب کاربری ندارید؟ <Link href="/signup">ثبت‌نام کنید</Link>
         </span>
       </div>
     </div>

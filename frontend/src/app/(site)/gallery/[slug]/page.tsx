@@ -22,7 +22,7 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const a = await getAlbum(decodeURIComponent((await params).slug));
-  if (!a) return { title: 'آلبوم پیدا نشد' };
+  if (!a) return { title: 'آلبوم یافت نشد' };
   const href = `/gallery/${encodeURIComponent(a.slug)}`;
   return {
     title: `${a.titleFa} — گالری`,
@@ -61,7 +61,7 @@ export default async function AlbumPage({ params }: Params) {
           </Link>
         )}
       </div>
-      {a.photos.length ? <PhotoGrid photos={a.photos} title={a.titleFa} /> : <p className={styles.empty}>عکس‌ها و ویدیوهای این آلبوم به‌زودی اضافه می‌شن.</p>}
+      {a.photos.length ? <PhotoGrid photos={a.photos} title={a.titleFa} /> : <p className={styles.empty}>تصاویر و ویدیوهای این آلبوم به‌زودی افزوده می‌شود.</p>}
       <Link href="/gallery" className={styles.back}>
         همهٔ آلبوم‌ها
       </Link>

@@ -64,7 +64,7 @@ test('paid membership: the admin sets the fee, approval waits for payment, the m
     await pg.getByRole('button', { name: 'رباتیک' }).click();
     await pg.getByRole('checkbox').check();
     await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
-    await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
+    await expect(pg.getByRole('heading', { name: 'درخواست شما ثبت شد' })).toBeVisible();
   });
 
   await test.step('approved: waiting for the payment', async () => {
@@ -78,15 +78,15 @@ test('paid membership: the admin sets the fee, approval waits for payment, the m
 
   await test.step('pays through the mock bank and becomes a member', async () => {
     await pg.goto('/account/membership');
-    await expect(pg.getByRole('heading', { name: 'درخواستت تأیید شد' })).toBeVisible();
+    await expect(pg.getByRole('heading', { name: 'درخواست شما تأیید شد' })).toBeVisible();
     await pg.getByRole('button', { name: /^پرداخت/ }).click();
     await pg.waitForURL(/\/payments\/mock\//);
     await pg.getByRole('link', { name: 'پرداخت موفق' }).click();
     await expect(pg.getByRole('heading', { name: 'پرداخت موفق بود' })).toBeVisible({ timeout: 15_000 });
-    await expect(pg.getByText('عضویتت فعال شد', { exact: false })).toBeVisible();
+    await expect(pg.getByText('عضویت شما فعال شد', { exact: false })).toBeVisible();
     await pg.getByRole('link', { name: 'صفحهٔ عضویت' }).first().click();
     await expect(pg.getByRole('heading', { name: 'عضو IEEE دانشگاه تبریز هستی' })).toBeVisible();
-    await expect(pg.getByTestId('membership-chip')).toContainText('موقع تحویل کارت ثبت می‌شه');
+    await expect(pg.getByTestId('membership-chip')).toContainText('هنگام تحویل کارت ثبت می‌شود');
   });
 
   await test.step('the card is handed out; the report counts the fee and the charity share', async () => {
@@ -98,7 +98,7 @@ test('paid membership: the admin sets the fee, approval waits for payment, the m
     await admin.pg.reload();
     await expect(admin.pg.getByText(/^۵۰.۰۰۰ تومان$/).first()).toBeVisible(); // 20% of 250,000
     await pg.goto('/account/membership');
-    await expect(pg.getByTestId('membership-chip')).toContainText('برات ثبت شد');
+    await expect(pg.getByTestId('membership-chip')).toContainText('ثبت شد (برای ورود به دفتر انجمن)');
   });
   await ctx.close();
   await admin.ctx.close();
@@ -113,9 +113,9 @@ test('an article for the publication: sent, sent back for revision, a new versio
   await pg.getByRole('button', { name: 'ارسال اولین مقاله' }).click();
   const dlg = pg.getByRole('dialog');
   await dlg.getByLabel(/^عنوان مقاله/).fill('مروری بر سامانه‌های پیشنهاددهنده');
-  await dlg.getByLabel(/^نویسنده‌ها/).fill('کیان آزمون');
+  await dlg.getByLabel(/^نویسندگان/).fill('کیان آزمون');
   await dlg.getByRole('button', { name: 'ارسال مقاله' }).click();
-  await expect(dlg.getByText('چکیده حداقل ۵۰ حرف')).toBeVisible();
+  await expect(dlg.getByText('چکیده باید دست‌کم ۵۰ حرف باشد')).toBeVisible();
   await dlg.getByLabel(/^چکیده/).fill('این مقاله روش‌های پالایش مشارکتی و محتوایی را در سامانه‌های پیشنهاددهنده بررسی و مقایسه می‌کند.');
   await dlg.locator('input[type=file]').setInputFiles(media('card.pdf'));
   await expect(dlg.getByText('card.pdf')).toBeVisible();
@@ -135,7 +135,7 @@ test('an article for the publication: sent, sent back for revision, a new versio
   await expect(pg.getByText('منابع را کامل کنید.')).toBeVisible();
   await pg.getByRole('button', { name: 'ارسال نسخهٔ اصلاح‌شده' }).click();
   await pg.getByRole('dialog').locator('input[type=file]').setInputFiles(media('issue.pdf'));
-  await pg.getByRole('dialog').getByRole('button', { name: 'ارسال نسخهٔ تازه' }).click();
+  await pg.getByRole('dialog').getByRole('button', { name: 'ارسال نسخهٔ جدید' }).click();
   await expectSql(`select status, file_name from article_submissions where user_id = ${await userId(AUTHOR)}`, 'received|issue.pdf');
   await ctx.close();
   await editor.ctx.close();

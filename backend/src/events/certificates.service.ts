@@ -103,8 +103,8 @@ export class CertificatesService implements OnModuleInit {
   async issueForEvent(actor: AuthUser, eventId: bigint, opts: { beforeEnd?: boolean } = {}) {
     const { event: e, rows } = await this.eligibility(eventId);
     if (!e.hasCertificate) throw badRequest('no_certificate', 'این رویداد گواهی ندارد');
-    if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده');
-    if (!isOver(e) && !opts.beforeEnd) throw badRequest('event_not_ended', 'رویداد هنوز تمام نشده');
+    if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده است');
+    if (!isOver(e) && !opts.beforeEnd) throw badRequest('event_not_ended', 'رویداد هنوز تمام نشده است');
     const s = await this.settings();
     const todo = rows.filter((r) => r.eligible && !r.certificateCode);
     const ids: bigint[] = [];
@@ -152,7 +152,7 @@ export class CertificatesService implements OnModuleInit {
     const e = await this.prisma.event.findUnique({ where: { id: eventId } });
     if (!e) throw notFound('event_not_found', 'رویداد پیدا نشد');
     if (!e.hasCertificate) throw badRequest('no_certificate', 'این رویداد گواهی ندارد');
-    if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده');
+    if (e.status !== 'published') throw badRequest('event_not_published', 'رویداد منتشر نشده یا لغو شده است');
     const r = await this.prisma.eventRegistration.findFirst({
       where: { id: registrationId, eventId },
       include: { user: { select: { firstNameFa: true, lastNameFa: true, firstNameEn: true, lastNameEn: true } } },
@@ -268,7 +268,7 @@ export class CertificatesService implements OnModuleInit {
     const c = await this.prisma.$transaction(async (tx) => {
       let code = d.code;
       if (code) {
-        if (await tx.certificate.findUnique({ where: { code } })) throw conflict('code_taken', 'این کد قبلاً ثبت شده');
+        if (await tx.certificate.findUnique({ where: { code } })) throw conflict('code_taken', 'این کد قبلاً ثبت شده است');
         const n = Number(code.split('_')[1]);
         // keep the sequence ahead of imported numbers
         await tx.$executeRaw`SELECT setval('certificate_code_seq', GREATEST(${n}::bigint, (SELECT last_value FROM certificate_code_seq)))`;

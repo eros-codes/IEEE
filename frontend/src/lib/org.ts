@@ -3,7 +3,7 @@ import type { Settings } from './content-types';
 import { SITE_URL } from './site';
 
 /** The full name, as on the about page and in every piece of structured data. */
-export const ORG_NAME = 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
+export const ORG_NAME = 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
 export const ORG_NAME_EN = 'IEEE Student Branch, University of Tabriz';
 export const UNIVERSITY = { name: 'دانشگاه تبریز', nameEn: 'University of Tabriz', url: 'https://tabrizu.ac.ir' };
 
@@ -12,7 +12,7 @@ export const orgDescription = (s: Settings) =>
   setting(
     s,
     'site.description',
-    'شاخهٔ دانشجویی IEEE در دانشگاه تبریز و انجمن علمی دانشجویی زیر نظر وزارت علوم؛ رویداد، کارگاه، مسابقه، دوره‌های ویدیویی و نشریه برای دانشجوهای مهندسی برق و کامپیوتر.',
+    'شاخهٔ دانشجویی IEEE در دانشگاه تبریز و انجمن علمی-دانشجویی زیر نظر وزارت علوم؛ رویداد، کارگاه، مسابقه، دوره‌های ویدیویی و نشریه برای دانشجوهای مهندسی برق و کامپیوتر.',
   );
 
 /** The branch's official profiles (schema.org sameAs): whichever the admin filled in. */

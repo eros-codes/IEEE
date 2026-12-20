@@ -196,7 +196,7 @@ export class ElectionsService {
     if (phase(e) !== 'voting') throw badRequest('voting_closed', 'زمان رأی‌گیری نیست');
     if (!(await this.eligible(e, u.id))) throw forbidden('not_eligible', 'شرایط رأی دادن در این انتخابات را ندارید');
     const ids = candidateIds.map((x) => toBigInt(x, 'candidateIds'));
-    if (new Set(ids.map(String)).size !== ids.length) throw badRequest('duplicate_choice', 'یک نامزد دو بار انتخاب شده');
+    if (new Set(ids.map(String)).size !== ids.length) throw badRequest('duplicate_choice', 'یک نامزد دو بار انتخاب شده است');
     if (ids.length > e.maxChoices) throw badRequest('too_many_choices', `حداکثر ${e.maxChoices} نامزد را انتخاب کنید`);
     if ((await this.prisma.electionCandidate.count({ where: { electionId: e.id, status: 'approved', id: { in: ids } } })) !== ids.length)
       throw badRequest('bad_candidate', 'نامزد معتبر نیست');
@@ -311,7 +311,7 @@ export class ElectionsService {
       minute(d.candidacyClosesAt) !== minute(cur.candidacyClosesAt);
     if (frozen(p) && rulesChanged) throw badRequest('election_frozen', 'بعد از شروع رأی‌گیری فقط متن‌ها و تمدید زمان پایان ممکن است');
     if (+d.votingEndsAt !== +cur.votingEndsAt) {
-      if (p === 'closed' || p === 'published') throw badRequest('election_frozen', 'رأی‌گیری تمام شده؛ زمان پایانش عوض نمی‌شود');
+      if (p === 'closed' || p === 'published') throw badRequest('election_frozen', 'رأی‌گیری تمام شده است؛ زمان پایانش عوض نمی‌شود');
       if (p === 'voting' && +d.votingEndsAt <= Date.now()) throw badRequest('election_frozen', 'زمان پایان باید در آینده باشد؛ برای پایان فوری «پایان رأی‌گیری» را بزنید');
     }
     const e = await this.prisma.election.update({ where: { id }, data: { ...this.fields(d), slug: d.slug ?? cur.slug } });
@@ -322,7 +322,7 @@ export class ElectionsService {
   /** draft → live (shown on the site; phases follow the clock). */
   async open(u: AuthUser, id: bigint) {
     const e = await this.byId(id);
-    if (e.status !== 'draft') throw badRequest('bad_status', 'انتخابات قبلاً باز شده');
+    if (e.status !== 'draft') throw badRequest('bad_status', 'انتخابات قبلاً باز شده است');
     await this.prisma.election.update({ where: { id }, data: { status: stored(phase({ ...e, status: 'candidacy' })) } });
     await this.audit.log({ actorId: u.id, action: 'election.open', entityType: 'elections', entityId: id });
     return { ok: true };
@@ -341,7 +341,7 @@ export class ElectionsService {
     const e = await this.byId(electionId);
     if (frozen(phase(e))) throw badRequest('election_frozen', 'بعد از شروع رأی‌گیری نامزد اضافه نمی‌شود');
     if (d.userId && (await this.prisma.electionCandidate.findUnique({ where: { electionId_userId: { electionId, userId: d.userId } } })))
-      throw conflict('already_candidate', 'این کاربر قبلاً نامزد شده');
+      throw conflict('already_candidate', 'این کاربر قبلاً نامزد شده است');
     return this.prisma.electionCandidate.create({ data: { ...d, electionId, status: 'approved' } });
   }
 
@@ -411,7 +411,7 @@ export class ElectionsService {
   async publish(u: AuthUser, id: bigint, electedIds?: string[]) {
     const r = await this.results(id);
     const e = await this.byId(id);
-    if (e.resultsPublishedAt) throw badRequest('already_published', 'نتایج قبلاً اعلام شده');
+    if (e.resultsPublishedAt) throw badRequest('already_published', 'نتایج قبلاً اعلام شده است');
     let elected = r.provisional;
     if (electedIds) {
       elected = electedIds.map((x) => toBigInt(x, 'electedIds'));
@@ -420,7 +420,7 @@ export class ElectionsService {
     await this.prisma.$transaction(async (tx) => {
       // conditional: two admins pressing "publish" at once can't both mark winners
       const done = await tx.election.updateMany({ where: { id, resultsPublishedAt: null }, data: { status: 'published', resultsPublishedAt: new Date() } });
-      if (done.count !== 1) throw badRequest('already_published', 'نتایج قبلاً اعلام شده');
+      if (done.count !== 1) throw badRequest('already_published', 'نتایج قبلاً اعلام شده است');
       await tx.electionCandidate.updateMany({ where: { electionId: id }, data: { isElected: false } });
       await tx.electionCandidate.updateMany({ where: { id: { in: elected } }, data: { isElected: true } });
     });

@@ -49,15 +49,15 @@ export function MyArticles() {
       ) : !list ? (
         <Loading />
       ) : list.length === 0 ? (
-        <Panel title="مقاله‌ات رو برای نشریه بفرست">
+        <Panel title="مقالهٔ خود را برای نشریه ارسال کنید">
           <p className={styles.lead}>
-            مقاله‌های علمی، مروری یا تجربه‌های فنیت رو برای نشریهٔ IEEE دانشگاه تبریز بفرست. تیم نشریه داوریش می‌کنه، هر تغییر وضعیت رو پیامک می‌کنیم و مقالهٔ پذیرفته‌شده توی یکی از
-            شماره‌ها منتشر می‌شه.
+            مقاله‌های علمی، مروری یا تجربه‌های فنی خود را برای نشریهٔ IEEE دانشگاه تبریز ارسال کنید. تیم نشریه آن‌ها را داوری می‌کند، هر تغییر وضعیت پیامک می‌شود و مقالهٔ پذیرفته‌شده
+            در یکی از شماره‌ها منتشر می‌شود.
           </p>
           <ul className={styles.rules}>
             <li>فایل PDF یا Word (‎.docx‎)، حداکثر ۲۰ مگابایت</li>
-            <li>عنوان، نام نویسنده‌ها و یه چکیدهٔ کوتاه</li>
-            <li>فایل فقط برای خودت و تیم داوری نشریه قابل دیدنه</li>
+            <li>عنوان، نام نویسندگان و یک چکیدهٔ کوتاه</li>
+            <li>فایل تنها برای خودتان و تیم داوری نشریه قابل مشاهده است</li>
           </ul>
           <div>
             <Button onClick={() => setEditing('new')}>ارسال اولین مقاله</Button>
@@ -65,7 +65,7 @@ export function MyArticles() {
         </Panel>
       ) : (
         <div className={styles.list}>
-          {open >= 3 && <p className={styles.small}>سه مقالهٔ در حال بررسی داری؛ تا نتیجهٔ یکیشون مشخص نشه مقالهٔ تازه‌ای نمی‌تونی بفرستی.</p>}
+          {open >= 3 && <p className={styles.small}>سه مقالهٔ در حال بررسی دارید؛ تا مشخص شدن نتیجهٔ یکی از آن‌ها، امکان ارسال مقالهٔ جدید وجود ندارد.</p>}
           {list.map((a) => (
             <Item key={a.id} a={a} onEdit={() => setEditing(a)} onChanged={reload} />
           ))}
@@ -93,7 +93,7 @@ function Item({ a, onEdit, onChanged }: { a: MyArticle; onEdit: () => void; onCh
     setBusy(true);
     try {
       await api(`/me/articles/${a.id}`, { method: 'DELETE' });
-      toast.ok('از ارسال مقاله انصراف دادی');
+      toast.ok('انصراف شما از ارسال مقاله ثبت شد');
       setConfirm(false);
       await onChanged();
     } catch (x) {
@@ -131,7 +131,7 @@ function Item({ a, onEdit, onChanged }: { a: MyArticle; onEdit: () => void; onCh
               </Link>
             </>
           ) : (
-            'مقاله‌ات پذیرفته شد و در یکی از شماره‌های بعدی منتشر می‌شه.'
+            'مقالهٔ شما پذیرفته شد و در یکی از شماره‌های آینده منتشر می‌شود.'
           )}
         </p>
       )}
@@ -156,15 +156,15 @@ function Item({ a, onEdit, onChanged }: { a: MyArticle; onEdit: () => void; onCh
         footer={
           <>
             <Button variant="danger" loading={busy} onClick={() => void withdraw()}>
-              انصراف بده
+              انصراف می‌دهم
             </Button>
             <Button variant="secondary" disabled={busy} onClick={() => setConfirm(false)}>
-              نه، بمونه
+              خیر، بماند
             </Button>
           </>
         }
       >
-        <p>«{a.titleFa}» از صف داوری نشریه خارج می‌شه. بعداً می‌تونی دوباره بفرستیش.</p>
+        <p>«{a.titleFa}» از صف داوری نشریه خارج می‌شود. بعداً می‌توانید دوباره آن را ارسال کنید.</p>
       </Modal>
     </Panel>
   );
@@ -189,9 +189,9 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
     if (!f) return;
     setErrs((e) => ({ ...e, file: '' }));
     const lower = f.name.toLowerCase();
-    if (lower.endsWith('.doc') || lower.endsWith('.docm')) return setErrs((e) => ({ ...e, file: 'فایل Word رو با پسوند ‎.docx‎ ذخیره کن (بدون ماکرو)' }));
+    if (lower.endsWith('.doc') || lower.endsWith('.docm')) return setErrs((e) => ({ ...e, file: 'فایل Word را با پسوند ‎.docx‎ ذخیره کنید (بدون ماکرو)' }));
     if (!(f.type === 'application/pdf' || f.type === DOCX || lower.endsWith('.pdf') || lower.endsWith('.docx')))
-      return setErrs((e) => ({ ...e, file: 'فقط PDF یا Word (‎.docx‎)' }));
+      return setErrs((e) => ({ ...e, file: 'تنها PDF یا Word (‎.docx‎)' }));
     if (f.size > MAX) return setErrs((e) => ({ ...e, file: 'حداکثر حجم ۲۰ مگابایت' }));
     setUploading(true);
     try {
@@ -210,10 +210,10 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const next: Record<string, string> = {};
-    if (title.trim().length < 5) next.title = 'عنوان حداقل ۵ حرف';
-    if (authors.trim().length < 3) next.authors = 'نام نویسنده‌ها رو بنویس';
-    if (abstract.trim().length < 50) next.abstract = 'چکیده حداقل ۵۰ حرف';
-    if (!file) next.file = current?.status === 'revision' ? 'نسخهٔ اصلاح‌شده رو بارگذاری کن' : 'فایل مقاله رو بارگذاری کن';
+    if (title.trim().length < 5) next.title = 'عنوان باید دست‌کم ۵ حرف باشد';
+    if (authors.trim().length < 3) next.authors = 'نام نویسندگان را وارد کنید';
+    if (abstract.trim().length < 50) next.abstract = 'چکیده باید دست‌کم ۵۰ حرف باشد';
+    if (!file) next.file = current?.status === 'revision' ? 'نسخهٔ اصلاح‌شده را بارگذاری کنید' : 'فایل مقاله را بارگذاری کنید';
     setErrs(next);
     if (Object.values(next).some(Boolean)) return;
     setBusy(true);
@@ -229,7 +229,7 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
       };
       if (current) await api(`/me/articles/${current.id}`, { method: 'PUT', json });
       else await api('/me/articles', { json });
-      toast.ok(current ? 'نسخهٔ تازه برای نشریه فرستاده شد' : 'مقاله‌ات برای نشریه فرستاده شد');
+      toast.ok(current ? 'نسخهٔ جدید برای نشریه ارسال شد' : 'مقالهٔ شما برای نشریه ارسال شد');
       await onSaved();
     } catch (x) {
       setErr(errorText(x));
@@ -247,7 +247,7 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
       footer={
         <>
           <Button type="submit" form="article-form" loading={busy} disabled={uploading}>
-            {current ? 'ارسال نسخهٔ تازه' : 'ارسال مقاله'}
+            {current ? 'ارسال نسخهٔ جدید' : 'ارسال مقاله'}
           </Button>
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             انصراف
@@ -265,7 +265,7 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
         <Field label="عنوان مقاله" required error={errs.title}>
           {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />}
         </Field>
-        <Field label="نویسنده‌ها" required error={errs.authors} hint="همون‌طور که باید چاپ بشه؛ مثلاً «سارا احمدی، علی رضایی»">
+        <Field label="نویسندگان" required error={errs.authors} hint="همان‌گونه که باید چاپ شود؛ برای نمونه «سارا احمدی، علی رضایی»">
           {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} value={authors} maxLength={500} onChange={(e) => setAuthors(e.target.value)} />}
         </Field>
         <Field label="چکیده" required error={errs.abstract} hint={`${faDigits(abstract.trim().length)} از ۵٬۰۰۰ حرف`}>
@@ -276,7 +276,7 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
         <Field label="کلیدواژه‌ها" hint="اختیاری">
           {(p) => <Input id={p.id} aria-describedby={p.describedBy} value={keywords} maxLength={300} onChange={(e) => setKeywords(e.target.value)} />}
         </Field>
-        <FieldSet label="فایل مقاله" required hint="PDF یا Word (‎.docx‎) تا ۲۰ مگابایت؛ فایل دارای ماکرو پذیرفته نمی‌شه" error={errs.file}>
+        <FieldSet label="فایل مقاله" required hint="PDF یا Word (‎.docx‎) تا ۲۰ مگابایت؛ فایل دارای ماکرو پذیرفته نمی‌شود" error={errs.file}>
           <div className={styles.upload}>
             {file ? (
               <span className={styles.file}>
@@ -303,7 +303,7 @@ function ArticleForm({ current, onClose, onSaved }: { current: MyArticle | null;
           </div>
         </FieldSet>
         <p className={styles.small}>
-          با ارسال، تأیید می‌کنی نوشته مال خودت (و نویسنده‌های همراه) است، حق کس دیگه‌ای رو نقض نمی‌کنه و اجازهٔ انتشارش در نشریه رو می‌دی (
+          با ارسال، تأیید می‌کنید که نوشته متعلق به خودتان (و نویسندگان همکار) است، حق دیگری را نقض نمی‌کند و اجازهٔ انتشار آن را در نشریه می‌دهید (
           <Link href="/terms#articles" target="_blank">
             قوانین نشریه
           </Link>

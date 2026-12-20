@@ -23,10 +23,10 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const c = await getCourse(decodeURIComponent((await params).slug));
-  if (!c) return { title: 'دوره پیدا نشد' };
+  if (!c) return { title: 'دوره یافت نشد' };
   return {
     title: c.titleFa,
-    description: c.summaryFa ?? `دورهٔ ${c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی'} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+    description: c.summaryFa ?? `دورهٔ ${c.delivery === 'in_person' ? 'حضوری' : 'ویدیویی'} انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: courseHref(c.slug) },
     openGraph: og({ type: 'website', url: courseHref(c.slug), title: c.titleFa, description: c.summaryFa ?? undefined, cover: c.coverUrl }),
   };
@@ -85,7 +85,7 @@ export default async function CoursePage({ params }: Params) {
         <div className={styles.main}>
           {outcomes.length > 0 && (
             <section className={styles.panel} aria-labelledby="learn">
-              <h2 id="learn">توی این دوره یاد می‌گیری</h2>
+              <h2 id="learn">آنچه در این دوره می‌آموزید</h2>
               <ul className={styles.outcomes}>
                 {outcomes.map((o) => (
                   <li key={o}>
@@ -109,7 +109,7 @@ export default async function CoursePage({ params }: Params) {
             {c.sections.some((s) => s.lessons.length) ? (
               <Curriculum slug={c.slug} sections={c.sections} planned={c.comingSoon} />
             ) : (
-              <p className={styles.muted}>{c.comingSoon ? 'سرفصل‌ها به‌زودی اعلام می‌شه.' : 'ویدیوهای این دوره در حال آماده‌سازیه.'}</p>
+              <p className={styles.muted}>{c.comingSoon ? 'سرفصل‌ها به‌زودی اعلام می‌شود.' : 'ویدیوهای این دوره در حال آماده‌سازی است.'}</p>
             )}
           </section>
 
@@ -120,10 +120,10 @@ export default async function CoursePage({ params }: Params) {
                 <h2 id="cert">گواهی دوره</h2>
                 <p>
                   {live
-                    ? 'در پایان کلاس، گواهی شرکت در دوره صادر می‌شه.'
+                    ? 'در پایان کلاس، گواهی شرکت در دوره صادر می‌شود.'
                     : c.exam
-                      ? `بعد از دیدن همهٔ ویدیوها آزمون پایانی (${faDigits(c.exam.questions)} سؤال${c.exam.timeLimitMinutes ? `، ${faDigits(c.exam.timeLimitMinutes)} دقیقه` : ''}) باز می‌شه. با نمرهٔ ${faDigits(c.exam.passingScore)}٪ یا بیشتر، گواهی PDF با کد استعلام صادر می‌شه؛ ${faDigits(c.exam.maxAttempts)} بار فرصت شرکت در آزمون داری.`
-                      : 'بعد از دیدن همهٔ ویدیوها، گواهی PDF با کد استعلام برات صادر می‌شه.'}
+                      ? `پس از مشاهدهٔ همهٔ ویدیوها، آزمون پایانی (${faDigits(c.exam.questions)} سؤال${c.exam.timeLimitMinutes ? `، ${faDigits(c.exam.timeLimitMinutes)} دقیقه` : ''}) فعال می‌شود. با کسب نمرهٔ ${faDigits(c.exam.passingScore)}٪ یا بیشتر، گواهی PDF دارای کد استعلام صادر می‌شود؛ ${faDigits(c.exam.maxAttempts)} بار فرصت شرکت در آزمون دارید.`
+                      : 'پس از مشاهدهٔ همهٔ ویدیوها، گواهی PDF دارای کد استعلام برای شما صادر می‌شود.'}
                 </p>
               </div>
             </section>
@@ -143,7 +143,7 @@ export default async function CoursePage({ params }: Params) {
 
           {c.instructors.length > 0 && (
             <section className={styles.panel} aria-labelledby="teachers">
-              <h2 id="teachers">{c.instructors.length > 1 ? 'مدرس‌ها' : 'مدرس'}</h2>
+              <h2 id="teachers">{c.instructors.length > 1 ? 'مدرسان' : 'مدرس'}</h2>
               <ul className={styles.teachers}>
                 {c.instructors.map((t) => (
                   <li key={t.id}>
@@ -205,7 +205,7 @@ function JsonLd({ c }: { c: CourseDetail }) {
     url,
     inLanguage: c.contentLang,
     image: c.coverUrl ? new URL(c.coverUrl, SITE_URL).toString() : undefined,
-    provider: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', sameAs: SITE_URL },
+    provider: { '@type': 'Organization', name: 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', sameAs: SITE_URL },
     instructor: c.instructors.map((i) => ({ '@type': 'Person', name: i.fullNameFa, url: `${SITE_URL}${speakerHref(i.id)}` })),
     // a course to come with no price yet has no offer to describe
     offers:

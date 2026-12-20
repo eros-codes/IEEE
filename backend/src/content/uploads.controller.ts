@@ -55,7 +55,7 @@ export class UploadsController {
       throw badRequest('bad_kind', 'نوع آپلود نامعتبر است');
     }
     try {
-      if (!file?.path) throw badRequest('file_required', 'فایلی ارسال نشده');
+      if (!file?.path) throw badRequest('file_required', 'فایلی ارسال نشده است');
       const rule = UPLOAD_KINDS.image;
       if (file.size > rule.maxBytes) throw badRequest('file_too_large', `حجم تصویر حداکثر ${rule.maxBytes / 1024 / 1024} مگابایت است`);
       const buf = await readFile(file.path);

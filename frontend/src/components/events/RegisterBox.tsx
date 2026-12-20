@@ -107,11 +107,12 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
         پرداخت {toman(my.amount)}
       </Button>
     );
-    note = holdLeft > 0 ? <>جات تا {faDigits(mmss(holdLeft))} دیگه برات نگه داشته شده</> : <>مهلت نگه‌داشتن جا تموم شده؛ اگه هنوز جا باشه با پرداخت دوباره رزرو می‌شه</>;
+    note =
+      holdLeft > 0 ? <>جای شما تا {faDigits(mmss(holdLeft))} دیگر رزرو شده است</> : <>مهلت رزرو جای شما به پایان رسیده است؛ در صورت وجود ظرفیت، با پرداخت دوباره رزرو می‌شود</>;
   } else if (my?.status === 'waitlisted') {
-    note = <>توی لیست انتظاری. اگه جایی خالی شد پیامک می‌گیری و جات تا ۲۴ ساعت نگه داشته می‌شه.</>;
+    note = <>در فهرست انتظار هستید. در صورت خالی شدن ظرفیت پیامک دریافت می‌کنید و جای شما تا ۲۴ ساعت رزرو می‌شود.</>;
   } else if (canRegister(reg.state)) {
-    const label = reg.state === 'waitlist' ? 'ورود به لیست انتظار' : `ثبت‌نام در ${TYPE_LABEL[ev.eventType]}`;
+    const label = reg.state === 'waitlist' ? 'ورود به فهرست انتظار' : `ثبت‌نام در ${TYPE_LABEL[ev.eventType]}`;
     action =
       status === 'guest' ? (
         <ButtonLink href={`/login?next=${encodeURIComponent(next)}`} full size="lg">
@@ -122,19 +123,19 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
           {label}
         </Button>
       );
-    if (status === 'guest') note = <>برای ثبت‌نام اول وارد حسابت شو؛ ثبت‌نام در سایت دو دقیقه طول می‌کشه.</>;
-    else if (deadline) note = <>مهلت ثبت‌نام: {deadline} دیگه</>;
+    if (status === 'guest') note = <>برای ثبت‌نام، ابتدا وارد حساب کاربری خود شوید؛ ثبت‌نام در سایت تنها دو دقیقه زمان می‌برد.</>;
+    else if (deadline) note = <>مهلت ثبت‌نام: {deadline} دیگر</>;
   } else if (reg.state === 'walk_in') {
-    note = <>ثبت‌نام لازم نیست؛ ورود برای همه آزاده. کافیه سر وقت به محل برگزاری بیای.</>;
+    note = <>ثبت‌نام لازم نیست و ورود برای همه آزاد است. کافی است سر وقت در محل برگزاری حاضر شوید.</>;
   } else if (reg.state === 'not_open' && ev.registrationOpensAt) {
-    note = <>ثبت‌نام از {dateLong(ev.registrationOpensAt)} باز می‌شه.</>;
+    note = <>ثبت‌نام از {dateLong(ev.registrationOpensAt)} آغاز می‌شود.</>;
   }
 
   return (
     <>
       <div className={styles.box} ref={boxRef}>
         <div className={styles.pills}>
-          <Pill tone={my?.status === 'confirmed' ? 'ok' : STATE_TONE[reg.state]}>{my?.status === 'confirmed' ? 'ثبت‌نامت قطعیه' : REG_STATE_LABEL[reg.state]}</Pill>
+          <Pill tone={my?.status === 'confirmed' ? 'ok' : STATE_TONE[reg.state]}>{my?.status === 'confirmed' ? 'ثبت‌نام شما قطعی است' : REG_STATE_LABEL[reg.state]}</Pill>
           {ev.hasCertificate && <Pill tone="copper">گواهی دارد</Pill>}
         </div>
 
@@ -177,7 +178,7 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
           )}
           <li>
             <Icon name={ev.isOnline ? 'online' : 'pin'} size={17} />
-            {ev.isOnline ? 'آنلاین — لینک پس از ثبت‌نام' : ev.venueFa || 'محل برگزاری به‌زودی اعلام می‌شه'}
+            {ev.isOnline ? 'آنلاین — لینک پس از ثبت‌نام' : ev.venueFa || 'محل برگزاری به‌زودی اعلام می‌شود'}
           </li>
           {ev.isTeamBased && ev.minTeamSize && ev.maxTeamSize && (
             <li>
@@ -190,14 +191,14 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
               <Icon name="award" size={17} />
               {ev.certificateMinAttendance && ev.sessions.length > 1
                 ? `گواهی با حضور در ${faDigits(ev.certificateMinAttendance)} جلسه از ${faDigits(ev.sessions.length)} جلسه`
-                : 'گواهی حضور برای همهٔ شرکت‌کننده‌ها'}
+                : 'گواهی حضور برای همهٔ شرکت‌کنندگان'}
             </li>
           )}
         </ul>
 
         {mine?.team && (
           <div className={styles.team}>
-            <span className={styles.label}>تیم تو</span>
+            <span className={styles.label}>تیم شما</span>
             <strong>
               <bdi>{mine.team.name}</bdi>
             </strong>
@@ -224,7 +225,7 @@ export function RegisterBox({ event }: { event: BoxEvent }) {
 
         {action}
         {note && <p className={styles.note}>{note}</p>}
-        {my?.status === 'confirmed' && user && <p className={styles.note}>بلیت و جزئیاتش توی «رویدادهای من» هست و پیامکش هم برات رفته.</p>}
+        {my?.status === 'confirmed' && user && <p className={styles.note}>بلیت و جزئیات آن در بخش «رویدادهای من» قرار دارد و پیامک آن نیز برای شما ارسال شده است.</p>}
 
         <Share slug={ev.slug} title={ev.titleFa} />
       </div>

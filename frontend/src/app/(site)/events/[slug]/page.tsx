@@ -33,11 +33,11 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const e = await getEvent(decodeURIComponent((await params).slug));
-  if (!e) return { title: 'رویداد پیدا نشد' };
+  if (!e) return { title: 'رویداد یافت نشد' };
   const url = eventHref(e.slug);
   return {
     title: e.titleFa,
-    description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+    description: e.summaryFa ?? `${TYPE_LABEL[e.eventType]} انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
     alternates: { canonical: url, ...(en(e.titleEn) && { languages: { fa: url, en: enHref(url), 'x-default': url } }) },
     openGraph: og({ type: 'website', url, title: e.titleFa, description: e.summaryFa ?? undefined, cover: e.coverUrl }),
   };
@@ -125,7 +125,7 @@ export default async function EventPage({ params }: Params) {
               {phase === 'cancelled' && (
                 <p className={styles.cancelled} role="status">
                   <Icon name="alert" size={18} />
-                  این رویداد لغو شده. اگه هزینه پرداخت کرده بودی، انجمن برای بازگشت پول باهات تماس می‌گیره.
+                  این رویداد لغو شده است. اگر هزینه‌ای پرداخت کرده‌اید، انجمن برای بازگرداندن آن با شما تماس می‌گیرد.
                 </p>
               )}
             </header>
@@ -141,9 +141,9 @@ export default async function EventPage({ params }: Params) {
                     label: 'معرفی و قوانین',
                     body: (
                       <>
-                        {about || <p className={styles.muted}>جزئیات قوانین به‌زودی اعلام می‌شه.</p>}
+                        {about || <p className={styles.muted}>جزئیات قوانین به‌زودی اعلام می‌شود.</p>}
                         {e.sessions.length > 1 && <Sessions sessions={e.sessions} now={now} title="برنامهٔ مسابقه" />}
-                        {judges.length > 0 && <People title="داورها" people={judges} />}
+                        {judges.length > 0 && <People title="داوران" people={judges} />}
                       </>
                     ),
                   },
@@ -173,7 +173,7 @@ export default async function EventPage({ params }: Params) {
               />
             ) : isConf ? (
               <>
-                {speakers.length > 0 && <People title="سخنران‌ها" people={speakers} grid />}
+                {speakers.length > 0 && <People title="سخنرانان" people={speakers} grid />}
                 {e.plannedSessions ? <Sessions sessions={e.sessions} now={now} title="قسمت‌ها" planned={e.plannedSessions} who={who} /> : e.sessions.length > 0 && <Agenda e={e} />}
                 {e.submissionsCloseAt && <SubmissionCall slug={e.slug} closesAt={e.submissionsCloseAt} />}
                 {about}
@@ -182,8 +182,8 @@ export default async function EventPage({ params }: Params) {
               <>
                 {about}
                 {(e.sessions.length > 1 || e.plannedSessions) && <Sessions sessions={e.sessions} now={now} planned={e.plannedSessions} who={who} />}
-                {instructors.length > 0 && <People title={e.eventType === 'visit' ? 'همراه‌ها' : 'مدرس‌ها'} people={instructors} />}
-                {speakers.length > 0 && <People title="سخنران‌ها" people={speakers} />}
+                {instructors.length > 0 && <People title={e.eventType === 'visit' ? 'همراهان' : 'مدرسان'} people={instructors} />}
+                {speakers.length > 0 && <People title="سخنرانان" people={speakers} />}
                 {e.submissionsCloseAt && <SubmissionCall slug={e.slug} closesAt={e.submissionsCloseAt} />}
               </>
             )}
@@ -235,7 +235,7 @@ export default async function EventPage({ params }: Params) {
         {related.length > 0 && (
           <section className={styles.related} aria-labelledby="related">
             <div className={styles.relatedHead}>
-              <h2 id="related">اینا رو هم ببین</h2>
+              <h2 id="related">رویدادهای مرتبط</h2>
               <Link href="/events" className={styles.more}>
                 همهٔ رویدادها
                 <Icon name="arrowNext" size={16} />
@@ -348,7 +348,7 @@ function Sessions({
             <span className={styles.num}>{faDigits(n)}</span>
             <div className={styles.sessionBody}>
               <strong>قسمت {faDigits(n)}</strong>
-              <span>زمان و مهمان این قسمت بعداً اعلام می‌شه</span>
+              <span>زمان و مهمان این قسمت بعداً اعلام می‌شود</span>
             </div>
             <span className={styles.state}>به‌زودی</span>
           </li>
@@ -452,7 +452,7 @@ function JsonLd({ e }: { e: EventDetail }) {
     location: e.isOnline
       ? { '@type': 'VirtualLocation', url }
       : { '@type': 'Place', name: e.venueFa ?? 'دانشگاه تبریز', address: { '@type': 'PostalAddress', addressLocality: 'تبریز', addressCountry: 'IR' } },
-    organizer: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
+    organizer: { '@type': 'Organization', name: 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
     offers: {
       '@type': 'Offer',
       url,

@@ -3,7 +3,7 @@ import { Footer } from '@/components/layout/Footer';
 import { Header } from '@/components/layout/Header';
 import { NotFoundBody } from '@/components/site/NotFoundBody';
 
-export const metadata: Metadata = { title: 'صفحه پیدا نشد', robots: { index: false } };
+export const metadata: Metadata = { title: 'صفحه یافت نشد', robots: { index: false } };
 
 /** An address no route matches: a page of its own, with the site's header and footer. */
 export default function NotFound() {

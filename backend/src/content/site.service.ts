@@ -206,7 +206,8 @@ export class AdminSiteService {
   /** The heading link needs both its text and its address; the slug (the section's anchor) is unique. */
   private async checkGroup(d: TeamGroupDto, id?: bigint) {
     if (!d.linkLabelFa !== !d.linkUrl) throw badRequest('group_link', 'برای لینک کنار عنوان، هم متن و هم نشانی لازم است (یا هیچ‌کدام)');
-    if (await this.prisma.teamGroup.count({ where: { slug: d.slug, ...(id ? { id: { not: id } } : {}) } })) throw conflict('slug_taken', 'این شناسه برای بخش دیگری استفاده شده');
+    if (await this.prisma.teamGroup.count({ where: { slug: d.slug, ...(id ? { id: { not: id } } : {}) } }))
+      throw conflict('slug_taken', 'این شناسه برای بخش دیگری استفاده شده است');
   }
 
   async addTeamGroup(me: AuthUser, d: TeamGroupDto) {
@@ -286,7 +287,7 @@ export class AdminSiteService {
 
   async delSponsor(me: AuthUser, id: bigint) {
     const used = await this.prisma.eventSponsor.count({ where: { sponsorId: id } });
-    if (used) throw conflict('sponsor_in_use', `این حامی در ${used.toLocaleString('fa-IR')} رویداد آمده؛ به‌جای حذف غیرفعالش کن`);
+    if (used) throw conflict('sponsor_in_use', `این حامی در ${used.toLocaleString('fa-IR')} رویداد آمده است؛ به‌جای حذف، آن را غیرفعال کنید`);
     await this.prisma.sponsor.delete({ where: { id } });
     await this.log(me, 'sponsor.delete', 'sponsors', id);
     return { ok: true };

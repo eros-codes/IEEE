@@ -16,7 +16,7 @@ import styles from './publications.module.css';
 export const revalidate = 600;
 export const metadata: Metadata = {
   title: 'نشریه و پادکست',
-  description: 'نشریهٔ علمی و پادکست انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.',
+  description: 'نشریهٔ علمی و پادکست انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز؛ روایت دانشجویان از علم، صنعت و مسیر شغلی.',
   alternates: { canonical: '/publications' },
 };
 
@@ -33,7 +33,9 @@ export default async function PublicationsPage() {
         title="نشریه و پادکست"
         crumbs={[{ label: 'نشریه و پادکست' }]}
         lead={
-          mags[0] && pods[0] ? `«${mags[0].nameFa}» رو بخون، «${pods[0].nameFa}» رو گوش بده؛ روایت دانشجوها از علم، صنعت و مسیر شغلی.` : 'روایت دانشجوها از علم، صنعت و مسیر شغلی.'
+          mags[0] && pods[0]
+            ? `«${mags[0].nameFa}» را بخوانید، «${pods[0].nameFa}» را بشنوید؛ روایت دانشجویان از علم، صنعت و مسیر شغلی.`
+            : 'روایت دانشجویان از علم، صنعت و مسیر شغلی.'
         }
       >
         <ButtonLink href="/account/articles" variant="secondary" size="sm">
@@ -42,7 +44,7 @@ export default async function PublicationsPage() {
         </ButtonLink>
       </PageIntro>
       <div className={`wrap ${styles.page}`}>
-        {details.length === 0 && <p className={styles.empty}>اولین شماره‌ها به‌زودی منتشر می‌شن.</p>}
+        {details.length === 0 && <p className={styles.empty}>نخستین شماره‌ها به‌زودی منتشر می‌شود.</p>}
         {mags.map((m) => (
           <Magazine key={m.id} m={m} />
         ))}
@@ -68,7 +70,7 @@ function Magazine({ m }: { m: PublicationDetail }) {
         )}
       </div>
       {!latest ? (
-        <p className={styles.empty}>اولین شماره به‌زودی منتشر می‌شه.</p>
+        <p className={styles.empty}>نخستین شماره به‌زودی منتشر می‌شود.</p>
       ) : (
         <>
           <article className={styles.feature}>
@@ -129,7 +131,7 @@ function Podcast({ p }: { p: PublicationDetail }) {
         )}
       </div>
       {!latest ? (
-        <p className={styles.empty}>اولین قسمت به‌زودی منتشر می‌شه.</p>
+        <p className={styles.empty}>نخستین قسمت به‌زودی منتشر می‌شود.</p>
       ) : (
         <div className={styles.podGrid}>
           <article className={styles.podFeature}>

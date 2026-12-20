@@ -52,20 +52,20 @@ export function validatePersonal(p: PersonalState, opts: { english?: boolean; na
   const e: PersonalErrors = {};
   const fa = (v: string) => v.trim().length >= 2 && FA_NAME.test(v.trim());
   if (opts.names !== false) {
-    if (!fa(p.firstNameFa)) e.firstNameFa = 'نام را فارسی بنویس';
-    if (!fa(p.lastNameFa)) e.lastNameFa = 'نام خانوادگی را فارسی بنویس';
+    if (!fa(p.firstNameFa)) e.firstNameFa = 'نام را به فارسی بنویسید';
+    if (!fa(p.lastNameFa)) e.lastNameFa = 'نام خانوادگی را به فارسی بنویسید';
   }
   if (opts.english) {
-    if (p.firstNameEn.trim() && (p.firstNameEn.trim().length < 2 || !EN_NAME.test(p.firstNameEn.trim()))) e.firstNameEn = 'فقط حروف انگلیسی';
-    if (p.lastNameEn.trim() && (p.lastNameEn.trim().length < 2 || !EN_NAME.test(p.lastNameEn.trim()))) e.lastNameEn = 'فقط حروف انگلیسی';
+    if (p.firstNameEn.trim() && (p.firstNameEn.trim().length < 2 || !EN_NAME.test(p.firstNameEn.trim()))) e.firstNameEn = 'تنها حروف انگلیسی';
+    if (p.lastNameEn.trim() && (p.lastNameEn.trim().length < 2 || !EN_NAME.test(p.lastNameEn.trim()))) e.lastNameEn = 'تنها حروف انگلیسی';
   }
   if (opts.identity === false) return e;
   if (p.foreign) {
     const v = p.foreignId.trim();
-    if (v.length < 5 || v.length > 30) e.foreignId = 'شمارهٔ اتباع یا گذرنامه را کامل وارد کن';
+    if (v.length < 5 || v.length > 30) e.foreignId = 'شمارهٔ اتباع یا گذرنامه را کامل وارد کنید';
   } else if (!isValidNationalCode(p.nationalCode)) e.nationalCode = 'کد ملی معتبر نیست';
   const iso = p.birth.y && p.birth.m && p.birth.d ? jalaliToIso(p.birth as JDate) : null;
-  if (!iso) e.birth = 'تاریخ تولد را کامل انتخاب کن';
+  if (!iso) e.birth = 'تاریخ تولد را کامل انتخاب کنید';
   return e;
 }
 
@@ -117,7 +117,7 @@ export function PersonalFields({
       )}
       {english && (
         <div className={styles.grid2}>
-          <Field label="نام (انگلیسی)" error={errors.firstNameEn} hint="برای گواهی‌های انگلیسی لازمه">
+          <Field label="نام (انگلیسی)" error={errors.firstNameEn} hint="برای گواهی‌های انگلیسی لازم است">
             {({ id, invalid, describedBy }) => (
               <Input
                 id={id}
@@ -156,7 +156,7 @@ export function PersonalFields({
                 label="شماره اتباع یا گذرنامه"
                 required={!identityOptional}
                 error={errors.foreignId}
-                hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : undefined}
+                hint={identityLocked ? 'قابل تغییر نیست؛ برای اصلاح به مدیر سایت پیام دهید' : undefined}
               >
                 {({ id, invalid, describedBy }) => (
                   <Input
@@ -175,7 +175,13 @@ export function PersonalFields({
                 label="کد ملی"
                 required={!identityOptional}
                 error={errors.nationalCode}
-                hint={identityLocked ? 'قابل تغییر نیست، برای اصلاح به ادمین پیام بده' : identityOptional ? 'فقط برای درخواست عضویت لازمه' : 'بدون خط تیره، رقم کنترلی چک می‌شه'}
+                hint={
+                  identityLocked
+                    ? 'قابل تغییر نیست؛ برای اصلاح به مدیر سایت پیام دهید'
+                    : identityOptional
+                      ? 'تنها برای درخواست عضویت لازم است'
+                      : 'بدون خط تیره؛ رقم کنترلی بررسی می‌شود'
+                }
               >
                 {({ id, invalid, describedBy }) => (
                   <Input
@@ -273,23 +279,23 @@ export const withSpecialization = (d: DegreeLevel | '' | null | undefined) => d 
 export function validateEdu(e: EduState, specsExist: boolean): EduErrors {
   const r: EduErrors = {};
   if (!e.studentStatus) {
-    r.studentStatus = 'یکی را انتخاب کن';
+    r.studentStatus = 'یکی را انتخاب کنید';
     return r;
   }
   if (e.studentStatus === 'not_student') {
-    if (!e.lastDegree) r.lastDegree = 'آخرین مدرک تحصیلی را انتخاب کن';
+    if (!e.lastDegree) r.lastDegree = 'آخرین مدرک تحصیلی را انتخاب کنید';
     return r;
   }
-  if (e.studentStatus === 'tabriz' && !e.facultyId) r.facultyId = 'دانشکده را انتخاب کن';
+  if (e.studentStatus === 'tabriz' && !e.facultyId) r.facultyId = 'دانشکده را انتخاب کنید';
   if (e.studentStatus === 'other_university') {
-    if (!e.universityName.trim()) r.universityName = 'نام دانشگاه را بنویس';
-    if (!e.facultyName.trim()) r.facultyName = 'نام دانشکده را بنویس';
+    if (!e.universityName.trim()) r.universityName = 'نام دانشگاه را بنویسید';
+    if (!e.facultyName.trim()) r.facultyName = 'نام دانشکده را بنویسید';
   }
-  if (!e.majorId) r.majorId = 'رشته را انتخاب کن';
-  if (!e.degreeLevel) r.degreeLevel = 'مقطع را انتخاب کن';
-  if (specsExist && withSpecialization(e.degreeLevel) && !e.specializationId) r.specializationId = 'گرایش را انتخاب کن';
+  if (!e.majorId) r.majorId = 'رشته را انتخاب کنید';
+  if (!e.degreeLevel) r.degreeLevel = 'مقطع را انتخاب کنید';
+  if (specsExist && withSpecialization(e.degreeLevel) && !e.specializationId) r.specializationId = 'گرایش را انتخاب کنید';
   if (!/^[0-9A-Za-z-]{4,30}$/.test(toLatinDigits(e.studentId.trim()))) r.studentId = 'کد دانشجویی معتبر نیست';
-  if (e.entryYear && !/^1[34]\d\d$/.test(toLatinDigits(e.entryYear))) r.entryYear = 'سال ورود را چهاررقمی بنویس، مثل ۱۴۰۳';
+  if (e.entryYear && !/^1[34]\d\d$/.test(toLatinDigits(e.entryYear))) r.entryYear = 'سال ورود را چهاررقمی بنویسید، مانند ۱۴۰۳';
   return r;
 }
 
@@ -350,8 +356,8 @@ export function EducationFields({
     <div className={styles.stack}>
       {locked && (
         <p className={styles.lockNote} data-testid="education-locked">
-          عضویتت تأیید شده و دانشگاه، دانشکده، رشته، کد دانشجویی و سال ورود دیگه از این‌جا عوض نمی‌شن (انتخابات با همین‌ها رأی‌دهنده‌ها رو مشخص می‌کنه). اگه چیزی اشتباهه، به ادمین
-          پیام بده.
+          عضویت شما تأیید شده است و دانشگاه، دانشکده، رشته، کد دانشجویی و سال ورود دیگر از این بخش قابل تغییر نیستند (رأی‌دهندگان انتخابات بر اساس همین اطلاعات مشخص می‌شوند). اگر
+          موردی نادرست است، به مدیر سایت پیام دهید.
         </p>
       )}
       {/* a disabled fieldset turns off every control inside it; display: contents keeps the layout */}
@@ -373,7 +379,7 @@ export function EducationFields({
             <Field label="دانشکده" required error={errors.facultyId}>
               {({ id, invalid }) => (
                 <Select id={id} value={e.facultyId} invalid={invalid} onChange={(ev) => set({ facultyId: ev.target.value, majorId: '', specializationId: '' })}>
-                  <option value="">{faculties.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+                  <option value="">{faculties.loading ? 'در حال بارگذاری…' : 'انتخاب کنید'}</option>
                   {faculties.items.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.nameFa}
@@ -392,7 +398,7 @@ export function EducationFields({
                   aria-describedby={describedBy}
                   onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}
                 >
-                  <option value="">{!e.facultyId ? 'اول دانشکده رو انتخاب کن' : majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+                  <option value="">{!e.facultyId ? 'ابتدا دانشکده را انتخاب کنید' : majors.loading ? 'در حال بارگذاری…' : 'انتخاب کنید'}</option>
                   {majors.items.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.nameFa}
@@ -409,17 +415,23 @@ export function EducationFields({
             <div className={styles.grid2}>
               <Field label="نام دانشگاه" required error={errors.universityName}>
                 {({ id, invalid }) => (
-                  <Input id={id} placeholder="مثلاً دانشگاه صنعتی سهند" value={e.universityName} onChange={(ev) => set({ universityName: ev.target.value })} invalid={invalid} />
+                  <Input
+                    id={id}
+                    placeholder="برای نمونه دانشگاه صنعتی سهند"
+                    value={e.universityName}
+                    onChange={(ev) => set({ universityName: ev.target.value })}
+                    invalid={invalid}
+                  />
                 )}
               </Field>
               <Field label="دانشکده" required error={errors.facultyName}>
                 {({ id, invalid }) => <Input id={id} placeholder="نام دانشکده" value={e.facultyName} onChange={(ev) => set({ facultyName: ev.target.value })} invalid={invalid} />}
               </Field>
             </div>
-            <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="از بین همهٔ رشته‌های دانشگاهی">
+            <Field label="رشتهٔ تحصیلی" required error={errors.majorId} hint="از میان همهٔ رشته‌های دانشگاهی">
               {({ id, invalid, describedBy }) => (
                 <Select id={id} value={e.majorId} invalid={invalid} aria-describedby={describedBy} onChange={(ev) => set({ majorId: ev.target.value, specializationId: '' })}>
-                  <option value="">{majors.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+                  <option value="">{majors.loading ? 'در حال بارگذاری…' : 'انتخاب کنید'}</option>
                   {majors.items.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.nameFa}
@@ -446,7 +458,7 @@ export function EducationFields({
                   set({ degreeLevel, ...(withSpecialization(degreeLevel) ? {} : { specializationId: '' }) });
                 }}
               >
-                <option value="">انتخاب کن</option>
+                <option value="">انتخاب کنید</option>
                 {(['bachelor', 'master', 'phd', 'associate'] as DegreeLevel[]).map((d) => (
                   <option key={d} value={d}>
                     {DEGREE_LABEL[d]}
@@ -481,7 +493,7 @@ export function EducationFields({
               <Field label="سال ورود" error={errors.entryYear}>
                 {({ id, invalid }) => (
                   <Select id={id} value={e.entryYear} invalid={invalid} onChange={(ev) => set({ entryYear: ev.target.value })}>
-                    <option value="">انتخاب کن</option>
+                    <option value="">انتخاب کنید</option>
                     {Array.from({ length: 15 }, (_, i) => year - i).map((y) => (
                       <option key={y} value={y}>
                         {faDigits(y)}
@@ -499,7 +511,7 @@ export function EducationFields({
         <Field label="آخرین مدرک تحصیلی" required error={errors.lastDegree}>
           {({ id, invalid }) => (
             <Select id={id} value={e.lastDegree} invalid={invalid} onChange={(ev) => set({ lastDegree: ev.target.value as LastDegree })}>
-              <option value="">انتخاب کن</option>
+              <option value="">انتخاب کنید</option>
               {(Object.keys(LAST_DEGREE_LABEL) as LastDegree[]).map((d) => (
                 <option key={d} value={d}>
                   {LAST_DEGREE_LABEL[d]}
@@ -548,19 +560,19 @@ const needsAddress = (r: ResState, status: StudentStatus | null) => status === '
 
 export function validateRes(r: ResState, status: StudentStatus | null): ResErrors {
   const e: ResErrors = {};
-  if (!r.provinceId) e.provinceId = 'استان را انتخاب کن';
-  if (!r.cityId) e.cityId = 'شهر را انتخاب کن';
+  if (!r.provinceId) e.provinceId = 'استان را انتخاب کنید';
+  if (!r.cityId) e.cityId = 'شهر را انتخاب کنید';
   const student = status !== 'not_student';
-  if (student && !r.residency) e.residency = 'بومی یا غیربومی بودن را مشخص کن';
+  if (student && !r.residency) e.residency = 'بومی یا غیربومی بودن را مشخص کنید';
   if (needsAddress(r, status)) {
-    if (r.address.trim().length < 10) e.address = 'نشانی کامل را بنویس';
+    if (r.address.trim().length < 10) e.address = 'نشانی کامل را بنویسید';
     if (!isValidPostalCode(r.postalCode)) e.postalCode = 'کد پستی ۱۰ رقمی معتبر نیست';
   } else if (student && r.residency === 'non_native') {
-    if (status === 'tabriz' && !r.dormitoryId) e.dormitoryId = 'خوابگاه را انتخاب کن';
-    if ((status !== 'tabriz' || r.dormitoryId === 'other') && r.dormitoryOther.trim().length < 2) e.dormitoryOther = 'نام خوابگاه را بنویس';
+    if (status === 'tabriz' && !r.dormitoryId) e.dormitoryId = 'خوابگاه را انتخاب کنید';
+    if ((status !== 'tabriz' || r.dormitoryId === 'other') && r.dormitoryOther.trim().length < 2) e.dormitoryOther = 'نام خوابگاه را بنویسید';
     const v = toLatinDigits(r.postOrBox).replace(/[\s-]/g, '');
-    if (!v) e.postOrBox = 'کد پستی یا کد صندوق پستی را وارد کن';
-    else if (!/^\d{1,20}$/.test(v)) e.postOrBox = 'فقط عدد';
+    if (!v) e.postOrBox = 'کد پستی یا کد صندوق پستی را وارد کنید';
+    else if (!/^\d{1,20}$/.test(v)) e.postOrBox = 'تنها عدد';
   }
   return e;
 }
@@ -592,7 +604,7 @@ export function ResidenceFields({ value: r, onChange, errors, status }: { value:
         <Field label="استان محل سکونت" required error={errors.provinceId}>
           {({ id, invalid }) => (
             <Select id={id} value={r.provinceId} invalid={invalid} onChange={(e) => set({ provinceId: e.target.value, cityId: '' })}>
-              <option value="">{provinces.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+              <option value="">{provinces.loading ? 'در حال بارگذاری…' : 'انتخاب کنید'}</option>
               {provinces.items.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nameFa}
@@ -601,10 +613,10 @@ export function ResidenceFields({ value: r, onChange, errors, status }: { value:
             </Select>
           )}
         </Field>
-        <Field label="شهر" required error={errors.cityId} hint="شهرهای استانی که انتخاب کردی">
+        <Field label="شهر" required error={errors.cityId} hint="شهرهای استان انتخاب‌شده">
           {({ id, invalid, describedBy }) => (
             <Select id={id} value={r.cityId} invalid={invalid} disabled={!r.provinceId} aria-describedby={describedBy} onChange={(e) => set({ cityId: e.target.value })}>
-              <option value="">{!r.provinceId ? 'اول استان رو انتخاب کن' : cities.loading ? 'در حال بارگذاری…' : 'انتخاب کن'}</option>
+              <option value="">{!r.provinceId ? 'ابتدا استان را انتخاب کنید' : cities.loading ? 'در حال بارگذاری…' : 'انتخاب کنید'}</option>
               {cities.items.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nameFa}
@@ -674,7 +686,7 @@ export function ResidenceFields({ value: r, onChange, errors, status }: { value:
               {({ id, invalid }) => (
                 <Input
                   id={id}
-                  placeholder={status === 'tabriz' ? 'نام خوابگاه رو بنویس' : 'نام خوابگاه دانشگاهت'}
+                  placeholder={status === 'tabriz' ? 'نام خوابگاه را بنویسید' : 'نام خوابگاه دانشگاه شما'}
                   value={r.dormitoryOther}
                   onChange={(e) => set({ dormitoryOther: e.target.value })}
                   invalid={invalid}
@@ -683,7 +695,7 @@ export function ResidenceFields({ value: r, onChange, errors, status }: { value:
             </Field>
           )}
           <div className={styles.grid2}>
-            <Field label="کد پستی یا کد صندوق پستی" required error={errors.postOrBox} hint="هر کدوم رو داری">
+            <Field label="کد پستی یا کد صندوق پستی" required error={errors.postOrBox} hint="هر کدام که دارید">
               {({ id, invalid, describedBy }) => (
                 <Input id={id} ltr inputMode="numeric" value={r.postOrBox} onChange={(e) => set({ postOrBox: e.target.value })} invalid={invalid} aria-describedby={describedBy} />
               )}

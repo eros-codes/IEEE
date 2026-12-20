@@ -66,7 +66,7 @@ export function Learn({ slug }: { slug: string }) {
         },
     );
     if (done + 1 >= lessons.length) {
-      toast.ok(data?.exam ? 'همهٔ درس‌ها رو دیدی؛ آزمون پایانی باز شد' : 'تبریک! دوره رو تموم کردی');
+      toast.ok(data?.exam ? 'همهٔ درس‌ها را دیده‌اید؛ آزمون پایانی فعال شد' : 'تبریک! دوره را به پایان رساندید');
       void load();
     } else toast.ok('این درس دیده شد');
   };
@@ -75,7 +75,7 @@ export function Learn({ slug }: { slug: string }) {
     return (
       <div className={`wrap ${styles.blocked}`}>
         <Icon name="lock" size={30} />
-        <h1>{error.code === 'not_enrolled' ? 'هنوز توی این دوره ثبت‌نام نکردی' : 'دوره باز نشد'}</h1>
+        <h1>{error.code === 'not_enrolled' ? 'هنوز در این دوره ثبت‌نام نکرده‌اید' : 'دوره باز نشد'}</h1>
         <FormError>{error.code === 'not_enrolled' ? null : error.text}</FormError>
         <ButtonLink href={courseHref(slug)}>صفحهٔ دوره</ButtonLink>
       </div>
@@ -138,7 +138,7 @@ export function Learn({ slug }: { slug: string }) {
               )}
             </>
           ) : (
-            <p className={styles.desc}>ویدیوهای این دوره هنوز آماده نشده.</p>
+            <p className={styles.desc}>ویدیوهای این دوره هنوز آماده نشده است.</p>
           )}
         </div>
 
@@ -146,7 +146,7 @@ export function Learn({ slug }: { slug: string }) {
           <div className={styles.sideHead}>
             <ProgressRing value={percent} size={52} />
             <div>
-              <strong>پیشرفت تو</strong>
+              <strong>پیشرفت شما</strong>
               <span>
                 {faDigits(done)} از {faDigits(lessons.length)} درس دیده شده
               </span>
@@ -194,7 +194,7 @@ function ExamCard({ data }: { data: LearnData }) {
       <div className={`${styles.exam} ${styles.examOk}`}>
         <Icon name="award" size={22} />
         <div>
-          <strong>دوره رو تموم کردی{certificate.scorePercent !== null ? ` (نمره ${faDigits(certificate.scorePercent)}٪)` : ''}</strong>
+          <strong>دوره را به پایان رساندید{certificate.scorePercent !== null ? ` (نمره ${faDigits(certificate.scorePercent)}٪)` : ''}</strong>
           <span>
             <Link href={`/certificates/${certificate.code}`}>گواهی {certificate.code}</Link>
             {certificate.pdfUrl && (
@@ -214,8 +214,8 @@ function ExamCard({ data }: { data: LearnData }) {
       <div className={`${styles.exam} ${styles.examOk}`}>
         <Icon name="check" size={22} />
         <div>
-          <strong>دوره رو تموم کردی</strong>
-          {course.hasCertificate && <span>گواهی‌ات به‌زودی توی پنل کاربری میاد.</span>}
+          <strong>دوره را به پایان رساندید</strong>
+          {course.hasCertificate && <span>گواهی شما به‌زودی در پنل کاربری قرار می‌گیرد.</span>}
         </div>
       </div>
     ) : null;
@@ -227,7 +227,7 @@ function ExamCard({ data }: { data: LearnData }) {
         <Icon name="lock" size={22} />
         <div>
           <strong>{exam.titleFa}</strong>
-          <span>بعد از دیدن همهٔ درس‌ها باز می‌شه</span>
+          <span>پس از مشاهدهٔ همهٔ درس‌ها فعال می‌شود</span>
         </div>
       </div>
     );
@@ -236,7 +236,7 @@ function ExamCard({ data }: { data: LearnData }) {
       <div className={`${styles.exam} ${styles.examOk}`}>
         <Icon name="check" size={22} />
         <div>
-          <strong>آزمون رو قبول شدی</strong>
+          <strong>در آزمون قبول شدید</strong>
           <Link href={examHref}>دیدن نتیجه</Link>
         </div>
       </div>
@@ -248,10 +248,10 @@ function ExamCard({ data }: { data: LearnData }) {
         <strong>{exam.titleFa}</strong>
         <span>
           {open
-            ? 'یه آزمون نیمه‌کاره داری'
+            ? 'یک آزمون نیمه‌کاره دارید'
             : exam.attemptsLeft > 0
-              ? `${faDigits(exam.attemptsLeft)} فرصت باقی‌مونده، قبولی: ${faDigits(exam.passingScore)}٪`
-              : 'فرصت‌های آزمون تموم شده؛ با انجمن تماس بگیر.'}
+              ? `${faDigits(exam.attemptsLeft)} فرصت باقی مانده است، قبولی: ${faDigits(exam.passingScore)}٪`
+              : 'فرصت‌های آزمون به پایان رسیده است؛ با انجمن تماس بگیرید.'}
         </span>
         {(open || exam.canStart) && (
           <ButtonLink href={examHref} size="md">

@@ -23,7 +23,7 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = await getPost(decodeURIComponent((await params).slug));
-  if (!p) return { title: 'مطلب پیدا نشد' };
+  if (!p) return { title: 'مطلب یافت نشد' };
   return {
     title: p.titleFa,
     description: p.summaryFa ?? undefined,
@@ -110,13 +110,13 @@ export default async function ArticlePage({ params }: Params) {
           </ul>
         )}
         <Link href={listHref} className={styles.back}>
-          همهٔ {p.postType === 'blog' ? 'پست‌های وبلاگ' : 'خبرها'}
+          همهٔ {p.postType === 'blog' ? 'مطالب وبلاگ' : 'اخبار'}
         </Link>
       </article>
 
       {p.related.length > 0 && (
         <aside className={styles.side} aria-labelledby="related-t">
-          <h2 id="related-t">{p.postType === 'blog' ? 'پست‌های مرتبط' : 'خبرهای مرتبط'}</h2>
+          <h2 id="related-t">{p.postType === 'blog' ? 'مطالب مرتبط' : 'اخبار مرتبط'}</h2>
           <ul>
             {p.related.map((r) => (
               <li key={r.id}>
@@ -144,8 +144,8 @@ function JsonLd({ p }: { p: PostDetail }) {
     dateModified: p.updatedAt,
     image: p.coverUrl ? [new URL(p.coverUrl, SITE_URL).toString()] : undefined,
     author:
-      p.postType === 'blog' && p.author ? { '@type': 'Person', name: authorName(p) } : { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
-    publisher: { '@type': 'Organization', name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
+      p.postType === 'blog' && p.author ? { '@type': 'Person', name: authorName(p) } : { '@type': 'Organization', name: 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز' },
+    publisher: { '@type': 'Organization', name: 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', url: SITE_URL },
     keywords: p.tags.map((t) => t.nameFa).join('، ') || undefined,
   };
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }} />;

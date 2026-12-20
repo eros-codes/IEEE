@@ -71,7 +71,7 @@ export function Exam({ slug }: { slug: string }) {
       {crumbs}
       <h1 className={styles.h1}>{exam?.titleFa ?? 'آزمون پایانی'}</h1>
       {!exam ? (
-        <p>این دوره آزمون نداره.</p>
+        <p>این دوره آزمون ندارد.</p>
       ) : attempt && !attempt.submittedAt ? (
         <Taking
           key={attempt.id}
@@ -95,15 +95,15 @@ export function Exam({ slug }: { slug: string }) {
             </li>
             <li>
               <Icon name="clock" size={17} />
-              {exam.timeLimitMinutes ? `${faDigits(exam.timeLimitMinutes)} دقیقه وقت داری؛ وقتی تموم بشه جواب‌های ذخیره‌شده تصحیح می‌شه` : 'محدودیت زمانی نداره'}
+              {exam.timeLimitMinutes ? `${faDigits(exam.timeLimitMinutes)} دقیقه فرصت دارید؛ پس از پایان زمان، پاسخ‌های ذخیره‌شده تصحیح می‌شود` : 'محدودیت زمانی ندارد'}
             </li>
             <li>
               <Icon name="refresh" size={17} />
-              {faDigits(exam.attemptsLeft)} فرصت از {faDigits(exam.maxAttempts)} باقی‌مونده
+              {faDigits(exam.attemptsLeft)} فرصت از {faDigits(exam.maxAttempts)} باقی مانده است
             </li>
             <li>
               <Icon name="file" size={17} />
-              جواب‌ها خودکار ذخیره می‌شن؛ اگه صفحه بسته شد، از همون‌جا ادامه می‌دی
+              پاسخ‌ها به‌طور خودکار ذخیره می‌شوند؛ اگر صفحه بسته شد، از همان‌جا ادامه می‌دهید
             </li>
           </ul>
           {exam.attempts.length > 0 && <p className={styles.prev}>نمرهٔ آخرین تلاش: {faDigits(exam.attempts[exam.attempts.length - 1].scorePercent ?? 0)}٪</p>}
@@ -116,12 +116,12 @@ export function Exam({ slug }: { slug: string }) {
             <p className={styles.locked}>
               <Icon name="lock" size={18} />
               {!info.enrollment.videosCompletedAt
-                ? 'آزمون بعد از دیدن همهٔ درس‌ها باز می‌شه.'
+                ? 'آزمون پس از مشاهدهٔ همهٔ درس‌ها فعال می‌شود.'
                 : exam.attempts.some((a) => a.passed)
-                  ? 'این آزمون رو قبول شدی.'
+                  ? 'در این آزمون قبول شده‌اید.'
                   : exam.attempts.length < exam.maxAttempts
-                    ? 'جواب‌های درست این آزمون رو دیدی، برای همین فرصت تازه‌ای نداری.'
-                    : 'فرصت‌های آزمون تموم شده؛ برای فرصت دوباره با انجمن تماس بگیر.'}
+                    ? 'پاسخ‌های درست این آزمون را دیده‌اید، از این رو فرصت تازه‌ای ندارید.'
+                    : 'فرصت‌های آزمون به پایان رسیده است؛ برای فرصت دوباره با انجمن تماس بگیرید.'}
             </p>
           )}
           <Link href={learnHref(slug)} className={styles.back}>
@@ -168,7 +168,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
       setLeft(s);
       if (s === 0 && !autoSent.current) {
         autoSent.current = true;
-        toast.show('زمان آزمون تموم شد؛ جواب‌ها ثبت شد');
+        toast.show('زمان آزمون به پایان رسید؛ پاسخ‌ها ثبت شد');
         void submit();
       }
     };
@@ -253,7 +253,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
                   onClick={() => setI(k)}
                   className={k === i ? styles.mapCur : picks[x.id] ? styles.mapDone : undefined}
                   aria-current={k === i ? 'step' : undefined}
-                  aria-label={`سؤال ${faDigits(k + 1)}${picks[x.id] ? ' (جواب داده‌شده)' : ''}`}
+                  aria-label={`سؤال ${faDigits(k + 1)}${picks[x.id] ? ' (پاسخ داده‌شده)' : ''}`}
                 >
                   {faDigits(k + 1)}
                 </button>
@@ -261,7 +261,7 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
             ))}
           </ol>
           <p className={styles.legend}>
-            <i className={styles.lgDone} /> جواب داده‌شده <i className={styles.lgCur} /> سؤال فعلی
+            <i className={styles.lgDone} /> پاسخ داده‌شده <i className={styles.lgCur} /> سؤال فعلی
           </p>
           <Button variant="secondary" full onClick={() => setConfirm(true)}>
             ثبت نهایی آزمون
@@ -287,8 +287,8 @@ function Taking({ attempt, courseTitle, maxAttempts, onDone }: { attempt: ExamAt
           }
         >
           <p>
-            {unanswered ? `${faDigits(unanswered)} سؤال بی‌جواب مونده. ` : 'به همهٔ سؤال‌ها جواب دادی. '}
-            بعد از ثبت نهایی دیگه نمی‌تونی جواب‌ها رو عوض کنی.
+            {unanswered ? `${faDigits(unanswered)} سؤال بی‌پاسخ مانده است. ` : 'به همهٔ سؤال‌ها پاسخ داده‌اید. '}
+            پس از ثبت نهایی، امکان تغییر پاسخ‌ها وجود ندارد.
           </p>
         </Modal>
       )}
@@ -304,15 +304,15 @@ function Result({ attempt, info, onRetry, retrying, slug }: { attempt: ExamAttem
       <section className={`${styles.result} ${passed ? styles.ok : styles.bad}`} aria-live="polite">
         <span className={styles.score}>{faDigits(attempt.scorePercent ?? 0)}٪</span>
         <div>
-          <h2>{passed ? 'قبول شدی!' : 'این بار قبول نشدی'}</h2>
+          <h2>{passed ? 'قبول شدید!' : 'این بار قبول نشدید'}</h2>
           <p>
             {passed
               ? info.certificate
                 ? 'گواهی دوره صادر شد.'
                 : info.course.hasCertificate
-                  ? 'گواهی‌ات تا چند لحظهٔ دیگه صادر می‌شه.'
-                  : 'دوره رو تموم کردی.'
-              : `برای قبولی ${faDigits(attempt.passingScore)}٪ لازمه. ${left ? `${faDigits(left)} فرصت دیگه داری؛ درس‌ها رو مرور کن و دوباره امتحان کن.` : 'فرصت‌هات تموم شده.'}`}
+                  ? 'گواهی شما تا چند لحظهٔ دیگر صادر می‌شود.'
+                  : 'دوره را به پایان رسانده‌اید.'
+              : `برای قبولی ${faDigits(attempt.passingScore)}٪ لازم است. ${left ? `${faDigits(left)} فرصت دیگر دارید؛ درس‌ها را مرور کنید و دوباره تلاش کنید.` : 'فرصت‌های شما به پایان رسیده است.'}`}
           </p>
           <div className={styles.actions}>
             {passed && info.certificate && (
@@ -333,7 +333,7 @@ function Result({ attempt, info, onRetry, retrying, slug }: { attempt: ExamAttem
         </div>
       </section>
 
-      {attempt.reviewAvailable ? <Review attempt={attempt} /> : <p className={styles.reviewNote}>جواب‌های درست بعد از قبولی یا بعد از آخرین فرصت نشون داده می‌شن.</p>}
+      {attempt.reviewAvailable ? <Review attempt={attempt} /> : <p className={styles.reviewNote}>پاسخ‌های درست پس از قبولی یا پس از آخرین فرصت نمایش داده می‌شوند.</p>}
     </>
   );
 }
@@ -342,7 +342,7 @@ function Result({ attempt, info, onRetry, retrying, slug }: { attempt: ExamAttem
 function Review({ attempt }: { attempt: ExamAttempt }) {
   return (
     <>
-      <h2 className={styles.reviewTitle}>مرور جواب‌ها</h2>
+      <h2 className={styles.reviewTitle}>مرور پاسخ‌ها</h2>
       <ol className={styles.review}>
         {attempt.questions.map((q, k) => {
           const right = q.options.find((o) => o.isCorrect);
@@ -351,7 +351,7 @@ function Review({ attempt }: { attempt: ExamAttempt }) {
             <li key={q.id} className={ok ? styles.rOk : styles.rBad}>
               <div className={styles.rHead}>
                 <span>سؤال {faDigits(k + 1)}</span>
-                <span>{ok ? 'درست' : q.selected ? 'نادرست' : 'بی‌جواب'}</span>
+                <span>{ok ? 'درست' : q.selected ? 'نادرست' : 'بی‌پاسخ'}</span>
               </div>
               <p className={styles.rQ}>{q.bodyFa}</p>
               <ul>
@@ -361,7 +361,7 @@ function Review({ attempt }: { attempt: ExamAttempt }) {
                       {o.isCorrect ? <Icon name="check" size={14} /> : q.selected === o.id ? <Icon name="close" size={14} /> : null}
                     </span>
                     <span className={styles.oText}>{o.bodyFa}</span>
-                    {q.selected === o.id && <span className={styles.mine}>جواب تو</span>}
+                    {q.selected === o.id && <span className={styles.mine}>پاسخ شما</span>}
                     {o.isCorrect && <span className="sr-only">(گزینهٔ درست)</span>}
                   </li>
                 ))}

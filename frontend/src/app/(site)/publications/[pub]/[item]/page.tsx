@@ -38,7 +38,7 @@ async function load(params: Params['params']) {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const d = await load(params);
-  if (!d) return { title: 'پیدا نشد' };
+  if (!d) return { title: 'یافت نشد' };
   const x = d.kind === 'issue' ? d.i : d.e;
   const href = itemHref(d.p.slug, x.slug);
   const title = d.kind === 'issue' ? `${d.p.nameFa} ${faDigits(d.i.issueNumber)}: ${x.titleFa}` : `${x.titleFa} — پادکست ${d.p.nameFa}`;
@@ -130,7 +130,7 @@ function IssuePage({ p, i }: { p: PublicationDetail; i: IssueDetail }) {
             ))}
           </ol>
           <p className={styles.small}>
-            تو هم می‌تونی برای شماره‌های بعدی <Link href="/account/articles">مقاله بفرستی</Link>.
+            شما نیز می‌توانید برای شماره‌های بعدی <Link href="/account/articles">مقاله ارسال کنید</Link>.
           </p>
         </section>
       )}
@@ -138,7 +138,7 @@ function IssuePage({ p, i }: { p: PublicationDetail; i: IssueDetail }) {
       {others.length > 0 && (
         <section className={list.sec} aria-labelledby="others-t">
           <div className={list.head}>
-            <h2 id="others-t">شماره‌های دیگه</h2>
+            <h2 id="others-t">سایر شماره‌ها</h2>
             <Link href={pubHref(p.slug)} className={list.more}>
               آرشیو <Icon name="arrowNext" size={16} />
             </Link>
@@ -215,7 +215,7 @@ function EpisodePage({ p, e }: { p: PublicationDetail; e: EpisodeDetail }) {
       {others.length > 0 && (
         <section className={list.sec} aria-labelledby="others-t">
           <div className={list.head}>
-            <h2 id="others-t">قسمت‌های دیگه</h2>
+            <h2 id="others-t">سایر قسمت‌ها</h2>
             <Link href={pubHref(p.slug)} className={list.more}>
               همهٔ قسمت‌ها <Icon name="arrowNext" size={16} />
             </Link>

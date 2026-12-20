@@ -19,9 +19,9 @@ const LEVELS = [
 const PAGE_SIZE = 9;
 
 const PERKS: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'play', title: 'هر وقت خواستی ببین', text: 'دسترسی دائمی به ویدیوها، روی موبایل و لپ‌تاپ' },
-  { icon: 'award', title: 'گواهی با کد استعلام', text: 'بعد از دیدن همهٔ ویدیوها و قبولی در آزمون پایانی' },
-  { icon: 'users', title: 'تخفیف اعضا', text: 'اعضای تأییدشدهٔ انجمن با قیمت ویژه ثبت‌نام می‌کنن' },
+  { icon: 'play', title: 'تماشا در هر زمان', text: 'دسترسی دائمی به ویدیوها در موبایل و لپ‌تاپ' },
+  { icon: 'award', title: 'گواهی با کد استعلام', text: 'پس از مشاهدهٔ همهٔ ویدیوها و قبولی در آزمون پایانی' },
+  { icon: 'users', title: 'تخفیف اعضا', text: 'اعضای تأییدشدهٔ انجمن با تخفیف ویژهٔ اعضا ثبت‌نام می‌کنند' },
 ];
 
 type Search = { level?: string; free?: string; q?: string; page?: string };
@@ -38,7 +38,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const { level, free, q, page } = parse(await searchParams);
   return {
     title: 'دوره‌ها',
-    description: 'دوره‌های ویدیویی و کلاس‌های حضوری برق و کامپیوتر از مدرس‌های دانشگاه و صنعت؛ با آزمون پایانی و گواهی دارای کد استعلام.',
+    description: 'دوره‌های ویدیویی و کلاس‌های حضوری مهندسی برق و کامپیوتر از مدرسان دانشگاه و صنعت؛ با آزمون پایانی و گواهی دارای کد استعلام.',
     alternates: { canonical: '/courses' },
     robots: level || free || q || page > 1 ? { index: false, follow: true } : undefined,
   };
@@ -74,8 +74,8 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         crumbs={[{ label: 'دوره‌ها' }]}
         lead={
           videoOut
-            ? 'هر وقت خواستی ببین، آزمون بده، گواهی بگیر؛ دوره‌هایی که مدرس‌های دانشگاه و صنعت برای دانشجوهای برق و کامپیوتر ضبط کردن، به‌علاوهٔ کلاس‌های حضوری انجمن.'
-            : 'دوره‌های ویدیویی و کلاس‌های حضوری برق و کامپیوتر، از مدرس‌های دانشگاه و صنعت. دوره‌های ویدیویی به‌زودی منتشر می‌شن؛ «خبرم کن» رو بزن تا روز انتشار پیامک بگیری.'
+            ? 'هر زمان که بخواهید تماشا کنید، آزمون دهید و گواهی بگیرید؛ دوره‌هایی که مدرسان دانشگاه و صنعت برای دانشجویان مهندسی برق و کامپیوتر ضبط کرده‌اند، به‌علاوهٔ کلاس‌های حضوری انجمن.'
+            : 'دوره‌های ویدیویی و کلاس‌های حضوری مهندسی برق و کامپیوتر، از مدرسان دانشگاه و صنعت. دوره‌های ویدیویی به‌زودی منتشر می‌شود؛ با زدن «خبرم کن»، در روز انتشار پیامک دریافت می‌کنید.'
         }
       />
       <div className="wrap">
@@ -119,7 +119,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
         {q && (
           <p className={events.found} aria-live="polite">
-            {data.total ? `${faDigits(data.total)} دوره برای «${q}»` : `دوره‌ای برای «${q}» پیدا نشد`}، <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
+            {data.total ? `${faDigits(data.total)} دوره برای «${q}»` : `دوره‌ای برای «${q}» یافت نشد`}، <Link href={href({ q: '' })}>پاک کردن جستجو</Link>
           </p>
         )}
 
@@ -137,8 +137,8 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
           !q && (
             <div className={events.empty}>
               <Icon name="book" size={28} />
-              <h2>{level || free ? 'دوره‌ای با این فیلتر نداریم' : 'دوره‌ها به‌زودی منتشر می‌شن'}</h2>
-              <p>{level || free ? 'یه سطح دیگه رو امتحان کن.' : 'مدرس‌ها دارن دوره‌های اول رو ضبط می‌کنن.'}</p>
+              <h2>{level || free ? 'دوره‌ای با این فیلتر وجود ندارد' : 'دوره‌ها به‌زودی منتشر می‌شود'}</h2>
+              <p>{level || free ? 'سطح دیگری را امتحان کنید.' : 'مدرسان در حال ضبط نخستین دوره‌ها هستند.'}</p>
               {(level || free) && (
                 <Link href="/courses" className={events.emptyLink}>
                   همهٔ دوره‌ها

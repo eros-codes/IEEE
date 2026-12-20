@@ -32,15 +32,15 @@ export function CardCheck({ serial, sig }: { serial: string; sig: string }) {
           <span className={styles.icon} aria-hidden="true">
             <Icon name="close" size={28} strokeWidth={2.2} />
           </span>
-          <h1>این کارت در سامانهٔ انجمن ثبت نشده</h1>
-          <p>لینک این QR با هیچ کارت عضویتی که انجمن صادر کرده جور نیست. اگه کارت رو کسی بهت نشون داده، از طرف انجمن صادر نشده.</p>
+          <h1>این کارت در سامانهٔ انجمن ثبت نشده است</h1>
+          <p>لینک این QR با هیچ‌یک از کارت‌های عضویت صادرشده توسط انجمن مطابقت ندارد. اگر این کارت به شما ارائه شده است، از سوی انجمن صادر نشده است.</p>
         </section>
       ) : q.failed ? (
         <section className={`${styles.card} ${styles.warn}`} role="status">
           <span className={styles.icon} aria-hidden="true">
             <Icon name="alert" size={28} />
           </span>
-          <h1>الان نمی‌شه استعلام گرفت</h1>
+          <h1>در حال حاضر امکان استعلام وجود ندارد</h1>
           <p>{q.failed}</p>
         </section>
       ) : !q.data ? (
@@ -54,19 +54,19 @@ export function CardCheck({ serial, sig }: { serial: string; sig: string }) {
 
 function Result({ c, photo }: { c: Check; photo: string | null }) {
   const title = c.valid
-    ? 'کارت عضویت معتبره'
+    ? 'کارت عضویت معتبر است'
     : c.status === 'revoked'
-      ? 'این کارت باطل شده'
+      ? 'این کارت باطل شده است'
       : c.membership === 'ended'
-        ? 'عضویت صاحب این کارت تموم شده'
-        : 'اعتبار این کارت تموم شده';
+        ? 'عضویت دارندهٔ این کارت به پایان رسیده است'
+        : 'اعتبار این کارت به پایان رسیده است';
   const text = c.valid
-    ? 'این کارت رو شاخهٔ دانشجویی IEEE دانشگاه تبریز صادر کرده و صاحبش الان عضو فعال انجمنه.'
+    ? 'این کارت توسط شاخهٔ دانشجویی IEEE دانشگاه تبریز صادر شده و دارندهٔ آن در حال حاضر عضو فعال انجمن است.'
     : c.status === 'revoked'
-      ? `این کارت ${c.revokedAt ? `در ${formatJalali(c.revokedAt)} ` : ''}توسط انجمن باطل شده (مثلاً گم شده یا کارت تازه‌ای جاش صادر شده) و دیگه اعتبار نداره.`
+      ? `این کارت ${c.revokedAt ? `در ${formatJalali(c.revokedAt)} ` : ''}توسط انجمن باطل شده است (برای نمونه به دلیل مفقود شدن یا صدور کارت جایگزین) و دیگر اعتبار ندارد.`
       : c.membership === 'ended'
-        ? 'کارت از طرف انجمن صادر شده، ولی صاحبش دیگه عضو نیست.'
-        : `این کارت تا ${formatJalali(c.validUntil)} اعتبار داشت. ${c.membership === 'active' ? 'صاحبش هنوز عضو انجمنه؛ کارت سال جدیدش رو از اتاق انجمن بگیره.' : ''}`;
+        ? 'این کارت از سوی انجمن صادر شده، اما دارندهٔ آن دیگر عضو انجمن نیست.'
+        : `این کارت تا ${formatJalali(c.validUntil)} اعتبار داشت. ${c.membership === 'active' ? 'دارندهٔ آن همچنان عضو انجمن است و می‌تواند کارت سال جدید را از دفتر انجمن دریافت کند.' : ''}`;
   return (
     <section className={`${styles.card} ${c.valid ? styles.ok : styles.bad}`} aria-labelledby="card-h" data-testid="card-check">
       <span className={styles.icon} aria-hidden="true">
@@ -77,15 +77,15 @@ function Result({ c, photo }: { c: Check; photo: string | null }) {
       {photo && <img src={photo} alt={`عکس روی کارت ${c.nameFa}`} style={{ width: 120, borderRadius: 8, border: '1px solid var(--line)' }} />}
       <dl className={styles.rows}>
         <div>
-          <dt>صاحب کارت</dt>
+          <dt>دارندهٔ کارت</dt>
           <dd>{c.nameFa}</dd>
         </div>
         {c.tier && (
           <div>
-            <dt>سطح عضو (الان)</dt>
+            <dt>سطح عضویت (فعلی)</dt>
             <dd>
               <TierBadge tier={c.kindNow ?? c.tier} prefix="" />
-              {c.kindNow && c.kindNow !== c.kind ? ` — کارتش ${CARD_KIND_LABEL[c.kind]} چاپ شده` : ''}
+              {c.kindNow && c.kindNow !== c.kind ? ` — کارت با سطح ${CARD_KIND_LABEL[c.kind]} چاپ شده است` : ''}
             </dd>
           </div>
         )}

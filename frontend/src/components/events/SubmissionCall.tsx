@@ -27,7 +27,7 @@ export interface Submission {
 }
 
 const STATUS: Record<Submission['status'], string> = {
-  submitted: 'فرستاده شد؛ در انتظار داوری',
+  submitted: 'ارسال شد؛ در انتظار داوری',
   accepted: 'پذیرفته شد',
   rejected: 'پذیرفته نشد',
   withdrawn: 'پس گرفته شد',
@@ -56,7 +56,7 @@ export function SubmissionCall({ slug, closesAt }: { slug: string; closesAt: str
         <p>
           {closed
             ? `مهلت ارسال ${dateLong(closesAt)} تمام شد.`
-            : `خلاصهٔ کارت رو تا ${dateLong(closesAt)} بفرست${left ? ` (${left} دیگه)` : ''}؛ کارهای برتر توی همایش ارائه می‌شن.`}
+            : `خلاصهٔ اثر خود را تا ${dateLong(closesAt)} ارسال کنید${left ? ` (${left} دیگر)` : ''}؛ آثار برتر در همایش ارائه می‌شوند.`}
         </p>
         {mine && (
           <p className={styles.mine} data-status={mine.status}>
@@ -100,7 +100,7 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
   const upload = async (f: File | undefined) => {
     if (!f) return;
     setErrs((e) => ({ ...e, file: '' }));
-    if (f.type !== 'application/pdf') return setErrs((e) => ({ ...e, file: 'فقط فایل PDF' }));
+    if (f.type !== 'application/pdf') return setErrs((e) => ({ ...e, file: 'تنها فایل PDF' }));
     if (f.size > PDF_MAX) return setErrs((e) => ({ ...e, file: 'حداکثر حجم ۲۰ مگابایت' }));
     setUploading(true);
     try {
@@ -121,8 +121,8 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
     ev.preventDefault();
     setErr(null);
     const bad: Record<string, string> = {};
-    if (title.trim().length < 5) bad.title = 'عنوان حداقل ۵ حرف';
-    if (abstract.trim().length < 50) bad.abstract = `چکیده حداقل ۵۰ حرف (الان ${faDigits(abstract.trim().length)})`;
+    if (title.trim().length < 5) bad.title = 'عنوان باید دست‌کم ۵ حرف باشد';
+    if (abstract.trim().length < 50) bad.abstract = `چکیده باید دست‌کم ۵۰ حرف باشد (اکنون ${faDigits(abstract.trim().length)})`;
     setErrs(bad);
     if (Object.keys(bad).length) return document.getElementById(`sub-${Object.keys(bad)[0]}`)?.focus();
     setBusy(true);
@@ -132,7 +132,7 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
         ? await api<Omit<Submission, 'event'>>(`/me/submissions/${current.id}`, { method: 'PATCH', json })
         : await api<Omit<Submission, 'event'>>(`/events/${encodeURIComponent(slug)}/submissions`, { json });
       onSaved({ ...s, event: { slug } });
-      toast.ok(current ? 'تغییرات ذخیره شد' : 'اثرت فرستاده شد؛ نتیجهٔ داوری پیامک می‌شه');
+      toast.ok(current ? 'تغییرات ذخیره شد' : 'اثر شما ارسال شد؛ نتیجهٔ داوری پیامک می‌شود');
       onClose();
     } catch (e) {
       setErr(errorText(e));
@@ -161,7 +161,7 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
         <Field label="عنوان" required error={errs.title} id="sub-title">
           {(p) => <Input id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} value={title} maxLength={300} onChange={(e) => setTitle(e.target.value)} />}
         </Field>
-        <Field label="نویسنده‌ها" id="sub-authors" hint="با ویرگول جدا کن؛ اسم خودت رو هم بنویس.">
+        <Field label="نویسندگان" id="sub-authors" hint="با ویرگول جدا کنید؛ نام خود را نیز بنویسید.">
           {(p) => <Input id={p.id} aria-describedby={p.describedBy} value={authors} maxLength={500} onChange={(e) => setAuthors(e.target.value)} />}
         </Field>
         <Field label="چکیده" required error={errs.abstract} id="sub-abstract" hint={`${faDigits(abstract.trim().length)} از ۱۰٬۰۰۰ حرف`}>
@@ -169,7 +169,7 @@ function SubmitForm({ slug, current, onClose, onSaved }: { slug: string; current
             <Textarea id={p.id} aria-describedby={p.describedBy} invalid={p.invalid} rows={7} value={abstract} maxLength={10000} onChange={(e) => setAbstract(e.target.value)} />
           )}
         </Field>
-        <FieldSet label="فایل کامل یا پوستر (اختیاری)" hint="فقط PDF تا ۲۰ مگابایت" error={errs.file}>
+        <FieldSet label="فایل کامل یا پوستر (اختیاری)" hint="تنها PDF تا ۲۰ مگابایت" error={errs.file}>
           <div className={styles.file}>
             {fileUrl ? (
               <span className={styles.fileName}>

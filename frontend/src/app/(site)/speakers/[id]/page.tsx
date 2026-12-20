@@ -40,7 +40,7 @@ const paras = (t: string) =>
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const s = await load(params);
-  if (!s) return { title: 'سخنران پیدا نشد' };
+  if (!s) return { title: 'سخنران یافت نشد' };
   const description = `${s.fullNameFa}، ${about(s)}${s.bioFa ? `: ${paras(s.bioFa)[0].slice(0, 200)}` : ''}`;
   return {
     title: s.fullNameFa,

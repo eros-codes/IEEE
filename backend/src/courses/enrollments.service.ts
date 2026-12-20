@@ -119,7 +119,7 @@ export class EnrollmentsService implements OnModuleInit {
       throw badRequest('course_closed', 'دوره دیگر ارائه نمی‌شود');
     if (e.discountCodeId) {
       const d = await this.prisma.discountCode.findUnique({ where: { id: e.discountCodeId }, select: { maxUses: true, usedCount: true } });
-      if (d && d.maxUses !== null && d.usedCount >= d.maxUses) throw badRequest('discount_used_up', 'ظرفیت کد تخفیفِ این ثبت‌نام پر شده؛ دوباره ثبت‌نام کنید');
+      if (d && d.maxUses !== null && d.usedCount >= d.maxUses) throw badRequest('discount_used_up', 'ظرفیت کد تخفیفِ این ثبت‌نام پر شده است؛ دوباره ثبت‌نام کنید');
     }
     if (e.paymentId)
       await this.prisma.payment.updateMany({ where: { id: e.paymentId, status: 'pending' }, data: { status: 'failed', failureReason: 'replaced by a new attempt' } });
@@ -233,8 +233,8 @@ export class EnrollmentsService implements OnModuleInit {
       include: { course: { select: { status: true } }, payment: { select: { status: true } } },
     });
     if (!e) throw notFound('not_enrolled', 'در این دوره ثبت‌نام نکرده‌اید');
-    if (OPEN.includes(e.course.status)) throw badRequest('already_published', 'دوره منتشر شده؛ برای بازپرداخت با پشتیبانی تماس بگیرید');
-    if (e.amount === 0n || e.payment?.status !== 'paid') throw badRequest('nothing_paid', 'برای این ثبت‌نام پرداختی انجام نشده');
+    if (OPEN.includes(e.course.status)) throw badRequest('already_published', 'دوره منتشر شده است؛ برای بازپرداخت با پشتیبانی تماس بگیرید');
+    if (e.amount === 0n || e.payment?.status !== 'paid') throw badRequest('nothing_paid', 'برای این ثبت‌نام پرداختی انجام نشده است');
     if (!e.refundRequestedAt) {
       await this.prisma.enrollment.update({ where: { id: e.id }, data: { refundRequestedAt: new Date(), refundRequestNote: note ?? null } });
       await this.audit.log({ actorId: u.id, action: 'enrollment.refund_request', entityType: 'enrollments', entityId: e.id });

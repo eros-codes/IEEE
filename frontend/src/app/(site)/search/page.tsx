@@ -109,9 +109,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </form>
 
       {q.length < 2 ? (
-        <p className={styles.hint}>{q ? 'حداقل ۲ حرف بنویس.' : 'دنبال چی می‌گردی؟ رویدادها، دوره‌ها، خبرها، شماره‌های نشریه، قسمت‌های پادکست و آلبوم‌ها رو با هم می‌گردیم.'}</p>
+        <p className={styles.hint}>
+          {q ? 'دست‌کم ۲ حرف وارد کنید.' : 'به دنبال چه هستید؟ این جستجو رویدادها، دوره‌ها، اخبار، شماره‌های نشریه، قسمت‌های پادکست و آلبوم‌ها را در بر می‌گیرد.'}
+        </p>
       ) : failed ? (
-        <p className={styles.hint}>جستجو انجام نشد؛ کمی بعد دوباره امتحان کن.</p>
+        <p className={styles.hint}>جستجو انجام نشد؛ لطفاً کمی بعد دوباره تلاش کنید.</p>
       ) : (
         <>
           <div className={styles.bar}>
@@ -131,8 +133,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </div>
           {shown.length === 0 ? (
             <div className={styles.empty}>
-              <h2>چیزی برای «{q}» پیدا نشد</h2>
-              <p>یه کلمهٔ کوتاه‌تر یا هم‌معنی امتحان کن؛ مثلاً اسم رویداد یا موضوع دوره.</p>
+              <h2>نتیجه‌ای برای «{q}» یافت نشد</h2>
+              <p>واژه‌ای کوتاه‌تر یا هم‌معنی را امتحان کنید؛ برای نمونه نام رویداد یا موضوع دوره.</p>
             </div>
           ) : (
             <ul className={styles.list}>
@@ -154,7 +156,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               ))}
             </ul>
           )}
-          {all.length >= 5 && <p className={styles.note}>از هر نوع حداکثر ۵ نتیجهٔ جدیدتر نشون داده می‌شه؛ برای بقیه، عبارت دقیق‌تری بنویس.</p>}
+          {all.length >= 5 && <p className={styles.note}>از هر نوع حداکثر ۵ نتیجهٔ جدیدتر نمایش داده می‌شود؛ برای یافتن سایر موارد، عبارت دقیق‌تری وارد کنید.</p>}
         </>
       )}
     </div>

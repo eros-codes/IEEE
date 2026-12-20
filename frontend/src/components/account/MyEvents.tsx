@@ -59,7 +59,7 @@ export function MyEvents() {
           ))}
         </div>
       </PageHead>
-      <p className={styles.lead}>بلیت QR رو دم در نشون بده؛ حضورت برای هر جلسه با همین بلیت ثبت می‌شه.</p>
+      <p className={styles.lead}>بلیت QR را هنگام ورود ارائه دهید؛ حضور شما در هر جلسه با همین بلیت ثبت می‌شود.</p>
 
       {failed ? (
         <div className={styles.empty}>
@@ -73,8 +73,8 @@ export function MyEvents() {
       ) : shown.length === 0 ? (
         <div className={styles.empty}>
           <Icon name="ticket" size={30} />
-          <h2>{tab === 'upcoming' ? 'ثبت‌نام فعالی نداری' : 'هنوز در رویدادی شرکت نکردی'}</h2>
-          <p>{tab === 'upcoming' ? 'کارگاه‌ها، همایش‌ها و مسابقه‌های این ترم رو ببین و ثبت‌نام کن.' : 'رویدادهایی که توشون شرکت کنی، این‌جا می‌مونن.'}</p>
+          <h2>{tab === 'upcoming' ? 'ثبت‌نام فعالی ندارید' : 'هنوز در رویدادی شرکت نکرده‌اید'}</h2>
+          <p>{tab === 'upcoming' ? 'کارگاه‌ها، همایش‌ها و مسابقه‌های این نیم‌سال را ببینید و ثبت‌نام کنید.' : 'رویدادهایی که در آن‌ها شرکت کنید، در این بخش باقی می‌مانند.'}</p>
           <ButtonLink href="/events" variant="secondary">
             دیدن رویدادها
           </ButtonLink>
@@ -131,7 +131,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
     setBusy('cancel');
     try {
       await api(`/me/registrations/${r.id}`, { method: 'DELETE' });
-      toast.ok('ثبت‌نامت لغو شد');
+      toast.ok('ثبت‌نام شما لغو شد');
       setConfirmCancel(false);
       onChange();
     } catch (err) {
@@ -177,7 +177,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
         </span>
         <span className={styles.meta}>
           <Icon name={e.isOnline ? 'online' : 'pin'} size={16} />
-          {e.isOnline ? (e.onlineLink ? 'آنلاین' : 'آنلاین — لینک پس از قطعی شدن ثبت‌نام') : e.venueFa || 'محل به‌زودی اعلام می‌شه'}
+          {e.isOnline ? (e.onlineLink ? 'آنلاین' : 'آنلاین — لینک پس از قطعی شدن ثبت‌نام') : e.venueFa || 'محل به‌زودی اعلام می‌شود'}
         </span>
 
         {team && (
@@ -198,7 +198,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
             {!past && team.minSize && team.confirmed < team.minSize ? (
               <span className={styles.short}>
                 <Icon name="alert" size={15} />
-                تیم هنوز {faDigits(team.minSize - team.confirmed)} عضو قطعی کم داره (حداقل {faDigits(team.minSize)} نفر)؛ تیم ناقص امتیاز نمی‌گیره.
+                تیم هنوز {faDigits(team.minSize - team.confirmed)} عضو قطعی کم دارد (حداقل {faDigits(team.minSize)} نفر)؛ تیم ناقص امتیاز دریافت نمی‌کند.
               </span>
             ) : null}
             {team.inviteCode && !past && (
@@ -214,11 +214,11 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
           <p className={styles.hold}>
             <Icon name="clock" size={16} />
             {holdLeft > 0
-              ? `جات تا ${faDigits(mmss(holdLeft))} دیگه نگه داشته شده؛ برای قطعی شدن پرداخت کن.`
-              : 'مهلت پرداخت تموم شده؛ اگه هنوز جا باشه با پرداخت دوباره رزرو می‌شه.'}
+              ? `جای شما تا ${faDigits(mmss(holdLeft))} دیگر رزرو شده است؛ برای قطعی شدن، پرداخت را انجام دهید.`
+              : 'مهلت پرداخت به پایان رسیده است؛ در صورت وجود ظرفیت، با پرداخت دوباره رزرو می‌شود.'}
           </p>
         )}
-        {r.status === 'waitlisted' && <p className={styles.hold}>اگه جایی خالی شد پیامک می‌گیری و تا ۲۴ ساعت جات نگه داشته می‌شه.</p>}
+        {r.status === 'waitlisted' && <p className={styles.hold}>در صورت خالی شدن ظرفیت پیامک دریافت می‌کنید و جای شما تا ۲۴ ساعت رزرو می‌شود.</p>}
 
         {!past && (
           <div className={styles.actions}>
@@ -242,12 +242,12 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
             {canCancel && (
               <button type="button" className={`${styles.action} ${styles.danger}`} onClick={() => setConfirmCancel(true)}>
                 <Icon name="close" size={16} />
-                {r.status === 'waitlisted' ? 'خروج از لیست انتظار' : 'لغو ثبت‌نام'}
+                {r.status === 'waitlisted' ? 'خروج از فهرست انتظار' : 'لغو ثبت‌نام'}
               </button>
             )}
           </div>
         )}
-        {!past && paidConfirmed && !started && <p className={styles.small}>برای انصراف و بازگشت وجه با انجمن تماس بگیر.</p>}
+        {!past && paidConfirmed && !started && <p className={styles.small}>برای انصراف و بازگشت وجه با انجمن تماس بگیرید.</p>}
       </div>
 
       <div className={styles.stub}>
@@ -264,7 +264,7 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
         ) : (
           <span className={styles.noQr}>
             <Icon name="qr" size={34} strokeWidth={1.4} />
-            {r.status === 'pending_payment' ? 'بلیت بعد از پرداخت' : r.status === 'waitlisted' ? 'بلیت بعد از قطعی شدن' : 'بدون بلیت'}
+            {r.status === 'pending_payment' ? 'بلیت پس از پرداخت' : r.status === 'waitlisted' ? 'بلیت پس از قطعی شدن' : 'بدون بلیت'}
           </span>
         )}
       </div>
@@ -274,21 +274,21 @@ function Ticket({ r, past, onChange }: { r: MyRegistration; past: boolean; onCha
           open
           onClose={() => setConfirmCancel(false)}
           busy={busy === 'cancel'}
-          title={r.status === 'waitlisted' ? 'خروج از لیست انتظار؟' : 'لغو ثبت‌نام؟'}
+          title={r.status === 'waitlisted' ? 'خروج از فهرست انتظار؟' : 'لغو ثبت‌نام؟'}
           footer={
             <>
               <Button variant="ghost" onClick={() => setConfirmCancel(false)} disabled={busy === 'cancel'}>
                 منصرف شدم
               </Button>
               <Button variant="danger" onClick={cancel} loading={busy === 'cancel'}>
-                {r.status === 'waitlisted' ? 'خروج از لیست' : 'لغو ثبت‌نام'}
+                {r.status === 'waitlisted' ? 'خروج از فهرست' : 'لغو ثبت‌نام'}
               </Button>
             </>
           }
         >
           <p>
-            ثبت‌نامت در «<bdi>{e.titleFa}</bdi>» لغو می‌شه و جات به نفر بعدی می‌رسه.
-            {team && team.members.length > 1 && ' بقیهٔ اعضای تیم ثبت‌نامشون می‌مونه.'} اگه بعداً پشیمون شدی، تا وقتی ظرفیت باشه دوباره می‌تونی ثبت‌نام کنی.
+            ثبت‌نام شما در «<bdi>{e.titleFa}</bdi>» لغو می‌شود و جای شما به نفر بعدی می‌رسد.
+            {team && team.members.length > 1 && ' ثبت‌نام سایر اعضای تیم باقی می‌ماند.'} اگر بعداً منصرف شدید، تا زمانی که ظرفیت وجود داشته باشد می‌توانید دوباره ثبت‌نام کنید.
           </p>
         </Modal>
       )}

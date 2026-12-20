@@ -124,7 +124,7 @@ export function Checkout({
       <div className={styles.grid}>
         <div className={styles.col}>
           <section className={styles.panel} aria-labelledby="order">
-            <h2 id="order">سفارش تو</h2>
+            <h2 id="order">سفارش شما</h2>
             <div className={styles.item}>
               <Cover src={c.coverUrl} label="" className={styles.thumb} />
               <div>
@@ -168,14 +168,14 @@ export function Checkout({
           {quote.isMember ? (
             <p className={styles.memberNote}>
               <Icon name="users" size={18} />
-              چون عضو تأییدشدهٔ انجمنی، {quote.tier ? `قیمت اعضا و تخفیف سطح ${TIER_LABEL[quote.tier.kind]}` : 'قیمت ویژهٔ اعضا'} خودکار اعمال شد.
+              از آنجا که عضو تأییدشدهٔ انجمن هستید، {quote.tier ? `تخفیف اعضا و تخفیف سطح ${TIER_LABEL[quote.tier.kind]}` : 'تخفیف ویژهٔ اعضا'} به‌طور خودکار اعمال شد.
             </p>
           ) : (
             quote.memberPrice !== null &&
             BigInt(quote.memberPrice) < BigInt(quote.price) && (
               <p className={styles.memberNote}>
                 <Icon name="users" size={18} />
-                اعضای انجمن {isFree(quote.memberPrice) ? 'این دوره رو رایگان می‌گیرن' : `${toman(quote.memberPrice)} می‌پردازن`}.{' '}
+                اعضای انجمن {isFree(quote.memberPrice) ? 'این دوره را رایگان دریافت می‌کنند' : `${toman(quote.memberPrice)} می‌پردازند`}.{' '}
                 <Link href="/account/membership">درخواست عضویت</Link>
               </p>
             )
@@ -259,11 +259,11 @@ export function Checkout({
               <Link href="/refunds" target="_blank">
                 بازگشت وجه
               </Link>{' '}
-              رو خوندم و قبول دارم
+              را خوانده‌ام و می‌پذیرم
             </Checkbox>
             {termsErr && (
               <span className={styles.err} role="alert">
-                برای ادامه باید قوانین رو بپذیری
+                برای ادامه، پذیرش قوانین الزامی است
               </span>
             )}
           </div>
@@ -271,7 +271,7 @@ export function Checkout({
           {c.presaleOn !== undefined && (
             <p className={styles.presale} role="note">
               <Icon name="calendar" size={16} />
-              {`این پیش‌خریده: دوره ${c.presaleOn ? `${formatJalali(c.presaleOn)} ` : ''}منتشر می‌شه و از همون روز می‌تونی ببینی. تا قبل از انتشار، هر وقت خواستی از صفحهٔ دوره کل پولت رو پس بگیر.`}
+              {`این خرید یک پیش‌خرید است: دوره ${c.presaleOn ? `در ${formatJalali(c.presaleOn)} ` : ''}منتشر می‌شود و از همان روز قابل تماشا است. تا پیش از انتشار، هر زمان که بخواهید می‌توانید از صفحهٔ دوره کل مبلغ را پس بگیرید.`}
             </p>
           )}
           <FormError>{err}</FormError>
@@ -283,12 +283,12 @@ export function Checkout({
             {!free && (
               <li>
                 <Icon name="shield" size={16} />
-                پرداخت امن؛ اطلاعات کارتت پیش ما ذخیره نمی‌شه
+                پرداخت امن؛ اطلاعات کارت شما نزد انجمن ذخیره نمی‌شود
               </li>
             )}
             <li>
               <Icon name="play" size={16} />
-              دسترسی دائمی {free ? 'بعد از ثبت‌نام' : 'بعد از پرداخت'}
+              دسترسی دائمی {free ? 'پس از ثبت‌نام' : 'پس از پرداخت'}
             </li>
           </ul>
         </section>

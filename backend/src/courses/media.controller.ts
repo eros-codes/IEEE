@@ -35,24 +35,24 @@ export class MediaController {
    */
   @Get('hls/:token/:file') async hlsFile(@Param('token') token: string, @Param('file') file: string, @Res() res: Response, @CurrentUser() u?: AuthUser) {
     const t = this.vod.readToken<{ a: string; s?: string; key?: 1 }>(token);
-    if (!t?.a) throw forbidden('link_expired', 'لینک منقضی شده؛ صفحه را دوباره باز کنید');
+    if (!t?.a) throw forbidden('link_expired', 'لینک منقضی شده است؛ صفحه را دوباره باز کنید');
     if (t.s) {
       const state = await this.playback.touch(t.s);
       if (state === 'replaced') throw forbidden('playback_replaced', REPLACED_MESSAGE);
-      if (state !== 'open') throw forbidden('link_expired', 'لینک منقضی شده؛ صفحه را دوباره باز کنید');
+      if (state !== 'open') throw forbidden('link_expired', 'لینک منقضی شده است؛ صفحه را دوباره باز کنید');
     }
     const a = await this.hls.asset(t.a);
     if (!a) throw notFound();
     res.setHeader('Cache-Control', 'private, no-store');
     const base = `${this.vodBase()}/media/hls`;
     if (file === 'key') {
-      if (!t.key) throw forbidden('link_expired', 'لینک منقضی شده؛ صفحه را دوباره باز کنید');
+      if (!t.key) throw forbidden('link_expired', 'لینک منقضی شده است؛ صفحه را دوباره باز کنید');
       if (t.s) {
-        if (!u || (await this.playback.ownerOf(t.s)) !== u.id) throw forbidden('not_your_playback', 'برای پخش، وارد همون حسابی شو که ویدیو رو باز کرده');
+        if (!u || (await this.playback.ownerOf(t.s)) !== u.id) throw forbidden('not_your_playback', 'برای پخش، با همان حسابی وارد شوید که ویدیو را باز کرده است');
         const n = (this.keyCount.get(t.s) ?? 0) + 1;
         this.keyCount.set(t.s, n);
         if (this.keyCount.size > 20_000) this.keyCount.clear();
-        if (n > 40) throw tooMany('too_many_key_requests', 'درخواست بیش از حد؛ صفحه رو دوباره باز کن');
+        if (n > 40) throw tooMany('too_many_key_requests', 'تعداد درخواست‌ها بیش از حد مجاز است؛ لطفاً صفحه را دوباره باز کنید');
       } else if (!a.lesson.isFreePreview) throw forbidden('not_enrolled', 'برای دیدن این درس در دوره ثبت‌نام کنید');
       res.setHeader('Content-Type', 'application/octet-stream');
       res.end(this.hls.key(a));
@@ -84,12 +84,12 @@ export class MediaController {
 
   private async send(token: string, req: Request, res: Response, disposition: string) {
     const t = this.vod.readToken<{ k: string; s?: string }>(token);
-    if (!t) throw forbidden('link_expired', 'لینک منقضی شده؛ صفحه را دوباره باز کنید');
+    if (!t) throw forbidden('link_expired', 'لینک منقضی شده است؛ صفحه را دوباره باز کنید');
     // a signed-in viewer's link lives only as long as their playback (another device took over → it stops)
     if (t.s) {
       const state = await this.playback.touch(t.s);
       if (state === 'replaced') throw forbidden('playback_replaced', REPLACED_MESSAGE);
-      if (state !== 'open') throw forbidden('link_expired', 'لینک منقضی شده؛ صفحه را دوباره باز کنید');
+      if (state !== 'open') throw forbidden('link_expired', 'لینک منقضی شده است؛ صفحه را دوباره باز کنید');
     }
     const path = this.priv.localPath(t.k);
     const st = await stat(path).catch(() => null);

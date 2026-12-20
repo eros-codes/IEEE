@@ -9,14 +9,14 @@ import styles from './partnership.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'همکاری و حمایت',
-  description: 'با حمایت از رویدادهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، مستقیم با دانشجوهای فعال و علاقه‌مند مهندسی شمال‌غرب کشور در ارتباط باشید.',
+  description: 'با حمایت از رویدادهای انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، مستقیماً با دانشجویان فعال و علاقه‌مند مهندسی شمال‌غرب کشور در ارتباط باشید.',
   alternates: { canonical: '/partnership', languages: { fa: '/partnership', en: '/en/partnership', 'x-default': '/partnership' } },
 };
 
 const WHY: { icon: IconName; title: string; text: string }[] = [
-  { icon: 'users', title: 'دسترسی به استعداد', text: 'دانشجوهای برق، کامپیوتر و مکاترونیک که دنبال کارآموزی و اولین شغلن.' },
+  { icon: 'users', title: 'دسترسی به استعداد', text: 'دانشجویان مهندسی برق، کامپیوتر و مکاترونیک که به دنبال کارآموزی و نخستین شغل خود هستند.' },
   { icon: 'eye', title: 'دیده شدن برند', text: 'لوگو روی سایت، پوستر و گواهی‌ها؛ معرفی در کانال‌ها و نشریهٔ انجمن.' },
-  { icon: 'book', title: 'کارگاه مشترک', text: 'برگزاری کارگاه با فناوری یا محصول شما برای دانشجوها.' },
+  { icon: 'book', title: 'کارگاه مشترک', text: 'برگزاری کارگاه با فناوری یا محصول شما برای دانشجویان.' },
 ];
 
 const plus = (n: number) => (n >= 20 ? `${faDigits(n.toLocaleString('en-US'))}+` : faDigits(n));
@@ -38,7 +38,7 @@ export default async function PartnershipPage() {
       <PageIntro
         title="همکاری و حمایت"
         crumbs={[{ label: 'همکاری و حمایت' }]}
-        lead="با حمایت از رویدادهای IEEE دانشگاه تبریز، مستقیم با دانشجوهای فعال و علاقه‌مند مهندسی شمال‌غرب کشور در ارتباط باشید."
+        lead="با حمایت از رویدادهای IEEE دانشگاه تبریز، مستقیماً با دانشجویان فعال و علاقه‌مند مهندسی شمال‌غرب کشور در ارتباط باشید."
       >
         <div className={styles.cta}>
           {/^https?:\/\//.test(proposal) && (
@@ -78,7 +78,7 @@ export default async function PartnershipPage() {
         <Partnership />
         {sponsors.length > 0 && (
           <section className={styles.sec} aria-labelledby="sp-t">
-            <h2 id="sp-t">حامی‌های قبلی</h2>
+            <h2 id="sp-t">حامیان پیشین</h2>
             <ul className={styles.logos}>
               {sponsors.map((s) => {
                 const inner = s.logoUrl ? <img src={s.logoUrl} alt={s.nameFa} loading="lazy" /> : <span>{s.nameFa}</span>;

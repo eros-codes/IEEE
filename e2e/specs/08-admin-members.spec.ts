@@ -230,7 +230,7 @@ test('members, users, roles and invites', async ({ browser }) => {
   await test.step('invites: someone else is refused, a guest is asked to log in, the invited number accepts', async () => {
     const other = await session(browser, '09900000003');
     await other.pg.goto(link2);
-    await expect(other.pg.getByText('تست دعوت دبیر عزیز، خوش اومدی')).toBeVisible();
+    await expect(other.pg.getByText('تست دعوت دبیر گرامی، خوش آمدید')).toBeVisible();
     await other.pg.getByRole('button', { name: 'می‌پذیرم' }).click();
     await expect(other.pg.getByText('این دعوت‌نامه برای شمارهٔ دیگری است')).toBeVisible();
     await other.ctx.close();
@@ -256,7 +256,7 @@ test('members, users, roles and invites', async ({ browser }) => {
     // and the member API stays closed to them
     expect(await ed.pg.evaluate(async () => (await fetch('/api/admin/memberships')).status)).toBe(403);
     await ed.pg.goto(link2);
-    await expect(ed.pg.getByText('این دعوت‌نامه قبلاً پذیرفته شده')).toBeVisible();
+    await expect(ed.pg.getByText('این دعوت‌نامه پیش‌تر پذیرفته شده است')).toBeVisible();
     await ed.ctx.close();
     expect(await roleCount('09900000002', 'content_editor')).toBe('1');
     await sql(`delete from user_roles where user_id=${await userId('09900000002')}`);

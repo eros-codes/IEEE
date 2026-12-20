@@ -14,7 +14,7 @@ export function ContactInfo({ settings, title, en }: { settings: Settings; title
   const social = socialLinks(settings);
   const L = en
     ? { title: 'Other ways to reach us', office: 'Office', hours: 'Office hours', email: 'Email', channels: 'Channels' }
-    : { title: 'راه‌های دیگه', office: 'دفتر انجمن', hours: 'ساعت حضور', email: 'ایمیل', channels: 'کانال‌ها' };
+    : { title: 'سایر راه‌های ارتباطی', office: 'دفتر انجمن', hours: 'ساعت حضور', email: 'ایمیل', channels: 'کانال‌ها' };
   return (
     <section className={styles.box} aria-labelledby="ci-t">
       <h2 id="ci-t">{title ?? L.title}</h2>

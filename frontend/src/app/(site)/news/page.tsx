@@ -29,7 +29,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const { type, category, tag, q, page } = parse(await searchParams);
   return {
     title: type === 'blog' ? 'وبلاگ اعضا' : 'اخبار و وبلاگ',
-    description: 'خبرهای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن.',
+    description: 'خبرهای انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز، اطلاعیه‌ها و تجربه‌هایی که اعضا از پروژه‌ها و مسیر حرفه‌ای خود نوشته‌اند.',
     alternates: type === 'blog' ? { canonical: '/news?type=blog' } : { canonical: '/news', languages: { fa: '/news', en: '/en/news', 'x-default': '/news' } },
     robots: category || tag || q || page > 1 ? { index: false, follow: true } : undefined,
   };
@@ -70,7 +70,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
       <PageIntro
         title="اخبار و وبلاگ"
         crumbs={[{ label: type === 'blog' ? 'وبلاگ' : 'اخبار' }]}
-        lead="خبرهای انجمن، اطلاعیه‌ها و تجربه‌هایی که خود اعضا از پروژه‌ها و مسیرشون نوشتن."
+        lead="اخبار انجمن، اطلاعیه‌ها و تجربه‌هایی که اعضا از پروژه‌ها و مسیر حرفه‌ای خود نوشته‌اند."
       />
       <div className={`wrap ${styles.layout}`}>
         <div className={styles.main}>
@@ -105,8 +105,8 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           {items.length === 0 ? (
             <div className={events.empty}>
               <Icon name="file" size={28} />
-              <h2>{filtered ? 'مطلبی پیدا نشد' : type === 'blog' ? 'هنوز پستی در وبلاگ نیست' : 'هنوز خبری منتشر نشده'}</h2>
-              <p>{filtered ? 'فیلتر رو بردار یا یه عبارت دیگه جستجو کن.' : 'به‌زودی این‌جا پر می‌شه.'}</p>
+              <h2>{filtered ? 'مطلبی یافت نشد' : type === 'blog' ? 'هنوز مطلبی در وبلاگ منتشر نشده است' : 'هنوز خبری منتشر نشده است'}</h2>
+              <p>{filtered ? 'فیلتر را بردارید یا عبارت دیگری را جستجو کنید.' : 'به‌زودی مطالبی در این بخش منتشر می‌شود.'}</p>
             </div>
           ) : (
             <>
@@ -156,7 +156,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
           )}
           {other && other.items.length > 0 && (
             <section className={styles.box} aria-labelledby="nw-other">
-              <h2 id="nw-other">{type === 'news' ? 'از وبلاگ اعضا' : 'آخرین خبرها'}</h2>
+              <h2 id="nw-other">{type === 'news' ? 'از وبلاگ اعضا' : 'آخرین اخبار'}</h2>
               <ul className={styles.mini}>
                 {other.items.map((p) => (
                   <li key={p.id}>
@@ -166,7 +166,7 @@ export default async function NewsPage({ searchParams }: { searchParams: Promise
                 ))}
               </ul>
               <Link href={href({ type: type === 'news' ? 'blog' : 'news', category: '', tag: '', q: '' })} className={styles.boxMore}>
-                {type === 'news' ? 'همهٔ پست‌های وبلاگ' : 'همهٔ خبرها'}
+                {type === 'news' ? 'همهٔ مطالب وبلاگ' : 'همهٔ اخبار'}
               </Link>
             </section>
           )}

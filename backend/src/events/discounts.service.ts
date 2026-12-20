@@ -70,7 +70,7 @@ export class DiscountsService {
     const data = this.data(d);
     if (cur.usedCount > 0 && (data.code !== cur.code || data.percentOff !== cur.percentOff || data.amountOff !== cur.amountOff))
       throw badRequest('discount_used', 'کدِ استفاده‌شده را فقط می‌شود غیرفعال کرد یا مهلت/سقفش را عوض کرد');
-    if (data.maxUses !== null && data.maxUses < cur.usedCount) throw badRequest('discount_uses', `تا الان ${cur.usedCount} بار استفاده شده`);
+    if (data.maxUses !== null && data.maxUses < cur.usedCount) throw badRequest('discount_uses', `تاکنون ${cur.usedCount} بار استفاده شده است`);
     const r = await this.prisma.discountCode.update({ where: { id }, data });
     await this.audit.log({ actorId: u.id, action: 'discount.update', entityType: 'discount_codes', entityId: id });
     return r;

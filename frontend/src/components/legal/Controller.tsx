@@ -3,7 +3,7 @@ import type { Settings } from '@/lib/content-types';
 import { setting, settingEn } from '@/lib/content';
 import { EN_NAME } from '@/lib/en';
 
-export const FA_NAME = 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
+export const FA_NAME = 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
 
 /** Who runs the site and how to reach them, from the admin's settings (the same address and e-mail as the footer). */
 export function Controller({ settings, en }: { settings: Settings; en?: boolean }) {
@@ -38,7 +38,7 @@ export function Controller({ settings, en }: { settings: Settings; en?: boolean 
   ) : (
     <ul>
       <li>
-        <strong>ما کی هستیم:</strong> {FA_NAME}، زیرمجموعهٔ بخش ایران IEEE.
+        <strong>معرفی:</strong> {FA_NAME}، زیرمجموعهٔ بخش ایران IEEE.
       </li>
       <li>
         <strong>نشانی:</strong> {address}

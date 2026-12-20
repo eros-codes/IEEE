@@ -151,10 +151,10 @@ export function ProfilePage() {
   return (
     <>
       <PageHead title="پروفایل">
-        <div className={styles.ring} style={{ ['--p' as string]: percent }} aria-label={`پروفایلت ٪${faDigits(percent)} کامله`}>
+        <div className={styles.ring} style={{ ['--p' as string]: percent }} aria-label={`پروفایل شما ٪${faDigits(percent)} کامل است`}>
           <span>٪{faDigits(percent)}</span>
         </div>
-        <span className={styles.ringText}>پروفایلت ٪{faDigits(percent)} کامله</span>
+        <span className={styles.ringText}>پروفایل شما ٪{faDigits(percent)} کامل است</span>
         <Button onClick={() => void save()} loading={busy} disabled={!dirty}>
           <Icon name="check" size={16} />
           ذخیرهٔ تغییرات
@@ -193,9 +193,9 @@ export function ProfilePage() {
       </Panel>
 
       <Panel title="محل سکونت" id="residence">
-        <p className={styles.muted}>فقط برای درخواست عضویت لازمه؛ اگه عضو نمی‌شی، می‌تونی خالیش بذاری.</p>
+        <p className={styles.muted}>تنها برای درخواست عضویت لازم است؛ اگر قصد عضویت ندارید، می‌توانید آن را خالی بگذارید.</p>
         {!edu.studentStatus ? (
-          <p className={styles.muted}>اول اطلاعات تحصیلی رو کامل کن.</p>
+          <p className={styles.muted}>ابتدا اطلاعات تحصیلی را کامل کنید.</p>
         ) : (
           <ResidenceFields
             value={res}
@@ -211,7 +211,7 @@ export function ProfilePage() {
 
       {dirty && (
         <div className={styles.sticky}>
-          <span>تغییرات ذخیره نشده داری</span>
+          <span>تغییرات ذخیره‌نشده دارید</span>
           <Button
             variant="secondary"
             onClick={() => saved && (setPersonal(saved.personal), setEdu(saved.edu), setRes(saved.res), setPErr({}), setEErr({}), setRErr({}))}
@@ -249,7 +249,7 @@ function AvatarRow({ user, onChange }: { user: Me; onChange: (url: string | null
 
   async function upload(f: File) {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-      toast.error('فقط عکس JPG، PNG یا WebP');
+      toast.error('تنها عکس JPG، PNG یا WebP');
       return;
     }
     if (f.size > 2 * 1024 * 1024) {
@@ -262,7 +262,7 @@ function AvatarRow({ user, onChange }: { user: Me; onChange: (url: string | null
     try {
       const r = await api<{ avatarUrl: string }>('/me/avatar', { method: 'POST', body });
       onChange(r.avatarUrl);
-      toast.ok('عکس پروفایل عوض شد');
+      toast.ok('عکس پروفایل تغییر کرد');
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -289,7 +289,7 @@ function AvatarRow({ user, onChange }: { user: Me; onChange: (url: string | null
       <div className={styles.avatarActions}>
         <Button variant="secondary" onClick={() => input.current?.click()} loading={busy}>
           <Icon name="camera" size={16} />
-          {user.avatarUrl ? 'عوض کردن عکس' : 'گذاشتن عکس'}
+          {user.avatarUrl ? 'تغییر عکس' : 'افزودن عکس'}
         </Button>
         {user.avatarUrl && (
           <Button variant="ghost" onClick={() => void remove()} disabled={busy}>

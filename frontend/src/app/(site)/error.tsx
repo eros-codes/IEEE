@@ -18,10 +18,10 @@ export default function SiteError({ error, retry }: { error: unknown; retry: () 
       <p className={styles.code} aria-hidden="true">
         503
       </p>
-      <h1 id="site-error-title">الان به سرور نمی‌رسیم</h1>
-      <p className={styles.text}>این صفحه موقتاً بالا نیامد. چند ثانیهٔ دیگر دوباره امتحان کن؛ اگر درست نشد، کمی بعد سر بزن.</p>
+      <h1 id="site-error-title">در حال حاضر ارتباط با سرور برقرار نیست</h1>
+      <p className={styles.text}>این صفحه موقتاً بارگذاری نشد. لطفاً چند ثانیهٔ دیگر دوباره تلاش کنید؛ اگر مشکل برطرف نشد، کمی بعد مراجعه کنید.</p>
       <div className={styles.actions}>
-        <Button onClick={() => retry()}>دوباره امتحان کن</Button>
+        <Button onClick={() => retry()}>تلاش دوباره</Button>
         <ButtonLink href="/" variant="secondary">
           صفحهٔ اصلی
         </ButtonLink>

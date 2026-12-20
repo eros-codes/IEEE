@@ -19,7 +19,7 @@ async function watchLesson(pg: Page, title: string) {
     return v.play();
   });
   await pg.waitForFunction(() => document.querySelector('video')!.ended, undefined, { timeout: 30_000 });
-  await expect(pg.getByText(/این درس دیده شد|آزمون پایانی باز شد|دوره رو تموم کردی/).first()).toBeVisible({ timeout: 10_000 });
+  await expect(pg.getByText(/این درس دیده شد|آزمون پایانی فعال شد|دوره را به پایان رساندید/).first()).toBeVisible({ timeout: 10_000 });
 }
 
 async function answerAll(pg: Page, table: Record<string, string>) {
@@ -78,14 +78,14 @@ test('buy, watch every lesson, fail the exam, retry, pass, certificate', async (
     const pay = pg.getByRole('button', { name: 'پرداخت ۶۲۳,۰۰۰ تومان' });
     await expect(pay).toBeVisible();
     await pay.click();
-    await expect(pg.getByText('برای ادامه باید قوانین رو بپذیری').first()).toBeVisible();
+    await expect(pg.getByText('برای ادامه، پذیرش قوانین الزامی است').first()).toBeVisible();
     await pg.getByRole('checkbox').check();
     await pay.click();
     await pg.waitForURL(/\/payments\/mock\//);
     await pg.getByRole('link', { name: 'پرداخت موفق' }).click();
     await pg.waitForURL(/\/payments\/result\?payment=success.*back=%2Fcourses%2F/, { timeout: 15_000 });
     await expect(pg.getByRole('heading', { name: 'پرداخت موفق بود' })).toBeVisible();
-    await expect(pg.getByText('برات باز شد').first()).toBeVisible();
+    await expect(pg.getByText('برای شما باز شد').first()).toBeVisible();
     await expect(pg.getByText('۶۲۳,۰۰۰ تومان').first()).toBeVisible();
     await expect(pg.getByText('کد پیگیری').first()).toBeVisible();
     await pg.getByRole('link', { name: 'شروع دوره' }).click();
@@ -113,21 +113,21 @@ test('buy, watch every lesson, fail the exam, retry, pass, certificate', async (
     await expect(pg.locator('input[type=radio]:checked')).toHaveCount(1);
     await pg.getByRole('button', { name: 'ثبت نهایی آزمون' }).click();
     const dlg = pg.getByRole('dialog');
-    await expect(dlg.getByText('به همهٔ سؤال‌ها جواب دادی')).toBeVisible();
+    await expect(dlg.getByText('به همهٔ سؤال‌ها پاسخ داده‌اید')).toBeVisible();
     await dlg.getByRole('button', { name: 'ثبت نهایی' }).click();
     await expect(pg.getByRole('heading', { name: 'این بار قبول نشدی' })).toBeVisible();
     await expect(pg.getByText('۰٪').first()).toBeVisible();
     // a failed attempt with tries left must not show the answer key (it would make the retry trivial)
-    await expect(pg.getByText('جواب تو')).toHaveCount(0);
-    await expect(pg.getByText('جواب‌های درست بعد از قبولی یا بعد از آخرین فرصت نشون داده می‌شن.')).toBeVisible();
+    await expect(pg.getByText('پاسخ شما')).toHaveCount(0);
+    await expect(pg.getByText('پاسخ‌های درست پس از قبولی یا پس از آخرین فرصت نمایش داده می‌شوند.')).toBeVisible();
     await pg.getByRole('button', { name: 'تلاش دوباره' }).click();
     await expect(pg.getByRole('timer')).toBeVisible();
     await answerAll(pg, RIGHT);
     await pg.getByRole('button', { name: 'ثبت نهایی' }).first().click();
     await pg.getByRole('dialog').getByRole('button', { name: 'ثبت نهایی' }).click();
-    await expect(pg.getByRole('heading', { name: 'قبول شدی!' })).toBeVisible();
+    await expect(pg.getByRole('heading', { name: 'قبول شدید!' })).toBeVisible();
     await expect(pg.getByText('۱۰۰٪').first()).toBeVisible();
-    await expect(pg.getByText('جواب تو')).toHaveCount(3); // passed: the review opens
+    await expect(pg.getByText('پاسخ شما')).toHaveCount(3); // passed: the review opens
     // the certificate is made by a background job
     await expect(async () => {
       await pg.reload();
@@ -146,7 +146,7 @@ test('buy, watch every lesson, fail the exam, retry, pass, certificate', async (
     const code = (await pg.locator('p.mono').first().innerText()).trim();
     await pg.getByRole('link', { name: 'صفحهٔ استعلام' }).first().click();
     await pg.waitForURL(new RegExp('/certificates/' + code));
-    await expect(pg.getByText('این گواهی معتبره').first()).toBeVisible();
+    await expect(pg.getByText('این گواهی معتبر است').first()).toBeVisible();
   });
   await ctx.close();
 });
@@ -157,7 +157,7 @@ test('news: type tabs, category, search, article with one view per tab, tag, 404
   await expect(pg.getByRole('heading', { name: 'اخبار و وبلاگ' })).toBeVisible();
   await pg.getByRole('navigation', { name: 'نوع مطلب' }).getByRole('link', { name: 'وبلاگ' }).click();
   await pg.waitForURL(/type=blog/);
-  await expect(pg.getByRole('heading', { name: 'آخرین خبرها' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'آخرین اخبار' })).toBeVisible();
   await pg.goto('/news');
   const cat = pg.getByRole('complementary').getByRole('link').first();
   const catName = await cat.locator('span').first().innerText();
@@ -165,7 +165,7 @@ test('news: type tabs, category, search, article with one view per tab, tag, 404
   await pg.waitForURL(/category=/);
   await expect(pg.getByText(`دسته‌بندی «${catName}»`).first()).toBeVisible();
   await pg.goto('/news?q=zzzz');
-  await expect(pg.getByRole('heading', { name: 'مطلبی پیدا نشد' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'مطلبی یافت نشد' })).toBeVisible();
 
   const slug = 'ieee-day-2026-report';
   const views = async () => Number(await sql('select view_count from posts where slug=$1', [slug]));
@@ -185,7 +185,7 @@ test('news: type tabs, category, search, article with one view per tab, tag, 404
     await expect(pg.getByText(/برچسب «/)).toBeVisible();
   }
   await pg.goto('/news/no-such-post');
-  await expect(pg.getByText(/پیدا نشد|۴۰۴/).first()).toBeVisible();
+  await expect(pg.getByText(/یافت نشد|۴۰۴/).first()).toBeVisible();
   await ctx.close();
 });
 

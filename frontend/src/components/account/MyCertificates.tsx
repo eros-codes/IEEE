@@ -36,7 +36,7 @@ export function MyCertificates() {
   return (
     <>
       <PageHead title="گواهی‌ها" />
-      <p className={styles.lead}>هر گواهی یه کد داره که هر کسی می‌تونه توی صفحهٔ استعلام بررسیش کنه؛ لینکش رو توی رزومه یا لینکدین بذار.</p>
+      <p className={styles.lead}>هر گواهی کدی دارد که هر کسی می‌تواند آن را در صفحهٔ استعلام بررسی کند؛ پیوند آن را در رزومه یا لینکدین خود قرار دهید.</p>
       {failed ? (
         <div className={styles.empty}>
           <p>{failed}</p>
@@ -49,8 +49,8 @@ export function MyCertificates() {
       ) : list.length === 0 ? (
         <div className={styles.empty}>
           <Icon name="award" size={30} />
-          <h2>هنوز گواهی‌ای نداری</h2>
-          <p>با شرکت در رویدادها و تموم کردن دوره‌ها، گواهی‌هات این‌جا جمع می‌شن.</p>
+          <h2>هنوز گواهی‌ای ندارید</h2>
+          <p>با شرکت در رویدادها و به پایان رساندن دوره‌ها، گواهی‌های شما در این بخش گردآوری می‌شوند.</p>
           <div className={styles.emptyActions}>
             <ButtonLink href="/events" variant="secondary">
               رویدادها
@@ -83,7 +83,7 @@ export function MyCertificates() {
                     دانلود PDF
                   </a>
                 ) : (
-                  <span className={styles.wait}>PDF در حال آماده شدنه</span>
+                  <span className={styles.wait}>PDF در حال آماده‌سازی است</span>
                 )}
                 <Link className={styles.action} href={`/certificates/${c.code}`}>
                   <Icon name="check" size={16} />

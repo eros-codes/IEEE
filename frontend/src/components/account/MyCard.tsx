@@ -33,7 +33,7 @@ export function MyCard() {
     setErr(null);
     try {
       await upload('/me/membership/card-photo', f);
-      toast.ok('عکس فرستاده شد؛ بعد از تأیید، کارتت صادر می‌شه');
+      toast.ok('عکس ارسال شد؛ پس از تأیید، کارت شما صادر می‌شود');
       await reload();
     } catch (e) {
       setErr(errorText(e));
@@ -59,8 +59,8 @@ export function MyCard() {
       {data.card ? (
         <>
           <p className={styles.small}>
-            کارتت با سریال <span className="mono ltr">{data.card.serial}</span> ({CARD_KIND_LABEL[data.card.kind]}) صادر شده و تا {formatJalali(data.card.validUntil)}{' '}
-            {data.card.expired ? 'اعتبار داشت؛ منقضی شده.' : 'اعتبار داره.'} نسخهٔ چاپی رو از اتاق انجمن تحویل بگیر؛ این نسخهٔ دیجیتالشه:
+            کارت شما با سریال <span className="mono ltr">{data.card.serial}</span> ({CARD_KIND_LABEL[data.card.kind]}) صادر شده و تا {formatJalali(data.card.validUntil)}{' '}
+            {data.card.expired ? 'اعتبار داشت؛ منقضی شده است.' : 'اعتبار دارد.'} نسخهٔ چاپی را از دفتر انجمن تحویل بگیرید؛ نسخهٔ دیجیتال آن در ادامه آمده است:
           </p>
           <div className={styles.cardSides}>
             {[front, back].map((img, i) =>
@@ -85,8 +85,8 @@ export function MyCard() {
       ) : (
         <p className={styles.small}>
           {st === 'approved'
-            ? 'عکست تأیید شده؛ کارتت به‌زودی صادر می‌شه.'
-            : 'برای صدور کارت عضویت یه عکس پرسنلی بفرست: رو به دوربین، پس‌زمینهٔ روشن و ساده، بدون عینک آفتابی. انجمن بررسیش می‌کنه.'}
+            ? 'عکس شما تأیید شده است؛ کارت شما به‌زودی صادر می‌شود.'
+            : 'برای صدور کارت عضویت، یک عکس پرسنلی ارسال کنید: رو به دوربین، با پس‌زمینهٔ روشن و ساده و بدون عینک آفتابی. انجمن عکس را بررسی می‌کند.'}
         </p>
       )}
       <div className={styles.photoRow}>
@@ -97,15 +97,15 @@ export function MyCard() {
               عکس کارت: <Pill tone={st === 'approved' ? 'ok' : st === 'rejected' ? 'danger' : 'copper'}>{PHOTO_LABEL[st]}</Pill>
             </p>
           )}
-          {st === 'rejected' && data.photo?.note && <p className={styles.small}>دلیل: {data.photo.note}. یه عکس دیگه بفرست.</p>}
+          {st === 'rejected' && data.photo?.note && <p className={styles.small}>دلیل: {data.photo.note}. لطفاً عکس دیگری ارسال کنید.</p>}
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden aria-hidden onChange={(e) => void send(e.target.files?.[0])} />
           <div>
             <Button size="sm" variant={st ? 'secondary' : 'primary'} loading={busy} onClick={() => input.current?.click()}>
               <Icon name="camera" size={15} />
-              {st ? 'فرستادن عکس دیگه' : 'فرستادن عکس کارت'}
+              {st ? 'ارسال عکس دیگر' : 'ارسال عکس کارت'}
             </Button>
           </div>
-          {st === 'approved' && data.card && <p className={styles.small}>عکس تازه بعد از تأیید، روی کارت بعدی‌ات میاد.</p>}
+          {st === 'approved' && data.card && <p className={styles.small}>عکس جدید پس از تأیید، روی کارت بعدی شما درج می‌شود.</p>}
           <FormError>{err}</FormError>
         </div>
       </div>

@@ -18,9 +18,9 @@ test('password: set, e-mail confirm, password login (wrong then right), forgot-p
   });
 
   await test.step('set a password; confirm the e-mail with a code', async () => {
-    await pg.getByRole('button', { name: /^(گذاشتن رمز|تغییر رمز)$/ }).click();
+    await pg.getByRole('button', { name: /^(تعیین رمز|تغییر رمز)$/ }).click();
     if (await pg.getByLabel('رمز فعلی').count()) await L(pg, 'رمز فعلی').fill('Secret123x');
-    await L(pg, 'رمز تازه').fill('Secret123x');
+    await L(pg, 'رمز جدید').fill('Secret123x');
     await pg.getByRole('button', { name: 'ذخیرهٔ رمز' }).click();
     await expect(pg.getByText(/رمز عبور (ذخیره شد|عوض شد)/)).toBeVisible();
     await pg.getByRole('button', { name: /^(تأیید ایمیل|تغییر ایمیل)$/ }).click();
@@ -51,13 +51,13 @@ test('password: set, e-mail confirm, password login (wrong then right), forgot-p
     const q = other.pg;
     await q.goto('/login');
     await q.getByRole('button', { name: 'ورود با رمز عبور' }).click();
-    await q.getByRole('button', { name: 'رمز رو فراموش کردم' }).click();
+    await q.getByRole('button', { name: 'رمز را فراموش کرده‌ام' }).click();
     await L(q, 'شماره موبایل').fill(ADMIN);
     const pos = logPos();
     await q.getByRole('button', { name: 'دریافت کد' }).click();
     await q.locator('input[aria-label="رقم ۱"]').fill(await otpFor(ADMIN, pos));
-    await L(q, 'رمز عبور تازه').fill('Newpass456y');
-    await q.getByRole('button', { name: 'ذخیرهٔ رمز تازه' }).click();
+    await L(q, 'رمز عبور جدید').fill('Newpass456y');
+    await q.getByRole('button', { name: 'ذخیرهٔ رمز جدید' }).click();
     await expect(q.getByRole('heading', { name: 'ورود با رمز عبور' })).toBeVisible();
     await L(q, 'رمز عبور').fill('Newpass456y');
     await q.getByRole('button', { name: 'ورود', exact: true }).click();

@@ -121,7 +121,7 @@ export class ExamsService {
     const answered = q._count.examAnswers > 0;
     for (const o of d.options) if (o.id && !q.examOptions.some((x) => x.id === o.id)) throw badRequest('bad_option', 'گزینه متعلق به این سؤال نیست');
     if (answered && (d.options.length !== q.examOptions.length || d.options.some((o) => !o.id)))
-      throw badRequest('question_answered', 'این سؤال پاسخ داده شده؛ فقط متن و درستی گزینه‌ها قابل تغییر است');
+      throw badRequest('question_answered', 'این سؤال پاسخ داده شده است؛ فقط متن و درستی گزینه‌ها قابل تغییر است');
     await this.prisma.$transaction(async (tx) => {
       await tx.examQuestion.update({
         where: { id: questionId },
@@ -174,7 +174,7 @@ export class ExamsService {
     const open = attempts.find((a) => !a.submittedAt);
     if (open) return this.view(userId, open.id);
     if (attempts.some((a) => a.passed)) throw conflict('already_passed', 'این آزمون را قبول شده‌اید');
-    if (attempts.length >= exam.maxAttempts) throw badRequest('no_attempts_left', 'فرصت‌های آزمون تمام شده');
+    if (attempts.length >= exam.maxAttempts) throw badRequest('no_attempts_left', 'فرصت‌های آزمون تمام شده است');
     // the limit was raised after this student had seen the answers: a new attempt would be taken with them in hand
     if (attempts.some((a) => a.keyShownAt)) throw badRequest('answers_seen', 'پاسخ‌های درست آزمون را دیده‌اید؛ فرصت تازه‌ای ندارید');
     if (!exam.examQuestions.length) throw badRequest('exam_empty', 'آزمون هنوز سؤالی ندارد');
@@ -208,7 +208,7 @@ export class ExamsService {
   /** Autosave: replaces the answers of the given questions. */
   async save(userId: bigint, attemptId: bigint, d: AnswersDto) {
     const a = await this.load(userId, attemptId);
-    if (a.submittedAt) throw badRequest('attempt_submitted', 'این آزمون ثبت نهایی شده');
+    if (a.submittedAt) throw badRequest('attempt_submitted', 'این آزمون ثبت نهایی شده است');
     if (a.deadlineAt && Date.now() > a.deadlineAt.getTime() + GRACE_MS) {
       await this.grade(a.id);
       throw badRequest('time_up', 'زمان آزمون تمام شد؛ پاسخ‌های ذخیره‌شده تصحیح شد');

@@ -52,7 +52,7 @@ export class MembershipsService implements OnModuleInit {
       canAccept: async (tx, paymentId) =>
         (await tx.membership.count({ where: { paymentId, status: 'awaiting_payment' } }))
           ? { ok: true }
-          : { ok: false, reason: 'membership_changed', message: 'وضعیت عضویت عوض شده؛ مبلغ به حساب شما برمی‌گردد' },
+          : { ok: false, reason: 'membership_changed', message: 'وضعیت عضویت عوض شده است؛ مبلغ به حساب شما برمی‌گردد' },
       onPaid: (tx, paymentId, after) => this.onPaid(tx, paymentId, after),
       onFailed: async () => ({ redirectPath: PAGE }),
       onRefunded: (tx, paymentId, actorId) => this.onRefunded(tx, paymentId, actorId),
@@ -127,7 +127,7 @@ export class MembershipsService implements OnModuleInit {
     if (m && m.status === 'awaiting_payment') {
       await tx.membership.update({ where: { id: m.id }, data: { status: 'approved', paidAt: new Date() } });
       const { phone, firstNameFa } = m.user;
-      after.add(() => this.sms.notify(phone, `${firstNameFa} عزیز، عضویت شما در IEEE دانشگاه تبریز فعال شد. کارت عضویت را در اتاق انجمن تحویل بگیرید.`));
+      after.add(() => this.sms.notify(phone, `${firstNameFa} گرامی، عضویت شما در IEEE دانشگاه تبریز فعال شد. کارت عضویت را در دفتر انجمن تحویل بگیرید.`));
     }
     return { redirectPath: PAGE };
   }
@@ -199,7 +199,7 @@ export class MembershipsService implements OnModuleInit {
     const existing = await this.prisma.membership.findUnique({ where: { userId: u.id } });
     if (existing?.status === 'pending') throw conflict('already_pending', 'درخواست شما در حال بررسی است');
     if (existing?.status === 'approved') throw conflict('already_member', 'شما عضو هستید');
-    if (existing?.status === 'awaiting_payment') throw conflict('awaiting_payment', 'درخواستتان تأیید شده؛ برای فعال شدن، حق عضویت را بپردازید');
+    if (existing?.status === 'awaiting_payment') throw conflict('awaiting_payment', 'درخواستتان تأیید شده است؛ برای فعال شدن، حق عضویت را بپردازید');
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: u.id },
       select: { profileCompletedAt: true, nationalCodeHash: true, foreignIdHash: true, birthDate: true, userResidence: { select: { id: true } } },
@@ -285,10 +285,10 @@ export class MembershipsService implements OnModuleInit {
     await this.sms.notify(
       m.user.phone,
       status === 'approved'
-        ? `${m.user.firstNameFa} عزیز، عضویت شما در IEEE دانشگاه تبریز تأیید شد. خوش آمدید!`
+        ? `${m.user.firstNameFa} گرامی، عضویت شما در IEEE دانشگاه تبریز تأیید شد. خوش آمدید!`
         : status === 'awaiting_payment'
-          ? `${m.user.firstNameFa} عزیز، درخواست عضویت شما در IEEE دانشگاه تبریز تأیید شد. برای فعال شدن، حق عضویت را از پنل کاربری › عضویت بپردازید.`
-          : `${m.user.firstNameFa} عزیز، درخواست عضویت شما تأیید نشد. دلیل را در پنل کاربری ببینید.`,
+          ? `${m.user.firstNameFa} گرامی، درخواست عضویت شما در IEEE دانشگاه تبریز تأیید شد. برای فعال شدن، حق عضویت را از پنل کاربری › عضویت بپردازید.`
+          : `${m.user.firstNameFa} گرامی، درخواست عضویت شما تأیید نشد. دلیل را در پنل کاربری ببینید.`,
     );
     return { id, status };
   }

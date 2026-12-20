@@ -51,9 +51,9 @@ test('cards: settings, the photo, issuing, printing, the QR, revoking', async ({
   await test.step('member: sends a photo for the card', async () => {
     await member.pg.goto('/account/membership');
     const box = member.pg.getByTestId('my-card');
-    await expect(box.getByText(/یه عکس پرسنلی بفرست/)).toBeVisible();
+    await expect(box.getByText(/یک عکس پرسنلی ارسال کنید/)).toBeVisible();
     await box.locator('input[type=file]').setInputFiles(media('p1.jpg'));
-    await expect(member.pg.getByText('عکس فرستاده شد؛ بعد از تأیید، کارتت صادر می‌شه').first()).toBeVisible();
+    await expect(member.pg.getByText('عکس ارسال شد؛ پس از تأیید، کارت شما صادر می‌شود').first()).toBeVisible();
     await expect(box.getByText('منتظر بررسی')).toBeVisible();
     await expect(box.getByRole('img', { name: 'عکس کارت من' })).toBeVisible();
   });
@@ -70,7 +70,7 @@ test('cards: settings, the photo, issuing, printing, the QR, revoking', async ({
 
     await member.pg.reload();
     const box = member.pg.getByTestId('my-card');
-    await expect(box.getByText('دلیل: پس‌زمینه باید روشن باشد. یه عکس دیگه بفرست.')).toBeVisible();
+    await expect(box.getByText('دلیل: پس‌زمینه باید روشن باشد. لطفاً عکس دیگری ارسال کنید.')).toBeVisible();
     await box.locator('input[type=file]').setInputFiles(media('p2.jpg'));
     await expect(box.getByText('منتظر بررسی')).toBeVisible();
 
@@ -120,7 +120,7 @@ test('cards: settings, the photo, issuing, printing, the QR, revoking', async ({
     const g = await guest(browser);
     await g.pg.goto(`/c/${serial}/${sig(serial)}`);
     const card = g.pg.getByTestId('card-check');
-    await expect(card.getByRole('heading', { name: 'کارت عضویت معتبره' })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'کارت عضویت معتبر است' })).toBeVisible();
     await expect(card).toContainText('شیوا کارت‌دار');
     await expect(card.getByRole('img')).toHaveCount(0); // no photo for the public
     await g.pg.goto(`/c/${serial}/AAAAAAAAAA`);

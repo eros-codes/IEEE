@@ -54,7 +54,7 @@ export class AttendanceService {
       : (sessions.find((s) => s.startsAt.getTime() - 3_600_000 <= now && now <= s.endsAt.getTime()) ??
         sessions.find((s) => s.startsAt.getTime() > now && +tehranToday(s.startsAt) === today));
     if (!session)
-      throw badRequest(d.sessionId ? 'bad_session' : 'no_session_now', d.sessionId ? 'جلسه متعلق به این رویداد نیست' : 'الان جلسه‌ای برای ورود نیست؛ جلسه را انتخاب کنید');
+      throw badRequest(d.sessionId ? 'bad_session' : 'no_session_now', d.sessionId ? 'جلسه متعلق به این رویداد نیست' : 'اکنون جلسه‌ای برای ورود نیست؛ جلسه را انتخاب کنید');
     // the same ticket read twice at once (two doors, a camera reading twice) is one check-in, not an error
     const made = await this.prisma.sessionAttendance.createMany({ data: [{ sessionId: session.id, registrationId: reg.id, checkedInBy: u.id }], skipDuplicates: true });
     const row = await this.prisma.sessionAttendance.findUniqueOrThrow({

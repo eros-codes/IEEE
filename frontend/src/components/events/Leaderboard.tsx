@@ -37,7 +37,7 @@ export function Leaderboard({ slug, initial, live }: { slug: string; initial: Bo
         </span>
       </div>
       {board.rows.length === 0 ? (
-        <p className={styles.empty}>هنوز امتیازی ثبت نشده؛ با شروع راند اول، نتایج اینجا میاد.</p>
+        <p className={styles.empty}>هنوز امتیازی ثبت نشده است؛ با آغاز راند نخست، نتایج در این بخش نمایش داده می‌شود.</p>
       ) : (
         <div className={styles.scroll}>
           <table className={styles.table}>

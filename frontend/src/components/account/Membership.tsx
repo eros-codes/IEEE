@@ -57,8 +57,8 @@ const PERKS = ['کارت عضویت RFID', 'تخفیف ویژهٔ دوره‌ه�
 export function feeText(fee: string | null | undefined, percent: number | null | undefined, charity?: string | null) {
   if (!fee || BigInt(fee) === 0n) return '';
   const share = percent
-    ? ` ${faDigits(percent)}٪ از این مبلغ به ${charity ? `خیریهٔ ${charity}` : 'یک مؤسسهٔ خیریه'} اهدا می‌شه و بقیه‌اش صرف تهیهٔ کارت عضویت RFID می‌شه.`
-    : ' این مبلغ صرف تهیهٔ کارت عضویت RFID می‌شه.';
+    ? ` ${faDigits(percent)}٪ از این مبلغ به ${charity ? `خیریهٔ ${charity}` : 'یک مؤسسهٔ خیریه'} اهدا می‌شود و باقی آن صرف تهیهٔ کارت عضویت RFID می‌شود.`
+    : ' این مبلغ صرف تهیهٔ کارت عضویت RFID می‌شود.';
   return `حق عضویت یک‌باره و ${toman(fee)} است.${share}`;
 }
 
@@ -91,8 +91,8 @@ export function Membership() {
       ) : m?.status === 'pending' ? (
         <Pending m={m} />
       ) : !user.profileCompletedAt ? (
-        <Panel title="اول پروفایلت رو کامل کن">
-          <p className={styles.lead}>برای بررسی درخواست عضویت، اطلاعات تحصیلی‌ات لازمه. چند دقیقه بیشتر طول نمی‌کشه.</p>
+        <Panel title="ابتدا پروفایل خود را کامل کنید">
+          <p className={styles.lead}>برای بررسی درخواست عضویت، اطلاعات تحصیلی شما لازم است. تکمیل آن تنها چند دقیقه زمان می‌برد.</p>
           <div>
             <ButtonLink href="/signup?next=/account/membership">تکمیل پروفایل</ButtonLink>
           </div>
@@ -161,9 +161,9 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
     e.preventDefault();
     const num = toLatinDigits(ieee).trim();
     const next = {
-      interests: interests.length ? undefined : 'حداقل یکی رو انتخاب کن',
-      ieee: num && !/^\d{4,30}$/.test(num) ? 'شمارهٔ عضویت IEEE فقط عدده' : undefined,
-      terms: terms ? undefined : 'برای ارسال درخواست باید اساسنامه رو بپذیری',
+      interests: interests.length ? undefined : 'دست‌کم یکی را انتخاب کنید',
+      ieee: num && !/^\d{4,30}$/.test(num) ? 'شمارهٔ عضویت IEEE تنها شامل عدد است' : undefined,
+      terms: terms ? undefined : 'برای ارسال درخواست، پذیرش اساسنامه الزامی است',
     };
     setErrs(next);
     const pe = needIdentity ? validatePersonal(personal, { names: false }) : {};
@@ -193,7 +193,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
           throw x;
         }
       await api('/me/membership', { json: { interests, applicantNote: note.trim() || undefined, ieeeMemberNumber: num || undefined, acceptTerms: true } });
-      toast.ok('درخواست عضویتت ثبت شد');
+      toast.ok('درخواست عضویت شما ثبت شد');
       await onDone();
     } catch (x) {
       setFailed(errorText(x));
@@ -207,25 +207,27 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
         <div className={styles.rejected} role="status">
           <Icon name="alert" size={18} />
           <div>
-            <strong>{rejected.status === 'cancelled' ? 'عضویت قبلیت لغو شد' : 'درخواست قبلیت تأیید نشد'}</strong>
+            <strong>{rejected.status === 'cancelled' ? 'عضویت پیشین شما لغو شد' : 'درخواست پیشین شما تأیید نشد'}</strong>
             {rejected.adminNote && <p>{rejected.status === 'cancelled' ? rejected.adminNote : `دلیل: ${rejected.adminNote}`}</p>}
-            <p>می‌تونی با اصلاح، دوباره درخواست بدی.</p>
+            <p>می‌توانید پس از اصلاح، دوباره درخواست دهید.</p>
           </div>
         </div>
       )}
-      <p className={styles.lead}>ثبت‌نام توی سایت رایگانه؛ عضویت بعد از بررسی ادمین{fee ? ' و پرداخت حق عضویت' : ''} فعال می‌شه. اطلاعات تحصیلی و تماس از پروفایلت خونده می‌شه.</p>
+      <p className={styles.lead}>
+        ثبت‌نام در سایت رایگان است؛ عضویت پس از بررسی مدیر سایت{fee ? ' و پرداخت حق عضویت' : ''} فعال می‌شود. اطلاعات تحصیلی و تماس از پروفایل شما خوانده می‌شود.
+      </p>
       {fee && (
         <p className={styles.fee} data-testid="membership-fee">
-          <Icon name="info" size={16} /> {fee} پرداخت فقط بعد از تأیید درخواست لازمه.
+          <Icon name="info" size={16} /> {fee} پرداخت تنها پس از تأیید درخواست لازم است.
         </p>
       )}
       <Perks />
       <form className={styles.form} onSubmit={submit} noValidate>
         {(needIdentity || needResidence) && (
           <fieldset className={styles.extra}>
-            <legend>اطلاعاتی که فقط برای عضویت لازمه</legend>
+            <legend>اطلاعاتی که تنها برای عضویت لازم است</legend>
             <p className={styles.small}>
-              کد ملی هر نفر رو یکتا شناسایی می‌کنه و این اطلاعات فقط در پروندهٔ عضویتت برای کادر انجمن نمایش داده می‌شه (
+              کد ملی هر فرد را به‌طور یکتا شناسایی می‌کند و این اطلاعات تنها در پروندهٔ عضویت شما برای کادر انجمن نمایش داده می‌شود (
               <Link href="/privacy#why" target="_blank">
                 حریم خصوصی
               </Link>
@@ -235,7 +237,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
             {needResidence && status && <ResidenceFields value={res} onChange={(r) => (setRes(r), setRErr({}))} errors={rErr} status={status} />}
           </fieldset>
         )}
-        <FieldSet label="به چه حوزه‌هایی علاقه داری؟" required error={errs.interests} hint="حداقل یکی؛ هرچندتا خواستی">
+        <FieldSet label="به چه حوزه‌هایی علاقه دارید؟" required error={errs.interests} hint="دست‌کم یکی؛ به هر تعداد که بخواهید">
           <div className={styles.chips} role="group" aria-label="حوزه‌های علاقه">
             {INTERESTS.map((v) => (
               <button
@@ -251,7 +253,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
             ))}
           </div>
         </FieldSet>
-        <Field label="چرا می‌خوای عضو بشی؟" hint="اختیاری">
+        <Field label="انگیزهٔ شما از عضویت چیست؟" hint="اختیاری">
           {({ id, describedBy }) => (
             <Textarea
               id={id}
@@ -259,12 +261,12 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
               maxLength={2000}
               aria-describedby={describedBy}
               value={note}
-              placeholder="مثلاً: می‌خوام توی کمیتهٔ فنی فعالیت کنم…"
+              placeholder="برای نمونه: مایلم در کمیتهٔ فنی فعالیت کنم…"
               onChange={(e) => setNote(e.target.value)}
             />
           )}
         </Field>
-        <Field label="شمارهٔ عضویت IEEE جهانی" hint="اختیاری؛ اگه عضو IEEE.org هستی" error={errs.ieee}>
+        <Field label="شمارهٔ عضویت IEEE جهانی" hint="اختیاری؛ در صورت عضویت در IEEE.org" error={errs.ieee}>
           {({ id, describedBy, invalid }) => (
             <Input
               id={id}
@@ -274,7 +276,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
               aria-describedby={describedBy}
               invalid={invalid}
               value={ieee}
-              placeholder="اگه داری"
+              placeholder="در صورت داشتن"
               onChange={(e) => (setIeee(e.target.value), setErrs((x) => ({ ...x, ieee: undefined })))}
             />
           )}
@@ -284,7 +286,7 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
             <Link href="/terms#membership" target="_blank">
               اساسنامه و قوانین انجمن
             </Link>{' '}
-            رو خوندم و قبول دارم
+            را خوانده‌ام و می‌پذیرم
           </Checkbox>
           {errs.terms && (
             <span className={styles.err} role="alert">
@@ -305,8 +307,8 @@ function ApplyForm({ rejected, onDone }: { rejected: MyMembership | null; onDone
 
 function Pending({ m }: { m: MyMembership }) {
   return (
-    <Panel title="درخواستت ثبت شد" actions={<Pill tone="copper">در انتظار بررسی</Pill>}>
-      <p className={styles.lead}>تا فعال شدن عضویت می‌تونی مثل بقیه توی رویدادها ثبت‌نام کنی؛ مزایای اعضا بعد از فعال شدن عضویت شروع می‌شه.</p>
+    <Panel title="درخواست شما ثبت شد" actions={<Pill tone="copper">در انتظار بررسی</Pill>}>
+      <p className={styles.lead}>تا فعال شدن عضویت، می‌توانید مانند سایر کاربران در رویدادها ثبت‌نام کنید؛ مزایای اعضا پس از فعال شدن عضویت آغاز می‌شود.</p>
       <ol className={styles.steps}>
         <li className={styles.done}>
           <span>
@@ -322,7 +324,7 @@ function Pending({ m }: { m: MyMembership }) {
             <Icon name="clock" size={16} />
           </span>
           <div>
-            <strong>بررسی توسط ادمین</strong>
+            <strong>بررسی توسط مدیر سایت</strong>
             <small>معمولاً کمتر از ۴۸ ساعت</small>
           </div>
         </li>
@@ -332,7 +334,7 @@ function Pending({ m }: { m: MyMembership }) {
           </span>
           <div>
             <strong>فعال شدن عضویت</strong>
-            <small>بهت پیامک می‌دیم</small>
+            <small>به شما پیامک می‌دهیم</small>
           </div>
         </li>
       </ol>
@@ -357,12 +359,12 @@ function Pay({ m }: { m: MyMembership }) {
     }
   };
   return (
-    <Panel title="درخواستت تأیید شد" actions={<Pill tone="copper">در انتظار پرداخت</Pill>}>
-      <p className={styles.lead}>یک قدم مونده: با پرداخت حق عضویت، عضویتت فعال می‌شه و کارت عضویتت آماده می‌شه.</p>
+    <Panel title="درخواست شما تأیید شد" actions={<Pill tone="copper">در انتظار پرداخت</Pill>}>
+      <p className={styles.lead}>یک گام باقی مانده است: با پرداخت حق عضویت، عضویت شما فعال و کارت عضویت شما آماده می‌شود.</p>
       <p className={styles.fee} data-testid="membership-fee">
         <Icon name="info" size={16} /> {feeText(m.fee, m.charityPercent)}
       </p>
-      {m.payment?.status === 'failed' && <p className={styles.small}>پرداخت قبلی ناموفق بود؛ اگه مبلغی کسر شده، تا ۷۲ ساعت به حسابت برمی‌گرده.</p>}
+      {m.payment?.status === 'failed' && <p className={styles.small}>پرداخت قبلی ناموفق بود؛ اگر مبلغی کسر شده است، تا ۷۲ ساعت به حساب شما بازمی‌گردد.</p>}
       <FormError>{failed}</FormError>
       <div>
         <Button size="lg" loading={busy} onClick={pay}>
@@ -386,8 +388,8 @@ function TierInfo({ m }: { m: MyMembership }) {
       </h3>
       <p className={styles.small}>
         {m.discount
-          ? `روی دوره‌ها و رویدادها ${faDigits(m.discount.percent)}٪ تخفیف ${m.discount.kind === 'graduate' ? 'تحصیلات تکمیلی' : `سطح ${TIER_LABEL[m.discount.kind]}`} می‌گیری (روی قیمت اعضا، خودکار موقع پرداخت).`
-          : 'فعلاً تخفیف سطحی تعریف نشده؛ قیمت ویژهٔ اعضا خودکار برات اعمال می‌شه.'}
+          ? `روی دوره‌ها و رویدادها ${faDigits(m.discount.percent)}٪ تخفیف ${m.discount.kind === 'graduate' ? 'تحصیلات تکمیلی' : `سطح ${TIER_LABEL[m.discount.kind]}`} دریافت می‌کنید (افزون بر تخفیف اعضا و به‌طور خودکار هنگام پرداخت).`
+          : 'در حال حاضر تخفیف سطحی تعریف نشده است؛ تخفیف ویژهٔ اعضا به‌طور خودکار برای شما اعمال می‌شود.'}
       </p>
       {any && (
         <ul className={styles.tierList} aria-label="تخفیف هر سطح">
@@ -399,7 +401,7 @@ function TierInfo({ m }: { m: MyMembership }) {
           ))}
         </ul>
       )}
-      <p className={styles.small}>سطح اعضا رو انجمن بر اساس فعالیتت تعیین می‌کنه؛ هر عضو تازه از سطح آبی شروع می‌کنه.</p>
+      <p className={styles.small}>سطح اعضا را انجمن بر اساس فعالیت آنان تعیین می‌کند؛ هر عضو جدید از سطح آبی آغاز می‌کند.</p>
     </section>
   );
 }
@@ -408,8 +410,8 @@ function Approved({ m }: { m: MyMembership }) {
   const { elections } = useFeatures();
   const since = m.paidAt ?? m.reviewedAt;
   return (
-    <Panel title="عضو IEEE دانشگاه تبریز هستی" actions={<Pill tone="ok">عضو تأییدشده</Pill>}>
-      <p className={styles.lead}>{since ? `عضویتت از ${formatDateTime(since)} فعاله.` : 'عضویتت فعاله.'} این‌ها حالا برات فعاله:</p>
+    <Panel title="شما عضو IEEE دانشگاه تبریز هستید" actions={<Pill tone="ok">عضو تأییدشده</Pill>}>
+      <p className={styles.lead}>{since ? `عضویت شما از ${formatDateTime(since)} فعال است.` : 'عضویت شما فعال است.'} مزایای زیر اکنون برای شما فعال است:</p>
       <Perks />
       <TierInfo m={m} />
       <MyCard />
@@ -427,7 +429,7 @@ function Approved({ m }: { m: MyMembership }) {
         )}
       </div>
       <p className={styles.small} data-testid="membership-chip">
-        {m.cardIssuedAt ? `چیپ RFID کارتت ${formatDateTime(m.cardIssuedAt)} برات ثبت شد (برای در اتاق انجمن).` : 'چیپ RFID کارتت موقع تحویل کارت ثبت می‌شه.'}
+        {m.cardIssuedAt ? `تراشهٔ RFID کارت شما در ${formatDateTime(m.cardIssuedAt)} ثبت شد (برای ورود به دفتر انجمن).` : 'تراشهٔ RFID کارت شما هنگام تحویل کارت ثبت می‌شود.'}
       </p>
       {m.ieeeMemberNumber && (
         <p className={styles.small}>

@@ -62,7 +62,7 @@ export class ArticlesService {
   async submit(u: AuthUser, d: ArticleDto) {
     const open = await this.prisma.articleSubmission.count({ where: { userId: u.id, status: { in: OPEN } } });
     if (open >= MAX_OPEN_ARTICLES) throw conflict('too_many_articles', `حداکثر ${MAX_OPEN_ARTICLES.toLocaleString('fa-IR')} مقالهٔ در حال بررسی می‌توانید داشته باشید`);
-    if (await this.prisma.articleSubmission.count({ where: { fileUrl: d.fileUrl } })) throw conflict('file_used', 'این فایل قبلاً فرستاده شده');
+    if (await this.prisma.articleSubmission.count({ where: { fileUrl: d.fileUrl } })) throw conflict('file_used', 'این فایل قبلاً فرستاده شده است');
     const fileSize = await this.size(d, u.id);
     const a = await this.prisma.articleSubmission.create({
       data: { userId: u.id, titleFa: d.titleFa, authors: d.authors, abstractFa: d.abstractFa, keywords: d.keywords || null, fileUrl: d.fileUrl, fileName: d.fileName, fileSize },
@@ -77,7 +77,7 @@ export class ArticlesService {
     if (!a || a.status === 'withdrawn') throw notFound('article_not_found', 'مقاله پیدا نشد');
     if (a.status !== 'received' && a.status !== 'revision') throw conflict('article_locked', 'این مقاله در حال داوری است و تغییر نمی‌کند');
     const fileSize = d.fileUrl === a.fileUrl ? a.fileSize : await this.size(d, u.id);
-    if (d.fileUrl !== a.fileUrl && (await this.prisma.articleSubmission.count({ where: { fileUrl: d.fileUrl } }))) throw conflict('file_used', 'این فایل قبلاً فرستاده شده');
+    if (d.fileUrl !== a.fileUrl && (await this.prisma.articleSubmission.count({ where: { fileUrl: d.fileUrl } }))) throw conflict('file_used', 'این فایل قبلاً فرستاده شده است');
     return this.prisma.articleSubmission.update({
       where: { id },
       data: {
@@ -141,7 +141,7 @@ export class ArticlesService {
     await this.audit.log({ actorId: me.id, action: `article.${d.status}`, entityType: 'article_submissions', entityId: id });
     if (d.status !== a.status) {
       const title = a.titleFa.length > 60 ? `${a.titleFa.slice(0, 57)}…` : a.titleFa;
-      await this.sms.notify(a.user.phone, `${a.user.firstNameFa} عزیز، وضعیت مقالهٔ «${title}» در نشریهٔ IEEE دانشگاه تبریز: ${LABEL[d.status]}. جزئیات در پنل کاربری › مقاله‌ها.`);
+      await this.sms.notify(a.user.phone, `${a.user.firstNameFa} گرامی، وضعیت مقالهٔ «${title}» در نشریهٔ IEEE دانشگاه تبریز: ${LABEL[d.status]}. جزئیات در پنل کاربری › مقاله‌ها.`);
     }
     return this.one(id);
   }

@@ -6,9 +6,9 @@ test('contact form: validation, hidden honeypot, Persian digits, sent', async ({
   const { ctx, pg } = await guest(browser);
   await pg.goto('/contact');
   await pg.getByRole('button', { name: 'ارسال پیام' }).click();
-  await expect(pg.getByText('اسمت رو بنویس').first()).toBeVisible();
-  await expect(pg.getByText('ایمیل یا شمارهٔ موبایل لازمه تا جوابت رو بدیم').first()).toBeVisible();
-  await expect(pg.getByText('حداقل ۱۰ حرف بنویس').first()).toBeVisible();
+  await expect(pg.getByText('نام خود را وارد کنید').first()).toBeVisible();
+  await expect(pg.getByText('برای دریافت پاسخ، ایمیل یا شمارهٔ موبایل لازم است').first()).toBeVisible();
+  await expect(pg.getByText('دست‌کم ۱۰ حرف بنویسید').first()).toBeVisible();
   const trap = pg.locator('input[name=website]');
   expect(await trap.getAttribute('tabindex')).toBe('-1');
   const hidden = await pg.evaluate(() => {
@@ -20,11 +20,11 @@ test('contact form: validation, hidden honeypot, Persian digits, sent', async ({
   await pg.getByLabel('شمارهٔ موبایل').fill('0912');
   await pg.getByLabel(/^پیام\s*\*?$/).fill('سلام؛ گواهی کارگاه KiCad من هنوز صادر نشده.');
   await pg.getByRole('button', { name: 'ارسال پیام' }).click();
-  await expect(pg.getByText('شمارهٔ موبایل درست نیست').first()).toBeVisible();
+  await expect(pg.getByText('شمارهٔ موبایل معتبر نیست').first()).toBeVisible();
   await pg.getByLabel('شمارهٔ موبایل').fill('۰۹۱۲۱۲۳۴۵۶۷');
   await pg.getByLabel('موضوع').selectOption('گواهی و استعلام');
   await pg.getByRole('button', { name: 'ارسال پیام' }).click();
-  await expect(pg.getByRole('heading', { name: 'پیامت رسید' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'پیام شما دریافت شد' })).toBeVisible();
   await expect(pg.getByText(/MSG-/)).toBeVisible();
   await expectSql("select message_type, subject, phone from contact_messages where full_name='تست تماس'", 'contact|گواهی و استعلام|09121234567');
   await pg.locator('details summary').first().click();
@@ -38,7 +38,7 @@ test('contact form: validation, hidden honeypot, Persian digits, sent', async ({
   await pg.getByLabel('ایمیل').fill('sponsor@example.com');
   await pg.getByLabel('توضیحات').fill('برای همایش AI در سیستم‌های قدرت غرفه می‌خوایم.');
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(pg.getByRole('heading', { name: 'درخواستت رسید' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'درخواست شما دریافت شد' })).toBeVisible();
   await expectSql("select message_type, organization, subject from contact_messages where full_name='تست همکاری'", 'partnership|شرکت نمونه|بستهٔ طلایی');
   await ctx.close();
 });
@@ -85,7 +85,7 @@ test('publications: counted download, archive, prev/next, counted podcast play, 
   await expect(pg.getByRole('link', { name: 'شمارهٔ ۱۲' })).toBeVisible();
   await expect(pg.getByRole('link', { name: 'شمارهٔ ۱۰' })).toBeVisible();
   await pg.goto('/publications/jaryan/voltage-12'); // an issue under the podcast's address
-  await expect(pg.getByText('مدار این‌جا قطعه!').first()).toBeVisible();
+  await expect(pg.getByText('مدار این‌جا قطع است!').first()).toBeVisible();
   const plays = async () => Number(await sql("select play_count from podcast_episodes where slug='jaryan-7'"));
   const p0 = await plays();
   await pg.goto('/publications/jaryan/jaryan-7');
@@ -106,7 +106,7 @@ test('elections for a guest; last term results; search; 404', async ({ browser }
   await expect(pg.getByRole('heading', { name: 'نامزدها (۷)' })).toBeVisible();
   await expect(pg.locator('input[type=checkbox]')).toHaveCount(0);
   await pg.goto('/elections/council-5');
-  await expect(pg.getByText('۵ نفر رأی دادن.').first()).toBeVisible();
+  await expect(pg.getByText('۵ نفر رأی دادند.').first()).toBeVisible();
   await expect(pg.locator('li', { hasText: 'علی رضایی' }).getByText('عضو شورا')).toBeVisible();
   await expect(pg.locator('li', { hasText: 'رضا احمدی' }).getByText('عضو شورا')).toHaveCount(0);
 
@@ -116,10 +116,10 @@ test('elections for a guest; last term results; search; 404', async ({ browser }
   await expect(pg.locator('mark').first()).toHaveText('IEEE');
   await expect(pg.getByRole('link', { name: /IEEE Day 2026/ }).first()).toHaveAttribute('href', '/gallery/ieee-day-2026');
   await pg.goto('/search?q=a');
-  await expect(pg.getByText('حداقل ۲ حرف بنویس.').first()).toBeVisible();
+  await expect(pg.getByText('دست‌کم ۲ حرف وارد کنید.').first()).toBeVisible();
   const r = await pg.goto('/no-such-page');
   expect(r!.status()).toBe(404);
-  await expect(pg.getByRole('heading', { name: 'مدار این‌جا قطعه!' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'مدار این‌جا قطع است!' })).toBeVisible();
   await ctx.close();
 });
 
@@ -154,13 +154,13 @@ test('elections: a non-member is sent to membership; a member votes once', async
   await expect(dlg.getByText('سارا اکبری')).toBeVisible();
   await expect(dlg.getByText('مریم نوری')).toHaveCount(0);
   await dlg.getByRole('button', { name: 'ثبت رأی' }).click();
-  await expect(pg.getByRole('heading', { name: 'رأی‌ت ثبت شد' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'رأی شما ثبت شد' })).toBeVisible();
   await expect(pg.locator('input[type=checkbox]')).toHaveCount(0);
   const council6 = "(select id from elections where slug='council-6')";
   await expectSql(`select count(*) from election_voters where election_id=${council6}`, '1');
   await expectSql(`select count(*) from election_votes where election_id=${council6}`, '2');
   await pg.reload();
-  await expect(pg.getByRole('heading', { name: 'رأی‌ت ثبت شد' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'رأی شما ثبت شد' })).toBeVisible();
   // a second vote straight through the API is refused too
   const cand = await sql(`select id from election_candidates where election_id=${council6} and status='approved' order by id limit 1`);
   const again = await pg.evaluate(async (id) => {
@@ -182,10 +182,10 @@ test('membership: request (with the identity and residence sign-up skipped), val
   const member = "(select id from users where phone='09900000005')";
   await pg.goto('/account/membership');
   await expect(pg.getByRole('heading', { name: 'درخواست عضویت در IEEE دانشگاه تبریز' })).toBeVisible();
-  await expect(pg.getByRole('group', { name: 'اطلاعاتی که فقط برای عضویت لازمه' })).toBeVisible();
+  await expect(pg.getByRole('group', { name: 'اطلاعاتی که تنها برای عضویت لازم است' })).toBeVisible();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(pg.getByText('حداقل یکی رو انتخاب کن').first()).toBeVisible();
-  await expect(pg.getByText('برای ارسال درخواست باید اساسنامه رو بپذیری').first()).toBeVisible();
+  await expect(pg.getByText('دست‌کم یکی را انتخاب کنید').first()).toBeVisible();
+  await expect(pg.getByText('برای ارسال درخواست، پذیرش اساسنامه الزامی است').first()).toBeVisible();
   await expect(pg.getByText('کد ملی معتبر نیست').first()).toBeVisible();
   // what only membership asks for
   await L(pg, 'کد ملی').fill(nationalCode('009' + String(Date.now()).slice(-6)));
@@ -206,10 +206,10 @@ test('membership: request (with the identity and residence sign-up skipped), val
   await pg.getByLabel('شمارهٔ عضویت IEEE جهانی').fill('abc');
   await pg.getByRole('checkbox', { name: /اساسنامه/ }).check();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(pg.getByText('شمارهٔ عضویت IEEE فقط عدده').first()).toBeVisible();
+  await expect(pg.getByText('شمارهٔ عضویت IEEE تنها شامل عدد است').first()).toBeVisible();
   await pg.getByLabel('شمارهٔ عضویت IEEE جهانی').fill('۹۸۷۶۵۴۳۲');
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'درخواست شما ثبت شد' })).toBeVisible();
   await expect(pg.getByText('حوزه‌های علاقه: رباتیک، هوش مصنوعی').first()).toBeVisible();
   await expectSql(`select birth_date::text, national_code_hash is not null from users where id=${member}`, '2004-07-02|t');
   await expectSql(`select count(*) from user_residence where user_id=${member}`, '1');
@@ -218,11 +218,11 @@ test('membership: request (with the identity and residence sign-up skipped), val
   await pg.reload();
   await expect(pg.getByText('دلیل: شمارهٔ دانشجویی با کارت نمی‌خونه').first()).toBeVisible();
   // given once: not asked again
-  await expect(pg.getByRole('group', { name: 'اطلاعاتی که فقط برای عضویت لازمه' })).toHaveCount(0);
+  await expect(pg.getByRole('group', { name: 'اطلاعاتی که تنها برای عضویت لازم است' })).toHaveCount(0);
   await expect(pg.getByRole('button', { name: 'رباتیک' })).toHaveAttribute('aria-pressed', 'true');
   await pg.getByRole('checkbox', { name: /اساسنامه/ }).check();
   await pg.getByRole('button', { name: 'ارسال درخواست' }).click();
-  await expect(pg.getByRole('heading', { name: 'درخواستت ثبت شد' })).toBeVisible();
+  await expect(pg.getByRole('heading', { name: 'درخواست شما ثبت شد' })).toBeVisible();
   await sql(`update memberships set status='approved', reviewed_at=now() where user_id=${member}`);
   await pg.reload();
   await expect(pg.getByRole('heading', { name: 'عضو IEEE دانشگاه تبریز هستی' })).toBeVisible();

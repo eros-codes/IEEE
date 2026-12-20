@@ -181,7 +181,7 @@ export class EarningsService {
     await this.refresh();
     const sp = await this.prisma.speaker.findUnique({ where: { id: d.speakerId } });
     if (!sp) throw notFound();
-    if (!sp.payoutIbanEncrypted) throw badRequest('no_iban', 'مدرس هنوز شمارهٔ شبا ثبت نکرده');
+    if (!sp.payoutIbanEncrypted) throw badRequest('no_iban', 'مدرس هنوز شمارهٔ شبا ثبت نکرده است');
     const ids = d.earningIds?.map((x) => toBigInt(x, 'earningIds'));
     const p = await this.prisma.$transaction(async (tx) => {
       // one payout of an instructor at a time: a double click or two admins at once wait here, and the second
@@ -202,7 +202,7 @@ export class EarningsService {
       // take only lines that are still free and still in the state we priced: anything else means a change
       // in between, and the whole draft is rolled back rather than built on a different set of lines
       const taken = await tx.instructorEarning.updateMany({ where: { id: { in: rows.map((r) => r.id) }, payoutId: null, status: 'available' }, data: { payoutId: payout.id } });
-      if (taken.count !== rows.length) throw conflict('earnings_changed', 'فهرست مبالغ همین الان تغییر کرد؛ دوباره امتحان کنید');
+      if (taken.count !== rows.length) throw conflict('earnings_changed', 'فهرست مبالغ هم‌اکنون تغییر کرد؛ دوباره امتحان کنید');
       return payout;
     });
     await this.audit.log({ actorId: u.id, action: 'payout.create', entityType: 'instructor_payouts', entityId: p.id, details: { amount: p.amount.toString() } });

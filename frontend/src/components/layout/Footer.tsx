@@ -86,7 +86,7 @@ export async function Footer({ en }: { en?: boolean }) {
   const address = en
     ? settingEn(settings, 'site.address', 'Faculty of Electrical & Computer Engineering, University of Tabriz')
     : setting(settings, 'site.address', 'دانشکدهٔ مهندسی برق و کامپیوتر، دانشگاه تبریز');
-  const name = en ? 'IEEE Student Branch, University of Tabriz' : 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
+  const name = en ? 'IEEE Student Branch, University of Tabriz' : 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز';
   const columns = [
     ...(en ? COLUMNS_EN : COLUMNS).map((c) => ({
       title: c.title,
@@ -180,7 +180,7 @@ export async function Footer({ en }: { en?: boolean }) {
 export function SlimFooter() {
   return (
     <footer className={styles.slim}>
-      <span>© {year()} انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز</span>
+      <span>© {year()} انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز</span>
       <nav aria-label="لینک‌های پایین صفحه">
         <Link href="/terms">قوانین</Link>
         <Link href="/privacy">حریم خصوصی</Link>

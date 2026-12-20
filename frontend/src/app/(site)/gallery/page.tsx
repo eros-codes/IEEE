@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const page = Number((await searchParams).page) || 1;
   return {
     title: 'گالری',
-    description: 'عکس‌های رویدادها، کارگاه‌ها و مسابقه‌های انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
+    description: 'عکس‌های رویدادها، کارگاه‌ها و مسابقه‌های انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
     alternates: { canonical: '/gallery', languages: { fa: '/gallery', en: '/en/gallery', 'x-default': '/gallery' } },
     robots: page > 1 ? { index: false, follow: true } : undefined,
   };
@@ -27,12 +27,12 @@ export default async function GalleryPage({ searchParams }: { searchParams: Prom
   const data = await listAlbums(page, PAGE_SIZE);
   return (
     <>
-      <PageIntro title="گالری" crumbs={[{ label: 'گالری' }]} lead="لحظه‌هایی که با هم ساختیم؛ هر آلبوم به صفحهٔ همون رویداد هم لینک داره." />
+      <PageIntro title="گالری" crumbs={[{ label: 'گالری' }]} lead="لحظه‌هایی که با هم ساختیم؛ هر آلبوم به صفحهٔ رویداد مربوط به خود پیوند دارد." />
       <div className={`wrap ${styles.page}`}>
         {data.items.length === 0 ? (
           <div className={styles.empty}>
             <Icon name="image" size={30} />
-            <p>آلبوم‌ها به‌زودی این‌جا منتشر می‌شن.</p>
+            <p>آلبوم‌ها به‌زودی در این بخش منتشر می‌شود.</p>
           </div>
         ) : (
           <ul className={styles.grid}>

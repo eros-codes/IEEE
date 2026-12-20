@@ -57,7 +57,7 @@ test('visitor joins the list, the admin sees them, the visitor leaves it', async
   const { ctx, pg } = await session(browser, VISITOR);
   await pg.goto(`/courses/${SLUG}`);
   await pg.getByRole('button', { name: 'خبرم کن' }).click();
-  await expect(pg.getByText('تو لیست انتظاری')).toBeVisible();
+  await expect(pg.getByText('در فهرست انتظار هستید')).toBeVisible();
   expect(await sql(`select count(*) from course_waitlist where course_id=${id}`)).toBe('1');
 
   const admin = await session(browser, SUPER_ADMIN);
@@ -69,7 +69,7 @@ test('visitor joins the list, the admin sees them, the visitor leaves it', async
   await admin.ctx.close();
 
   await pg.reload();
-  await pg.getByRole('button', { name: 'دیگه خبرم نکن' }).click();
+  await pg.getByRole('button', { name: 'دیگر خبرم نکن' }).click();
   await expect(pg.getByRole('button', { name: 'خبرم کن' })).toBeVisible();
   expect(await sql(`select count(*) from course_waitlist where course_id=${id}`)).toBe('0');
   await ctx.close();

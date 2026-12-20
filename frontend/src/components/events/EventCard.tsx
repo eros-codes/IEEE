@@ -25,7 +25,7 @@ export function EventCard({ e, now, en }: { e: Ev; now: number; en?: boolean }) 
           : e.registration.state === 'open'
             ? 'ثبت‌نام'
             : e.registration.state === 'waitlist'
-              ? 'لیست انتظار'
+              ? 'فهرست انتظار'
               : 'جزئیات';
   return (
     <Link href={eventHref(e.slug)} className={styles.card}>
@@ -47,7 +47,7 @@ export function EventCard({ e, now, en }: { e: Ev; now: number; en?: boolean }) 
         </span>
         <span className={styles.meta}>
           <Icon name={e.isOnline ? 'online' : 'pin'} size={16} />
-          {e.isOnline ? 'آنلاین — لینک پس از ثبت‌نام' : e.venueFa || 'محل برگزاری به‌زودی'}
+          {e.isOnline ? 'آنلاین — لینک پس از ثبت‌نام' : e.venueFa || 'محل برگزاری به‌زودی اعلام می‌شود'}
         </span>
         {s && phase !== 'past' && phase !== 'cancelled' && (
           <div className={styles.cap}>

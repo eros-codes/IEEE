@@ -30,25 +30,26 @@ export default async function CertificatePage({ params }: Params) {
           <span className={styles.icon} aria-hidden="true">
             <Icon name="alert" size={28} />
           </span>
-          <h1>استعلام‌ها زیاد شد</h1>
-          <p>از این اتصال در چند دقیقهٔ اخیر کدهای زیادی استعلام شده. چند دقیقهٔ دیگه دوباره امتحان کن.</p>
+          <h1>تعداد استعلام‌ها بیش از حد مجاز است</h1>
+          <p>در چند دقیقهٔ اخیر از این اتصال کدهای زیادی استعلام شده است. لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</p>
         </section>
       ) : c === undefined ? (
         <section className={`${styles.card} ${styles.warn}`} role="status">
           <span className={styles.icon} aria-hidden="true">
             <Icon name="alert" size={28} />
           </span>
-          <h1>الان نمی‌شه استعلام گرفت</h1>
-          <p>ارتباط با سرور برقرار نشد. چند دقیقهٔ دیگه دوباره امتحان کن.</p>
+          <h1>در حال حاضر امکان استعلام وجود ندارد</h1>
+          <p>ارتباط با سرور برقرار نشد. لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.</p>
         </section>
       ) : !c ? (
         <section className={`${styles.card} ${styles.bad}`} role="status">
           <span className={styles.icon} aria-hidden="true">
             <Icon name="close" size={28} strokeWidth={2.2} />
           </span>
-          <h1>گواهی‌ای با این کد پیدا نشد</h1>
+          <h1>گواهی‌ای با این کد یافت نشد</h1>
           <p>
-            کد <span className="mono ltr">{code}</span> در سامانهٔ انجمن ثبت نشده. کد رو دوباره با گواهی مقایسه کن؛ اگه مطمئنی درسته، گواهی از طرف انجمن صادر نشده.
+            کد <span className="mono ltr">{code}</span> در سامانهٔ انجمن ثبت نشده است. کد را دوباره با گواهی مقایسه کنید؛ اگر از درستی آن اطمینان دارید، این گواهی از سوی انجمن صادر
+            نشده است.
           </p>
           <CertForm value={code} />
         </section>
@@ -57,11 +58,11 @@ export default async function CertificatePage({ params }: Params) {
           <span className={styles.icon} aria-hidden="true">
             <Icon name={c.valid ? 'check' : 'close'} size={28} strokeWidth={2.2} />
           </span>
-          <h1 id="cert-h">{c.valid ? 'این گواهی معتبره' : 'این گواهی باطل شده'}</h1>
+          <h1 id="cert-h">{c.valid ? 'این گواهی معتبر است' : 'این گواهی باطل شده است'}</h1>
           <p>
             {c.valid
-              ? 'این گواهی توسط انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز صادر شده و اطلاعاتش با سامانهٔ انجمن یکیه.'
-              : `این گواهی ${c.revokedAt ? `در ${formatJalali(c.revokedAt)} ` : ''}توسط انجمن باطل شده و دیگه اعتبار نداره.`}
+              ? 'این گواهی توسط انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز صادر شده و اطلاعات آن با سامانهٔ انجمن مطابقت دارد.'
+              : `این گواهی ${c.revokedAt ? `در ${formatJalali(c.revokedAt)} ` : ''}توسط انجمن باطل شده است و دیگر اعتبار ندارد.`}
           </p>
           <dl className={styles.rows}>
             <div>
@@ -108,7 +109,7 @@ export default async function CertificatePage({ params }: Params) {
             </a>
           )}
           <Link href="/certificates" className={styles.again}>
-            استعلام یک کد دیگه
+            استعلام کد دیگر
           </Link>
         </section>
       )}

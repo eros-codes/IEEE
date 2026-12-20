@@ -148,7 +148,7 @@ export class PlaybackAdminService {
 
   async block(actorId: bigint, userId: bigint, reason: string, ip: string | null) {
     await this.mustExist(userId);
-    if (userId === actorId) throw badRequest('self_block', 'دسترسی حساب خودت رو نمی‌تونی ببندی');
+    if (userId === actorId) throw badRequest('self_block', 'نمی‌توانید دسترسی حساب خود را مسدود کنید');
     const ended = await this.playback.block(userId, reason, actorId);
     await this.audit.log({ actorId, action: 'playback.block', entityType: 'users', entityId: userId, details: { reason, ended }, ip });
     return { ended };

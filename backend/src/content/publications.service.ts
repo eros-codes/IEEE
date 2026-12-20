@@ -172,7 +172,7 @@ export class AdminPublicationsService {
       kind === 'issue'
         ? await this.prisma.publicationIssue.findFirst({ where: { ...where, issueNumber: n }, select: { id: true } })
         : await this.prisma.podcastEpisode.findFirst({ where: { ...where, episodeNumber: n }, select: { id: true } });
-    if (taken) throw conflict('number_taken', kind === 'issue' ? `شمارهٔ ${n.toLocaleString('fa-IR')} قبلاً ثبت شده` : `قسمت ${n.toLocaleString('fa-IR')} قبلاً ثبت شده`);
+    if (taken) throw conflict('number_taken', kind === 'issue' ? `شمارهٔ ${n.toLocaleString('fa-IR')} قبلاً ثبت شده است` : `قسمت ${n.toLocaleString('fa-IR')} قبلاً ثبت شده است`);
   }
 
   issues(id: bigint) {

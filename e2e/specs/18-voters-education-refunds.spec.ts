@@ -93,7 +93,7 @@ test('who votes: voter rules, the locked education, an admin correction, then th
   const { ctx, pg } = await session(browser, VOTER);
   await test.step('the voter entered in 1400: told why, and the API refuses too', async () => {
     await pg.goto(`/elections/${SLUG}`);
-    await expect(pg.getByRole('heading', { name: 'شرایط این انتخابات رو نداری' })).toBeVisible();
+    await expect(pg.getByRole('heading', { name: 'شرایط شرکت در این انتخابات را ندارید' })).toBeVisible();
     await expect(pg.getByText(new RegExp(`دانشکدهٔ ${FAC_NAME}`)).first()).toBeVisible();
     await expect(pg.locator('input[type=checkbox]')).toHaveCount(0);
     const status = await pg.evaluate(async (slug) => {
@@ -150,7 +150,7 @@ test('who votes: voter rules, the locked education, an admin correction, then th
     await pg.locator('label', { has: pg.getByRole('checkbox', { name: 'نامزد ورودی دو' }) }).click();
     await pg.getByRole('button', { name: 'ثبت رأی' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'ثبت رأی' }).click();
-    await expect(pg.getByRole('heading', { name: 'رأی‌ت ثبت شد' })).toBeVisible();
+    await expect(pg.getByRole('heading', { name: 'رأی شما ثبت شد' })).toBeVisible();
     await expectSql(`select count(*) from election_voters where election_id = ${e.id}`, '1');
   });
   await ctx.close();
@@ -189,7 +189,7 @@ test('refunding a membership fee cancels the membership; the member may apply ag
 
   const member = await session(browser, PAYER);
   await member.pg.goto('/account/membership');
-  await expect(member.pg.getByText('عضویت قبلیت لغو شد')).toBeVisible();
+  await expect(member.pg.getByText('عضویت پیشین شما لغو شد')).toBeVisible();
   await expect(member.pg.getByText('حق عضویت بازگردانده شد')).toBeVisible();
   await expect(member.pg.getByRole('button', { name: 'ارسال درخواست' })).toBeVisible();
   await member.ctx.close();

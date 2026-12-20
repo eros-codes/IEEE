@@ -23,7 +23,7 @@ import { readingMinutes, sanitizeBody } from '../src/common/utils/html';
 import { signRevalidate } from '../src/frontend/revalidate.service';
 import { seriesOpenFor } from '../src/events/series';
 import { COURSES, type CourseItem, POSTS, TALKS } from './content-courses';
-import { FAQS } from './content-faqs';
+import { FAQS, FAQS_EARLIER } from './content-faqs';
 import { ALBUM_TITLE_EN, CAPTIONS_EN, COURSE_EN, EVENT_DESCRIPTION_EN, POST_BODY_EN, SESSION_TITLES_EN, SPEAKER_EN, TAG_EN } from './content-en';
 
 const env = validateEnv(process.env);
@@ -187,7 +187,7 @@ const EVENTS: EventItem[] = [
     summaryEn:
       'A ceremony honouring Professor Parviz Jabehdar Maralani, a distinguished figure of electrical engineering in Iran, for more than half a century of teaching, research and training generations of Iranian engineers; opened by a special talk by Professor Jawad A. Salehi, “Towards Future Quantum Internet”.',
     descriptionFa: `
-<p>دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز با همکاری انجمن‌های علمی دانشجویی، از جمله IEEE دانشگاه تبریز و انجمن علمی مهندسی پزشکی، آیین بزرگداشت مقام علمی و اخلاقی استاد دکتر پرویز جبه‌دار مارالانی را برگزار کرد. استاد جبه‌دار، استاد تمام دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تهران، مترجم کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها» است.</p>
+<p>دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز با همکاری انجمن‌های علمی-دانشجویی، از جمله IEEE دانشگاه تبریز و انجمن علمی مهندسی پزشکی، آیین بزرگداشت مقام علمی و اخلاقی استاد دکتر پرویز جبه‌دار مارالانی را برگزار کرد. استاد جبه‌دار، استاد تمام دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تهران، مترجم کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها» است.</p>
 <h2>برنامه</h2>
 <p><strong>سخنرانی ویژه (سالن گارنت):</strong> «به سوی آیندهٔ اینترنت کوانتومی»، دکتر جواد صالحی، استاد تمام دانشکدهٔ مهندسی برق دانشگاه صنعتی شریف. این سخنرانی به پاسداشت کارنامهٔ استاد جبه‌دار تقدیم شد.</p>
 <p><strong>آیین بزرگداشت (سالن کهربا):</strong> سخنرانی دکتر علی رستمی (رئیس دانشکدهٔ مهندسی برق و کامپیوتر)، دکتر محمدتقی اعلمی (رئیس دانشگاه تبریز)، دکتر ابراهیم اصل سلیمانی، دکتر جواد صالحی، دکتر سید حسین حسینی، دکتر مسعود شفیعی و دکتر فروهر فرزانه، نمایش فیلم‌هایی از مفاخر آذربایجان و ویدئویی دربارهٔ استاد، سخنان استاد جبه‌دار و آیین تجلیل از ایشان.</p>`,
@@ -369,7 +369,7 @@ const NEWS: NewsItem[] = [
     summaryFa:
       'شاخهٔ دانشجویی IEEE دانشگاه تبریز همراه با انجمن علمی مهندسی کامپیوتر، از ۱۵ تا ۱۹ آذر ۱۴۰۵ در غرفهٔ دانشکدهٔ مهندسی برق و کامپیوتر در بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت حضور داشت و دستاوردهای اعضای خود را در حوزه‌های رباتیک، حفاظت از شبکهٔ برق، مخابرات و نرم‌افزار ارائه کرد.',
     bodyFa: `
-<p>بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت، جشنوارهٔ ویژهٔ دستاوردهای انجمن‌های علمی دانشجویی، از ۱۵ تا ۱۹ آذر ۱۴۰۵ در ساختمان امور دانشجویان دانشگاه تبریز برگزار شد. در این دوره، غرفه‌ها بر اساس دانشکده سازمان‌دهی شده بودند و شاخهٔ دانشجویی IEEE دانشگاه تبریز همراه با انجمن علمی مهندسی کامپیوتر (CEA) در غرفهٔ مشترک دانشکدهٔ مهندسی برق و کامپیوتر حضور داشت.</p>
+<p>بخش درون‌دانشگاهی نوزدهمین جشنوارهٔ حرکت، جشنوارهٔ ویژهٔ دستاوردهای انجمن‌های علمی-دانشجویی، از ۱۵ تا ۱۹ آذر ۱۴۰۵ در ساختمان امور دانشجویان دانشگاه تبریز برگزار شد. در این دوره، غرفه‌ها بر اساس دانشکده سازمان‌دهی شده بودند و شاخهٔ دانشجویی IEEE دانشگاه تبریز همراه با انجمن علمی مهندسی کامپیوتر (CEA) در غرفهٔ مشترک دانشکدهٔ مهندسی برق و کامپیوتر حضور داشت.</p>
 <p>استاندار آذربایجان‌شرقی نیز سه‌شنبه ۱۷ آذر در جریان بازدید از جشنواره، از غرفه‌های انجمن‌های علمی بازدید کرد و با دانشجویان دربارهٔ طرح‌ها و دستاوردهایشان گفت‌وگو کرد.</p>
 <h2>پروژه‌های شاخهٔ دانشجویی IEEE</h2>
 <p><strong>ربات تعاملی آیوی:</strong> ربات رومیزی احساسی که با حسگرهای لمسی، ژیروسکوپ، حسگر نور، دوربین و میکروفون دیجیتال با کاربران تعامل می‌کند. آیوی با فاصلهٔ زیاد پربازدیدترین پروژهٔ غرفه بود.</p>
@@ -477,7 +477,7 @@ const NEWS: NewsItem[] = [
     summaryEn:
       'On Wednesday, 16 December 2026, the Faculty of Electrical and Computer Engineering of the University of Tabriz held a ceremony honouring Professor Parviz Jabehdar Maralani, with talks by fellow professors and a special lecture by Professor Jawad A. Salehi on the future quantum internet. The 280-seat hall overflowed, and the ceremony was streamed live to a second hall.',
     bodyFa: `
-<p>آیین بزرگداشت مقام علمی و اخلاقی استاد دکتر پرویز جبه‌دار مارالانی، چهرهٔ ماندگار و پیشکسوت مهندسی برق ایران، چهارشنبه ۲۵ آذر ۱۴۰۵ به همت دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز و با همکاری انجمن‌های علمی دانشجویی، از جمله IEEE دانشگاه تبریز و انجمن علمی مهندسی پزشکی، برگزار شد. این آیین به پاس بیش از نیم‌قرن تلاش استاد در عرصهٔ دانش، آموزش، پژوهش و پرورش نسل‌های مهندسی ایران برپا شد.</p>
+<p>آیین بزرگداشت مقام علمی و اخلاقی استاد دکتر پرویز جبه‌دار مارالانی، چهرهٔ ماندگار و پیشکسوت مهندسی برق ایران، چهارشنبه ۲۵ آذر ۱۴۰۵ به همت دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تبریز و با همکاری انجمن‌های علمی-دانشجویی، از جمله IEEE دانشگاه تبریز و انجمن علمی مهندسی پزشکی، برگزار شد. این آیین به پاس بیش از نیم‌قرن تلاش استاد در عرصهٔ دانش، آموزش، پژوهش و پرورش نسل‌های مهندسی ایران برپا شد.</p>
 <p>دکتر جبه‌دار، استاد تمام دانشکدهٔ مهندسی برق و کامپیوتر دانشگاه تهران و عضو کادر فنی آزمایشگاه‌های بل، مترجم کتاب‌های «نظریهٔ اساسی مدارها و شبکه‌ها»، «الکترومغناطیس میدان و موج» و «سیگنال‌ها و سیستم‌ها» است؛ کتاب‌هایی که نسل‌ها مهندس برق ایران با آن‌ها درس خوانده‌اند.</p>
 <h2>سخنرانی علمی: به سوی آیندهٔ اینترنت کوانتومی</h2>
 <p>برنامه از ساعت ۹:۳۰ با سخنرانی ویژهٔ دکتر جواد صالحی، استاد تمام دانشکدهٔ مهندسی برق دانشگاه صنعتی شریف، در سالن گارنت آغاز شد. ایشان سخنرانی‌شان را به پاسداشت کارنامهٔ درخشان استاد جبه‌دار تقدیم کردند و از اینترنت کوانتومی گفتند: نسل تازه‌ای از شبکه‌های ارتباطی که به‌جای بیت با کیوبیت کار می‌کند و با تکیه بر اصول مکانیک کوانتومی، به‌ویژه درهم‌تنیدگی، اطلاعات را به شیوه‌ای کاملاً متفاوت جابه‌جا می‌کند.</p>
@@ -542,13 +542,8 @@ const NEWS: NewsItem[] = [
 /** The council shown on the home page and /about, in this order (photos: media/team, square). */
 const TEAM: { fullNameFa: string; fullNameEn: string; positionFa: string; positionEn: string; photo: string }[] = [
   { fullNameFa: 'سینا فخری', fullNameEn: 'Sina Fakhri', positionFa: 'نایب‌رئیس شاخه', positionEn: 'Vice Chair', photo: 'team/sina-fakhri.jpg' },
-  {
-    fullNameFa: 'رضا علی‌اکبری',
-    fullNameEn: 'Reza Aliakbari',
-    positionFa: 'سردبیر و ویراستار نشریه',
-    positionEn: 'Editor-in-Chief, Magazine',
-    photo: 'team/reza-aliakbari.jpg',
-  },
+  { fullNameFa: 'علی مرسلی', fullNameEn: 'Ali Morsali', positionFa: 'دبیر انجمن و رئیس شاخه', positionEn: 'Branch Chair', photo: 'team/ali-morsali.jpg' },
+  { fullNameFa: 'آروین ثقفی', fullNameEn: 'Arvin Saghafi', positionFa: 'مسئول تیم نرم‌افزار', positionEn: 'Software Team Lead', photo: 'team/arvin-saghafi.jpg' },
   {
     fullNameFa: 'تایماز مهدی‌زاده',
     fullNameEn: 'Taymaz Mahdizadeh',
@@ -556,13 +551,12 @@ const TEAM: { fullNameFa: string; fullNameEn: string; positionFa: string; positi
     positionEn: 'Managing Director, Magazine',
     photo: 'team/taymaz-mahdizadeh.jpg',
   },
-  { fullNameFa: 'آروین ثقفی', fullNameEn: 'Arvin Saghafi', positionFa: 'مسئول تیم نرم‌افزار', positionEn: 'Software Team Lead', photo: 'team/arvin-saghafi.jpg' },
   {
-    fullNameFa: 'امیرکیا حاجی‌پور',
-    fullNameEn: 'Amirkia Hajipour',
-    positionFa: 'مسئول تیم اجرایی',
-    positionEn: 'Executive Team Lead',
-    photo: 'team/amirkia-hajipour.jpg',
+    fullNameFa: 'رضا علی‌اکبری',
+    fullNameEn: 'Reza Aliakbari',
+    positionFa: 'سردبیر و ویراستار نشریه',
+    positionEn: 'Editor-in-Chief, Magazine',
+    photo: 'team/reza-aliakbari.jpg',
   },
 ];
 
@@ -842,6 +836,7 @@ async function loadCourse(c: CourseItem, authorId: bigint) {
 async function loadTeam() {
   const group = await prisma.teamGroup.findUnique({ where: { slug: 'council' }, select: { id: true } });
   if (!group) return console.log('team: no «council» group (renamed in the panel?), skipped');
+  await reorderTeam(group.id);
   for (const [i, m] of TEAM.entries()) {
     const found = await prisma.teamMember.findFirst({ where: { fullNameFa: m.fullNameFa } });
     if (found) {
@@ -862,6 +857,26 @@ async function loadTeam() {
     console.log(`team: ${m.fullNameFa}`);
     changed = true;
   }
+}
+
+/** The council as an earlier load left it, in its order; Amirkia has since left it. */
+const TEAM_EARLIER = ['سینا فخری', 'رضا علی‌اکبری', 'تایماز مهدی‌زاده', 'آروین ثقفی', 'امیرکیا حاجی‌پور'];
+
+/**
+ * A council still exactly as the earlier load left it (same people, same order, nobody edited in the panel)
+ * gets the new order and loses the member who left; one the panel has touched is left alone.
+ */
+async function reorderTeam(groupId: bigint) {
+  const rows = await prisma.teamMember.findMany({ where: { groupId }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true, fullNameFa: true, sortOrder: true } });
+  const untouched = rows.length === TEAM_EARLIER.length && rows.every((r, i) => r.fullNameFa === TEAM_EARLIER[i] && r.sortOrder === i);
+  if (!untouched) return;
+  for (const r of rows) {
+    const at = TEAM.findIndex((m) => m.fullNameFa === r.fullNameFa);
+    if (at < 0) await prisma.teamMember.delete({ where: { id: r.id } });
+    else if (at !== r.sortOrder) await prisma.teamMember.update({ where: { id: r.id }, data: { sortOrder: at } });
+  }
+  console.log('team: reordered, the member who left removed');
+  changed = true;
 }
 
 async function loadSettings(authorId: bigint) {
@@ -889,7 +904,19 @@ async function loadSettings(authorId: bigint) {
 async function loadFaqs() {
   for (const [page, items] of Object.entries(FAQS)) {
     if (await prisma.faq.count({ where: { page } })) {
-      // already there: the English of a question still asked in the same words, where it has none yet
+      // already there: a question still in its first wording gets the current one (an edited one stays as edited)
+      let reworded = 0;
+      for (const [i, old] of (FAQS_EARLIER[page as keyof typeof FAQS] ?? []).entries()) {
+        const now = items[i];
+        if (!now || (now.q === old.q && now.a === old.a)) continue;
+        const r = await prisma.faq.updateMany({ where: { page, questionFa: old.q, answerFa: old.a }, data: { questionFa: now.q, answerFa: now.a } });
+        reworded += r.count;
+      }
+      if (reworded) {
+        console.log(`faqs: ${page}, ${reworded} reworded`);
+        changed = true;
+      }
+      // and the English of a question still asked in the same words, where it has none yet
       let added = 0;
       for (const f of items.filter((x) => x.qEn && x.aEn)) {
         const r = await prisma.faq.updateMany({ where: { page, questionFa: f.q, questionEn: null, answerEn: null }, data: { questionEn: f.qEn, answerEn: f.aEn } });

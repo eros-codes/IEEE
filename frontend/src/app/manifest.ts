@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/site';
 /** Add to home screen (Android, desktop Chrome): name, colours and icons. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز',
+    name: 'انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز',
     short_name: SITE_NAME,
     description: 'رویدادها، دوره‌های ویدیویی و نشریهٔ IEEE دانشگاه تبریز',
     lang: 'fa',

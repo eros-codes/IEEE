@@ -59,7 +59,7 @@ export class GalleryService implements OnModuleInit {
     try {
       const album = await this.prisma.galleryAlbum.findUnique({ where: { id: albumId }, select: { id: true } });
       if (!album) throw notFound();
-      if (!files?.length) throw badRequest('file_required', 'فایلی ارسال نشده');
+      if (!files?.length) throw badRequest('file_required', 'فایلی ارسال نشده است');
       const rule = UPLOAD_KINDS.gallery;
       const last = await this.prisma.galleryPhoto.aggregate({ where: { albumId }, _max: { sortOrder: true } });
       let order = (last._max.sortOrder ?? -1) + 1;
@@ -317,7 +317,7 @@ export class AdminGalleryService {
     if (photoId === null) return null;
     const p = await this.prisma.galleryPhoto.findUnique({ where: { id: photoId } });
     if (!p || (albumId !== null && p.albumId !== albumId)) throw badRequest('bad_cover', 'این عکس متعلق به این آلبوم نیست');
-    if (p.status !== 'ready') throw badRequest('cover_not_ready', 'عکس هنوز آماده نشده');
+    if (p.status !== 'ready') throw badRequest('cover_not_ready', 'عکس هنوز آماده نشده است');
     if (!p.urlMedium) throw badRequest('bad_cover', 'این ویدیو تصویر کاور ندارد؛ اول برایش کاور بگذارید');
     return p.urlMedium;
   }

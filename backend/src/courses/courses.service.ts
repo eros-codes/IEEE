@@ -321,7 +321,7 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
   async create(u: AuthUser, d: CourseDto) {
     const admin = this.access.isAdmin(u);
     const sp = admin ? null : await this.access.mySpeakerId(u);
-    if (!admin && !sp) throw badRequest('no_speaker_profile', 'پروفایل مدرس شما ساخته نشده؛ با ادمین تماس بگیرید');
+    if (!admin && !sp) throw badRequest('no_speaker_profile', 'پروفایل مدرس شما ساخته نشده است؛ با مدیر سایت تماس بگیرید');
     if (d.slug && (await this.prisma.course.findUnique({ where: { slug: d.slug } }))) throw badRequest('slug_taken', 'این نامک قبلاً استفاده شده است');
     const slug = d.slug ?? (await uniqueSlug(d.titleEn || d.titleFa, async (s) => !!(await this.prisma.course.findUnique({ where: { slug: s } })), 'course'));
     const c = await this.prisma.course.create({
@@ -470,7 +470,7 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
           ? { status: 'published', publishedAt: c.publishedAt ?? new Date(), reviewedBy: u.id, reviewNote: d.note ?? null }
           : { status: 'changes_requested', reviewedBy: u.id, reviewNote: d.note },
     });
-    if (!r.count) throw conflict('bad_status', 'وضعیت دوره همین الان عوض شد؛ صفحه را تازه کنید');
+    if (!r.count) throw conflict('bad_status', 'وضعیت دوره هم‌اکنون تغییر کرد؛ صفحه را تازه کنید');
     await this.audit.log({ actorId: u.id, action: `course.${d.decision}`, entityType: 'courses', entityId: id, details: d.note ? { note: d.note } : undefined });
     if (d.decision === 'approve') {
       this.rv.queue(['courses']);
@@ -593,7 +593,7 @@ export class CoursesService implements OnModuleInit, OnModuleDestroy {
   /** «خبرم کن»: an SMS when the course is published (only while it's still to come). */
   async joinWaitlist(u: AuthUser, slug: string) {
     const c = await this.comingSoon(slug);
-    if (c.status === 'published') throw badRequest('already_published', 'این دوره منتشر شده؛ همین حالا ثبت‌نام کنید');
+    if (c.status === 'published') throw badRequest('already_published', 'این دوره منتشر شده است؛ همین حالا ثبت‌نام کنید');
     await this.prisma.courseWaitlist.upsert({ where: { courseId_userId: { courseId: c.id, userId: u.id } }, create: { courseId: c.id, userId: u.id }, update: {} });
     return { waitlisted: true };
   }

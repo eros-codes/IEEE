@@ -46,13 +46,13 @@ test('buy before publishing, then ask for the money back; finance refunds it', a
     await pg.goto(`/courses/${SLUG}`);
     await expect(pg.getByText('تقویت‌کنندهٔ تفاضلی')).toBeVisible();
     await expect(pg.getByText(/^انتشار ۱۴/).first()).toBeVisible();
-    await expect(pg.getByText('هر وقت خواستی می‌تونی کل پولت رو پس بگیری', { exact: false })).toBeVisible();
+    await expect(pg.getByText('هر زمان که بخواهید می‌توانید کل مبلغ را پس بگیرید', { exact: false })).toBeVisible();
   });
 
   await test.step('checkout says it plainly; the mock bank; the result page has no «start»', async () => {
     await pg.getByRole('link', { name: 'پیش‌خرید دوره' }).click();
     await pg.waitForURL(/\/checkout$/);
-    await expect(pg.getByText('این پیش‌خریده', { exact: false })).toBeVisible();
+    await expect(pg.getByText('این خرید یک پیش‌خرید است', { exact: false })).toBeVisible();
     await pg.getByRole('checkbox').check();
     await pg.getByRole('button', { name: /^پرداخت/ }).click();
     await pg.waitForURL(/\/payments\/mock\//);
@@ -71,10 +71,10 @@ test('buy before publishing, then ask for the money back; finance refunds it', a
 
   await test.step('ask for a refund from the course page (with a confirmation)', async () => {
     await pg.goto(`/courses/${SLUG}`);
-    await expect(pg.getByText('پیش‌خرید کردی', { exact: false })).toBeVisible();
+    await expect(pg.getByText('پیش‌خرید انجام شد', { exact: false })).toBeVisible();
     await pg.getByRole('button', { name: 'درخواست بازپرداخت کامل' }).click();
-    await pg.getByRole('button', { name: 'بله، پولم رو برگردونید' }).click();
-    await expect(pg.getByText('درخواست بازپرداختت ثبت شده', { exact: false })).toBeVisible();
+    await pg.getByRole('button', { name: 'بله، وجه را بازگردانید' }).click();
+    await expect(pg.getByText('درخواست بازپرداخت شما ثبت شده است', { exact: false })).toBeVisible();
     expect(await sql(`select refund_requested_at is not null from enrollments where course_id=${id} and user_id=${await userId(BUYER)}`)).toBe('t');
   });
   await ctx.close();

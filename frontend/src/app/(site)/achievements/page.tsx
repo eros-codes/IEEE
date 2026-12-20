@@ -9,7 +9,7 @@ import styles from './achievements.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'افتخارات',
-  description: 'مقام‌هایی که اعضای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز از مسابقه‌های ملی و بین‌المللی به تبریز آوردن.',
+  description: 'مقام‌هایی که اعضای انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز در مسابقه‌های ملی و بین‌المللی کسب کرده‌اند.',
   alternates: { canonical: '/achievements', languages: { fa: '/achievements', en: '/en/achievements', 'x-default': '/achievements' } },
 };
 
@@ -42,14 +42,14 @@ export default async function AchievementsPage() {
 
   return (
     <>
-      <PageIntro title="افتخارات" crumbs={[{ label: 'افتخارات' }]} lead="مقام‌هایی که اعضای انجمن از مسابقه‌های ملی و بین‌المللی به تبریز آوردن." />
+      <PageIntro title="افتخارات" crumbs={[{ label: 'افتخارات' }]} lead="مقام‌هایی که اعضای انجمن در مسابقه‌های ملی و بین‌المللی کسب کرده‌اند." />
       <div className={`wrap ${styles.page}`}>
         {all.length === 0 ? (
-          <p className={styles.empty}>فهرست افتخارها به‌زودی این‌جا منتشر می‌شه.</p>
+          <p className={styles.empty}>فهرست افتخارات به‌زودی در این بخش منتشر می‌شود.</p>
         ) : (
           <>
             {featured.length > 0 && (
-              <ul className={styles.featured} aria-label="افتخارهای برجسته">
+              <ul className={styles.featured} aria-label="افتخارات برجسته">
                 {featured.map((a) => (
                   <li key={a.id} className={styles.fCard}>
                     <Rank a={a} className={styles.fRank} />

@@ -66,7 +66,7 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
     setRefundBusy(true);
     try {
       await api(`/me/courses/${encodeURIComponent(c.slug)}/refund-request`, want ? { method: 'POST', json: {} } : { method: 'DELETE' });
-      toast.ok(want ? 'درخواستت ثبت شد؛ واحد مالی پولت رو برمی‌گردونه.' : 'درخواست بازپرداخت لغو شد؛ دوره مال خودته.');
+      toast.ok(want ? 'درخواست شما ثبت شد؛ واحد مالی وجه را بازمی‌گرداند.' : 'درخواست بازپرداخت لغو شد؛ دوره همچنان در اختیار شماست.');
       setAsking(false);
       await detail.reload();
     } catch (e) {
@@ -96,20 +96,20 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
       <>
         <p className={styles.soonNote} role="status">
           <Icon name="info" size={16} />
-          درخواست بازپرداختت ثبت شده؛ واحد مالی کل مبلغ رو به کارتت برمی‌گردونه.
+          درخواست بازپرداخت شما ثبت شده است؛ واحد مالی کل مبلغ را به کارت شما بازمی‌گرداند.
         </p>
         <button type="button" className={styles.undo} onClick={() => refund(false)} disabled={refundBusy}>
-          منصرف شدم، دوره رو نگه می‌دارم
+          منصرف شدم، دوره را نگه می‌دارم
         </button>
       </>
     ) : asking ? (
       <div className={styles.confirm} role="group" aria-label="تأیید درخواست بازپرداخت">
-        <p>کل مبلغ برمی‌گرده و پیش‌خریدت لغو می‌شه. مطمئنی؟</p>
+        <p>کل مبلغ بازگردانده و پیش‌خرید شما لغو می‌شود. اطمینان دارید؟</p>
         <Button full variant="danger" onClick={() => refund(true)} loading={refundBusy}>
-          بله، پولم رو برگردونید
+          بله، وجه را بازگردانید
         </Button>
         <button type="button" className={styles.undo} onClick={() => setAsking(false)}>
-          نه، منتظر می‌مونم
+          خیر، منتظر می‌مانم
         </button>
       </div>
     ) : (
@@ -165,20 +165,20 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
         <p className={styles.enrolled}>
           <Icon name="check" size={16} />
           {presale
-            ? `پیش‌خرید کردی؛ دوره ${c.startsOn ? `${formatJalali(c.startsOn)} ` : ''}منتشر می‌شه و پیامک می‌گیری.`
+            ? `پیش‌خرید انجام شد؛ دوره ${c.startsOn ? `در ${formatJalali(c.startsOn)} ` : ''}منتشر می‌شود و پیامک دریافت می‌کنید.`
             : mine.completedAt
-              ? 'این دوره رو تموم کردی.'
-              : 'توی این دوره ثبت‌نام کردی.'}
+              ? 'این دوره را به پایان رسانده‌اید.'
+              : 'در این دوره ثبت‌نام کرده‌اید.'}
         </p>
       )}
       {presale && mine?.status !== 'active' && (
         <p className={styles.soonNote}>
           <Icon name="calendar" size={16} />
-          {`انتشار دوره: ${c.startsOn ? formatJalali(c.startsOn) : 'به‌زودی'}. تا قبل از انتشار هر وقت خواستی می‌تونی کل پولت رو پس بگیری.`}
+          {`انتشار دوره: ${c.startsOn ? formatJalali(c.startsOn) : 'به‌زودی'}. تا پیش از انتشار، هر زمان که بخواهید می‌توانید کل مبلغ را پس بگیرید.`}
         </p>
       )}
       {action}
-      {mine?.status === 'pending_payment' && <p className={styles.note}>ثبت‌نامت منتظر پرداخته؛ اگه منصرف شدی کاری لازم نیست.</p>}
+      {mine?.status === 'pending_payment' && <p className={styles.note}>ثبت‌نام شما در انتظار پرداخت است؛ در صورت انصراف، اقدامی لازم نیست.</p>}
 
       <ul className={styles.facts}>
         {c.lessons > 0 && (
@@ -196,7 +196,7 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
         {c.hasCertificate && (
           <li>
             <Icon name="award" size={17} />
-            {c.exam ? `گواهی بعد از قبولی در آزمون (حداقل ${faDigits(c.exam.passingScore)}٪)` : 'گواهی پایان دوره'}
+            {c.exam ? `گواهی پس از قبولی در آزمون (حداقل ${faDigits(c.exam.passingScore)}٪)` : 'گواهی پایان دوره'}
           </li>
         )}
         <li>
@@ -206,7 +206,7 @@ function BuyBox({ c, preview }: { c: BoxCourse; preview: { id: string; titleFa: 
       </ul>
       {!p.free && status === 'guest' && (
         <p className={styles.note}>
-          اعضای IEEE دانشگاه تبریز تخفیف دارن. <Link href="/account/membership">درخواست عضویت</Link>
+          اعضای IEEE دانشگاه تبریز از تخفیف ویژهٔ اعضا بهره‌مند می‌شوند. <Link href="/account/membership">درخواست عضویت</Link>
         </p>
       )}
     </div>
@@ -231,7 +231,7 @@ function SoonBox({ c }: { c: BoxCourse }) {
     setBusy(true);
     try {
       q.set(await api<{ waitlisted: boolean }>(path, { method: join ? 'POST' : 'DELETE' }));
-      if (join) toast.ok(live ? 'پیش‌ثبت‌نامت ثبت شد.' : 'با انتشار دوره بهت پیامک می‌دیم.');
+      if (join) toast.ok(live ? 'پیش‌ثبت‌نام شما ثبت شد.' : 'با انتشار دوره به شما پیامک می‌دهیم.');
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -254,10 +254,10 @@ function SoonBox({ c }: { c: BoxCourse }) {
       <>
         <p className={styles.enrolled}>
           <Icon name="check" size={16} />
-          {live ? 'پیش‌ثبت‌نام کردی؛ وقتی کلاس به حد نصاب برسه باهات تماس می‌گیریم.' : 'تو لیست انتظاری؛ با انتشار دوره پیامک می‌گیری.'}
+          {live ? 'پیش‌ثبت‌نام انجام شد؛ پس از رسیدن کلاس به حد نصاب با شما تماس می‌گیریم.' : 'در فهرست انتظار هستید؛ با انتشار دوره پیامک دریافت می‌کنید.'}
         </p>
         <button type="button" className={styles.undo} onClick={() => toggle(false)} disabled={busy}>
-          {live ? 'لغو پیش‌ثبت‌نام' : 'دیگه خبرم نکن'}
+          {live ? 'لغو پیش‌ثبت‌نام' : 'دیگر خبرم نکن'}
         </button>
       </>
     );
@@ -281,7 +281,9 @@ function SoonBox({ c }: { c: BoxCourse }) {
       </div>
       <p className={styles.soonNote}>
         <Icon name="info" size={16} />
-        {live ? 'کلاس حضوریه و بعد از رسیدن به حد نصاب برگزار می‌شه. پیش‌ثبت‌نام پرداختی نداره.' : 'این دوره به‌زودی منتشر می‌شه؛ ثبت‌نام و خریدش از همون موقع باز می‌شه.'}
+        {live
+          ? 'این کلاس حضوری است و پس از رسیدن به حد نصاب برگزار می‌شود. پیش‌ثبت‌نام پرداختی ندارد.'
+          : 'این دوره به‌زودی منتشر می‌شود؛ ثبت‌نام و خرید آن از همان زمان آغاز می‌شود.'}
       </p>
       {action}
       <ul className={styles.facts}>

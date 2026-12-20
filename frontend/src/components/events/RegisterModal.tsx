@@ -88,14 +88,14 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
   const validate = () => {
     const bad: Record<string, string> = {};
     if (e.isTeamBased) {
-      if (teamMode === 'create' && teamName.trim().length < 2) bad.teamName = 'نام تیم حداقل ۲ حرف';
-      if (teamMode === 'join' && toLatinDigits(teamCode).trim().length < 4) bad.teamCode = 'کد دعوتی که سرگروه فرستاده رو وارد کن';
+      if (teamMode === 'create' && teamName.trim().length < 2) bad.teamName = 'نام تیم باید دست‌کم ۲ حرف باشد';
+      if (teamMode === 'join' && toLatinDigits(teamCode).trim().length < 4) bad.teamCode = 'کد دعوتی را که سرگروه ارسال کرده است وارد کنید';
     }
     for (const f of e.formFields) {
       const v = answers[f.id];
       const empty = v === undefined || v === '' || v === false || (Array.isArray(v) && !v.length);
-      if (f.isRequired && empty) bad[f.id] = f.fieldType === 'checkbox' ? 'باید تأیید کنی' : f.fieldType === 'file' ? 'فایل را بفرست' : 'این مورد الزامی است';
-      else if (!empty && f.fieldType === 'number' && !Number.isFinite(Number(toLatinDigits(String(v))))) bad[f.id] = 'عدد وارد کن';
+      if (f.isRequired && empty) bad[f.id] = f.fieldType === 'checkbox' ? 'تأیید این مورد الزامی است' : f.fieldType === 'file' ? 'فایل را ارسال کنید' : 'این مورد الزامی است';
+      else if (!empty && f.fieldType === 'number' && !Number.isFinite(Number(toLatinDigits(String(v))))) bad[f.id] = 'عدد وارد کنید';
       else if (!empty && f.fieldType === 'text' && String(v).trim().length > 300) bad[f.id] = 'حداکثر ۳۰۰ کاراکتر';
       else if (!empty && f.fieldType === 'textarea' && String(v).trim().length > 3000) bad[f.id] = 'حداکثر ۳۰۰۰ کاراکتر';
     }
@@ -158,7 +158,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
     }
   };
 
-  const title = done ? (done.registration.status === 'waitlisted' ? 'به لیست انتظار اضافه شدی' : 'ثبت‌نامت قطعی شد') : `ثبت‌نام در ${e.titleFa}`;
+  const title = done ? (done.registration.status === 'waitlisted' ? 'به فهرست انتظار افزوده شدید' : 'ثبت‌نام شما قطعی شد') : `ثبت‌نام در ${e.titleFa}`;
   const paid = quote ? !isFree(quote.amount) : !isFree(e.price);
 
   return (
@@ -180,7 +180,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
               انصراف
             </Button>
             <Button type="submit" form="reg-form" loading={busy} size="lg">
-              {waitlist ? 'ورود به لیست انتظار' : paid ? 'ادامه و پرداخت' : 'ثبت‌نام قطعی'}
+              {waitlist ? 'ورود به فهرست انتظار' : paid ? 'ادامه و پرداخت' : 'ثبت‌نام قطعی'}
             </Button>
           </>
         )
@@ -190,11 +190,15 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
         <Done r={done} e={e} />
       ) : (
         <form id="reg-form" onSubmit={submit} noValidate className={styles.form}>
-          {waitlist && <FormNote>ظرفیت پر شده؛ با این فرم وارد لیست انتظار می‌شی. اگه جایی خالی شد پیامک می‌گیری{paid ? ' و ۲۴ ساعت برای پرداخت وقت داری' : ''}.</FormNote>}
+          {waitlist && (
+            <FormNote>
+              ظرفیت تکمیل شده است؛ با این فرم وارد فهرست انتظار می‌شوید. در صورت خالی شدن ظرفیت پیامک دریافت می‌کنید{paid ? ' و ۲۴ ساعت برای پرداخت فرصت دارید' : ''}.
+            </FormNote>
+          )}
 
           {e.isTeamBased && (
             <section className={styles.section} aria-labelledby="rs-team">
-              <h3 id="rs-team">تیمت رو بساز یا به یه تیم بپیوند</h3>
+              <h3 id="rs-team">تیم خود را بسازید یا به تیمی بپیوندید</h3>
               <Choices
                 name="تیم"
                 value={teamMode}
@@ -223,7 +227,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                         invalid={p.invalid}
                         value={teamName}
                         maxLength={150}
-                        placeholder="مثلاً Volt Riders"
+                        placeholder="برای نمونه Volt Riders"
                         onChange={(x) => {
                           setTeamName(x.target.value);
                           setErrors((o) => ({ ...o, teamName: '' }));
@@ -233,11 +237,13 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                   </Field>
                   <div className={styles.teamHint}>
                     <Icon name="users" size={20} />
-                    <span>بعد از ساخت تیم یه کد دعوت می‌گیری که برای هم‌تیمی‌ها می‌فرستی؛ هر کدوم با همون کد خودشون ثبت‌نام می‌کنن{paid ? ' و سهم خودشون رو می‌پردازن' : ''}.</span>
+                    <span>
+                      پس از ساخت تیم، کد دعوتی دریافت می‌کنید که آن را برای هم‌تیمی‌ها می‌فرستید؛ هر یک از آنان با همان کد ثبت‌نام می‌کنند{paid ? ' و سهم خود را می‌پردازند' : ''}.
+                    </span>
                   </div>
                 </>
               ) : (
-                <Field label="کد دعوت تیم" required error={errors.teamCode} id="rf-teamCode" hint="کد رو از سرگروه تیمت بگیر.">
+                <Field label="کد دعوت تیم" required error={errors.teamCode} id="rf-teamCode" hint="کد را از سرگروه تیم خود دریافت کنید.">
                   {(p) => (
                     <Input
                       id={p.id}
@@ -275,7 +281,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
               <h3 id="rs-pay">خلاصهٔ پرداخت</h3>
               {!quote ? (
                 quoteFailed ? (
-                  <p className={styles.muted}>مبلغ نهایی موقع پرداخت نشون داده می‌شه.</p>
+                  <p className={styles.muted}>مبلغ نهایی هنگام پرداخت نمایش داده می‌شود.</p>
                 ) : (
                   <Spinner size={18} />
                 )
@@ -316,7 +322,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                   </div>
                   {!quote.isMember && quote.memberPrice !== null && BigInt(quote.memberPrice) < BigInt(quote.price) && (
                     <p className={styles.muted}>
-                      اعضا {isFree(quote.memberPrice) ? 'رایگان' : toman(quote.memberPrice)} می‌پردازن.{' '}
+                      اعضا {isFree(quote.memberPrice) ? 'رایگان' : toman(quote.memberPrice)} می‌پردازند.{' '}
                       <Link href="/account/membership" className={styles.link}>
                         درخواست عضویت
                       </Link>
@@ -356,7 +362,7 @@ export function RegisterModal({ event: e, onClose, onDone }: { event: BoxEvent; 
                       {codeErr}
                     </span>
                   )}
-                  {!isFree(quote.amount) && <p className={styles.muted}>با زدن دکمه به درگاه زرین‌پال می‌ری؛ جات تا پایان پرداخت برات نگه داشته می‌شه.</p>}
+                  {!isFree(quote.amount) && <p className={styles.muted}>با زدن دکمه به درگاه زرین‌پال منتقل می‌شوید؛ جای شما تا پایان پرداخت رزرو می‌شود.</p>}
                 </>
               )}
             </section>
@@ -390,7 +396,7 @@ function Question({ f, value, error, onChange }: { f: FormFieldRow; value: Answe
   if (f.fieldType === 'multiselect') {
     const list = Array.isArray(value) ? value : [];
     return (
-      <FieldSet label={f.labelFa} required={f.isRequired} error={error} className={styles.wide} hint="هر چندتا که لازمه انتخاب کن">
+      <FieldSet label={f.labelFa} required={f.isRequired} error={error} className={styles.wide} hint="هر تعداد گزینه که لازم است انتخاب کنید">
         <div className={styles.multi} id={id} tabIndex={-1}>
           {opts.map((o) => (
             <Checkbox key={o} checked={list.includes(o)} onChange={(on) => onChange(on ? [...list, o] : list.filter((x) => x !== o))}>
@@ -452,7 +458,7 @@ function FileQuestion({ f, value, error, onChange }: { f: FormFieldRow; value: s
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setErr(null);
-    if (!FILE_TYPES.includes(file.type)) return setErr('فقط PDF، JPG یا PNG');
+    if (!FILE_TYPES.includes(file.type)) return setErr('تنها فایل PDF، JPG یا PNG');
     if (file.size > FILE_MAX) return setErr('حداکثر حجم ۱۰ مگابایت');
     setBusy(true);
     try {
@@ -510,8 +516,8 @@ function Done({ r, e }: { r: Registered; e: BoxEvent }) {
       </span>
       <p>
         {waitlisted
-          ? `توی لیست انتظار «${e.titleFa}» هستی. اگه جایی خالی شد پیامک می‌گیری.`
-          : `ثبت‌نامت در «${e.titleFa}» قطعی شد. بلیت و جزئیات توی پنل کاربریته و پیامکش هم برات رفت.`}
+          ? `در فهرست انتظار «${e.titleFa}» هستید. در صورت خالی شدن ظرفیت پیامک دریافت می‌کنید.`
+          : `ثبت‌نام شما در «${e.titleFa}» قطعی شد. بلیت و جزئیات در پنل کاربری شما قرار دارد و پیامک آن نیز ارسال شده است.`}
       </p>
       {r.team && (
         <div className={styles.invite}>
@@ -525,7 +531,7 @@ function Done({ r, e }: { r: Registered; e: BoxEvent }) {
                 <Icon name="copy" size={16} />
                 کپی کد دعوت
               </Button>
-              <small>این کد رو برای هم‌تیمی‌هات بفرست تا موقع ثبت‌نام «پیوستن با کد دعوت» رو بزنن.</small>
+              <small>این کد را برای هم‌تیمی‌های خود بفرستید تا هنگام ثبت‌نام گزینهٔ «پیوستن با کد دعوت» را انتخاب کنند.</small>
             </>
           )}
         </div>

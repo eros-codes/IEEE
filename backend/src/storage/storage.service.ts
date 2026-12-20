@@ -66,7 +66,7 @@ export type UploadInput = { buffer?: Buffer; path?: string; size: number };
 /** Size and real type (magic bytes) of an upload; returns the sniffed MIME type or throws 400. */
 export async function checkUpload(kind: UploadKind, file: UploadInput | undefined): Promise<string> {
   const rule = UPLOAD_KINDS[kind];
-  if (!file || (!file.buffer?.length && !file.path) || !file.size) throw badRequest('file_required', 'فایلی ارسال نشده');
+  if (!file || (!file.buffer?.length && !file.path) || !file.size) throw badRequest('file_required', 'فایلی ارسال نشده است');
   if (file.size > rule.maxBytes) throw badRequest('file_too_large', `حجم فایل حداکثر ${Math.round(rule.maxBytes / 1024 / 1024)} مگابایت است`);
   const head = file.buffer ?? (await readHead(file.path!));
   let mime = sniffMime(head);
@@ -148,7 +148,7 @@ export class StorageService {
     const rule = UPLOAD_KINDS[kind];
     try {
       const mime = await checkUpload(kind, file);
-      if (!file) throw badRequest('file_required', 'فایلی ارسال نشده');
+      if (!file) throw badRequest('file_required', 'فایلی ارسال نشده است');
       const key = this.newKey(rule.folder, EXT[mime]);
       if (file.buffer) await this.put(key, file.buffer, mime);
       else await this.putFile(key, file.path!, mime);

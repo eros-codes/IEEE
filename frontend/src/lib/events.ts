@@ -45,7 +45,7 @@ export const LEVEL_LABEL = { beginner: 'مقدماتی', intermediate: 'متوس
 export const REG_STATUS_LABEL: Record<RegStatus, string> = {
   confirmed: 'ثبت‌نام قطعی',
   pending_payment: 'منتظر پرداخت',
-  waitlisted: 'لیست انتظار',
+  waitlisted: 'فهرست انتظار',
   cancelled: 'لغو شده',
 };
 
@@ -117,10 +117,10 @@ export function seats(e: Pick<EventCard, 'capacity' | 'registration'>): { taken:
 
 export const REG_STATE_LABEL: Record<RegState, string> = {
   open: 'ثبت‌نام باز است',
-  waitlist: 'ظرفیت پر؛ لیست انتظار',
+  waitlist: 'ظرفیت تکمیل؛ فهرست انتظار',
   full: 'ظرفیت تکمیل شد',
   closed: 'ثبت‌نام بسته شد',
-  not_open: 'ثبت‌نام هنوز شروع نشده',
+  not_open: 'ثبت‌نام هنوز آغاز نشده است',
   walk_in: 'ورود آزاد',
   ended: 'برگزار شد',
   cancelled: 'لغو شد',

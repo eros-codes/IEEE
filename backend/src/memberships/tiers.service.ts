@@ -112,11 +112,11 @@ export class TiersService {
     const m = await this.prisma.membership.findUnique({ where: { id: membershipId }, select: { id: true, status: true, tier: true } });
     if (!m) throw notFound();
     if (m.status !== 'approved') throw badRequest('not_member', 'سطح فقط برای عضو فعال تعیین می‌شود');
-    if (m.tier === tier) throw conflict('same_tier', 'عضو همین الان در این سطح است');
+    if (m.tier === tier) throw conflict('same_tier', 'عضو هم‌اکنون در این سطح است');
     await this.prisma.$transaction(async (tx) => {
       // only if no one changed it meanwhile (the history must chain from → to)
       const r = await tx.membership.updateMany({ where: { id: m.id, tier: m.tier }, data: { tier, tierChangedAt: new Date() } });
-      if (!r.count) throw conflict('tier_changed', 'سطح این عضو همین الان عوض شد؛ صفحه را تازه کنید');
+      if (!r.count) throw conflict('tier_changed', 'سطح این عضو هم‌اکنون تغییر کرد؛ صفحه را تازه کنید');
       await tx.membershipTierChange.create({ data: { membershipId: m.id, fromTier: m.tier, toTier: tier, source: 'admin', reason, actorId: me.id } });
     });
     await this.audit.log({ actorId: me.id, action: 'membership.tier', entityType: 'memberships', entityId: m.id, details: { from: m.tier, to: tier, reason } });

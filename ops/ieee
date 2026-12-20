@@ -260,12 +260,15 @@ EOF
 # ---------------------------------------------------------------- nginx + https
 # IPv6 listeners only where the kernel has IPv6 (some VPSes have it off, and nginx then refuses to start)
 if [ -e /proc/net/if_inet6 ]; then V6_80=$'  listen [::]:80;\n'; else V6_80=''; fi
+# www.<domain> is served (as a redirect to <domain>) only once it has a DNS record; without one certbot would fail
+www_host() { getent ahostsv4 "www.$DOMAIN" >/dev/null 2>&1 && echo "www.$DOMAIN" || true; }
+
 nginx_http_only() { # port 80: certbot's challenge, and (until there is a certificate) nothing else
   install -d -m 755 /var/www/letsencrypt
   cat >/etc/nginx/sites-available/ieee <<EOF
 server {
   listen 80;
-$V6_80  server_name $DOMAIN $API_DOMAIN;
+$V6_80  server_name $DOMAIN $API_DOMAIN $(www_host);
   location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
   location / { return 503; }
 }
@@ -277,7 +280,9 @@ EOF
 
 write_nginx() {
   step "nginx for $DOMAIN and $API_DOMAIN"
-  local cert=/etc/letsencrypt/live/$DOMAIN robots=''
+  local cert=/etc/letsencrypt/live/$DOMAIN robots='' www='' www_block=''
+  # www.<domain> → <domain>, but only if the certificate covers it (sudo ieee nginx fetches it once DNS is there)
+  openssl x509 -in "$cert/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "DNS:www.$DOMAIN" && www=www.$DOMAIN
   # HTTP/2: Ubuntu 24.04 has nginx 1.24, which only knows `listen … http2`; 1.25.1+ wants `http2 on;`
   local H2_LISTEN=' http2' H2_ON='' V6_443=''
   if printf '%s\n1.25.1\n' "$(nginx -v 2>&1 | sed 's:.*/::;s: .*::')" | sort -V -C -r; then H2_LISTEN='' H2_ON=$'  http2 on;\n'; fi
@@ -314,15 +319,24 @@ server_tokens off;   # no nginx version in headers and error pages, on port 80 t
 limit_req_zone $binary_remote_addr zone=ieee_pages:10m rate=10r/s;
 limit_req_status 429;
 EOF
+  [ -n "$www" ] && www_block="
+# www.$DOMAIN → $DOMAIN (one address for the site, for search engines too)
+server {
+  listen 443 ssl$H2_LISTEN;
+$V6_443$H2_ON  server_name $www;
+  $tls
+  return 301 https://$DOMAIN\$request_uri;
+}
+"
   cat >/etc/nginx/sites-available/ieee <<EOF
 # written by ops/ieee — changes here are overwritten by: sudo ieee nginx
 server {
   listen 80;
-$V6_80  server_name $DOMAIN $API_DOMAIN;
+$V6_80  server_name $DOMAIN $API_DOMAIN $www;
   location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
   location / { return 301 https://\$host\$request_uri; }
 }
-
+$www_block
 # the API: the payment gateway's callback, tools, direct access
 server {
   listen 443 ssl$H2_LISTEN;
@@ -390,7 +404,7 @@ EOF
   rm -f /etc/nginx/sites-enabled/default
   nginx -t -q || die "nginx config test failed (nginx -t)"
   svc reload nginx
-  ok "https://$DOMAIN, https://$API_DOMAIN"
+  ok "https://$DOMAIN, https://$API_DOMAIN${www:+, https://$www → https://$DOMAIN}"
 }
 
 check_dns() {
@@ -405,18 +419,23 @@ check_dns() {
 
 get_certificate() {
   step "HTTPS certificate (Let's Encrypt)"
-  if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ] &&
-    openssl x509 -in "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" -noout -ext subjectAltName 2>/dev/null | grep -q "DNS:$API_DOMAIN"; then
+  local www names san
+  www=$(www_host)
+  names=(-d "$DOMAIN" -d "$API_DOMAIN")
+  [ -n "$www" ] && names+=(-d "$www")
+  san=$(openssl x509 -in "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" -noout -ext subjectAltName 2>/dev/null || true)
+  if grep -q "DNS:$API_DOMAIN" <<<"$san" && { [ -z "$www" ] || grep -q "DNS:$www" <<<"$san"; }; then
     ok "already there, renews by itself"
     return
   fi
   check_dns
-  nginx_http_only
+  # a live site keeps running: its port-80 server already answers certbot's challenge for any name (it is the default)
+  [ -n "$san" ] && [ -f /etc/nginx/sites-enabled/ieee ] || nginx_http_only
   local who=(--register-unsafely-without-email)
   [ -n "${EMAIL:-}" ] && who=(--email "$EMAIL")
-  certbot certonly --webroot -w /var/www/letsencrypt -d "$DOMAIN" -d "$API_DOMAIN" --cert-name "$DOMAIN" \
+  certbot certonly --webroot -w /var/www/letsencrypt "${names[@]}" --cert-name "$DOMAIN" \
     "${who[@]}" --agree-tos --non-interactive --deploy-hook 'systemctl reload nginx' --expand
-  ok "certificate for $DOMAIN and $API_DOMAIN"
+  ok "certificate for $DOMAIN, $API_DOMAIN${www:+ and $www}"
 }
 
 # ---------------------------------------------------------------- releases
@@ -824,7 +843,7 @@ ${B}ieee${N}: the site on this server
     sudo ieee env check | edit | set KEY | get KEY | web
     sudo ieee stage production          leave staging (needs the real SMS, mail and Zarinpal settings)
     sudo ieee domain example.ir         move to another domain (certificate, nginx, rebuild)
-    sudo ieee nginx                     write the nginx config again
+    sudo ieee nginx                     write the nginx config again (and widen the certificate, e.g. for a new www record)
     sudo ieee reset-data                staging only: empty database + seed + content
 EOF
 }
@@ -849,7 +868,7 @@ main() {
   restore) cmd_restore "$@" ;;
   reset-data) cmd_reset_data "$@" ;;
   run) cmd_run "$@" ;;
-  nginx) need_root nginx && load_conf && write_nginx ;;
+  nginx) need_root nginx && load_conf && get_certificate && write_nginx ;;
   help | -h | --help) cmd_help ;;
   *) die "unknown command: $cmd (ieee help)" ;;
   esac

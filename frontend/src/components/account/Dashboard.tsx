@@ -42,23 +42,23 @@ export function Dashboard() {
   if (!user.profileCompletedAt)
     todo.push({
       icon: 'user',
-      title: 'ثبت‌نامت نیمه‌کاره مونده',
-      text: 'اطلاعات تحصیلی‌ات هنوز ثبت نشده؛ چند ثانیه بیشتر طول نمی‌کشه.',
+      title: 'ثبت‌نام شما ناتمام مانده است',
+      text: 'اطلاعات تحصیلی شما هنوز ثبت نشده است؛ تکمیل آن تنها چند ثانیه زمان می‌برد.',
       href: '/signup',
       cta: 'تکمیل پروفایل',
     });
   if (user.email && !user.emailVerifiedAt)
     todo.push({
       icon: 'mail',
-      title: 'ایمیلت هنوز تأیید نشده',
-      text: 'گواهی‌ها و اطلاعیه‌ها به ایمیل میاد؛ با یه کد تأییدش کن.',
+      title: 'ایمیل شما هنوز تأیید نشده است',
+      text: 'گواهی‌ها و اطلاعیه‌ها به ایمیل شما ارسال می‌شود؛ آن را با یک کد تأیید کنید.',
       href: '/account/profile#security',
       cta: 'تأیید ایمیل',
     });
   if (!user.membership || user.membership.status === 'rejected' || user.membership.status === 'cancelled')
     todo.push({
       icon: 'users',
-      title: 'عضو IEEE دانشگاه تبریز شو',
+      title: 'عضو IEEE دانشگاه تبریز شوید',
       text: `کارت عضویت، تخفیف دوره‌ها، ثبت‌نام زودتر در رویدادها${elections ? ' و حق رأی در انتخابات' : ''}.`,
       href: '/account/membership',
       cta: 'درخواست عضویت',
@@ -66,21 +66,27 @@ export function Dashboard() {
   if (user.membership?.status === 'awaiting_payment')
     todo.push({
       icon: 'users',
-      title: 'درخواست عضویتت تأیید شد',
-      text: 'با پرداخت حق عضویت یک‌باره، عضویتت فعال می‌شه.',
+      title: 'درخواست عضویت شما تأیید شد',
+      text: 'با پرداخت یک‌بارهٔ حق عضویت، عضویت شما فعال می‌شود.',
       href: '/account/membership',
       cta: 'پرداخت حق عضویت',
     });
   if (!user.hasPassword)
-    todo.push({ icon: 'shield', title: 'رمز عبور نداری', text: 'اختیاریه؛ با رمز عبور بدون پیامک هم می‌تونی وارد بشی.', href: '/account/profile#security', cta: 'گذاشتن رمز' });
+    todo.push({
+      icon: 'shield',
+      title: 'رمز عبور تعیین نکرده‌اید',
+      text: 'اختیاری است؛ با رمز عبور می‌توانید بدون پیامک نیز وارد شوید.',
+      href: '/account/profile#security',
+      cta: 'تعیین رمز',
+    });
 
   return (
     <>
-      <PageHead title={`سلام ${user.firstNameFa}`} />
+      <PageHead title={`${user.firstNameFa} گرامی، خوش آمدید`} />
       {user.membership?.status === 'pending' && (
         <div className={styles.note}>
           <Icon name="info" size={18} />
-          درخواست عضویتت ثبت شده و در حال بررسیه. نتیجه رو پیامک می‌کنیم.
+          درخواست عضویت شما ثبت شده و در حال بررسی است. نتیجه پیامک می‌شود.
         </div>
       )}
       {next && next.length > 0 && (
@@ -121,7 +127,7 @@ export function Dashboard() {
                 <span className={styles.upText}>
                   <Link href={learnHref(c.course.slug, c.nextLesson?.id)}>{c.course.titleFa}</Link>
                   <span>
-                    {c.nextLesson ? `درس بعدی: ${c.nextLesson.titleFa}` : 'همهٔ درس‌ها دیده شد، نوبت آزمونه'}، {faDigits(c.lessonsDone)} از {faDigits(c.lessonsTotal)}
+                    {c.nextLesson ? `درس بعدی: ${c.nextLesson.titleFa}` : 'همهٔ درس‌ها دیده شد؛ نوبت آزمون است'}، {faDigits(c.lessonsDone)} از {faDigits(c.lessonsTotal)}
                   </span>
                 </span>
               </li>
@@ -149,8 +155,8 @@ export function Dashboard() {
       ) : (
         <Panel>
           <p>
-            همه‌چیز آماده‌ست. <Link href="/events">رویدادهای این ترم</Link> و <Link href="/courses">دوره‌های ویدیویی</Link> رو ببین؛ گواهی‌هات توی{' '}
-            <Link href="/account/certificates">گواهی‌ها</Link> جمع می‌شن.
+            همه‌چیز آماده است. <Link href="/events">رویدادهای این نیم‌سال</Link> و <Link href="/courses">دوره‌های ویدیویی</Link> را ببینید؛ گواهی‌های شما در بخش{' '}
+            <Link href="/account/certificates">گواهی‌ها</Link> گردآوری می‌شوند.
           </p>
         </Panel>
       )}

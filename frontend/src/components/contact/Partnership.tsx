@@ -10,7 +10,7 @@ type Pkg = (typeof PACKAGES)[number]['value'];
 const TIERS: { value: Exclude<Pkg, 'custom'>; perks: string[]; best?: boolean }[] = [
   { value: 'bronze', perks: ['لوگو در صفحهٔ رویداد', 'معرفی در کانال تلگرام'] },
   { value: 'silver', perks: ['همهٔ موارد برنزی', 'غرفه در رویداد', 'لوگو روی پوستر'] },
-  { value: 'gold', perks: ['همهٔ موارد نقره‌ای', 'سخنرانی ۱۵ دقیقه‌ای', 'لوگو روی گواهی‌ها', 'رزومهٔ داوطلب‌هایی که اجازه بدن'], best: true },
+  { value: 'gold', perks: ['همهٔ موارد نقره‌ای', 'سخنرانی ۱۵ دقیقه‌ای', 'لوگو روی گواهی‌ها', 'رزومهٔ داوطلبانی که اجازه دهند'], best: true },
   { value: 'partner', perks: ['حمایت از همهٔ رویدادهای سال', 'کارگاه اختصاصی', 'صفحهٔ معرفی در سایت'] },
 ];
 const label = (v: Pkg) => PACKAGES.find((p) => p.value === v)!.label;
@@ -22,7 +22,7 @@ export function Partnership() {
     <>
       <section className={styles.sec} id="packages" aria-labelledby="pk-t">
         <h2 id="pk-t">بسته‌های حمایتی</h2>
-        <p className={styles.note}>قیمت هر بسته به رویداد بستگی داره؛ جزئیات توی پروپوزال هست یا دبیر مالی باهاتون هماهنگ می‌کنه.</p>
+        <p className={styles.note}>قیمت هر بسته به رویداد بستگی دارد؛ جزئیات در پروپوزال آمده است یا دبیر مالی با شما هماهنگ می‌کند.</p>
         <ul className={styles.tiers}>
           {TIERS.map((t) => (
             <li key={t.value} className={`${styles.tier} ${styles[t.value]} ${t.best ? styles.best : ''}`}>

@@ -128,7 +128,7 @@ export function SignupWizard() {
   async function sendCode() {
     const p = normalizeMobile(phoneRaw);
     if (!p) {
-      setPhoneErr('شمارهٔ موبایل معتبر نیست؛ مثل ۰۹۱۲۱۲۳۴۵۶۷');
+      setPhoneErr('شمارهٔ موبایل معتبر نیست؛ مانند ۰۹۱۲۱۲۳۴۵۶۷');
       return;
     }
     setPhoneErr(null);
@@ -151,12 +151,12 @@ export function SignupWizard() {
   async function verifyPhone(): Promise<{ phone: string; signupToken: string } | 'existing' | null> {
     if (ticket) return ticket;
     if (!codePhone) {
-      setPhoneErr(normalizeMobile(phoneRaw) ? 'اول «ارسال کد» را بزن' : 'شمارهٔ موبایل را وارد کن');
+      setPhoneErr(normalizeMobile(phoneRaw) ? 'ابتدا «ارسال کد» را بزنید' : 'شمارهٔ موبایل را وارد کنید');
       return null;
     }
     const c = toLatinDigits(code).trim();
     if (!/^\d{5}$/.test(c)) {
-      setCodeErr('کد ۵ رقمی پیامک‌شده را وارد کن');
+      setCodeErr('کد ۵ رقمی پیامک‌شده را وارد کنید');
       return null;
     }
     try {
@@ -191,7 +191,7 @@ export function SignupWizard() {
         const t = await verifyPhone();
         if (!t) return;
         if (t === 'existing') {
-          toast.show('این شماره قبلاً حساب داشت؛ وارد حسابت شدی');
+          toast.show('این شماره پیش‌تر حساب کاربری داشت؛ وارد حساب خود شدید');
           const me = await reload();
           if (me?.profileCompletedAt) router.replace(next);
           else router.replace('/account/profile');
@@ -258,7 +258,7 @@ export function SignupWizard() {
     setBusy(true);
     try {
       await reload();
-      toast.ok('ثبت‌نامت کامل شد؛ خوش اومدی!');
+      toast.ok('ثبت‌نام شما کامل شد؛ خوش آمدید!');
       router.replace(next);
     } finally {
       setBusy(false);
@@ -320,7 +320,7 @@ export function SignupWizard() {
                   errors={pErr}
                   identity={false}
                 />
-                <Field label="ایمیل" required error={emailErr} hint="اجباریه؛ گواهی‌ها و اطلاعیه‌ها به این آدرس میاد و بعد از ثبت‌نام با یه کد تأییدش می‌کنی">
+                <Field label="ایمیل" required error={emailErr} hint="الزامی است؛ گواهی‌ها و اطلاعیه‌ها به این نشانی ارسال می‌شود و پس از ثبت‌نام با یک کد آن را تأیید می‌کنید">
                   {({ id, invalid, describedBy }) => (
                     <Input
                       id={id}
@@ -345,7 +345,7 @@ export function SignupWizard() {
                   <PhoneDone phone={ticket.phone} />
                 ) : (
                   <div className={styles.phoneRow}>
-                    <Field label="شماره موبایل" required error={phoneErr} hint={!phoneErr && 'با همین شماره وارد سایت می‌شی'}>
+                    <Field label="شماره موبایل" required error={phoneErr} hint={!phoneErr && 'با همین شماره وارد سایت می‌شوید'}>
                       {({ id, invalid, describedBy }) => (
                         <div className={styles.sendRow}>
                           <Input
@@ -408,7 +408,7 @@ export function SignupWizard() {
 
             {step === 2 && profile && (
               <div className={styles.review}>
-                <p>اطلاعاتت رو یه بار دیگه چک کن. بعد از ثبت، از پنل کاربری هم می‌تونی ویرایششون کنی.</p>
+                <p>اطلاعات خود را یک بار دیگر بررسی کنید. پس از ثبت نیز می‌توانید آن‌ها را از پنل کاربری ویرایش کنید.</p>
                 <dl className={styles.summary}>
                   <Row k="نام" v={`${profile.user.firstNameFa} ${profile.user.lastNameFa}`} />
                   <Row k="موبایل" v={<span className="ltr">{faDigits(profile.user.phone)}</span>} />
@@ -448,10 +448,10 @@ export function SignupWizard() {
                     <Link href="/privacy" target="_blank" className={styles.inlineLink}>
                       حریم خصوصی
                     </Link>{' '}
-                    رو خوندم و قبول دارم
+                    را خوانده‌ام و می‌پذیرم
                   </span>
                 </Checkbox>
-                {termsErr && <span className={styles.err}>برای ادامه باید قوانین را بپذیری</span>}
+                {termsErr && <span className={styles.err}>برای ادامه، پذیرش قوانین الزامی است</span>}
               </div>
             )}
 
@@ -473,7 +473,7 @@ export function SignupWizard() {
 
           {!signedIn && (
             <span className={styles.foot}>
-              قبلاً ثبت‌نام کردی؟ <Link href={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>وارد شو</Link>
+              پیش‌تر ثبت‌نام کرده‌اید؟ <Link href={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>وارد شوید</Link>
             </span>
           )}
         </div>
@@ -481,19 +481,22 @@ export function SignupWizard() {
 
       <aside className={styles.aside} aria-label="معرفی">
         <h2>
-          به جریان
+          به جمع ما
           <br />
-          <span>بپیوند</span>
+          <span>بپیوندید</span>
         </h2>
         <ul>
-          {['ثبت‌نام سریع در رویدادها با یه کلیک', 'تخفیف دوره‌ها برای اعضا', 'گواهی‌ها و بلیت‌هات یه جا', elections ? 'رأی در انتخابات شورای مرکزی' : 'کارت عضویت برای اعضا'].map(
-            (t) => (
-              <li key={t}>
-                <Icon name="check" size={16} />
-                {t}
-              </li>
-            ),
-          )}
+          {[
+            'ثبت‌نام سریع در رویدادها با یک کلیک',
+            'تخفیف دوره‌ها برای اعضا',
+            'گواهی‌ها و بلیت‌های شما در یک‌جا',
+            elections ? 'رأی در انتخابات شورای مرکزی' : 'کارت عضویت برای اعضا',
+          ].map((t) => (
+            <li key={t}>
+              <Icon name="check" size={16} />
+              {t}
+            </li>
+          ))}
         </ul>
       </aside>
     </div>

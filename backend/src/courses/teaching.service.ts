@@ -127,9 +127,9 @@ export class TeachingService {
   /** The instructor edits their own public profile (shown on course and event pages). */
   async saveSpeaker(u: AuthUser, d: MySpeakerDto) {
     const s = await this.prisma.speaker.findFirst({ where: { userId: u.id }, select: { id: true } });
-    if (!s) throw forbidden('no_speaker_profile', 'پروفایل مدرس شما ساخته نشده؛ با ادمین تماس بگیرید');
+    if (!s) throw forbidden('no_speaker_profile', 'پروفایل مدرس شما ساخته نشده است؛ با مدیر سایت تماس بگیرید');
     // a photo must be one uploaded to our own storage
-    if (d.photoUrl && !isOwnFileUrl(this.storage, d.photoUrl, 'images')) throw badRequest('bad_photo', 'عکس رو از طریق دکمهٔ «تغییر عکس» آپلود کن');
+    if (d.photoUrl && !isOwnFileUrl(this.storage, d.photoUrl, 'images')) throw badRequest('bad_photo', 'عکس را از طریق دکمهٔ «تغییر عکس» بارگذاری کنید');
     const out = await this.prisma.speaker.update({
       where: { id: s.id },
       data: {

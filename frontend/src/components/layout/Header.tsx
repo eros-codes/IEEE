@@ -22,7 +22,7 @@ const FA = {
   close: 'بستن منو',
   dialog: 'منو',
   login: 'ورود',
-  join: 'عضو شو',
+  join: 'عضویت',
   account: 'حساب کاربری من',
   logout: 'خروج',
   home: 'صفحهٔ اصلی',

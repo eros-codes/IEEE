@@ -64,7 +64,7 @@ export class InvitesService {
     if (dto.speakerId) {
       const sp = await this.prisma.speaker.findUnique({ where: { id: dto.speakerId }, select: { userId: true } });
       if (!sp) throw badRequest('unknown_speaker', 'پروفایل مدرس پیدا نشد');
-      if (sp.userId) throw badRequest('speaker_linked', 'این پروفایل مدرس قبلاً به یک کاربر وصل شده');
+      if (sp.userId) throw badRequest('speaker_linked', 'این پروفایل مدرس قبلاً به یک کاربر وصل شده است');
     }
     const token = randomToken(24);
     const inv = await this.prisma.staffInvite.create({
@@ -79,7 +79,7 @@ export class InvitesService {
       },
     });
     const link = `${this.cfg.get('APP_URL').replace(/\/$/, '')}/invite/${token}`;
-    await this.sms.notify(dto.phone, `${dto.fullNameFa} عزیز، به‌عنوان «${role.nameFa}» در سایت IEEE دانشگاه تبریز دعوت شده‌اید:\n${link}`);
+    await this.sms.notify(dto.phone, `${dto.fullNameFa} گرامی، به‌عنوان «${role.nameFa}» در سایت IEEE دانشگاه تبریز دعوت شده‌اید:\n${link}`);
     await this.audit.log({ actorId: me.id, action: 'invite.create', entityType: 'staff_invites', entityId: inv.id, details: { phone: dto.phone, roleKey: role.roleKey } });
     // the link is returned once so the admin can also send it by hand
     return { id: inv.id, link, expiresAt: inv.expiresAt };
@@ -114,8 +114,8 @@ export class InvitesService {
   async accept(me: AuthUser, token: string) {
     const inv = await this.prisma.staffInvite.findUnique({ where: { tokenHash: this.hash(token) }, include: { role: true } });
     if (!inv) throw notFound('invite_not_found', 'دعوت‌نامه پیدا نشد');
-    if (inv.acceptedAt) throw badRequest('invite_used', 'این دعوت‌نامه قبلاً استفاده شده');
-    if (inv.expiresAt <= new Date()) throw badRequest('invite_expired', 'مهلت دعوت‌نامه تمام شده');
+    if (inv.acceptedAt) throw badRequest('invite_used', 'این دعوت‌نامه قبلاً استفاده شده است');
+    if (inv.expiresAt <= new Date()) throw badRequest('invite_expired', 'مهلت دعوت‌نامه تمام شده است');
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: me.id }, select: { phone: true } });
     if (user.phone !== inv.phone) throw forbidden('phone_mismatch', 'این دعوت‌نامه برای شمارهٔ دیگری است؛ با همان شماره وارد شوید');
     if (!(await this.inviterStillCan(inv.invitedBy, inv.roleId)))
@@ -123,7 +123,7 @@ export class InvitesService {
 
     await this.prisma.$transaction(async (tx) => {
       const used = await tx.staffInvite.updateMany({ where: { id: inv.id, acceptedAt: null }, data: { acceptedAt: new Date(), acceptedUserId: me.id } });
-      if (used.count !== 1) throw badRequest('invite_used', 'این دعوت‌نامه قبلاً استفاده شده');
+      if (used.count !== 1) throw badRequest('invite_used', 'این دعوت‌نامه قبلاً استفاده شده است');
       await tx.userRole.upsert({
         where: { userId_roleId: { userId: me.id, roleId: inv.roleId } },
         create: { userId: me.id, roleId: inv.roleId, grantedBy: inv.invitedBy },
@@ -131,7 +131,7 @@ export class InvitesService {
       });
       if (inv.speakerId) {
         const linked = await tx.speaker.updateMany({ where: { id: inv.speakerId, userId: null }, data: { userId: me.id } });
-        if (linked.count !== 1) throw badRequest('speaker_linked', 'پروفایل مدرس قبلاً به کاربر دیگری وصل شده');
+        if (linked.count !== 1) throw badRequest('speaker_linked', 'پروفایل مدرس قبلاً به کاربر دیگری وصل شده است');
       }
       await this.audit.log({ actorId: me.id, action: 'invite.accept', entityType: 'staff_invites', entityId: inv.id, details: { roleKey: inv.role.roleKey } }, tx);
     });

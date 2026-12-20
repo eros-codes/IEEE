@@ -78,7 +78,7 @@ export class VodService implements OnModuleInit {
 
   /** Stores an uploaded MP4 for a lesson (replacing an older one). */
   async upload(lessonId: bigint, userId: bigint, file: Express.Multer.File | undefined) {
-    if (!file?.path) throw badRequest('file_required', 'فایلی ارسال نشده');
+    if (!file?.path) throw badRequest('file_required', 'فایلی ارسال نشده است');
     try {
       const head = Buffer.alloc(16);
       const { open } = await import('node:fs/promises');

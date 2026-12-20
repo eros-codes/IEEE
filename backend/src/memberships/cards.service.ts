@@ -89,8 +89,8 @@ export class CardsService {
       domain ? this.prisma.membershipCard.count({ where: { status: 'active', domain: { not: domain } } }) : Promise.resolve(0),
     ]);
     const problems: string[] = [];
-    if (!domain) problems.push('دامنهٔ سایت برای کارت‌ها تعیین نشده');
-    if (!validUntil) problems.push('تاریخ اعتبار کارت‌ها تعیین نشده');
+    if (!domain) problems.push('دامنهٔ سایت برای کارت‌ها تعیین نشده است');
+    if (!validUntil) problems.push('تاریخ اعتبار کارت‌ها تعیین نشده است');
     else if (new Date(validUntil) <= today()) problems.push('تاریخ اعتبار کارت‌ها گذشته است');
     return { domain, validUntil, active, otherDomain, canIssue: !problems.length, problems };
   }
@@ -152,19 +152,19 @@ export class CardsService {
   async photo(membershipId: bigint): Promise<Buffer> {
     const m = await this.prisma.membership.findUnique({ where: { id: membershipId }, select: { cardPhotoKey: true } });
     const b = m?.cardPhotoKey ? await this.files.read(m.cardPhotoKey) : null;
-    if (!b) throw notFound('no_photo', 'عکسی فرستاده نشده');
+    if (!b) throw notFound('no_photo', 'عکسی فرستاده نشده است');
     return b;
   }
 
   async myPhoto(u: AuthUser) {
     const m = await this.prisma.membership.findUnique({ where: { userId: u.id }, select: { id: true } });
-    if (!m) throw notFound('no_photo', 'عکسی فرستاده نشده');
+    if (!m) throw notFound('no_photo', 'عکسی فرستاده نشده است');
     return this.photo(m.id);
   }
 
   async reviewPhoto(me: AuthUser, membershipId: bigint, d: CardPhotoReviewDto) {
     const m = await this.prisma.membership.findUnique({ where: { id: membershipId }, select: { cardPhotoKey: true, cardPhotoStatus: true } });
-    if (!m?.cardPhotoKey) throw notFound('no_photo', 'عکسی فرستاده نشده');
+    if (!m?.cardPhotoKey) throw notFound('no_photo', 'عکسی فرستاده نشده است');
     if (!d.approve && !d.note?.trim()) throw badRequest('note_required', 'دلیل رد عکس را بنویسید؛ به عضو نشان داده می‌شود');
     await this.prisma.membership.update({
       where: { id: membershipId },
@@ -191,7 +191,7 @@ export class CardsService {
   /** The member's own active card, as an image (their digital copy). */
   async myImage(u: AuthUser, side: Side) {
     const card = await this.prisma.membershipCard.findFirst({ where: { status: 'active', membership: { userId: u.id } } });
-    if (!card) throw notFound('no_card', 'کارتی صادر نشده');
+    if (!card) throw notFound('no_card', 'کارتی صادر نشده است');
     return this.renderStored(card, side);
   }
 
@@ -312,7 +312,7 @@ export class CardsService {
     const m = await this.prisma.membership.findUnique({ where: { id: membershipId }, select: MEMBER });
     if (!m) throw notFound();
     if (m.status !== 'approved') throw badRequest('not_member', 'کارت فقط برای عضو فعال صادر می‌شود');
-    if (!m.cardPhotoKey || m.cardPhotoStatus !== 'approved') throw badRequest('photo_not_approved', 'عکس کارت این عضو هنوز تأیید نشده');
+    if (!m.cardPhotoKey || m.cardPhotoStatus !== 'approved') throw badRequest('photo_not_approved', 'عکس کارت این عضو هنوز تأیید نشده است');
     const kind = this.kindOf(m);
     const e = m.user.userEducation;
     const card = await this.prisma.$transaction(async (tx) => {
@@ -350,7 +350,7 @@ export class CardsService {
   async revoke(me: AuthUser, cardId: bigint, reason: string) {
     const c = await this.prisma.membershipCard.findUnique({ where: { id: cardId }, select: { membershipId: true, status: true, serial: true } });
     if (!c) throw notFound();
-    if (c.status !== 'active') throw conflict('card_revoked', 'این کارت قبلاً باطل شده');
+    if (c.status !== 'active') throw conflict('card_revoked', 'این کارت قبلاً باطل شده است');
     await this.prisma.$transaction((tx) => this.revokeActive(tx, me.id, c.membershipId, reason, true));
     await this.audit.log({ actorId: me.id, action: 'card.revoke', entityType: 'membership_cards', entityId: cardId, details: { serial: c.serial, reason } });
     return { ok: true };
@@ -377,7 +377,7 @@ export class CardsService {
   /** Several active cards, front and back, in one ZIP for the printer. */
   async printZip(ids: bigint[]) {
     const cards = await this.prisma.membershipCard.findMany({ where: { id: { in: ids }, status: 'active' }, orderBy: { issuedAt: 'asc' } });
-    if (!cards.length) throw badRequest('nothing_to_print', 'کارت فعالی انتخاب نشده');
+    if (!cards.length) throw badRequest('nothing_to_print', 'کارت فعالی انتخاب نشده است');
     const files: { name: string; data: Buffer }[] = [];
     for (const c of cards) {
       files.push({ name: `${c.serial}-front.png`, data: await this.renderStored(c, 'front') });

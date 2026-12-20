@@ -23,7 +23,7 @@ export function clock(seconds: number | null | undefined): string {
  * How the price reads. A course still to come with no price yet (0) isn't free: its price is announced later.
  */
 export function coursePrice(c: Pick<CourseListItem, 'price' | 'listPrice' | 'memberPrice'> & { comingSoon?: boolean }) {
-  if (c.comingSoon && isFree(c.price)) return { free: false, main: 'هزینه بعداً اعلام می‌شه', old: null, member: null, memberFree: false, tbd: true };
+  if (c.comingSoon && isFree(c.price)) return { free: false, main: 'هزینه بعداً اعلام می‌شود', old: null, member: null, memberFree: false, tbd: true };
   const free = isFree(c.price);
   const memberFree = !free && c.memberPrice !== null && isFree(c.memberPrice);
   const memberCheaper = !free && c.memberPrice !== null && !memberFree && BigInt(c.memberPrice) < BigInt(c.price);

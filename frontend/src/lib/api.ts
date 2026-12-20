@@ -219,7 +219,7 @@ export function upload<T>(path: string, file: File | File[], opts: { onProgress?
         /* not JSON (e.g. a proxy error page) */
       }
       if (xhr.status === 401 && retry && (await refresh())) return upload<T>(path, file, opts, false).then(resolve, reject);
-      if (xhr.status === 413) return reject(new ApiError(413, 'file_too_large', 'حجم فایل بیشتر از حد مجازه'));
+      if (xhr.status === 413) return reject(new ApiError(413, 'file_too_large', 'حجم فایل بیش از حد مجاز است'));
       if (xhr.status < 200 || xhr.status >= 300) {
         const message = typeof body?.message === 'string' ? body.message : xhr.status >= 500 ? 'خطای سرور؛ کمی بعد دوباره امتحان کنید' : 'آپلود انجام نشد';
         return reject(new ApiError(xhr.status, body?.code ?? `http_${xhr.status}`, message, body?.details));

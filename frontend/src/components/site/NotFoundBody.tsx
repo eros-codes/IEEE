@@ -17,8 +17,8 @@ export function NotFoundBody() {
         <circle cx="664" cy="58" r="7" className={styles.deadDot} />
         <path d="M670 58h60l20 4H1200" className={styles.dead} />
       </svg>
-      <h1>مدار این‌جا قطعه!</h1>
-      <p className={styles.text}>صفحه‌ای که دنبالش بودی پیدا نشد؛ شاید جابه‌جا شده یا لینکش اشتباهه.</p>
+      <h1>مدار این‌جا قطع است!</h1>
+      <p className={styles.text}>صفحهٔ مورد نظر یافت نشد؛ ممکن است جابه‌جا شده یا لینک آن نادرست باشد.</p>
       <div className={styles.actions}>
         <ButtonLink href="/">صفحهٔ اصلی</ButtonLink>
         <ButtonLink href="/search" variant="secondary">

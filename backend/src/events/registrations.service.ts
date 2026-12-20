@@ -34,7 +34,7 @@ const WAITLIST_HOLD_H = 24;
  */
 export async function takeDiscountUse(tx: Tx, id: bigint) {
   const n = await tx.$executeRaw`UPDATE discount_codes SET used_count = used_count + 1 WHERE id = ${id} AND (max_uses IS NULL OR used_count < max_uses)`;
-  if (n !== 1) throw badRequest('discount_invalid', 'ظرفیت این کد تخفیف پر شده');
+  if (n !== 1) throw badRequest('discount_invalid', 'ظرفیت این کد تخفیف پر شده است');
 }
 
 /** Is a use of this code still free? Locks the code's row until the transaction ends. */
@@ -64,8 +64,8 @@ export async function applyDiscount(
   const now = new Date();
   const bad = (m: string) => badRequest('discount_invalid', m);
   if (!d || !d.isActive) throw bad('کد تخفیف معتبر نیست');
-  if ((d.validFrom && d.validFrom > now) || (d.validUntil && d.validUntil <= now)) throw bad('مهلت این کد تخفیف تمام شده یا هنوز شروع نشده');
-  if (d.maxUses !== null && d.usedCount >= d.maxUses) throw bad('ظرفیت این کد تخفیف پر شده');
+  if ((d.validFrom && d.validFrom > now) || (d.validUntil && d.validUntil <= now)) throw bad('مهلت این کد تخفیف تمام شده یا هنوز شروع نشده است');
+  if (d.maxUses !== null && d.usedCount >= d.maxUses) throw bad('ظرفیت این کد تخفیف پر شده است');
   const forEvent = ctx.eventId !== undefined;
   const scopeOk =
     d.appliesTo === 'all' ||
@@ -142,7 +142,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
 
   private validateAnswers(e: EventRow, userId: bigint, answers: AnswerDto[] = []) {
     const byId = new Map(answers.map((a) => [a.fieldId.toString(), a.value]));
-    if (byId.size !== answers.length) throw badRequest('duplicate_answer', 'به یک سؤال دو بار پاسخ داده شده');
+    if (byId.size !== answers.length) throw badRequest('duplicate_answer', 'به یک سؤال دو بار پاسخ داده شده است');
     for (const k of byId.keys()) if (!e.eventFormFields.some((f) => f.id.toString() === k)) throw badRequest('bad_field', 'سؤال متعلق به این رویداد نیست');
     const out: { fieldId: bigint; value: string | null }[] = [];
     for (const f of e.eventFormFields) {
@@ -212,7 +212,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         await this.lock(tx, e.id);
         // read again under the lock: the event may have been cancelled, closed or resized since the read above
         const ev = await tx.event.findUniqueOrThrow({ where: { id: e.id } });
-        if (ev.status === 'cancelled') throw conflict('registration_cancelled', 'رویداد لغو شده');
+        if (ev.status === 'cancelled') throw conflict('registration_cancelled', 'رویداد لغو شده است');
         if (ev.status !== 'published' || ev.archivedAt) throw notFound('event_not_found', 'رویداد پیدا نشد');
         await this.releaseExpiredTx(tx, e.id, after);
         // people already waiting get free seats (e.g. after the capacity was raised) before a newcomer does
@@ -224,10 +224,10 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         const st = regState(ev, taken);
         if (!['open', 'waitlist'].includes(st.state)) {
           const msg: Record<string, string> = {
-            cancelled: 'رویداد لغو شده',
-            ended: 'رویداد تمام شده',
-            not_open: 'ثبت‌نام هنوز شروع نشده',
-            closed: 'مهلت ثبت‌نام تمام شده',
+            cancelled: 'رویداد لغو شده است',
+            ended: 'رویداد تمام شده است',
+            not_open: 'ثبت‌نام هنوز شروع نشده است',
+            closed: 'مهلت ثبت‌نام تمام شده است',
             full: 'ظرفیت تکمیل است',
             walk_in: 'این رویداد ثبت‌نام ندارد؛ ورود برای همه آزاد است',
           };
@@ -243,7 +243,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
         let team: { id: bigint; name: string; inviteCode: string } | null = null;
         if (d.team?.mode === 'create') {
           if (!d.team.name) throw badRequest('team_name', 'نام تیم را وارد کنید');
-          if (await tx.eventTeam.findUnique({ where: { eventId_name: { eventId: e.id, name: d.team.name } } })) throw conflict('team_name_taken', 'این نام تیم قبلاً گرفته شده');
+          if (await tx.eventTeam.findUnique({ where: { eventId_name: { eventId: e.id, name: d.team.name } } })) throw conflict('team_name_taken', 'این نام تیم قبلاً گرفته شده است');
           team = await tx.eventTeam.create({
             data: { eventId: e.id, name: d.team.name, leaderUserId: u.id, inviteCode: teamCode() },
             select: { id: true, name: true, inviteCode: true },
@@ -286,7 +286,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     await after.run(); // people promoted from the waitlist while expired holds were released
     const { reg } = res;
     if (reg.status === 'confirmed') await this.sms.notify((await this.phone(u.id))!, `ثبت‌نام شما در «${e.titleFa}» قطعی شد. بلیت: پنل کاربری › رویدادها`);
-    if (reg.status === 'waitlisted') await this.sms.notify((await this.phone(u.id))!, `در فهرست انتظار «${e.titleFa}» قرار گرفتید؛ اگر جایی خالی شد خبرتان می‌کنیم.`);
+    if (reg.status === 'waitlisted') await this.sms.notify((await this.phone(u.id))!, `در فهرست انتظار «${e.titleFa}» قرار گرفتید؛ در صورت خالی شدن ظرفیت به شما اطلاع می‌دهیم.`);
     if (reg.status !== 'pending_payment') return { registration: await this.mine(u.id, reg.id), team: res.team };
     const pay = await this.startPayment(u.id, reg.id, e.titleFa);
     return { registration: await this.mine(u.id, reg.id), team: res.team, payUrl: pay.payUrl };
@@ -387,7 +387,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
   async cancel(u: AuthUser, regId: bigint) {
     const reg = await this.prisma.eventRegistration.findFirst({ where: { id: regId, userId: u.id }, include: { event: true } });
     if (!reg || reg.status === 'cancelled') throw notFound();
-    if (reg.event.startsAt <= new Date()) throw badRequest('event_started', 'رویداد شروع شده؛ انصراف ممکن نیست');
+    if (reg.event.startsAt <= new Date()) throw badRequest('event_started', 'رویداد شروع شده است؛ انصراف ممکن نیست');
     if (reg.status === 'confirmed' && reg.amount > 0n) throw badRequest('paid_cancel', 'برای انصراف و بازگشت وجه با انجمن تماس بگیرید');
     await this.release(regId, 'user');
     return { ok: true };
@@ -622,7 +622,7 @@ export class RegistrationsService implements OnModuleInit, OnModuleDestroy {
     if (!reg) throw notFound();
     if (status === 'cancelled') {
       if (reg.paymentId && (await this.prisma.payment.findUnique({ where: { id: reg.paymentId } }))?.status === 'paid')
-        throw badRequest('paid_registration', 'این ثبت‌نام پرداخت شده؛ از بخش پرداخت‌ها بازگشت وجه بزنید');
+        throw badRequest('paid_registration', 'این ثبت‌نام پرداخت شده است؛ از بخش پرداخت‌ها بازگشت وجه بزنید');
       await this.release(regId, 'admin');
     } else {
       if (reg.status === 'confirmed') return { ok: true };

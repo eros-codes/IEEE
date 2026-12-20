@@ -188,7 +188,7 @@ export function VideoPlayer({
     else
       void import('hls.js').then(({ default: Hls }) => {
         if (off) return;
-        if (!Hls.isSupported()) return setErr({ text: 'این مرورگر نمی‌تونه این ویدیو رو پخش کنه؛ مرورگر رو به‌روز کن.', lessonId });
+        if (!Hls.isSupported()) return setErr({ text: 'این مرورگر قادر به پخش این ویدیو نیست؛ لطفاً مرورگر خود را به‌روزرسانی کنید.', lessonId });
         // no bigger picture than the player shows (less to download on a phone)
         const h = new Hls({ maxBufferLength: 30, capLevelToPlayerSize: true });
         h.loadSource(pb.url);
@@ -307,7 +307,7 @@ export function VideoPlayer({
     enterFull();
   }
 
-  const onTamper = useCallback(() => halt({ text: 'برای پخش، نوشتهٔ روی ویدیو باید سر جاش بمونه. صفحه رو دوباره باز کن.', takeOver: true }), [halt]);
+  const onTamper = useCallback(() => halt({ text: 'برای پخش، نوشتهٔ روی ویدیو باید سر جای خود بماند. لطفاً صفحه را دوباره باز کنید.', takeOver: true }), [halt]);
 
   if (err)
     return (

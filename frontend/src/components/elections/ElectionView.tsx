@@ -40,14 +40,14 @@ export function ElectionView({ initial }: { initial: ElectionDetail }) {
   const who = voterText(e);
   const rules: { icon: IconName; title: string; text: string }[] = [
     e.membersOnly
-      ? { icon: 'users', title: 'فقط اعضای تأییدشده', text: `اعضایی که عضویتشون فعال شده می‌تونن رأی بدن${who ? `؛ ${who}` : ''}.` }
-      : { icon: 'users', title: 'همهٔ کاربرها', text: `هر کسی که توی سایت حساب داره می‌تونه رأی بده${who ? `؛ ${who}` : ''}.` },
+      ? { icon: 'users', title: 'فقط اعضای تأییدشده', text: `اعضایی که عضویت آنان فعال شده است می‌توانند رأی دهند${who ? `؛ ${who}` : ''}.` }
+      : { icon: 'users', title: 'همهٔ کاربران', text: `هر کسی که در سایت حساب کاربری دارد می‌تواند رأی دهد${who ? `؛ ${who}` : ''}.` },
     {
       icon: 'check',
       title: `تا ${faDigits(e.maxChoices)} نفر`,
-      text: `از بین نامزدها حداکثر ${faDigits(e.maxChoices)} نفر رو انتخاب کن؛ ${faDigits(e.seats)} نفر با بیشترین رأی شورا می‌شن.`,
+      text: `از میان نامزدها حداکثر ${faDigits(e.maxChoices)} نفر را انتخاب کنید؛ ${faDigits(e.seats)} نفر با بیشترین رأی به عضویت شورا درمی‌آیند.`,
     },
-    { icon: 'shield', title: 'رأی مخفی', text: 'رأی‌ها جدا از اسم رأی‌دهنده ذخیره می‌شه؛ هیچ‌کس نمی‌فهمه به کی رأی دادی.' },
+    { icon: 'shield', title: 'رأی محرمانه', text: 'رأی‌ها جدا از نام رأی‌دهنده ذخیره می‌شوند؛ هیچ‌کس نمی‌تواند بداند به چه کسی رأی داده‌اید.' },
   ];
 
   return (
@@ -102,14 +102,14 @@ export function ElectionView({ initial }: { initial: ElectionDetail }) {
         ) : (
           <>
             {e.phase === 'closed' && (
-              <Notice icon="clock" title="رأی‌گیری تموم شد">
-                رأی‌ها شمرده می‌شن و نتیجه به‌زودی همین‌جا اعلام می‌شه.
+              <Notice icon="clock" title="رأی‌گیری به پایان رسید">
+                رأی‌ها شمارش می‌شوند و نتیجه به‌زودی در همین صفحه اعلام می‌شود.
               </Notice>
             )}
             {e.phase === 'candidacy' && <Candidacy e={e} loaded={loaded} onDone={reload} />}
             {e.phase === 'upcoming' && (
-              <Notice icon="calendar" title="هنوز شروع نشده">
-                {e.candidacyOpensAt ? 'ثبت‌نام نامزدها از تاریخ بالا شروع می‌شه.' : 'رأی‌گیری از تاریخ بالا شروع می‌شه.'}
+              <Notice icon="calendar" title="هنوز آغاز نشده است">
+                {e.candidacyOpensAt ? 'ثبت‌نام نامزدها از تاریخ بالا آغاز می‌شود.' : 'رأی‌گیری از تاریخ بالا آغاز می‌شود.'}
               </Notice>
             )}
             <CandidateList list={e.candidates ?? []} />
@@ -138,7 +138,7 @@ function voterText(e: ElectionDetail) {
   const v = e.voters;
   if (!v) return '';
   const parts = [
-    v.faculties.length ? `دانشجوهای دانشکدهٔ ${v.faculties.map((f) => f.nameFa).join(' و ')}` : '',
+    v.faculties.length ? `دانشجویان دانشکدهٔ ${v.faculties.map((f) => f.nameFa).join(' و ')}` : '',
     v.majors.length ? `رشتهٔ ${v.majors.map((m) => m.nameFa).join('، ')}` : '',
     v.entryYearMin && v.entryYearMax
       ? `ورودی‌های ${faDigits(v.entryYearMin)} تا ${faDigits(v.entryYearMax)}`
@@ -149,7 +149,7 @@ function voterText(e: ElectionDetail) {
           : '',
   ].filter(Boolean);
   if (!parts.length) return '';
-  return `${v.faculties.length || v.majors.length ? '' : 'دانشجوهای دانشگاه تبریز، '}${parts.join('، ')}`;
+  return `${v.faculties.length || v.majors.length ? '' : 'دانشجویان دانشگاه تبریز، '}${parts.join('، ')}`;
 }
 
 /** Why this visitor can't take part, with the way forward. Null when they can. */
@@ -160,24 +160,24 @@ function Gate({ e, loaded, verb }: { e: ElectionDetail; loaded: boolean; verb: '
     return (
       <Notice
         icon="lock"
-        title={verb === 'vote' ? 'برای رأی دادن وارد شو' : 'برای نامزد شدن وارد شو'}
+        title={verb === 'vote' ? 'برای رأی دادن وارد شوید' : 'برای نامزد شدن وارد شوید'}
         action={<ButtonLink href={`/login?next=${encodeURIComponent(here)}`}>ورود</ButtonLink>}
       >
-        {e.membersOnly ? 'فقط اعضای تأییدشدهٔ IEEE دانشگاه تبریز می‌تونن شرکت کنن.' : 'با حساب کاربریت وارد شو.'}
+        {e.membersOnly ? 'تنها اعضای تأییدشدهٔ IEEE دانشگاه تبریز می‌توانند شرکت کنند.' : 'با حساب کاربری خود وارد شوید.'}
       </Notice>
     );
   if (!loaded || !e.me) return null;
   if (!e.me.eligible && e.membersOnly && !e.me.member)
     return (
       <Notice icon="users" title="فقط اعضای تأییدشده" tone="warn" action={<ButtonLink href="/account/membership">درخواست عضویت</ButtonLink>}>
-        {verb === 'vote' ? 'رأی دادن' : 'نامزد شدن'} در این انتخابات مخصوص اعضای IEEE دانشگاه تبریزه.
+        {verb === 'vote' ? 'رأی دادن' : 'نامزد شدن'} در این انتخابات مخصوص اعضای IEEE دانشگاه تبریز است.
       </Notice>
     );
   if (!e.me.eligible)
     return (
-      <Notice icon="users" title="شرایط این انتخابات رو نداری" tone="warn">
-        {voterText(e) ? `این انتخابات برای ${voterText(e)} است` : 'شرایط این انتخابات رو نداری'}؛ دانشکده، رشته و سال ورود از اطلاعات تحصیلیِ ثبت‌شده موقع تأیید عضویتت خونده می‌شه.
-        اگه اشتباه ثبت شده، به ادمین پیام بده.
+      <Notice icon="users" title="شرایط شرکت در این انتخابات را ندارید" tone="warn">
+        {voterText(e) ? `این انتخابات برای ${voterText(e)} است` : 'شرایط شرکت در این انتخابات را ندارید'}؛ دانشکده، رشته و سال ورود از اطلاعات تحصیلی ثبت‌شده هنگام تأیید عضویت شما
+        خوانده می‌شود. اگر این اطلاعات نادرست ثبت شده است، به مدیر سایت پیام دهید.
       </Notice>
     );
   return null;
@@ -201,7 +201,7 @@ function Voting({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; onD
     try {
       await api(`/elections/${encodeURIComponent(e.slug)}/vote`, { json: { candidateIds: picked } });
       setConfirm(false);
-      toast.ok('رأی‌ت ثبت شد');
+      toast.ok('رأی شما ثبت شد');
       await onDone();
     } catch (x) {
       setErr(errorText(x));
@@ -214,15 +214,15 @@ function Voting({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; onD
     <>
       <Gate e={e} loaded={loaded} verb="vote" />
       {e.me?.hasVoted && (
-        <Notice icon="check" title="رأی‌ت ثبت شد" tone="ok">
-          ممنون که شرکت کردی. نتیجه بعد از پایان رأی‌گیری همین‌جا اعلام می‌شه.
+        <Notice icon="check" title="رأی شما ثبت شد" tone="ok">
+          از مشارکت شما سپاسگزاریم. نتیجه پس از پایان رأی‌گیری در همین صفحه اعلام می‌شود.
         </Notice>
       )}
       <CandidateList list={list} picked={can ? picked : undefined} onToggle={can ? toggle : undefined} full={full} />
       {can && (
         <div className={styles.bar} role="region" aria-label="رأی من">
           <span aria-live="polite">
-            {picked.length ? `${faDigits(picked.length)} از ${faDigits(e.maxChoices)} نفر انتخاب شده` : `تا ${faDigits(e.maxChoices)} نفر رو انتخاب کن`}
+            {picked.length ? `${faDigits(picked.length)} از ${faDigits(e.maxChoices)} نفر انتخاب شده` : `تا ${faDigits(e.maxChoices)} نفر را انتخاب کنید`}
           </span>
           <Button onClick={() => setConfirm(true)} disabled={!picked.length}>
             <Icon name="vote" size={18} />
@@ -247,7 +247,7 @@ function Voting({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; onD
             </>
           }
         >
-          <p>به این {faDigits(picked.length)} نفر رأی می‌دی؛ بعد از ثبت دیگه نمی‌شه عوضش کرد:</p>
+          <p>به این {faDigits(picked.length)} نفر رأی می‌دهید؛ پس از ثبت، امکان تغییر آن وجود ندارد:</p>
           <ul className={styles.chosen}>
             {picked.map((id) => (
               <li key={id}>
@@ -272,12 +272,12 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
   const mine = e.me?.candidacy;
 
   const apply = async () => {
-    if (statement.trim().length < 20) return setErr('برنامه‌هات رو حداقل در چند جمله بنویس (۲۰ حرف)');
+    if (statement.trim().length < 20) return setErr('برنامه‌های خود را دست‌کم در چند جمله بنویسید (۲۰ حرف)');
     setBusy(true);
     setErr(null);
     try {
       await api(`/elections/${encodeURIComponent(e.slug)}/candidacy`, { json: { statementFa: statement.trim() } });
-      toast.ok('درخواست نامزدیت ثبت شد');
+      toast.ok('درخواست نامزدی شما ثبت شد');
       await onDone();
     } catch (x) {
       setErr(errorText(x));
@@ -290,7 +290,7 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
     try {
       await api(`/elections/${encodeURIComponent(e.slug)}/candidacy`, { method: 'DELETE' });
       setWithdraw(false);
-      toast.ok('از نامزدی انصراف دادی');
+      toast.ok('انصراف شما از نامزدی ثبت شد');
       await onDone();
     } catch (x) {
       toast.error(errorText(x));
@@ -306,7 +306,7 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
         <Notice
           icon={mine.status === 'approved' ? 'check' : mine.status === 'rejected' ? 'alert' : 'clock'}
           tone={mine.status === 'approved' ? 'ok' : mine.status === 'rejected' ? 'warn' : undefined}
-          title={mine.status === 'approved' ? 'نامزدیت تأیید شد' : mine.status === 'rejected' ? 'نامزدیت تأیید نشد' : 'درخواست نامزدیت ثبت شده'}
+          title={mine.status === 'approved' ? 'نامزدی شما تأیید شد' : mine.status === 'rejected' ? 'نامزدی شما تأیید نشد' : 'درخواست نامزدی شما ثبت شده است'}
           action={
             mine.status !== 'rejected' && (
               <Button variant="secondary" onClick={() => setWithdraw(true)}>
@@ -316,16 +316,16 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
           }
         >
           {mine.status === 'approved'
-            ? 'اسمت توی فهرست نامزدها اومده.'
+            ? 'نام شما در فهرست نامزدها درج شده است.'
             : mine.status === 'rejected'
-              ? 'برای دلیلش با شورا تماس بگیر.'
-              : 'شورا بررسیش می‌کنه؛ بعد از تأیید، اسمت توی فهرست نامزدها میاد.'}
+              ? 'برای آگاهی از دلیل آن با شورا تماس بگیرید.'
+              : 'شورا درخواست را بررسی می‌کند؛ پس از تأیید، نام شما در فهرست نامزدها درج می‌شود.'}
         </Notice>
       ) : (
         e.me?.canApply && (
           <section className={styles.apply} aria-labelledby="apply-t">
-            <h2 id="apply-t">نامزد شو</h2>
-            <p>اسم، رشته و عکس پروفایلت از حسابت برداشته می‌شه. برنامه‌هات برای انجمن رو بنویس تا رأی‌دهنده‌ها بخونن.</p>
+            <h2 id="apply-t">نامزدی</h2>
+            <p>نام، رشته و تصویر پروفایل از حساب شما برداشته می‌شود. برنامه‌های خود برای انجمن را بنویسید تا رأی‌دهندگان مطالعه کنند.</p>
             <Field label="برنامه‌های من" required error={err}>
               {({ id, describedBy, invalid }) => (
                 <Textarea
@@ -355,15 +355,15 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
           footer={
             <>
               <Button variant="ghost" onClick={() => setWithdraw(false)} disabled={busy}>
-                نه
+                خیر
               </Button>
               <Button onClick={leave} loading={busy}>
-                انصراف می‌دم
+                انصراف می‌دهم
               </Button>
             </>
           }
         >
-          <p>تا وقتی ثبت‌نام نامزدها بازه می‌تونی دوباره نامزد بشی.</p>
+          <p>تا زمانی که ثبت‌نام نامزدها باز است، می‌توانید دوباره نامزد شوید.</p>
         </Modal>
       )}
     </>
@@ -371,7 +371,7 @@ function Candidacy({ e, loaded, onDone }: { e: ElectionDetail; loaded: boolean; 
 }
 
 function CandidateList({ list, picked, onToggle, full }: { list: Candidate[]; picked?: string[]; onToggle?: (id: string) => void; full?: boolean }) {
-  if (!list.length) return <p className={styles.none}>هنوز نامزدی تأیید نشده.</p>;
+  if (!list.length) return <p className={styles.none}>هنوز نامزدی تأیید نشده است.</p>;
   return (
     <section id="candidates" aria-labelledby="cands-t" className={styles.cands}>
       <h2 id="cands-t">نامزدها ({faDigits(list.length)})</h2>
@@ -419,7 +419,7 @@ function Results({ e }: { e: ElectionDetail }) {
   return (
     <section className={styles.cands} aria-labelledby="res-t">
       <h2 id="res-t">نتیجه</h2>
-      <p className={styles.voters}>{faDigits(r.voters)} نفر رأی دادن.</p>
+      <p className={styles.voters}>{faDigits(r.voters)} نفر رأی دادند.</p>
       <ol className={styles.results}>
         {r.rows.map((x, i) => (
           <li key={x.id} className={x.isElected ? styles.elected : undefined}>
@@ -436,7 +436,7 @@ function Results({ e }: { e: ElectionDetail }) {
         ))}
       </ol>
       <p className={styles.after}>
-        اعضای شورای جدید رو توی <Link href="/about#council">صفحهٔ دربارهٔ ما</Link> ببین.
+        اعضای شورای جدید را در <Link href="/about#council">صفحهٔ دربارهٔ ما</Link> ببینید.
       </p>
     </section>
   );

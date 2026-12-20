@@ -16,7 +16,7 @@ import { DEFAULT_OG_IMAGE, SITE_NAME as NAME, SITE_URL as SITE, STAGING } from '
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: { default: NAME, template: `%s | ${NAME}` },
-  description: 'رویدادها، دوره‌های ویدیویی، نشریه و پادکست انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
+  description: 'رویدادها، دوره‌های ویدیویی، نشریه و پادکست انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز.',
   applicationName: NAME,
   openGraph: { type: 'website', locale: 'fa_IR', siteName: NAME, images: [DEFAULT_OG_IMAGE] },
   // a large picture in link previews (X and the apps that read its tags)

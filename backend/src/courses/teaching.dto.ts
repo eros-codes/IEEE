@@ -10,6 +10,6 @@ export class MySpeakerDto {
   @ApiPropertyOptional({ nullable: true })
   @OptUrl()
   @ValidateIf((_, v) => !!v)
-  @Matches(/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i, { message: 'لینک لینکدین باید با https://linkedin.com/ شروع بشه' })
+  @Matches(/^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i, { message: 'لینک لینکدین باید با https://linkedin.com/ شروع شود' })
   linkedinUrl?: string | null;
 }

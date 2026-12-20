@@ -93,7 +93,7 @@ export async function renderCertificatePng(c: CertificateView): Promise<Buffer> 
   };
   const completion = c.certType === 'completion';
   await center('IEEE Student Branch · University of Tabriz', 170, 38, { weight: 'Medium', color: C.brand });
-  await center('انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', 232, 44, { weight: 'Medium', color: C.brand });
+  await center('انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز', 232, 44, { weight: 'Medium', color: C.brand });
   await center(completion ? 'گواهی پایان دوره' : 'گواهی حضور', 360, 104, { weight: 'Bold' });
   await center(completion ? 'Certificate of Completion' : 'Certificate of Attendance', 520, 46, { weight: 'Medium', color: C.copper });
   await center('این گواهی به', 660, 40, { color: C.muted });

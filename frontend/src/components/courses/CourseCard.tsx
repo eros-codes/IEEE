@@ -36,7 +36,7 @@ export function CourseCard({ c }: { c: CourseListItem }) {
           <span className={styles.who}>
             {who.photoUrl ? <img src={who.photoUrl} alt="" loading="lazy" /> : <span className={styles.dot} aria-hidden="true" />}
             {who.fullNameFa}
-            {c.instructors.length > 1 && ` و ${faDigits(c.instructors.length - 1)} مدرس دیگه`}
+            {c.instructors.length > 1 && ` و ${faDigits(c.instructors.length - 1)} مدرس دیگر`}
           </span>
         )}
         <span className={styles.facts}>

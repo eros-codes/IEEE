@@ -13,7 +13,7 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const e = await getElection(decodeURIComponent((await params).slug));
-  if (!e) return { title: 'انتخابات پیدا نشد' };
+  if (!e) return { title: 'انتخابات یافت نشد' };
   return { title: e.titleFa, description: e.descriptionFa ?? undefined, alternates: { canonical: electionHref(e.slug) } };
 }
 

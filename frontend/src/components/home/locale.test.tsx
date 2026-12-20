@@ -69,7 +69,8 @@ describe('words that depend on a number', () => {
     expect(FA.courses.facts({ ...(course as object), seconds: 7 * 3600, lessons: 12 } as never)).toBe('۷ ساعت، ۱۲ جلسه');
   });
   it('the founding year in the lead', () => {
-    expect(FA.hero.lead('1388')).toMatch(/^از ۱۳۸۸، /);
+    expect(FA.hero.lead('1388')).toMatch(/^از سال ۱۳۸۸، /);
+    expect(FA.hero.lead('')).toMatch(/^انجمن IEEE/);
     expect(EN.hero.lead('1388')).toMatch(/^Since 2009, electrical/);
     expect(EN.hero.lead('')).toMatch(/^Electrical/);
   });

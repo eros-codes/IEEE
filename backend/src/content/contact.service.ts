@@ -140,7 +140,7 @@ export class ContactService {
       await this.mail.send(
         m.email,
         `پاسخ IEEE دانشگاه تبریز${m.subject ? ` — ${m.subject}` : ''}`,
-        `${m.fullName} عزیز،\n\n${d.body}\n\n— انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
+        `${m.fullName} گرامی،\n\n${d.body}\n\n— انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز`,
       );
       sentAt = new Date();
     }

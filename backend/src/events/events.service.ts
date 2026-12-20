@@ -430,7 +430,7 @@ export class EventsService {
     const drop = cur.eventSessions.filter((c) => !keep.has(c.id.toString()));
     if (drop.some((c) => c._count.sessionAttendances > 0)) throw badRequest('session_has_attendance', 'جلسه‌ای که حضور و غیاب دارد حذف نمی‌شود');
     if (cur.isTeamBased !== (d.isTeamBased ?? false) && (await this.prisma.eventRegistration.count({ where: { eventId: id } })))
-      throw badRequest('has_registrations', 'بعد از ثبت‌نام، تیمی‌بودن رویداد عوض نمی‌شود');
+      throw badRequest('has_registrations', 'پس از آغاز ثبت‌نام، تیمی بودن رویداد قابل تغییر نیست');
     await this.prisma.$transaction(async (tx) => {
       await tx.eventSpeaker.updateMany({ where: { sessionId: { in: drop.map((s) => s.id) } }, data: { sessionId: null } });
       await tx.eventSession.deleteMany({ where: { id: { in: drop.map((s) => s.id) } } });

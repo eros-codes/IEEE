@@ -18,7 +18,7 @@ export const PACKAGES = [
   { value: 'silver', label: 'نقره‌ای' },
   { value: 'gold', label: 'طلایی' },
   { value: 'partner', label: 'شریک دائمی' },
-  { value: 'custom', label: 'هنوز نمی‌دونم' },
+  { value: 'custom', label: 'هنوز مشخص نیست' },
 ] as const;
 type Pkg = (typeof PACKAGES)[number]['value'];
 type K = 'fullName' | 'organization' | 'email' | 'phone' | 'message' | 'pkg';
@@ -63,13 +63,13 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
     setFailed(null);
     const errs: Partial<Record<K, string>> = {};
     const mobile = phone.trim() ? normalizeMobile(phone) : null;
-    if (fullName.trim().length < 3) errs.fullName = partner ? 'اسم رابط رو بنویس' : 'اسمت رو بنویس';
-    if (partner && organization.trim().length < 2) errs.organization = 'اسم سازمان یا شرکت رو بنویس';
-    if (email.trim() && !isEmail(email)) errs.email = 'ایمیل درست نیست';
-    if (phone.trim() && !mobile) errs.phone = 'شمارهٔ موبایل درست نیست (مثل ۰۹۱۲۱۲۳۴۵۶۷)';
-    if (!email.trim() && !phone.trim()) errs[partner ? 'phone' : 'email'] = 'ایمیل یا شمارهٔ موبایل لازمه تا جوابت رو بدیم';
-    if (partner && !pkg) errs.pkg = 'یکی رو انتخاب کن';
-    if (message.trim().length < 10) errs.message = 'حداقل ۱۰ حرف بنویس';
+    if (fullName.trim().length < 3) errs.fullName = partner ? 'نام رابط را وارد کنید' : 'نام خود را وارد کنید';
+    if (partner && organization.trim().length < 2) errs.organization = 'نام سازمان یا شرکت را وارد کنید';
+    if (email.trim() && !isEmail(email)) errs.email = 'ایمیل معتبر نیست';
+    if (phone.trim() && !mobile) errs.phone = 'شمارهٔ موبایل معتبر نیست (مانند ۰۹۱۲۱۲۳۴۵۶۷)';
+    if (!email.trim() && !phone.trim()) errs[partner ? 'phone' : 'email'] = 'برای دریافت پاسخ، ایمیل یا شمارهٔ موبایل لازم است';
+    if (partner && !pkg) errs.pkg = 'یکی را انتخاب کنید';
+    if (message.trim().length < 10) errs.message = 'دست‌کم ۱۰ حرف بنویسید';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -89,7 +89,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
       setSent(r.id ?? '');
       setMessage('');
     } catch (err) {
-      setFailed(err instanceof ApiError && err.status === 429 ? 'چند پیام پشت‌سرهم فرستادی؛ چند دقیقه دیگه دوباره امتحان کن.' : errorText(err));
+      setFailed(err instanceof ApiError && err.status === 429 ? 'چند پیام پشت سر هم ارسال کرده‌اید؛ لطفاً چند دقیقهٔ دیگر دوباره تلاش کنید.' : errorText(err));
     } finally {
       setBusy(false);
     }
@@ -102,17 +102,17 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
           <Icon name="check" size={22} strokeWidth={2.4} />
         </span>
         <div>
-          <h3>{partner ? 'درخواستت رسید' : 'پیامت رسید'}</h3>
+          <h3>{partner ? 'درخواست شما دریافت شد' : 'پیام شما دریافت شد'}</h3>
           <p>
             {sent && (
               <>
                 شمارهٔ پیگیری: <span className="mono ltr">MSG-{faDigits(sent)}</span>،{' '}
               </>
             )}
-            {partner ? 'دبیر مالی انجمن تا چند روز کاری باهات تماس می‌گیره.' : email.trim() ? 'جواب رو به ایمیلت می‌فرستیم.' : 'برای جواب باهات تماس می‌گیریم.'}
+            {partner ? 'دبیر مالی انجمن طی چند روز کاری با شما تماس می‌گیرد.' : email.trim() ? 'پاسخ به ایمیل شما ارسال می‌شود.' : 'برای پاسخ با شما تماس گرفته می‌شود.'}
           </p>
           <button type="button" className={styles.again} onClick={() => setSent(null)}>
-            {partner ? 'فرستادن یه درخواست دیگه' : 'فرستادن یه پیام دیگه'}
+            {partner ? 'ارسال درخواست دیگر' : 'ارسال پیام دیگر'}
           </button>
         </div>
       </div>
@@ -121,7 +121,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
   return (
     <form className={styles.form} onSubmit={submit} noValidate>
       {title && <h2 className={styles.title}>{title}</h2>}
-      {!partner && <p className={styles.lead}>جوابمون به ایمیلت میاد. اگه دربارهٔ ثبت‌نام یا گواهی می‌پرسی، کد بلیت یا کد گواهی رو هم بنویس.</p>}
+      {!partner && <p className={styles.lead}>پاسخ به ایمیل شما ارسال می‌شود. اگر پرسش شما دربارهٔ ثبت‌نام یا گواهی است، کد بلیت یا کد گواهی را نیز بنویسید.</p>}
       <div className={styles.grid}>
         {partner && (
           <Field label="نام سازمان یا شرکت" required error={errors.organization}>
@@ -147,12 +147,12 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
               value={fullName}
               maxLength={200}
               autoComplete="name"
-              placeholder={partner ? '' : 'مثلاً آروین ثقفی'}
+              placeholder={partner ? '' : 'برای نمونه آروین ثقفی'}
               onChange={(e) => (setFullName(e.target.value), clear('fullName'))}
             />
           )}
         </Field>
-        <Field label="ایمیل" error={errors.email} hint={partner ? undefined : 'ایمیل یا موبایل؛ حداقل یکی'}>
+        <Field label="ایمیل" error={errors.email} hint={partner ? undefined : 'ایمیل یا موبایل؛ دست‌کم یکی'}>
           {({ id, describedBy, invalid }) => (
             <Input
               id={id}
@@ -202,7 +202,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
           <Choices name="بستهٔ مورد نظر" value={pkg} onChange={(v) => (setPkg(v), clear('pkg'))} options={[...PACKAGES]} invalid={!!errors.pkg} />
         </FieldSet>
       )}
-      <Field label={partner ? 'توضیحات' : 'پیام'} required error={errors.message} hint={partner ? 'رویداد خاصی مد نظرته؟ چه چیزی برای برندتون مهمه؟' : undefined}>
+      <Field label={partner ? 'توضیحات' : 'پیام'} required error={errors.message} hint={partner ? 'رویداد خاصی مد نظر دارید؟ چه چیزی برای برند شما اهمیت دارد؟' : undefined}>
         {({ id, describedBy, invalid }) => (
           <Textarea
             id={id}
@@ -211,7 +211,7 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
             invalid={invalid}
             value={message}
             maxLength={5000}
-            placeholder={partner ? '' : 'پیامت رو این‌جا بنویس…'}
+            placeholder={partner ? '' : 'پیام خود را این‌جا بنویسید…'}
             onChange={(e) => (setMessage(e.target.value), clear('message'))}
           />
         )}
@@ -224,11 +224,11 @@ export function ContactForm({ kind = 'contact', title, initialPackage }: { kind?
         </label>
       </div>
       <p className={styles.note}>
-        نام و راه تماسی که می‌نویسی فقط برای جواب دادن به همین پیام نگه داشته می‌شه (<Link href="/privacy">حریم خصوصی</Link>).
+        نام و راه تماسی که وارد می‌کنید تنها برای پاسخ به همین پیام نگه‌داری می‌شود (<Link href="/privacy">حریم خصوصی</Link>).
       </p>
       <FormError>{failed}</FormError>
       <div className={styles.foot}>
-        <span className={styles.note}>{partner ? 'معمولاً تا سه روز کاری تماس می‌گیریم.' : 'معمولاً تا دو روز کاری جواب می‌دیم.'}</span>
+        <span className={styles.note}>{partner ? 'معمولاً طی سه روز کاری تماس می‌گیریم.' : 'معمولاً طی دو روز کاری پاسخ می‌دهیم.'}</span>
         <Button type="submit" loading={busy}>
           <Icon name="send" size={17} />
           {partner ? 'ارسال درخواست' : 'ارسال پیام'}

@@ -98,7 +98,7 @@ export function formatDateTime(iso: string): string {
 export function timeAgo(iso: string): string {
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat('fa', { numeric: 'auto' });
-  if (s < 60) return 'همین الان';
+  if (s < 60) return 'هم‌اکنون';
   if (s < 3600) return rtf.format(-Math.round(s / 60), 'minute');
   if (s < 86_400) return rtf.format(-Math.round(s / 3600), 'hour');
   if (s < 2_592_000) return rtf.format(-Math.round(s / 86_400), 'day');

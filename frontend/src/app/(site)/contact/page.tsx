@@ -9,24 +9,25 @@ import styles from './contact.module.css';
 export const revalidate = 3600;
 export const metadata: Metadata = {
   title: 'تماس با ما',
-  description: 'سؤال، پیشنهاد یا مشکلی داری؟ پیام بفرست؛ یکی از اعضای شورای انجمن علمی دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز جوابت رو می‌ده.',
+  description: 'پرسش، پیشنهاد یا مشکلی دارید؟ پیام خود را ارسال کنید؛ یکی از اعضای شورای انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز پاسخ شما را می‌دهد.',
   alternates: { canonical: '/contact' },
 };
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   {
-    q: 'گواهیم رو چطور استعلام کنم؟',
+    q: 'چگونه گواهی خود را استعلام کنم؟',
     a: (
       <>
-        کد گواهی (مثل TBZ_000117) رو توی <Link href="/certificates">صفحهٔ استعلام</Link> بزن. گواهی‌های خودت هم توی <Link href="/account/certificates">پنل کاربری</Link> هست.
+        کد گواهی (مانند TBZ_000117) را در <Link href="/certificates">صفحهٔ استعلام</Link> وارد کنید. گواهی‌های شما نیز در <Link href="/account/certificates">پنل کاربری</Link> در
+        دسترس است.
       </>
     ),
   },
   {
-    q: 'عضویت چطور تأیید می‌شه؟',
+    q: 'عضویت چگونه تأیید می‌شود؟',
     a: (
       <>
-        بعد از ثبت‌نام و تکمیل پروفایل، از <Link href="/account/membership">صفحهٔ عضویت</Link> درخواست بده؛ معمولاً تا ۴۸ ساعت بررسی و نتیجه پیامک می‌شه.
+        پس از ثبت‌نام و تکمیل پروفایل، از <Link href="/account/membership">صفحهٔ عضویت</Link> درخواست دهید؛ درخواست معمولاً تا ۴۸ ساعت بررسی و نتیجه پیامک می‌شود.
       </>
     ),
   },
@@ -34,8 +35,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: 'لغو ثبت‌نام و بازگشت وجه',
     a: (
       <>
-        ثبت‌نام رایگان رو تا قبل از شروع رویداد از «رویدادهای من» لغو کن. برای بازگشت وجه ثبت‌نام‌های پولی، از همین فرم با موضوع «پرداخت و بازگشت وجه» پیام بده. جزئیات توی{' '}
-        <Link href="/refunds">بازگشت وجه</Link> هست.
+        ثبت‌نام رایگان را تا پیش از آغاز رویداد از بخش «رویدادهای من» لغو کنید. برای بازگشت وجه ثبت‌نام‌های پولی، از همین فرم با موضوع «پرداخت و بازگشت وجه» پیام دهید. جزئیات در
+        صفحهٔ <Link href="/refunds">بازگشت وجه</Link> آمده است.
       </>
     ),
   },
@@ -45,15 +46,15 @@ export default async function ContactPage() {
   const settings = await getSettings();
   return (
     <>
-      <PageIntro title="تماس با ما" crumbs={[{ label: 'تماس با ما' }]} lead="سؤال، پیشنهاد یا مشکلی داری؟ بنویس؛ یکی از اعضای شورا جوابت رو می‌ده." />
+      <PageIntro title="تماس با ما" crumbs={[{ label: 'تماس با ما' }]} lead="پرسش، پیشنهاد یا مشکلی دارید؟ بنویسید؛ یکی از اعضای شورا پاسخ شما را می‌دهد." />
       <div className={`wrap ${styles.layout}`}>
         <section className={styles.main}>
-          <ContactForm title="پیام بفرست" />
+          <ContactForm title="ارسال پیام" />
         </section>
         <aside className={styles.side}>
           <ContactInfo settings={settings} />
           <section className={styles.faq} aria-labelledby="faq-t">
-            <h2 id="faq-t">قبل از پیام دادن</h2>
+            <h2 id="faq-t">پیش از ارسال پیام</h2>
             {FAQ.map((f) => (
               <details key={f.q}>
                 <summary>{f.q}</summary>

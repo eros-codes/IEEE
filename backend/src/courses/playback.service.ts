@@ -12,9 +12,9 @@ const CACHE_MS = 15_000;
 /** Watermark-friendly: no 0/O, 1/I/L. */
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export const REPLACED_MESSAGE = 'این حساب الان روی دستگاه یا تب دیگه‌ای ویدیو پخش می‌کنه؛ هر حساب فقط یک پخش هم‌زمان داره.';
-export const REVOKED_MESSAGE = 'پخش ویدیو برای این حساب متوقف شده؛ با انجمن تماس بگیر.';
-export const BLOCKED_MESSAGE = 'دسترسی این حساب به ویدیو و فایل‌های دوره‌ها به‌خاطر استفادهٔ غیرعادی بسته شده؛ برای پیگیری با انجمن تماس بگیر.';
+export const REPLACED_MESSAGE = 'این حساب اکنون روی دستگاه یا زبانهٔ دیگری ویدیو پخش می‌کند؛ هر حساب تنها یک پخش هم‌زمان دارد.';
+export const REVOKED_MESSAGE = 'پخش ویدیو برای این حساب متوقف شده است؛ با انجمن تماس بگیرید.';
+export const BLOCKED_MESSAGE = 'دسترسی این حساب به ویدیو و فایل‌های دوره‌ها به‌خاطر استفادهٔ غیرعادی بسته شده است؛ برای پیگیری با انجمن تماس بگیرید.';
 
 export interface PlaybackStart {
   userId: bigint;
@@ -108,7 +108,7 @@ export class PlaybackService {
    */
   async heartbeat(userId: bigint, id: string, lessonId: bigint) {
     const row = await this.prisma.playbackSession.findUnique({ where: { id } });
-    if (!row || row.userId !== userId || row.lessonId !== lessonId) throw notFound('playback_not_found', 'این پخش پیدا نشد؛ صفحه رو دوباره باز کن');
+    if (!row || row.userId !== userId || row.lessonId !== lessonId) throw notFound('playback_not_found', 'این پخش یافت نشد؛ لطفاً صفحه را دوباره باز کنید');
     const state = this.stateOf(row);
     if (state === 'replaced') throw conflict('playback_replaced', REPLACED_MESSAGE);
     if (state === 'revoked') throw conflict('playback_revoked', REVOKED_MESSAGE);
