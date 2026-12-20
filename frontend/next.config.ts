@@ -15,7 +15,7 @@ const security = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Frame-Options', value: 'DENY' },
   // camera: the ticket scanner in the admin panel reads QR codes with it (same origin only)
-  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), usb=(), interest-cohort=()' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(), geolocation=(), usb=()' },
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   // Baseline CSP that holds even without nginx: no plugins, no <base> hijack, no framing, forms only to us and the
   // bank. The full policy (script/img/media sources) is set by nginx (SETUP.md); browsers enforce both.

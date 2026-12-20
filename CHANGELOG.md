@@ -70,6 +70,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **Photos shown from memory (`blob:`) are allowed by the site's CSP**: the admin's card-photo review and other
+  previews were blocked in production (nginx). Apply with `sudo ieee nginx`. The browser-deprecated
+  `interest-cohort` is gone from `Permissions-Policy`.
 - **`www.<domain>` redirects to `<domain>`** (path and query kept). When `www` has a DNS record, the certificate
   covers it too; on a running site `sudo ieee nginx` widens the certificate without taking the site down, then writes
   the redirect.

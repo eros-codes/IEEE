@@ -310,7 +310,7 @@ add_header X-Content-Type-Options nosniff always;
 add_header X-Frame-Options DENY always;
 add_header Referrer-Policy strict-origin-when-cross-origin always;
 add_header Permissions-Policy "camera=(self), microphone=(), geolocation=()" always;
-add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://$API_DOMAIN https://*.arvanstorage.ir; media-src 'self' blob: https://$API_DOMAIN https://*.arvanstorage.ir https://*.arvanvod.ir; font-src 'self'; connect-src 'self' https://*.arvanstorage.ir https://*.arvanvod.ir; worker-src 'self' blob:; frame-src https://www.aparat.com https://www.youtube-nocookie.com https://www.youtube.com https://*.arvanvod.ir; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://$API_DOMAIN https://www.zarinpal.com https://payment.zarinpal.com https://sandbox.zarinpal.com" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://$API_DOMAIN https://*.arvanstorage.ir; media-src 'self' blob: https://$API_DOMAIN https://*.arvanstorage.ir https://*.arvanvod.ir; font-src 'self'; connect-src 'self' https://*.arvanstorage.ir https://*.arvanvod.ir; worker-src 'self' blob:; frame-src https://www.aparat.com https://www.youtube-nocookie.com https://www.youtube.com https://*.arvanvod.ir; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://$API_DOMAIN https://www.zarinpal.com https://payment.zarinpal.com https://sandbox.zarinpal.com" always;
 $robots
 EOF
   cat >/etc/nginx/conf.d/ieee-limits.conf <<'EOF'

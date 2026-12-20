@@ -122,7 +122,7 @@ export function configureApp(app: INestApplication) {
     }),
   );
   express.use((req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
     // personal data must not sit in shared caches or the browser's back/forward cache
     if (/^\/api\/(auth|me|admin)\b/.test(routePath(req))) res.setHeader('Cache-Control', 'no-store');
     next();
