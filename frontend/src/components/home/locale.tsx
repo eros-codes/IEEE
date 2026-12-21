@@ -158,7 +158,7 @@ const FA: HomeLocale = {
     about: 'دربارهٔ انجمن',
     boardLabel: 'برد مدار انجمن؛ نمایشگرش رویداد بعدی و تعداد اعضا را نشان می‌دهد',
     awards: 'افتخارات اخیر',
-    all: 'همه',
+    all: 'همهٔ افتخارات',
     award: (a) => ({ main: a.rankLabelFa || a.titleFa, where: a.competitionName, year: a.achievedAt ? formatJalali(a.achievedAt).slice(0, 4) : null }),
   },
   events: {
@@ -268,7 +268,7 @@ const FA: HomeLocale = {
   team: {
     title: 'اعضای شورای انجمن',
     lead: 'شورای مرکزی و دبیران این دوره؛ پرسش‌های خود را می‌توانید مستقیماً با ایشان در میان بگذارید.',
-    all: 'همه',
+    all: 'همهٔ اعضای شورا',
     photo: 'عکس',
     name: (m) => m.fullNameFa,
     position: (m) => m.positionFa,
@@ -318,7 +318,7 @@ const EN: HomeLocale = {
     about: 'About the branch',
     boardLabel: "The branch's circuit board; its screens show the next event and the member count",
     awards: 'Recent recognition',
-    all: 'All',
+    all: 'All recognition',
     award: (a) => {
       const rank = en(a.rankLabelEn);
       const main = rank ?? en(a.titleEn) ?? '';
@@ -446,7 +446,7 @@ const EN: HomeLocale = {
   team: {
     title: 'The people behind the branch',
     lead: "This year's council — message them directly with any question.",
-    all: 'All',
+    all: 'All council members',
     photo: 'Photo',
     name: (m) => en(m.fullNameEn) ?? '',
     position: (m) => en(m.positionEn) ?? '',

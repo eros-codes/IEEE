@@ -70,6 +70,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **Home page: every «see all» link says where it goes** («همهٔ افتخارات», «همهٔ اعضای شورا»; in English «All
+  recognition», «All council members») instead of a bare «همه»/«All»: two links with the same text but different
+  destinations confused screen readers (Lighthouse: identical links have the same purpose).
 - **Photos shown from memory (`blob:`) are allowed by the site's CSP**: the admin's card-photo review and other
   previews were blocked in production (nginx). Apply with `sudo ieee nginx`. The browser-deprecated
   `interest-cohort` is gone from `Permissions-Policy`.
