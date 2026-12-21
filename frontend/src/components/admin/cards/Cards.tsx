@@ -54,7 +54,11 @@ export function Cards() {
   const selected = params.get('id');
 
   const settings = useApi<CardSettings>('/admin/cards/settings');
-  const list = useApi<CardsPage<CardMember | IssuedCard>>(`/admin/cards?view=${view}&page=${page}&pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ''}`, { keep: true });
+  // the old rows stay up while a page or a search loads, but only within a tab: an issued card and a member are
+  // different shapes, and one drawn in the other's table crashed the page
+  const list = useApi<CardsPage<CardMember | IssuedCard>>(`/admin/cards?view=${view}&page=${page}&pageSize=20${q ? `&q=${encodeURIComponent(q)}` : ''}`, {
+    keep: `/admin/cards?view=${view}&`,
+  });
   const commitSearch = useCallback((v: string) => setQuery({ q: v || null, page: null, id: null }), [setQuery]);
   const [text, setText] = useSearchBox(q, commitSearch);
   const reload = async () => {

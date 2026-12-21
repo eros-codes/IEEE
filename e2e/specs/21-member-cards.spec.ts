@@ -83,6 +83,20 @@ test('cards: settings, the photo, issuing, printing, the QR, revoking', async ({
   let serial = '';
   await test.step('admin: the preview, then issuing the card', async () => {
     await pg.goto(`/admin/cards?id=${mid}`);
+    // from a tab with rows to the issued cards on a slow connection: the rows of one tab have another shape than the
+    // other's, and drawing them there took the whole page down
+    await expect(pg.locator('tbody tr').first()).toBeVisible();
+    await pg.route('**/api/admin/cards?view=issued*', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 800));
+      await r.continue();
+    });
+    const loaded = pg.waitForResponse(/\/api\/admin\/cards\?view=issued/);
+    await pg.getByRole('tab', { name: /^کارت‌های صادرشده/ }).click();
+    await loaded;
+    await expect(pg.getByRole('heading', { name: 'کارت‌های عضویت' })).toBeVisible();
+    await expect(pg.getByRole('tab', { name: /^کارت‌های صادرشده/ })).toHaveAttribute('aria-selected', 'true');
+    await pg.unroute('**/api/admin/cards?view=issued*');
+    await pg.goto(`/admin/cards?id=${mid}`);
     const d = pg.getByRole('complementary', { name: 'کارت شیوا کارت‌دار' });
     await expect(d.getByRole('img', { name: 'روی کارت (نمونه)' })).toBeVisible();
     await expect(d.getByRole('img', { name: 'پشت کارت (نمونه)' })).toBeVisible();

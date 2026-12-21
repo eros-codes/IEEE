@@ -70,6 +70,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **Fixed: the admin's cards page crashed when switching between «در صف صدور» / «عکس‌های منتظر بررسی» and
+  «کارت‌های صادرشده»** (`Cannot read properties of undefined (reading 'expired')`): the previous tab's rows were drawn
+  in the new tab's table until its own arrived. Rows are now kept only within a tab.
 - **The hero board's MEMBERS screen follows «تعداد اعضا»** (admin → settings → home stats): left empty, the screen
   isn't there and the other two take turns (5 s each) instead of showing «—»; the board's screen-reader label no longer
   mentions a member count either.
