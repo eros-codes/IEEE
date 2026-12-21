@@ -23,7 +23,7 @@ import { readingMinutes, sanitizeBody } from '../src/common/utils/html';
 import { signRevalidate } from '../src/frontend/revalidate.service';
 import { seriesOpenFor } from '../src/events/series';
 import { COURSES, type CourseItem, POSTS, TALKS } from './content-courses';
-import { FAQS, FAQS_EARLIER } from './content-faqs';
+import { FAQS, FAQS_EARLIER, FAQS_FORMAL_1 } from './content-faqs';
 import { ALBUM_TITLE_EN, CAPTIONS_EN, COURSE_EN, EVENT_DESCRIPTION_EN, POST_BODY_EN, SESSION_TITLES_EN, SPEAKER_EN, TAG_EN } from './content-en';
 
 const env = validateEnv(process.env);
@@ -837,6 +837,9 @@ async function loadTeam() {
   const group = await prisma.teamGroup.findUnique({ where: { slug: 'council' }, select: { id: true } });
   if (!group) return console.log('team: no «council» group (renamed in the panel?), skipped');
   await reorderTeam(group.id);
+  // the secretaries' heading link, as the first migration wrote it, in the site's formal voice; one edited in the panel stays
+  const worded = await prisma.teamGroup.updateMany({ where: { slug: 'secretary', linkLabelFa: 'دبیر شو' }, data: { linkLabelFa: 'همکاری به‌عنوان دبیر' } });
+  if (worded.count) changed = true;
   for (const [i, m] of TEAM.entries()) {
     const found = await prisma.teamMember.findFirst({ where: { fullNameFa: m.fullNameFa } });
     if (found) {
@@ -906,12 +909,21 @@ async function loadFaqs() {
     if (await prisma.faq.count({ where: { page } })) {
       // already there: a question still in its first wording gets the current one (an edited one stays as edited)
       let reworded = 0;
-      for (const [i, old] of (FAQS_EARLIER[page as keyof typeof FAQS] ?? []).entries()) {
-        const now = items[i];
-        if (!now || (now.q === old.q && now.a === old.a)) continue;
-        const r = await prisma.faq.updateMany({ where: { page, questionFa: old.q, answerFa: old.a }, data: { questionFa: now.q, answerFa: now.a } });
-        reworded += r.count;
-      }
+      const before = [FAQS_EARLIER[page as keyof typeof FAQS] ?? [], FAQS_FORMAL_1[page as keyof typeof FAQS] ?? []];
+      for (const earlier of before)
+        for (const [i, old] of earlier.entries()) {
+          const now = items[i];
+          if (!old || !now) continue;
+          if (now.q !== old.q || now.a !== old.a) {
+            const r = await prisma.faq.updateMany({ where: { page, questionFa: old.q, answerFa: old.a }, data: { questionFa: now.q, answerFa: now.a } });
+            reworded += r.count;
+          }
+          const en = old as { qEn?: string; aEn?: string };
+          if (en.qEn && en.aEn && now.qEn && now.aEn && (now.qEn !== en.qEn || now.aEn !== en.aEn)) {
+            const r = await prisma.faq.updateMany({ where: { page, questionEn: en.qEn, answerEn: en.aEn }, data: { questionEn: now.qEn, answerEn: now.aEn } });
+            reworded += r.count;
+          }
+        }
       if (reworded) {
         console.log(`faqs: ${page}, ${reworded} reworded`);
         changed = true;

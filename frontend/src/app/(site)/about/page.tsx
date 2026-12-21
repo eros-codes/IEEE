@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFaqs, getSettings, getTeam, listPublications, setting, siteStats } from '@/lib/content';
+import { featuresFrom, isElectionsHref } from '@/lib/features';
 import { faDigits } from '@/lib/fa';
 import { advisorName, orgJsonLd } from '@/lib/org';
 import { SITE_URL } from '@/lib/site';
@@ -27,6 +28,7 @@ export default async function AboutPage() {
   const [settings, team, stats, faqs, publications] = await Promise.all([getSettings(), getTeam(), siteStats(), getFaqs('about'), listPublications()]);
   // the podcast is mentioned once there is one with episodes
   const hasPodcast = publications.some((p) => p.pubType === 'podcast' && (p.itemCount ?? 0) > 0);
+  const elections = featuresFrom(settings).elections;
   const founded = stats.founded ?? (Number(setting(settings, 'site.founded_year')) || null);
   const facts = [
     stats.events ? { n: plus(stats.events), label: 'رویداد برگزارشده' } : null,
@@ -91,7 +93,7 @@ export default async function AboutPage() {
           <section key={g.id} className={styles.sec} id={g.slug} aria-labelledby={`${g.slug}-t`}>
             <div className={styles.head}>
               <h2 id={`${g.slug}-t`}>{g.nameFa}</h2>
-              {g.linkLabelFa && g.linkUrl && (
+              {g.linkLabelFa && g.linkUrl && (elections || !isElectionsHref(g.linkUrl)) && (
                 <SectionLink href={g.linkUrl}>
                   {g.linkLabelFa} <Icon name="arrowNext" size={16} />
                 </SectionLink>

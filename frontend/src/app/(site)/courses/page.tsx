@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getFaqs, listCourses } from '@/lib/content';
-import { faDigits } from '@/lib/fa';
+import { faDigits, isFree } from '@/lib/fa';
 import { CourseCard } from '@/components/courses/CourseCard';
 import { Faq } from '@/components/site/Faq';
 import { PageIntro } from '@/components/site/PageIntro';
@@ -55,6 +55,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   ]);
   // the promises of a video course (watch any time, a certificate, the member price) wait for the first one to be out
   const videoOut = all.items.some((c) => !c.comingSoon && c.delivery === 'video');
+  // only chips that find something: a level no course has, or «رایگان» while no free course is out yet (a course still
+  // to come has no price), would always come up empty; the one in use always stays, so it can be undone
+  const levels = LEVELS.filter((l) => !l.value || l.value === level || all.items.some((c) => c.level === l.value));
+  const showLevels = levels.length > 2 || !!level;
+  const showFree = free || all.items.some((c) => !c.comingSoon && isFree(c.price));
 
   const href = (over: Partial<{ level: string; free: boolean; q: string; page: number }>) => {
     const v = { level, free, q, page: 1, ...over };
@@ -94,16 +99,21 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         )}
 
         <div className={events.filters}>
-          <nav aria-label="سطح دوره" className={events.chips}>
-            {LEVELS.map((l) => (
-              <Link key={l.value || 'all'} href={href({ level: l.value })} className={events.chip} aria-current={level === l.value ? 'true' : undefined} scroll={false}>
-                {l.label}
-              </Link>
-            ))}
-            <Link href={href({ free: !free })} className={events.chip} aria-current={free ? 'true' : undefined} scroll={false}>
-              رایگان
-            </Link>
-          </nav>
+          {(showLevels || showFree) && (
+            <nav aria-label="فیلتر دوره‌ها" className={events.chips}>
+              {showLevels &&
+                levels.map((l) => (
+                  <Link key={l.value || 'all'} href={href({ level: l.value })} className={events.chip} aria-current={level === l.value ? 'true' : undefined} scroll={false}>
+                    {l.label}
+                  </Link>
+                ))}
+              {showFree && (
+                <Link href={href({ free: !free })} className={events.chip} aria-current={free ? 'true' : undefined} scroll={false}>
+                  رایگان
+                </Link>
+              )}
+            </nav>
+          )}
           <form action="/courses" className={events.search} role="search">
             {level && <input type="hidden" name="level" value={level} />}
             {free && <input type="hidden" name="free" value="1" />}

@@ -60,9 +60,22 @@ const TEAM_PUBLIC = {
 /** Events the public site shows (events.service PUBLIC; kept here to avoid a module cycle: events imports content). */
 const PUBLIC_EVENT = { status: { in: ['published', 'cancelled'] }, archivedAt: null } satisfies Prisma.EventWhereInput;
 
+/** A link into the elections section (/elections, /en/elections, or an absolute link to it). */
+const ELECTIONS_LINK = /^(https?:\/\/[^/]+)?(\/en)?\/elections(?=[/?#]|$)/;
+const toElections = (url: string | null) => !!url && ELECTIONS_LINK.test(url.trim());
+
 @Injectable()
 export class PublicSiteService {
   constructor(private prisma: PrismaService) {}
+
+  /**
+   * elections.service enabled(), read here to keep content free of the elections module. Switched off, no public
+   * answer links to them: a section heading's link is dropped and a banner pointing there isn't shown.
+   */
+  private async electionsOn() {
+    const s = await this.prisma.siteSetting.findUnique({ where: { settingKey: 'elections.enabled' }, select: { valueFa: true } });
+    return !['false', '0', 'off', 'no'].includes((s?.valueFa ?? '').trim().toLowerCase());
+  }
 
   /** The team page's sections in order, each with its members; a section with nobody in it isn't shown. */
   async team() {
@@ -71,7 +84,14 @@ export class PublicSiteService {
       omit: { createdAt: true },
       include: { teamMembers: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: TEAM_PUBLIC } },
     });
-    return groups.filter((g) => g.teamMembers.length).map(({ teamMembers, ...g }) => ({ ...g, members: teamMembers }));
+    const on = await this.electionsOn();
+    return groups
+      .filter((g) => g.teamMembers.length)
+      .map(({ teamMembers, ...g }) => ({
+        ...g,
+        ...(on || !toElections(g.linkUrl) ? {} : { linkLabelFa: null, linkLabelEn: null, linkUrl: null }),
+        members: teamMembers,
+      }));
   }
 
   achievements(featured?: string) {
@@ -130,12 +150,18 @@ export class PublicSiteService {
   }
 
   /** Banner under the hero; null when none applies. */
-  current() {
-    return this.prisma.banner.findFirst({
+  async current() {
+    const live = await this.prisma.banner.findMany({
       where: liveBannerWhere(),
       orderBy: [{ priority: 'asc' }, { createdAt: 'desc' }],
       omit: { createdBy: true, isActive: true, priority: true },
+      take: 20,
     });
+    if (await this.electionsOn()) return live[0] ?? null;
+    // elections switched off: a banner about them stays hidden, and a second button into them is dropped
+    const b = live.find((x) => !toElections(x.linkUrl));
+    if (!b) return null;
+    return toElections(b.secondaryUrl) ? { ...b, secondaryUrl: null, secondaryLabelFa: null, secondaryLabelEn: null } : b;
   }
 }
 

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { FA_NAME, EN_NAME, faDigits, isValidNationalCode, isValidPostalCode, isoToJalali, jalaliToIso, jalaliYearNow, toLatinDigits, type JDate } from '@/lib/fa';
 import { REF, useList } from '@/lib/reference';
+import { useFeatures } from '@/contexts/FeaturesContext';
 import {
   DEGREE_LABEL,
   LAST_DEGREE_LABEL,
@@ -338,6 +339,7 @@ export function EducationFields({
   locked?: boolean;
 }) {
   const set = (patch: Partial<EduState>) => onChange({ ...e, ...patch });
+  const { elections } = useFeatures();
   const tabriz = e.studentStatus === 'tabriz';
   const other = e.studentStatus === 'other_university';
   const student = tabriz || other;
@@ -356,8 +358,8 @@ export function EducationFields({
     <div className={styles.stack}>
       {locked && (
         <p className={styles.lockNote} data-testid="education-locked">
-          عضویت شما تأیید شده است و دانشگاه، دانشکده، رشته، کد دانشجویی و سال ورود دیگر از این بخش قابل تغییر نیستند (رأی‌دهندگان انتخابات بر اساس همین اطلاعات مشخص می‌شوند). اگر
-          موردی نادرست است، به مدیر سایت پیام دهید.
+          عضویت شما تأیید شده است و دانشگاه، دانشکده، رشته، کد دانشجویی و سال ورود دیگر از این بخش قابل تغییر نیستند
+          {elections ? ' (رأی‌دهندگان انتخابات بر اساس همین اطلاعات مشخص می‌شوند)' : ''}. اگر موردی نادرست است، به مدیر سایت پیام دهید.
         </p>
       )}
       {/* a disabled fieldset turns off every control inside it; display: contents keeps the layout */}

@@ -36,8 +36,23 @@ test('guest: course list, filters, detail, free previews play, buying asks to lo
   const { ctx, pg } = await guest(browser);
   await pg.goto('/courses');
   await expect(pg.getByRole('heading', { name: 'دوره‌ها', exact: true })).toBeVisible();
-  await pg.getByRole('link', { name: 'مقدماتی', exact: true }).click();
+  const chips = pg.getByRole('navigation', { name: 'فیلتر دوره‌ها' });
+  const cards = pg.locator('main a[href^="/courses/"]');
+  const all = await cards.count();
+  await chips.getByRole('link', { name: 'مقدماتی', exact: true }).click();
   await pg.waitForURL(/level=beginner/);
+  // the chip is marked and the list follows it, without a reload
+  await expect(chips.getByRole('link', { name: 'مقدماتی', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(chips.getByRole('link', { name: 'همهٔ سطح‌ها' })).not.toHaveAttribute('aria-current', 'true');
+  await expect.poll(() => cards.count()).toBeLessThan(all);
+  // «رایگان» only while a free course is out (none in the demo data): a chip that always came up empty looked broken
+  await expect(chips.getByRole('link', { name: 'رایگان', exact: true })).toHaveCount(0);
+  await expect(chips.getByRole('link', { name: 'پیشرفته', exact: true })).toHaveCount(0); // no advanced course either
+  // a chip in use stays, so the filter can be undone, even when nothing matches it
+  await pg.goto('/courses?free=1');
+  await expect(chips.getByRole('link', { name: 'رایگان', exact: true })).toHaveAttribute('aria-current', 'true');
+  await chips.getByRole('link', { name: 'همهٔ سطح‌ها' }).click();
+  await pg.waitForURL((u) => !u.search.includes('level='));
   await pg.goto('/courses?q=پایتون');
   await expect(pg.getByText(/دوره برای «پایتون»/)).toBeVisible();
   await pg.goto('/courses/' + SLUG);

@@ -156,11 +156,34 @@ describe('switched off for the site', () => {
       .expect(404);
     expect(JSON.stringify((await http().get('/api/sitemap')).body)).not.toContain(slug);
     expect((await admin.get(`/api/admin/elections/${id}`).expect(200)).body.siteEnabled).toBe(false);
+    // nor a link into them: the council heading's «انتخابات», a banner about them, a banner's second button there
+    const groups = (await admin.get('/api/admin/team-groups').expect(200)).body as { id: string; slug: string }[];
+    const council = groups.find((g) => g.slug === 'council')!.id;
+    await admin.post('/api/admin/team').send({ fullNameFa: 'عضو شورای آزمون', groupId: council, positionFa: 'عضو' }).expect(201);
+    const about = (
+      await admin
+        .post('/api/admin/banners')
+        .send({ kind: 'live', titleFa: 'رأی‌گیری باز است', buttonLabelFa: 'رأی دهید', linkUrl: `/elections/${slug}`, priority: 0 })
+        .expect(201)
+    ).body.id as string;
+    const other = (
+      await admin
+        .post('/api/admin/banners')
+        .send({ kind: 'live', titleFa: 'کارگاه تازه', buttonLabelFa: 'ثبت‌نام', linkUrl: '/events', secondaryLabelFa: 'انتخابات', secondaryUrl: '/elections', priority: 1 })
+        .expect(201)
+    ).body.id as string;
+    const councilLink = async () => ((await http().get('/api/team').expect(200)).body as { slug: string; linkUrl: string | null }[]).find((g) => g.slug === 'council')!;
+    expect(await councilLink()).toMatchObject({ linkUrl: null, linkLabelFa: null, linkLabelEn: null });
+    const shown = (await http().get('/api/banners/current').expect(200)).body;
+    expect(shown).toMatchObject({ id: other, linkUrl: '/events', secondaryUrl: null, secondaryLabelFa: null });
     // the general settings page can set it too
     await admin
       .put('/api/admin/settings')
       .send({ items: [{ key: 'elections.enabled', valueFa: 'true' }] })
       .expect(200);
     await http().get(`/api/elections/${slug}`).expect(200);
+    expect(await councilLink()).toMatchObject({ linkUrl: '/elections', linkLabelFa: 'انتخابات' });
+    expect((await http().get('/api/banners/current').expect(200)).body.id).toBe(about);
+    for (const b of [about, other]) await admin.delete(`/api/admin/banners/${b}`).expect(200);
   });
 });

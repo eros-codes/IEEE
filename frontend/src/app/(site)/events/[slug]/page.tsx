@@ -348,7 +348,7 @@ function Sessions({
             <span className={styles.num}>{faDigits(n)}</span>
             <div className={styles.sessionBody}>
               <strong>قسمت {faDigits(n)}</strong>
-              <span>زمان و مهمان این قسمت بعداً اعلام می‌شود</span>
+              <span>زمان و مهمان این قسمت متعاقباً اعلام می‌شود</span>
             </div>
             <span className={styles.state}>به‌زودی</span>
           </li>

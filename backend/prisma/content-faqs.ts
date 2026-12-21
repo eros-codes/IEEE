@@ -2,7 +2,7 @@
  * The first frequently asked questions of the about, courses and events pages (`npm run db:content`). Every answer
  * says what the site and its policies (/terms, /refunds) already say; the panel («صفحه‌های سایت» → «سؤال‌های پرتکرار») is where
  * they're edited afterwards. A page gets these only while it has no questions at all, so nothing an admin wrote or
- * removed comes back; a question still worded as first loaded (FAQS_EARLIER) is brought up to the current wording.
+ * removed comes back; a question still in an earlier wording (FAQS_EARLIER, FAQS_FORMAL_1) is brought up to the current one.
  */
 export interface FaqItem {
   q: string;
@@ -28,15 +28,15 @@ export const FAQS: Record<'about' | 'courses' | 'events', FaqItem[]> = {
     },
     {
       q: 'چگونه عضو انجمن شوم؟',
-      a: 'ابتدا در سایت ثبت‌نام کنید؛ ساخت حساب رایگان است. سپس از پنل کاربری درخواست عضویت دهید. درخواست پس از بررسی کادر انجمن تأیید و پس از پرداخت یک‌بارهٔ حق عضویت فعال می‌شود.',
+      a: 'ابتدا در سایت ثبت‌نام کنید؛ ساخت حساب رایگان است. سپس از پنل کاربری درخواست عضویت دهید. درخواست شما پس از بررسی و تأیید شورای انجمن و پرداخت یک‌بارهٔ حق عضویت، فعال می‌شود.',
       qEn: 'How do I become a member?',
-      aEn: 'Sign up on the site first; creating an account is free. Then apply for membership from your account. The branch reviews and approves the application, and it becomes active once the one-time membership fee is paid. The sign-up and membership pages are in Persian.',
+      aEn: 'Sign up on the site first; creating an account is free. Then apply for membership from your account. Your application becomes active once the branch council has reviewed and approved it and the one-time membership fee is paid. The sign-up and membership pages are in Persian.',
     },
     {
       q: 'حق عضویت چقدر است و صرف چه می‌شود؟',
-      a: 'مبلغ را انجمن تعیین می‌کند و در صفحهٔ عضویت اعلام می‌شود. بخش اصلی آن صرف تهیهٔ کارت عضویت RFID می‌شود و درصدی از آن، که در همان صفحه اعلام می‌شود، به امور خیریه اهدا می‌شود.',
+      a: 'میزان مبلغ پس از بررسی توسط انجمن در صفحهٔ عضویت اعلام می‌شود. بخش اصلی آن صرف تهیهٔ کارت عضویت RFID می‌شود و درصدی از آن، که در همان صفحه اعلام می‌شود، به امور خیریه اهدا می‌شود.',
       qEn: 'How much is the membership fee and what is it for?',
-      aEn: 'The branch sets the amount and shows it on the membership page. Most of it pays for the RFID membership card, and a share, stated on the same page, goes to charity.',
+      aEn: 'The amount is set by the branch after review and announced on the membership page. Most of it pays for the RFID membership card, and a share, stated on the same page, goes to charity.',
     },
     {
       q: 'عضویت در انجمن چه مزایایی دارد؟',
@@ -191,6 +191,29 @@ export const FAQS_EARLIER: Record<keyof typeof FAQS, { q: string; a: string }[]>
     {
       q: 'گواهی شرکت در رویداد می‌دید؟',
       a: 'رویدادهایی که گواهی دارن (روی صفحهٔ رویداد مشخصه)، بعد از برگزاری برای کسانی که حضورشون ثبت شده گواهی با کد استعلام صادر می‌کنن؛ در رویدادهای چندجلسه‌ای ممکنه حداقل درصد حضور لازم باشه.',
+    },
+  ],
+};
+
+/**
+ * The wording of the first formal pass (later changed at the branch's request); same order as FAQS, a gap where the
+ * question kept its wording. A row still holding it, in Persian or in English, gets the current wording.
+ */
+export const FAQS_FORMAL_1: Partial<Record<keyof typeof FAQS, ({ q: string; a: string; qEn?: string; aEn?: string } | undefined)[]>> = {
+  about: [
+    undefined,
+    undefined,
+    {
+      q: 'چگونه عضو انجمن شوم؟',
+      a: 'ابتدا در سایت ثبت‌نام کنید؛ ساخت حساب رایگان است. سپس از پنل کاربری درخواست عضویت دهید. درخواست پس از بررسی کادر انجمن تأیید و پس از پرداخت یک‌بارهٔ حق عضویت فعال می‌شود.',
+      qEn: 'How do I become a member?',
+      aEn: 'Sign up on the site first; creating an account is free. Then apply for membership from your account. The branch reviews and approves the application, and it becomes active once the one-time membership fee is paid. The sign-up and membership pages are in Persian.',
+    },
+    {
+      q: 'حق عضویت چقدر است و صرف چه می‌شود؟',
+      a: 'مبلغ را انجمن تعیین می‌کند و در صفحهٔ عضویت اعلام می‌شود. بخش اصلی آن صرف تهیهٔ کارت عضویت RFID می‌شود و درصدی از آن، که در همان صفحه اعلام می‌شود، به امور خیریه اهدا می‌شود.',
+      qEn: 'How much is the membership fee and what is it for?',
+      aEn: 'The branch sets the amount and shows it on the membership page. Most of it pays for the RFID membership card, and a share, stated on the same page, goes to charity.',
     },
   ],
 };

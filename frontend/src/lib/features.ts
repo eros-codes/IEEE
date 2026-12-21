@@ -10,5 +10,8 @@ const off = (v: string | null | undefined) => ['false', '0', 'off', 'no'].includ
 
 export const featuresFrom = (s: Settings): Features => ({ elections: !off(s['elections.enabled']?.fa) });
 
+/** A link into the elections section (also /en/… and absolute links to this site). */
+export const isElectionsHref = (href: string) => /^(https?:\/\/[^/]+)?(\/en)?\/elections(?=[/?#]|$)/.test(href.trim());
+
 /** Drops the elections link from a menu when they're switched off. */
-export const withFeatures = <T extends { href: string }>(items: readonly T[], f: Features) => items.filter((i) => f.elections || !i.href.startsWith('/elections'));
+export const withFeatures = <T extends { href: string }>(items: readonly T[], f: Features) => items.filter((i) => f.elections || !isElectionsHref(i.href));

@@ -148,22 +148,50 @@ test('elections switched off: no trace on the site, back on again', async ({ bro
   await expect(sw).toBeChecked();
   await sw.uncheck();
   await expectSql("select value_fa from site_settings where setting_key = 'elections.enabled'", 'false');
-  await revalidate('site', 'elections');
+  await revalidate('site', 'elections', 'team');
 
   const { ctx, pg } = await session(browser, MEMBER);
   await pg.goto('/');
   await expect(pg.locator('header a[href="/elections"]')).toHaveCount(0);
   await expect(pg.locator('footer a[href^="/elections"]')).toHaveCount(0);
   await expect(pg.getByText('حق رأی', { exact: true })).toHaveCount(0);
-  expect((await pg.goto('/elections'))?.status()).toBe(404);
-  await pg.goto('/account/membership');
-  await expect(pg.getByText('انتخابات')).toHaveCount(0);
+  const gone = await pg.goto('/elections');
+  expect(gone?.status()).toBe(404);
+  expect(await pg.title()).not.toContain('انتخابات');
+  // not a word, not a link, not in what crawlers read (title, meta tags, structured data), on every page a visitor or member sees;
+  // news posts are what the branch wrote (the demo data has «نتایج انتخابات…») and stay as written
+  for (const path of ['/', '/about', '/terms', '/privacy', '/account', '/account/membership', '/account/profile', '/en', '/en/about', '/en/terms', '/en/privacy']) {
+    await pg.goto(path);
+    await expect(pg.locator('a[href*="/elections"]'), path).toHaveCount(0);
+    const read = await pg.evaluate(() => {
+      document.querySelectorAll('a[href*="/news/"]').forEach((a) => a.remove());
+      return [
+        document.body.innerText,
+        document.title,
+        ...[...document.querySelectorAll('meta[content]')].map((m) => m.getAttribute('content')),
+        ...[...document.querySelectorAll('script[type="application/ld+json"]')].map((x) => x.textContent),
+      ].join('\n');
+    });
+    expect(read, path).not.toContain('انتخابات');
+    expect(read, path).not.toMatch(/\belections?\b/i);
+  }
+  for (const path of ['/sitemap.xml', '/llms.txt']) {
+    // minus the recent news it lists (see above)
+    const body = (await (await pg.request.get(path)).text())
+      .split('\n')
+      .filter((l) => path !== '/llms.txt' || !l.includes('/news/'))
+      .join('\n');
+    expect(body, path).not.toContain('/elections');
+    expect(body, path).not.toContain('انتخابات');
+  }
 
   await sw.check();
   await expectSql("select value_fa from site_settings where setting_key = 'elections.enabled'", 'true');
-  await revalidate('site', 'elections');
+  await revalidate('site', 'elections', 'team');
   await pg.goto('/');
   await expect(pg.locator('header a[href="/elections"]').first()).toBeAttached();
+  await pg.goto('/about');
+  await expect(pg.locator('#council a[href="/elections"]')).toBeAttached();
   await ctx.close();
   await admin.ctx.close();
 });

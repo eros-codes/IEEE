@@ -241,7 +241,7 @@ const FA: HomeLocale = {
     until: (voting) => (voting ? 'تا پایان رأی‌گیری' : 'تا پایان ثبت‌نام نامزدها'),
   },
   news: {
-    title: 'داخل انجمن چه خبر است؟',
+    title: 'چه خبر از انجمن؟',
     all: 'همهٔ خبرها',
     photo: 'عکس خبر',
     name: (p) => p.titleFa,

@@ -70,6 +70,22 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **Wording asked for by the branch**: «هزینه متعاقباً اعلام می‌شود» on a course still to come (and «متعاقباً» for a
+  podcast episode's date and guest); the home section «چه خبر از انجمن؟»; the about page's answers on how to join
+  («… پس از بررسی و تأیید شورای انجمن و پرداخت یک‌بارهٔ حق عضویت، فعال می‌شود») and on the fee («میزان مبلغ پس از بررسی
+  توسط انجمن در صفحهٔ عضویت اعلام می‌شود»), with their English. `db:content` rewords a question still in the first
+  formal wording (`FAQS_FORMAL_1`), Persian and English separately; an edited one stays.
+- **/courses shows only filter chips that find something.** With every course still to come (no price yet), «رایگان»
+  and the levels no course has always came up empty and looked broken; the chip in use always stays. The filter test
+  now checks the chosen chip and that the list follows it.
+- **Elections switched off leave no trace anywhere.** Still left before: the council heading's «انتخابات» link on
+  the about page (the API drops it, and the page checks too), a banner pointing to the elections (hidden; a banner's
+  second button into them is dropped), the note under locked education details in the profile, the 404 page's title
+  at /elections («انتخابات» in the browser tab), and the API's 404 text. Turning the switch on or off now also
+  refreshes the cached team and banner. The UI test reads every public and member page's text, title, meta tags and
+  structured data, the sitemap and llms.txt.
+- The secretaries' heading link «دبیر شو» reads «همکاری به‌عنوان دبیر» (`db:content`, unless changed in the panel).
+- llms.txt and the site's description for search engines in the same formal voice («دانشجویان», «رایگان است»).
 - **Home page: every «see all» link says where it goes** («همهٔ افتخارات», «همهٔ اعضای شورا»; in English «All
   recognition», «All council members») instead of a bare «همه»/«All»: two links with the same text but different
   destinations confused screen readers (Lighthouse: identical links have the same purpose).

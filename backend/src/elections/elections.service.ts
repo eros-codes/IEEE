@@ -41,12 +41,13 @@ export class ElectionsService {
   }
 
   private async on() {
-    if (!(await this.enabled())) throw notFound('election_not_found', 'انتخابات پیدا نشد');
+    // switched off: a plain 404 that doesn't name the section
+    if (!(await this.enabled())) throw notFound();
   }
   private async bySlug(slug: string) {
     await this.on();
     const e = await this.prisma.election.findUnique({ where: { slug } });
-    if (!e || e.status === 'draft') throw notFound('election_not_found', 'انتخابات پیدا نشد');
+    if (!e || e.status === 'draft') throw notFound('election_not_found', 'انتخابات یافت نشد');
     return e;
   }
   private async byId(id: bigint) {

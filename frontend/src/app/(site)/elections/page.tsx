@@ -10,11 +10,15 @@ import { Icon } from '@/components/ui/Icon';
 import styles from './elections.module.css';
 
 export const revalidate = 300;
-export const metadata: Metadata = {
-  title: 'انتخابات',
-  description: 'انتخابات شورای مرکزی انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: نامزدها، رأی‌گیری آنلاین و نتیجه‌ها.',
-  alternates: { canonical: '/elections' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // switched off: the 404 page's title, not the section's name
+  if (!featuresFrom(await getSettings()).elections) return { title: 'صفحه یافت نشد', robots: { index: false } };
+  return {
+    title: 'انتخابات',
+    description: 'انتخابات شورای مرکزی انجمن علمی-دانشجویی و شاخهٔ دانشجویی IEEE دانشگاه تبریز: نامزدها، رأی‌گیری آنلاین و نتیجه‌ها.',
+    alternates: { canonical: '/elections' },
+  };
+}
 
 export default async function ElectionsPage() {
   // switched off for the site: as if the page didn't exist

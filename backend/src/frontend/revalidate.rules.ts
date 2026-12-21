@@ -23,10 +23,11 @@ export const TAG_RULES: Record<string, readonly string[]> = {
   sponsors: ['sponsors', 'events'],
   faqs: ['faqs'],
   banners: ['site'],
-  // elections.enabled shows or hides the election pages
-  settings: ['site', 'elections'],
+  // elections.enabled shows or hides the election pages, the council heading's link and banners pointing there
+  settings: ['site', 'elections', 'team'],
   'useful-links': ['site'],
-  elections: ['elections'],
+  // admin/elections/site (the show/hide switch) lands here too
+  elections: ['elections', 'team', 'site'],
   candidates: ['elections'],
   // an accepted article placed in (or taken out of) an issue is listed on that issue's page
   articles: ['publications'],
