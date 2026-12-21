@@ -70,6 +70,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **The hero board's MEMBERS screen follows «تعداد اعضا»** (admin → settings → home stats): left empty, the screen
+  isn't there and the other two take turns (5 s each) instead of showing «—»; the board's screen-reader label no longer
+  mentions a member count either.
 - **Wording asked for by the branch**: «هزینه متعاقباً اعلام می‌شود» on a course still to come (and «متعاقباً» for a
   podcast episode's date and guest); the home section «چه خبر از انجمن؟»; the about page's answers on how to join
   («… پس از بررسی و تأیید شورای انجمن و پرداخت یک‌بارهٔ حق عضویت، فعال می‌شود») and on the fee («میزان مبلغ پس از بررسی

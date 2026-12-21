@@ -93,10 +93,10 @@ function Hero({ L, d, now, founded, members }: { L: HomeLocale; d: HomeData; now
           <MotionWhileVisible className={`${styles.board} ${styles.enter}`} style={{ ['--d' as string]: '.1s' }}>
             <svg
               role="img"
-              aria-label={L.hero.boardLabel}
+              aria-label={members ? L.hero.boardLabel : L.hero.boardLabelNoMembers}
               viewBox="0 0 560 480"
               direction="ltr"
-              className={styles.circuit}
+              className={members ? styles.circuit : `${styles.circuit} ${styles.twoScreens}`}
               dangerouslySetInnerHTML={{ __html: boardMarkup(boardScreens(next, now, founded, members)) }}
             />
           </MotionWhileVisible>

@@ -84,7 +84,7 @@ const GROUPS: { title: string; note?: string; fields: SettingField[] }[] = [
   },
   {
     title: 'آمار صفحهٔ اول',
-    note: 'تعداد رویدادها و افتخارات خالی بمونه، خودش از سایت شمرده می‌شه.',
+    note: 'تعداد رویدادها و افتخارات خالی بمونه، خودش از سایت شمرده می‌شه. تعداد اعضا خالی بمونه، نمایشگر برد صفحهٔ اول صفحهٔ MEMBERS رو نشون نمی‌ده.',
     fields: [
       { key: 'site.founded_year', lang: 'fa', label: 'سال تأسیس (شمسی)', kind: 'number', both: true },
       { key: 'home.stat_members', lang: 'fa', label: 'تعداد اعضا', kind: 'number', both: true },

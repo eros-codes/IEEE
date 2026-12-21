@@ -299,6 +299,28 @@
 .circuit :global(.s3) {
   animation-delay: -5s;
 }
+/* no member count set: two screens take turns, 5s each, the graph drawn in the same rhythm */
+.twoScreens :global(.scr) {
+  animation-name: scr2;
+  animation-duration: 10s;
+}
+.twoScreens :global(.s2) {
+  animation-delay: -5s;
+}
+.twoScreens :global(.spark) {
+  animation-duration: 10s;
+}
+@keyframes scr2 {
+  0% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 @keyframes scr {
   0% {
     opacity: 1;

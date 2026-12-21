@@ -45,6 +45,7 @@ export interface HomeLocale {
     join: string;
     about: string;
     boardLabel: string;
+    boardLabelNoMembers: string;
     awards: string;
     all: string;
     award: (a: Achievement) => { main: string; where: string | null; year: string | null };
@@ -157,6 +158,7 @@ const FA: HomeLocale = {
     join: 'درخواست عضویت',
     about: 'دربارهٔ انجمن',
     boardLabel: 'برد مدار انجمن؛ نمایشگرش رویداد بعدی و تعداد اعضا را نشان می‌دهد',
+    boardLabelNoMembers: 'برد مدار انجمن؛ نمایشگرش رویداد بعدی را نشان می‌دهد',
     awards: 'افتخارات اخیر',
     all: 'همهٔ افتخارات',
     award: (a) => ({ main: a.rankLabelFa || a.titleFa, where: a.competitionName, year: a.achievedAt ? formatJalali(a.achievedAt).slice(0, 4) : null }),
@@ -317,6 +319,7 @@ const EN: HomeLocale = {
     join: 'Apply for membership',
     about: 'About the branch',
     boardLabel: "The branch's circuit board; its screens show the next event and the member count",
+    boardLabelNoMembers: "The branch's circuit board; its screens show the next event",
     awards: 'Recent recognition',
     all: 'All recognition',
     award: (a) => {
