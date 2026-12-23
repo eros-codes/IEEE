@@ -70,6 +70,9 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **CI green again**: the frontend's generated API types were not regenerated after the elections change (the order of
+  three fields), and `mysql2`, which the Prisma CLI brings in and this project doesn't use, is held at a version without
+  GHSA-f763-mv98-7rv9 (npm `overrides`).
 - **Fixed: the admin's cards page crashed when switching between «در صف صدور» / «عکس‌های منتظر بررسی» and
   «کارت‌های صادرشده»** (`Cannot read properties of undefined (reading 'expired')`): the previous tab's rows were drawn
   in the new tab's table until its own arrived. Rows are now kept only within a tab.
