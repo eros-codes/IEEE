@@ -70,6 +70,11 @@ All notable changes to this project. Format: [Keep a Changelog](https://keepacha
   reading or for ERD tools.
 
 ### Changed
+- **The footer credit is now edex** (the studio's new name): «ساخته‌شده با 🤍 در edex» with the studio's logo, drawn
+  inline in the colour of the text around it. The Space Grotesk file now holds only the letters of «edex» (1KB).
+- **The footer is redesigned**: the logo, the branch's name and its channels in a row of their own at the top, the
+  address and e-mail as a column beside the links, quieter column titles over brighter links, and the site's circuit
+  traces lit from the corner the text starts in. Same links and settings as before, in both languages and themes.
 - **CI green again**: the frontend's generated API types were not regenerated after the elections change (the order of
   three fields), and `mysql2`, which the Prisma CLI brings in and this project doesn't use, is held at a version without
   GHSA-f763-mv98-7rv9 (npm `overrides`).

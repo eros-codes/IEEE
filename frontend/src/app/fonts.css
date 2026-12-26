@@ -131,13 +131,13 @@
 }
 
 /*
- * Space Grotesk (SIL Open Font License, public/fonts/space-grotesk-v1/OFL.txt): only for the «Tab Studio» credit in
- * the footer, so the file holds just those letters (2KB, variable weight). More text in this font needs a new subset.
+ * Space Grotesk (SIL Open Font License, public/fonts/space-grotesk-v1/OFL.txt): only for the «edex» credit in the
+ * footer, so the file holds just those letters (1KB, variable weight). More text in this font needs a new subset.
  */
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
   font-display: swap;
   font-weight: 300 700;
-  src: url('/fonts/space-grotesk-v1/tab-studio.woff2') format('woff2');
+  src: url('/fonts/space-grotesk-v1/edex.woff2') format('woff2');
 }
